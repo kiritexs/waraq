@@ -38,7 +38,7 @@ dependencies:
   # ─── UI & Performance ────────────────────────────────────────────
   cached_network_image: ^3.4.1
   super_sliver_list: ^0.4.1
-  extended_text: ^14.0.0
+  extended_text: ^15.0.0
 
   # ─── Models & Serialization ──────────────────────────────────────
   freezed_annotation: ^3.0.0
