@@ -64,12 +64,12 @@ dependencies:
 
   cupertino_icons: ^1.0.8
 
-  # ─── Icon set (verify in Phase 0 — primary choice has stale pub) ──
-  # phosphor_flutter: ^2.1.0       # 6-weight icon system; pub last
-  #                                # published 24 months ago. If broken
-  #                                # on current Flutter, swap for the
-  #                                # actively-maintained alternative:
-  # lucide_icons_flutter: ^3.1.13  # 1666+ icons, RTL directional variants
+  # ─── Phase 0.3 spike: Phosphor icons ─────────────────────────────
+  # 6-weight icon system (Thin, Light, Regular, Bold, Fill, Duotone)
+  # gives visual hierarchy without color overuse. Pub last published
+  # 24 months ago — verifying in Phase 0.3 whether it still works.
+  # Fallback if broken: lucide_icons_flutter ^3.1.13 (active, RTL).
+  phosphor_flutter: ^2.1.0
 
   # ─── Phase 0 spike: JS engine ────────────────────────────────────
   # flutter_qjs is the only Flutter package satisfying our "same QuickJS
