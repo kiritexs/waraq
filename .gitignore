@@ -1,0 +1,130 @@
+# =============================================================================
+# Flutter / Dart
+# =============================================================================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+**/doc/api/
+**/ios/Flutter/.last_build_id
+
+# pubspec.lock — DO NOT ignore (this is an app, not a library — lock for
+# reproducible builds).
+
+# Coverage
+/coverage/
+*.lcov
+
+# Symbolication
+app.*.symbols
+
+# Obfuscation
+app.*.map.json
+
+# dart2js (web) artifacts
+*.dart.js
+*.info.json
+*.js.deps
+*.js.map
+
+# Migration helper
+migrate_working_dir/
+
+# Android build artifacts
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Generated code (*.g.dart, *.freezed.dart, *.gr.dart) — DO NOT ignore.
+# Drift, freezed, and riverpod_generator outputs are committed for faster
+# builds and so the project compiles before `build_runner` runs.
+
+# =============================================================================
+# IDE & editors
+# =============================================================================
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# vim / emacs
+*.swp
+*.swo
+*~
+\#*\#
+.\#*
+
+# =============================================================================
+# Operating systems
+# =============================================================================
+# macOS
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+.directory
+.Trash-*
+
+# =============================================================================
+# AI assistants & local tooling — NEVER commit these
+# =============================================================================
+.claude/
+.claude.json
+**/CLAUDE.md
+.cursor/
+.aider*
+.windsurf/
+.continue/
+.codeium/
+.github/copilot/
+
+# =============================================================================
+# Internal planning docs — kept local, not committed to the public repo
+# =============================================================================
+ARCHITECTURE.md
+TASKS.md
+
+# =============================================================================
+# Local environment
+# =============================================================================
+.env
+.env.*
+!.env.example
+
+# =============================================================================
+# Logs & temp
+# =============================================================================
+*.log
+*.bak
+*.tmp
+*.orig
+
+# Local scratch (personal notes never committed)
+/.scratch/
+/scratch/
+
+# =============================================================================
+# Misc
+# =============================================================================
+*.class
+*.pyc
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
