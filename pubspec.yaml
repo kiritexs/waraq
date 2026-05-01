@@ -71,10 +71,22 @@ dependencies:
   #                                # actively-maintained alternative:
   # lucide_icons_flutter: ^3.1.13  # 1666+ icons, RTL directional variants
 
-  # ─── Phase 2 (verify in Phase 0 spike before adding) ─────────────
-  # flutter_qjs: ^0.3.x          # QuickJS via FFI, all 5 platforms
-  #                              # Original may be unmaintained — check
-  #                              # pub.dev for the current active fork.
+  # ─── Phase 0 spike: JS engine ────────────────────────────────────
+  # flutter_qjs is the only Flutter package satisfying our "same QuickJS
+  # on every platform" requirement (see ARCHITECTURE.md §17.9). The
+  # pub.dev version (0.3.7) is 4 years stale and depends on `ffi ^1.0.0`
+  # which conflicts with modern Flutter (`path_provider_windows` needs
+  # `ffi ^2.0.0`).
+  #
+  # Using tachibana-shin/flutter_qjs — active fork (last commit
+  # 2025-07-12), ffi bumped to ^2.1.2, AND it has the QuickJS C source
+  # VENDORED in cxx/quickjs/ (not a submodule). Other forks with ffi 2.x
+  # (okcaptain, wgh136, NicolaVerbeeck) all use git submodules, which
+  # pub.get does NOT fetch — leading to a missing VERSION file at build.
+  flutter_qjs:
+    git:
+      url: https://github.com/tachibana-shin/flutter_qjs.git
+      ref: master
 
   # ─── Phase 6 (mobile only — gate calls with Platform.isAndroid/iOS)
   # flutter_inappwebview: ^6.1.5  # Cloudflare bypass via WebView
