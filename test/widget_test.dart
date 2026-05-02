@@ -1,6 +1,5 @@
-// Smoke test — verify the app boots, the ProviderScope wraps it, and
-// the bootstrap placeholder renders. Replaces the auto-generated counter
-// test from `flutter create`.
+// Smoke test — verify the app boots, the router resolves to the Library
+// landing screen, and no exceptions surface during build.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,11 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel/app.dart';
 
 void main() {
-  testWidgets('NovelApp boots and renders the bootstrap placeholder',
-      (WidgetTester tester) async {
+  testWidgets('NovelApp boots and lands on Library', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const ProviderScope(child: NovelApp()));
+    await tester.pumpAndSettle();
 
-    expect(find.text('Novel'), findsOneWidget);
-    expect(find.text('Phase 1.1 — Bootstrap'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // Library is the initial route per createAppRouter().
+    expect(find.text('Library'), findsAtLeast(1));
   });
 }

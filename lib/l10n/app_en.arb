@@ -1,0 +1,33 @@
+{
+    "@@locale": "en",
+
+    "appName": "Novel",
+    "@appName": {
+        "description": "Brand name shown in the app bar"
+    },
+
+    "tabLibrary": "Library",
+    "@tabLibrary": {
+        "description": "Bottom navigation tab — saved novels (landing screen)"
+    },
+
+    "tabUpdates": "Updates",
+    "@tabUpdates": {
+        "description": "Bottom navigation tab — new chapters detected"
+    },
+
+    "tabHistory": "History",
+    "@tabHistory": {
+        "description": "Bottom navigation tab — recently read"
+    },
+
+    "tabBrowse": "Browse",
+    "@tabBrowse": {
+        "description": "Bottom navigation tab — install plugins, discover sources"
+    },
+
+    "tabMore": "More",
+    "@tabMore": {
+        "description": "Bottom navigation tab — settings, downloads, about"
+    }
+}

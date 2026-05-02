@@ -1,47 +1,51 @@
 // Top-level app widget.
 //
-// Phase 1.1 (current): minimal MaterialApp showing a placeholder.
-// Phase 1.3 will wire the theme.
-// Phase 1.4 will wire l10n.
-// Phase 1.6 will wire the go_router with all 5 shell branches.
+// Phase 1.1: ProviderScope bootstrap.
+// Phase 1.3: light/dark theme.
+// Phase 1.4: l10n (en + ar).
+// Phase 1.6 (now): MaterialApp.router with go_router + 5 shell branches.
+// Phase 1.7 will swap the temporary bottom-nav shell for AdaptiveShellScaffold.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-class NovelApp extends ConsumerWidget {
+import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
+import 'l10n/generated/app_localizations.dart';
+
+class NovelApp extends ConsumerStatefulWidget {
   const NovelApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return const MaterialApp(
-      title: 'Novel',
-      home: _BootstrapPlaceholder(),
-    );
-  }
+  ConsumerState<NovelApp> createState() => _NovelAppState();
 }
 
-class _BootstrapPlaceholder extends StatelessWidget {
-  const _BootstrapPlaceholder();
+class _NovelAppState extends ConsumerState<NovelApp> {
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _router = createAppRouter();
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'Novel',
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Phase 1.1 — Bootstrap',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-      ),
+    return MaterialApp.router(
+      onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appName,
+      theme: buildLightTheme(),
+      darkTheme: buildDarkTheme(),
+      themeMode: ThemeMode.system,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      routerConfig: _router,
     );
   }
 }

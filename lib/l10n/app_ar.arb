@@ -1,0 +1,11 @@
+{
+    "@@locale": "ar",
+
+    "appName": "Novel",
+
+    "tabLibrary": "المكتبة",
+    "tabUpdates": "التحديثات",
+    "tabHistory": "السجل",
+    "tabBrowse": "تصفح",
+    "tabMore": "المزيد"
+}
