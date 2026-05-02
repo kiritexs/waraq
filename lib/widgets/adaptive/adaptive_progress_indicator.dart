@@ -1,0 +1,21 @@
+// CupertinoActivityIndicator on iOS, Material CircularProgressIndicator
+// elsewhere. See ARCHITECTURE.md §17.9.
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+
+class AdaptiveProgressIndicator extends StatelessWidget {
+  const AdaptiveProgressIndicator({super.key, this.value});
+
+  /// 0..1 for determinate. `null` for indeterminate (default).
+  /// Cupertino spinner is always indeterminate; the value is ignored on iOS.
+  final double? value;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Theme.of(context).platform == TargetPlatform.iOS) {
+      return const CupertinoActivityIndicator();
+    }
+    return CircularProgressIndicator(value: value);
+  }
+}
