@@ -111,6 +111,11 @@ flutter:
   uses-material-design: true
   generate: true   # enables flutter_localizations code generation
 
+  assets:
+    # Phase 2.8 spike fixtures — bundled so the spike can run on any
+    # platform via rootBundle. Removed before v1 along with lib/spike/.
+    - test/fixtures/test_plugin/
+
   # assets:
   #   - assets/icons/
   #   - assets/fonts/

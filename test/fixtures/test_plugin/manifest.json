@@ -1,0 +1,10 @@
+{
+    "id": "test_source",
+    "name": "Test Source",
+    "version": "1.0.0",
+    "language": "en",
+    "nsfw": false,
+    "code": "plugin.js",
+    "minAppVersion": "0.1.0",
+    "description": "Fictional novel site used by Phase 2.8 integration tests."
+}
