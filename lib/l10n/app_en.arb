@@ -29,5 +29,20 @@
     "tabMore": "More",
     "@tabMore": {
         "description": "Bottom navigation tab — settings, downloads, about"
+    },
+
+    "browseTabSources": "Sources",
+    "@browseTabSources": {
+        "description": "Browse sub-tab — installed plugins (your sources)"
+    },
+
+    "browseTabExtensions": "Extensions",
+    "@browseTabExtensions": {
+        "description": "Browse sub-tab — installable plugins from added repos"
+    },
+
+    "browseTabMigrate": "Migrate",
+    "@browseTabMigrate": {
+        "description": "Browse sub-tab — move library novels between sources"
     }
 }

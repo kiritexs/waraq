@@ -1,23 +1,575 @@
-// Phase 1.6 placeholder. Real implementation in Phase 4.
+// Browse tab — Mihon/Tachiyomi-style three sub-tabs:
+//
+//   Sources    — browse-only view of installed enabled plugins
+//                (tap → Source Detail). No lifecycle actions here.
+//                Disabled plugins hidden.
+//   Extensions — lifecycle view: installed plugins (with manage menu —
+//                Settings/Disable/Uninstall) + Phase 5 will add the
+//                Available section. Both grouped by language.
+//   Migrate    — move library novels from one source to another
+//                (placeholder — full design in ARCHITECTURE.md §21)
+//
+// Tab order pairs Sources & Extensions ("what I have" vs "what I can
+// install"); Migrate sits on the right. See ARCHITECTURE.md §16.9.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database.dart';
+import '../../../core/plugins/plugin_providers.dart';
+import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/adaptive/adaptive.dart';
 
-class BrowseScreen extends StatelessWidget {
+// Tab index constants — keep in sync with [TabBar] order below.
+const int _kSourcesIndex = 0;
+const int _kExtensionsIndex = 1;
+// Migrate is index 2 — referenced by future routes only.
+
+/// Stream of installed enabled plugins, sorted by (language, name).
+/// Used by Sources tab — disabled plugins are hidden here.
+final installedSourcesProvider = StreamProvider<List<PluginEntity>>((ref) {
+  final installer = ref.watch(pluginInstallerProvider);
+  return installer.watchAll(enabledOnly: true);
+});
+
+/// Stream of ALL installed plugins (enabled + disabled), sorted by
+/// (language, name). Used by Extensions tab — needs the full list so
+/// users can re-enable plugins they previously disabled.
+final allInstalledPluginsProvider = StreamProvider<List<PluginEntity>>((ref) {
+  final installer = ref.watch(pluginInstallerProvider);
+  return installer.watchAll();
+});
+
+class BrowseScreen extends ConsumerWidget {
   const BrowseScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(t.tabBrowse)),
-      body: Center(
-        child: Text(
-          '${t.tabBrowse} — placeholder',
-          style: Theme.of(context).textTheme.titleLarge,
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(t.tabBrowse),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: t.browseTabSources),
+              Tab(text: t.browseTabExtensions),
+              Tab(text: t.browseTabMigrate),
+            ],
+          ),
+        ),
+        body: const TabBarView(
+          children: [_SourcesTab(), _ExtensionsTab(), _MigrateTab()],
         ),
       ),
     );
+  }
+}
+
+// ─── Sources tab — browse-only ──────────────────────────────────────
+
+class _SourcesTab extends ConsumerWidget {
+  const _SourcesTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pluginsAsync = ref.watch(installedSourcesProvider);
+    return pluginsAsync.when(
+      loading: () => const Center(child: AdaptiveProgressIndicator()),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Text('Failed to read plugins:\n$e'),
+        ),
+      ),
+      data: (plugins) {
+        if (plugins.isEmpty) return const _SourcesEmptyState();
+        return _LanguageGroupedList(
+          plugins: plugins,
+          rowBuilder: (p) => _SourceRow(plugin: p),
+        );
+      },
+    );
+  }
+}
+
+class _SourceRow extends StatelessWidget {
+  const _SourceRow({required this.plugin});
+
+  final PluginEntity plugin;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      leading: Icon(Icons.extension_outlined, color: scheme.primary),
+      title: Text(plugin.name),
+      subtitle: Text('v${plugin.version}${plugin.isNsfw ? " · 18+" : ""}'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () {
+        // Phase 4.2: navigate to source detail screen.
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${plugin.name} — coming in Phase 4.2'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SourcesEmptyState extends StatelessWidget {
+  const _SourcesEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.extension_off_outlined, size: 64, color: scheme.outline),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'No sources installed',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Install a plugin to discover and read novels.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton.icon(
+              icon: const Icon(Icons.cloud_download_outlined),
+              label: const Text('Browse Extensions'),
+              onPressed: () {
+                DefaultTabController.of(context).animateTo(_kExtensionsIndex);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Extensions tab — lifecycle + install ───────────────────────────
+
+class _ExtensionsTab extends ConsumerWidget {
+  const _ExtensionsTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pluginsAsync = ref.watch(allInstalledPluginsProvider);
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        const _PluginReposCard(),
+        const SizedBox(height: AppSpacing.lg),
+        const _DevInstallCard(),
+        const SizedBox(height: AppSpacing.xl),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: Text(
+            'Installed',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: Theme.of(context).colorScheme.outline,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        pluginsAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(AppSpacing.lg),
+            child: Center(child: AdaptiveProgressIndicator()),
+          ),
+          error: (e, _) => Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Text('Failed to read plugins: $e'),
+          ),
+          data: (plugins) {
+            if (plugins.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Text(
+                  'No extensions installed yet.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              );
+            }
+            return _LanguageGroupedList(
+              plugins: plugins,
+              shrinkWrap: true,
+              rowBuilder: (p) => _ExtensionRow(plugin: p),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _PluginReposCard extends StatelessWidget {
+  const _PluginReposCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.cloud_download_outlined, color: scheme.primary),
+                const SizedBox(width: AppSpacing.md),
+                Text(
+                  'Plugin repositories',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Add a GitHub raw URL pointing at an `index.min.json` to '
+              'pull installable plugins. The decentralised plugin model '
+              '(ARCHITECTURE.md §6) lands in Phase 5.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.add_link),
+              label: const Text('Add repo URL'),
+              onPressed: null, // Phase 5
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DevInstallCard extends ConsumerWidget {
+  const _DevInstallCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.science_outlined, color: scheme.onTertiaryContainer),
+                const SizedBox(width: AppSpacing.md),
+                Text(
+                  'Developer',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: scheme.onTertiaryContainer,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Install the bundled test plugin to exercise the read flow '
+              'end-to-end. Removed before v1 ships.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: scheme.onTertiaryContainer,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton.icon(
+              icon: const Icon(Icons.download),
+              label: const Text('Install test source (dev)'),
+              onPressed: () => _installTestPlugin(context, ref),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _installTestPlugin(BuildContext context, WidgetRef ref) async {
+    final installer = ref.read(pluginInstallerProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final controller = DefaultTabController.of(context);
+    try {
+      final pluginJs = await rootBundle.loadString(
+        'test/fixtures/test_plugin/plugin.js',
+      );
+      await installer.install(
+        id: 'test_source',
+        name: 'Test Source (dev)',
+        language: 'en',
+        version: '1.0.0',
+        repoUrl: 'https://example-novels.test/repo',
+        jsCode: pluginJs,
+      );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Test source installed')),
+      );
+      controller.animateTo(_kSourcesIndex);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Install failed: $e')));
+    }
+  }
+}
+
+class _ExtensionRow extends ConsumerWidget {
+  const _ExtensionRow({required this.plugin});
+
+  final PluginEntity plugin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      leading: Icon(
+        Icons.extension_outlined,
+        color: plugin.enabled
+            ? scheme.primary
+            : Theme.of(context).disabledColor,
+      ),
+      title: Text(plugin.name),
+      subtitle: Text(
+        'v${plugin.version}'
+        '${plugin.isNsfw ? " · 18+" : ""}'
+        '${plugin.enabled ? "" : " · disabled"}',
+      ),
+      trailing: _ExtensionRowMenu(plugin: plugin),
+    );
+  }
+}
+
+enum _ExtensionAction { toggleEnabled, uninstall }
+
+class _ExtensionRowMenu extends ConsumerWidget {
+  const _ExtensionRowMenu({required this.plugin});
+
+  final PluginEntity plugin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return PopupMenuButton<_ExtensionAction>(
+      icon: const Icon(Icons.more_vert),
+      tooltip: 'Manage extension',
+      itemBuilder: (_) => [
+        // Phase 5 will insert a "Settings" item here when the plugin
+        // declares a non-empty `settings` schema (ARCHITECTURE.md §22).
+        PopupMenuItem(
+          value: _ExtensionAction.toggleEnabled,
+          child: Row(
+            children: [
+              Icon(
+                plugin.enabled
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Text(plugin.enabled ? 'Disable' : 'Enable'),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: _ExtensionAction.uninstall,
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, color: scheme.error),
+              const SizedBox(width: AppSpacing.md),
+              Text('Uninstall', style: TextStyle(color: scheme.error)),
+            ],
+          ),
+        ),
+      ],
+      onSelected: (action) => _handleAction(context, ref, action),
+    );
+  }
+
+  Future<void> _handleAction(
+    BuildContext context,
+    WidgetRef ref,
+    _ExtensionAction action,
+  ) async {
+    final installer = ref.read(pluginInstallerProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    switch (action) {
+      case _ExtensionAction.toggleEnabled:
+        await installer.setEnabled(plugin.id, enabled: !plugin.enabled);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              plugin.enabled
+                  ? '${plugin.name} disabled'
+                  : '${plugin.name} enabled',
+            ),
+          ),
+        );
+      case _ExtensionAction.uninstall:
+        if (!context.mounted) return;
+        final confirmed = await showAdaptiveDestructiveDialog(
+          context: context,
+          title: 'Uninstall ${plugin.name}?',
+          message:
+              'Novels added via this source stay in your library but become '
+              'read-only. You can reinstall the plugin later to resume reading.',
+          destructiveLabel: 'Uninstall',
+        );
+        if (confirmed == true) {
+          await installer.uninstall(plugin.id);
+          messenger.showSnackBar(
+            SnackBar(content: Text('${plugin.name} uninstalled')),
+          );
+        }
+    }
+  }
+}
+
+// ─── Migrate tab (placeholder; spec in ARCHITECTURE.md §21) ─────────
+
+class _MigrateTab extends StatelessWidget {
+  const _MigrateTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.swap_horiz_outlined, size: 64, color: scheme.outline),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'Migrate library between sources',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Move your saved novels from one source to another, transferring '
+              'reading progress and bookmarks. Useful when a source goes down '
+              'or a better translation appears elsewhere.\n\n'
+              'Coming after the core read flow lands. See ARCHITECTURE.md §21.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Helpers ────────────────────────────────────────────────────────
+
+/// Renders [plugins] (which must already be sorted by language → name)
+/// into a flat list, inserting a section header whenever the language
+/// changes between consecutive rows.
+class _LanguageGroupedList extends StatelessWidget {
+  const _LanguageGroupedList({
+    required this.plugins,
+    required this.rowBuilder,
+    this.shrinkWrap = false,
+  });
+
+  final List<PluginEntity> plugins;
+  final Widget Function(PluginEntity) rowBuilder;
+  final bool shrinkWrap;
+
+  @override
+  Widget build(BuildContext context) {
+    final children = <Widget>[];
+    String? lastLang;
+    for (final p in plugins) {
+      if (p.language != lastLang) {
+        if (lastLang != null) children.add(const Divider(height: 1));
+        children.add(_LanguageHeader(language: p.language));
+        lastLang = p.language;
+      }
+      children.add(rowBuilder(p));
+    }
+    return ListView(
+      shrinkWrap: shrinkWrap,
+      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+      padding: EdgeInsets.zero,
+      children: children,
+    );
+  }
+}
+
+class _LanguageHeader extends StatelessWidget {
+  const _LanguageHeader({required this.language});
+
+  final String language;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      color: scheme.surfaceContainerHighest,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
+      child: Text(
+        _languageLabel(language),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+
+  /// BCP-47 tag → user-facing label. Add cases as new languages are
+  /// supported. Falls back to the upper-cased tag itself.
+  String _languageLabel(String tag) {
+    return switch (tag.toLowerCase()) {
+      'en' => 'English',
+      'ar' => 'العربية',
+      'fa' => 'فارسی',
+      'he' => 'עברית',
+      'ur' => 'اردو',
+      'es' => 'Español',
+      'fr' => 'Français',
+      'de' => 'Deutsch',
+      'it' => 'Italiano',
+      'pt' => 'Português',
+      'ru' => 'Русский',
+      'zh' => '中文',
+      'ja' => '日本語',
+      'ko' => '한국어',
+      'tr' => 'Türkçe',
+      'id' => 'Bahasa Indonesia',
+      'vi' => 'Tiếng Việt',
+      'th' => 'ไทย',
+      _ => tag.toUpperCase(),
+    };
   }
 }

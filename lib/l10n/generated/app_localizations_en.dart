@@ -25,4 +25,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tabMore => 'More';
+
+  @override
+  String get browseTabSources => 'Sources';
+
+  @override
+  String get browseTabExtensions => 'Extensions';
+
+  @override
+  String get browseTabMigrate => 'Migrate';
 }

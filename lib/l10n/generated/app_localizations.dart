@@ -133,6 +133,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More'**
   String get tabMore;
+
+  /// Browse sub-tab — installed plugins (your sources)
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get browseTabSources;
+
+  /// Browse sub-tab — installable plugins from added repos
+  ///
+  /// In en, this message translates to:
+  /// **'Extensions'**
+  String get browseTabExtensions;
+
+  /// Browse sub-tab — move library novels between sources
+  ///
+  /// In en, this message translates to:
+  /// **'Migrate'**
+  String get browseTabMigrate;
 }
 
 class _AppLocalizationsDelegate

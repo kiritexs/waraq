@@ -7,5 +7,9 @@
     "tabUpdates": "التحديثات",
     "tabHistory": "السجل",
     "tabBrowse": "تصفح",
-    "tabMore": "المزيد"
+    "tabMore": "المزيد",
+
+    "browseTabSources": "المصادر",
+    "browseTabExtensions": "الإضافات",
+    "browseTabMigrate": "نقل"
 }

@@ -96,13 +96,18 @@ class PluginInstaller {
   }
 
   /// Stream of all installed plugins. If [enabledOnly] is true, skips
-  /// disabled rows.
+  /// disabled rows. **Sorted by `language` then `name`** so the UI can
+  /// trivially insert language headers when consecutive rows differ
+  /// (ARCHITECTURE.md §16.9).
   Stream<List<PluginEntity>> watchAll({bool enabledOnly = false}) {
     final query = _db.select(_db.plugins);
     if (enabledOnly) {
       query.where((t) => t.enabled.equals(true));
     }
-    query.orderBy([(t) => OrderingTerm.asc(t.name)]);
+    query.orderBy([
+      (t) => OrderingTerm.asc(t.language),
+      (t) => OrderingTerm.asc(t.name),
+    ]);
     return query.watch();
   }
 
