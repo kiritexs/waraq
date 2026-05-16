@@ -7,7 +7,7 @@
 //   - First-load failure → inline ErrorState with Retry (no cached data).
 //   - Tapping a chapter row shows the Phase 3 placeholder SnackBar.
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,6 +61,18 @@ class _FakePluginService implements PluginService {
     String pluginId,
     String chapterUrl,
   ) async => throw UnimplementedError();
+}
+
+/// Returns the smallest chapter id in the DB — used by swipe tests
+/// that need the `Dismissible` key. The chapter list is upserted by the
+/// notifier on screen build, so ids aren't predictable from outside.
+Future<int> _firstChapterId(AppDatabase db) async {
+  final rows =
+      await (db.select(db.chapters)
+            ..orderBy([(t) => OrderingTerm.asc(t.id)])
+            ..limit(1))
+          .get();
+  return rows.first.id;
 }
 
 Future<({AppDatabase db, int novelId})> _makeSeeded({
@@ -240,8 +252,7 @@ void main() {
             builder: (ctx, ref, _) {
               container = ProviderScope.containerOf(ctx);
               return MaterialApp(
-                localizationsDelegates:
-                    AppLocalizations.localizationsDelegates,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
                 home: NovelDetailsScreen(novelId: seeded.novelId),
               );
@@ -278,36 +289,474 @@ void main() {
     },
   );
 
-  testWidgets('tapping a chapter row shows the Phase 3 placeholder SnackBar', (
-    tester,
-  ) async {
-    final seeded = await _makeSeeded();
-    addTearDown(seeded.db.close);
+  // Note: the Phase 3 placeholder SnackBar test was removed when chapter
+  // taps started pushing `/reader/:chapterId` instead. Navigation is
+  // exercised by the live app + the end-to-end integration test that
+  // lands in Phase 6.5.
 
-    final service = _FakePluginService(
-      details: const {
-        'title': 'Test',
-        'status': 'unknown',
-        'genres': <String>[],
-        'chapters': [
-          {
-            'url': 'https://example.test/ch1',
-            'name': 'Chapter 1',
-            'chapterNumber': 1,
-            'dateUpload': null,
-          },
-        ],
-      },
-    );
+  testWidgets(
+    'long-press enters selection mode; tapping mark-as-read flips isRead and exits',
+    (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
 
-    await tester.pumpWidget(
-      _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
-    );
-    await tester.pumpAndSettle();
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
 
-    await tester.tap(find.text('Chapter 1'));
-    await tester.pump(); // Start the SnackBar animation.
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Reader coming in Phase 3'), findsOneWidget);
-  });
+      // Long-press → selection-mode AppBar.
+      await tester.longPress(find.text('Chapter 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.check_circle_outline));
+      await tester.pumpAndSettle();
+
+      final chapter = await (seeded.db.select(
+        seeded.db.chapters,
+      )..where((t) => t.url.equals('https://example.test/ch1'))).getSingle();
+      expect(chapter.isRead, isTrue);
+      expect(chapter.lastReadAt, isNotNull);
+      // Selection exits after applying the action.
+      expect(find.text('1 selected'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'bookmark icon flips between add and remove based on the selection state',
+    (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Chapter 1'));
+      await tester.pumpAndSettle();
+
+      // Scope to the BottomAppBar — the header's "Add to library" button
+      // also uses `bookmark_add_outlined`, and the swipe-reveal does too
+      // (when present), so unscoped `find.byIcon` matches multiple.
+      final addInBar = find.descendant(
+        of: find.byType(BottomAppBar),
+        matching: find.byIcon(Icons.bookmark_add_outlined),
+      );
+      final removeInBar = find.descendant(
+        of: find.byType(BottomAppBar),
+        matching: find.byIcon(Icons.bookmark_remove_outlined),
+      );
+
+      // Unbookmarked chapter selected → BottomAppBar shows the "add" icon.
+      expect(addInBar, findsOneWidget);
+      expect(removeInBar, findsNothing);
+
+      await tester.tap(addInBar);
+      await tester.pumpAndSettle();
+
+      final chapter = await (seeded.db.select(
+        seeded.db.chapters,
+      )..where((t) => t.url.equals('https://example.test/ch1'))).getSingle();
+      expect(chapter.isBookmarked, isTrue);
+
+      // Re-enter selection — the bookmarked chapter flips the icon.
+      await tester.longPress(find.text('Chapter 1'));
+      await tester.pumpAndSettle();
+      expect(removeInBar, findsOneWidget);
+      expect(addInBar, findsNothing);
+    },
+  );
+
+  testWidgets(
+    '"Mark previous as read" (single-selection overflow) marks earlier chapters',
+    (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+            {
+              'url': 'https://example.test/ch2',
+              'name': 'Chapter 2',
+              'chapterNumber': 2,
+              'dateUpload': null,
+            },
+            {
+              'url': 'https://example.test/ch3',
+              'name': 'Chapter 3',
+              'chapterNumber': 3,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Chapter 3'));
+      await tester.pumpAndSettle();
+      // Mark-previous lives in the BottomAppBar as an IconButton in v3.
+      await tester.tap(find.byIcon(Icons.checklist_outlined));
+      await tester.pumpAndSettle();
+
+      final chapters = await (seeded.db.select(
+        seeded.db.chapters,
+      )..orderBy([(t) => OrderingTerm.asc(t.sourceOrder)])).get();
+      expect(chapters[0].isRead, isTrue); // Chapter 1
+      expect(chapters[1].isRead, isTrue); // Chapter 2
+      expect(chapters[2].isRead, isFalse); // Chapter 3 — pivot, unchanged
+    },
+  );
+
+  testWidgets(
+    'tap a second chapter while in selection mode adds it; bulk mark-as-read flips both',
+    (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+            {
+              'url': 'https://example.test/ch2',
+              'name': 'Chapter 2',
+              'chapterNumber': 2,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Chapter 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+
+      // Tap on Chapter 2 — joins the selection (no Reader push because
+      // we're already in selection mode).
+      await tester.tap(find.text('Chapter 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.check_circle_outline));
+      await tester.pumpAndSettle();
+
+      final chapters = await seeded.db.select(seeded.db.chapters).get();
+      expect(chapters.every((c) => c.isRead), isTrue);
+    },
+  );
+
+  testWidgets(
+    'partial-progress bar appears when 0 < scrollPosition < 0.95 and isRead == false',
+    (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+
+      // Bump scrollPosition to 0.5 directly in DB.
+      await (seeded.db.update(seeded.db.chapters)
+            ..where((t) => t.url.equals('https://example.test/ch1')))
+          .write(const ChaptersCompanion(scrollPosition: Value(0.5)));
+
+      // Force a re-read by going through the selection → bookmark
+      // cycle. Scope the bookmark icon find to the BottomAppBar so it
+      // doesn't fight the header's "Add to library" button.
+      await tester.longPress(find.text('Chapter 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomAppBar),
+          matching: find.byIcon(Icons.bookmark_add_outlined),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      // Mark as read → progress bar disappears (only shown when !isRead).
+      await tester.longPress(find.text('Chapter 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.check_circle_outline));
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'BottomAppBar download icon shows the Phase 6 placeholder SnackBar',
+    (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Chapter 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.download_outlined));
+      await tester.pump(); // start the snackbar animation
+      expect(find.text('Downloads coming in Phase 6'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'swipe right (start→end) on a chapter row toggles isRead',
+    (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
+
+      // Find the Dismissible by its key (chapter-row-<id>).
+      final row = find.byKey(
+        ValueKey('chapter-row-${await _firstChapterId(seeded.db)}'),
+      );
+      expect(row, findsOneWidget);
+
+      // Fling right past the dismiss threshold.
+      await tester.fling(row, const Offset(500, 0), 1000);
+      await tester.pumpAndSettle();
+
+      final chapter = await (seeded.db.select(
+        seeded.db.chapters,
+      )..where((t) => t.url.equals('https://example.test/ch1'))).getSingle();
+      expect(chapter.isRead, isTrue);
+    },
+  );
+
+  testWidgets(
+    'swipe left (end→start) on a chapter row toggles isBookmarked',
+    (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
+
+      final row = find.byKey(
+        ValueKey('chapter-row-${await _firstChapterId(seeded.db)}'),
+      );
+      await tester.fling(row, const Offset(-500, 0), 1000);
+      await tester.pumpAndSettle();
+
+      final chapter = await (seeded.db.select(
+        seeded.db.chapters,
+      )..where((t) => t.url.equals('https://example.test/ch1'))).getSingle();
+      expect(chapter.isBookmarked, isTrue);
+    },
+  );
+
+  testWidgets(
+    'swipe is disabled in selection mode (Dismissible absent from chapter rows)',
+    (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
+
+      // Dismissible present outside selection mode.
+      expect(find.byType(Dismissible), findsOneWidget);
+
+      await tester.longPress(find.text('Chapter 1'));
+      await tester.pumpAndSettle();
+
+      // Now in selection mode — no Dismissible should wrap the row.
+      expect(find.byType(Dismissible), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'tap without selection mode does NOT enter selection (still routes to Reader)',
+    (tester) async {
+      // The test harness has no GoRouter set up, so the tap path's
+      // `context.push('/reader/...')` throws. We drain that and assert
+      // selection mode was NOT entered by accident.
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {
+              'url': 'https://example.test/ch1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+              'dateUpload': null,
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Chapter 1'));
+      await tester.pump();
+      tester.takeException(); // discard the expected GoRouter-missing error.
+      expect(find.text('1 selected'), findsNothing);
+    },
+  );
 }

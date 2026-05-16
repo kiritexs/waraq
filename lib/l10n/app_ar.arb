@@ -47,8 +47,51 @@
     "novelStatusHiatus": "متوقفة",
     "novelStatusUnknown": "غير معروف",
 
+    "chapterActionMarkRead": "وضع علامة كمقروء",
+    "chapterActionMarkUnread": "وضع علامة كغير مقروء",
+    "chapterActionBookmark": "إضافة إشارة مرجعية",
+    "chapterActionUnbookmark": "إزالة الإشارة المرجعية",
+    "chapterActionMarkPreviousRead": "تمييز السابقة كمقروءة",
+    "chapterSelectionTitle": "{count, plural, one{محدد 1} other{محدد {count}}}",
+    "@chapterSelectionTitle": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "chapterSelectionSelectAll": "تحديد الكل",
+    "chapterSelectionInvert": "عكس التحديد",
+    "chapterSelectionExit": "إنهاء التحديد",
+    "chapterActionDownload": "تنزيل",
+    "chapterActionDownloadComing": "ميزة التنزيل قادمة في المرحلة 6",
+    "chapterSwipeMarkRead": "وضع علامة كمقروء",
+    "chapterSwipeBookmark": "إشارة مرجعية",
+
     "libraryEmptyTitle": "مكتبتك فارغة",
     "libraryEmptySubtitle": "أضف رواية من قسم التصفح لبدء مجموعتك.",
     "libraryBrowseSources": "تصفح المصادر",
-    "libraryLoadFailed": "تعذر تحميل المكتبة."
+    "libraryLoadFailed": "تعذر تحميل المكتبة.",
+
+    "readerLoadFailed": "تعذر تحميل هذا الفصل.",
+    "readerRefreshFailed": "تعذر التحديث — عرض النص السابق.",
+    "readerNoContent": "هذا الفصل فارغ.",
+    "readerRetry": "إعادة المحاولة",
+
+    "historyEmptyTitle": "لا يوجد سجل قراءة بعد",
+    "historyEmptySubtitle": "افتح فصلًا من مكتبتك وسيتم تتبعه تلقائيًا في تبويب السجل.",
+    "historyClearAll": "مسح السجل",
+    "historyClearConfirmTitle": "مسح سجل القراءة؟",
+    "historyClearConfirmBody": "سيؤدي هذا إلى حذف جميع الإدخالات من سجل القراءة. مكتبتك وحالة قراءة الفصول لن تتأثر.",
+    "historyGroupToday": "اليوم",
+    "historyGroupYesterday": "أمس",
+    "historyGroupThisWeek": "خلال هذا الأسبوع",
+    "historyGroupEarlier": "سابقًا",
+
+    "updatesEmptyTitle": "لا توجد فصول جديدة",
+    "updatesEmptySubtitle": "اسحب للتحديث — سنبحث عن فصول جديدة في مكتبتك.",
+    "updatesRefreshing": "جارٍ التحقق من التحديثات…",
+    "updatesRefreshFailed": "لم تستجب بعض المصادر.",
+    "updatesLoadFailed": "تعذر تحميل التحديثات."
 }

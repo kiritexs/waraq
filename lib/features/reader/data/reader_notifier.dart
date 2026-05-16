@@ -1,0 +1,207 @@
+// AsyncNotifier for the Reader — Phase 3 MVP.
+//
+// Flow per build:
+//   1. Read the chapter row from DB by id.
+//   2. Read the owning novel row (need its `sourceId` for the plugin
+//      invocation and `language` for `TextDirection` resolution).
+//   3. Call `PluginService.getChapter(sourceId, chapter.url)`.
+//   4. Normalize the result — the plugin contract (§20.4) returns
+//      EITHER `{paragraphs: [...]}` OR `{text: '...'}`. We split `text`
+//      on blank-line boundaries to produce paragraphs.
+//   5. Emit the ReaderState.
+//
+// Side effects exposed:
+//   - `recordOpen()` upserts the History feed: deletes any prior
+//     `history_entries` row for any chapter of this novel, then
+//     inserts a fresh row pointing at the current chapter. Result:
+//     History shows **one row per novel** with the most-recently-read
+//     chapter — Mihon pattern. Called by the ReaderScreen once per
+//     mount, independent of whether the user scrolls past 95 %.
+//   - `markAsRead()` flips `chapters.isRead = true` and stamps
+//     `lastReadAt`. Triggered when the screen scrolls past 95 %
+//     (ARCHITECTURE.md §19.2). Doesn't touch `history_entries` —
+//     `recordOpen` already handled that.
+//   - `saveScrollFraction(double)` persists `chapters.scrollPosition`
+//     as a 0.0..1.0 fraction so reopening the chapter restores the
+//     scroll position. (Pixel-based v1; paragraph-index+offset
+//     refinement specced in §19.2 deferred to a Reader polish pass.)
+
+import 'package:drift/drift.dart';
+import 'package:flutter/material.dart' show TextDirection;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/database/database.dart';
+import '../../../core/database/database_provider.dart';
+import '../../../core/plugins/plugin_providers.dart';
+
+/// Aggregate state. `paragraphs` is the text body split for rendering;
+/// keeping `chapter` + `novel` separate lets the screen read scroll
+/// position, language, and chapter name without re-querying the DB.
+typedef ReaderState = ({
+  NovelEntity novel,
+  ChapterEntity chapter,
+  List<String> paragraphs,
+});
+
+class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
+  AppDatabase get _db => ref.read(databaseProvider);
+
+  @override
+  Future<ReaderState> build(int chapterId) async {
+    final chapter = await _readChapter(chapterId);
+    final novel = await _readNovel(chapter.novelId);
+    final service = await ref.read(pluginServiceProvider.future);
+    final raw = await service.getChapter(novel.sourceId, chapter.url);
+    final paragraphs = _paragraphsFromResult(raw);
+    return (novel: novel, chapter: chapter, paragraphs: paragraphs);
+  }
+
+  /// Pull-to-refresh / retry. Preserves previous text through the
+  /// loading transition so the reader stays populated.
+  Future<void> refresh() async {
+    state = const AsyncLoading<ReaderState>().copyWithPrevious(state);
+    try {
+      state = AsyncData<ReaderState>(await build(arg));
+    } catch (e, st) {
+      state = AsyncError<ReaderState>(e, st).copyWithPrevious(state);
+    }
+  }
+
+  /// Records a "you opened this novel" event on the History feed.
+  /// Called by the ReaderScreen once per mount.
+  ///
+  /// **Per-novel deduplication**: History shows one row per novel
+  /// pointing at the **most-recently-opened chapter** (Mihon pattern).
+  /// Each call atomically deletes any prior `history_entries` row
+  /// belonging to a chapter of this novel, then inserts a fresh one
+  /// for the current chapter. So re-reading chapter 5 of a novel after
+  /// previously reading chapter 3 replaces the chapter-3 row instead
+  /// of piling up.
+  Future<void> recordOpen() async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final novelId = current.novel.id;
+    final newChapterId = current.chapter.id;
+    final now = DateTime.now();
+
+    await _db.transaction(() async {
+      // Collect all chapter ids for this novel so we can scope the
+      // history-entry delete by novel without needing a subquery
+      // expression in Drift's delete builder.
+      final novelChapters = await (_db.select(
+        _db.chapters,
+      )..where((c) => c.novelId.equals(novelId))).get();
+      final novelChapterIds = novelChapters.map((c) => c.id).toList();
+      if (novelChapterIds.isNotEmpty) {
+        await (_db.delete(
+          _db.historyEntries,
+        )..where((h) => h.chapterId.isIn(novelChapterIds))).go();
+      }
+      await _db
+          .into(_db.historyEntries)
+          .insert(
+            HistoryEntriesCompanion.insert(
+              chapterId: newChapterId,
+              readAt: now,
+            ),
+          );
+    });
+  }
+
+  /// Marks the chapter as read and stamps `lastReadAt`. Triggered when
+  /// the screen scrolls past 95% (§19.2). Doesn't insert a history
+  /// row — [recordOpen] already did that on mount.
+  Future<void> markAsRead() async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final now = DateTime.now();
+    await (_db.update(
+      _db.chapters,
+    )..where((t) => t.id.equals(current.chapter.id))).write(
+      ChaptersCompanion(isRead: const Value(true), lastReadAt: Value(now)),
+    );
+    // Update local state so the UI reflects the new flag without
+    // requiring a re-fetch from the plugin.
+    final refreshed = await _readChapter(current.chapter.id);
+    state = AsyncData<ReaderState>((
+      novel: current.novel,
+      chapter: refreshed,
+      paragraphs: current.paragraphs,
+    ));
+  }
+
+  /// Persists the current scroll position as a 0..1 fraction of the
+  /// chapter's full extent. Called on debounce / screen-pop. Safe to
+  /// call with values outside [0, 1] — we clamp.
+  Future<void> saveScrollFraction(double fraction) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final clamped = fraction.isFinite ? fraction.clamp(0.0, 1.0) : 0.0;
+    await (_db.update(_db.chapters)
+          ..where((t) => t.id.equals(current.chapter.id)))
+        .write(ChaptersCompanion(scrollPosition: Value(clamped)));
+  }
+
+  // ─── Internal helpers ───────────────────────────────────────────────
+
+  Future<NovelEntity> _readNovel(int id) {
+    return (_db.select(_db.novels)
+          ..where((t) => t.id.equals(id))
+          ..limit(1))
+        .getSingle();
+  }
+
+  Future<ChapterEntity> _readChapter(int id) {
+    return (_db.select(_db.chapters)
+          ..where((t) => t.id.equals(id))
+          ..limit(1))
+        .getSingle();
+  }
+
+  /// Normalizes the plugin's getChapter result into a list of paragraph
+  /// strings. Per the contract (§20.4) the plugin returns ONE of:
+  ///
+  /// ```
+  /// { paragraphs: ['...', '...'] }
+  /// { text: 'Body with\n\nblank-line breaks.' }
+  /// ```
+  ///
+  /// We accept both, strip empty entries, and trim whitespace.
+  List<String> _paragraphsFromResult(Map<String, dynamic> raw) {
+    final paragraphs = raw['paragraphs'];
+    if (paragraphs is List) {
+      return paragraphs
+          .map((p) => p?.toString().trim() ?? '')
+          .where((p) => p.isNotEmpty)
+          .toList();
+    }
+    final text = raw['text'];
+    if (text is String && text.isNotEmpty) {
+      return text
+          .split(RegExp(r'\n\s*\n'))
+          .map((p) => p.trim())
+          .where((p) => p.isNotEmpty)
+          .toList();
+    }
+    return const <String>[];
+  }
+}
+
+final readerProvider =
+    AsyncNotifierProvider.family<ReaderNotifier, ReaderState, int>(
+      ReaderNotifier.new,
+    );
+
+/// Pure helper — resolves [TextDirection] from a BCP-47 language tag.
+/// Public so tests and other features can reuse the same mapping.
+TextDirection textDirectionForLanguage(String? language) {
+  switch (language?.toLowerCase()) {
+    case 'ar':
+    case 'fa':
+    case 'he':
+    case 'ur':
+      return TextDirection.rtl;
+    default:
+      return TextDirection.ltr;
+  }
+}

@@ -136,6 +136,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelStatusUnknown => 'Unknown';
 
   @override
+  String get chapterActionMarkRead => 'Mark as read';
+
+  @override
+  String get chapterActionMarkUnread => 'Mark as unread';
+
+  @override
+  String get chapterActionBookmark => 'Add bookmark';
+
+  @override
+  String get chapterActionUnbookmark => 'Remove bookmark';
+
+  @override
+  String get chapterActionMarkPreviousRead => 'Mark previous as read';
+
+  @override
+  String chapterSelectionTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString selected',
+      one: '1 selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chapterSelectionSelectAll => 'Select all';
+
+  @override
+  String get chapterSelectionInvert => 'Invert selection';
+
+  @override
+  String get chapterSelectionExit => 'Exit selection';
+
+  @override
+  String get chapterActionDownload => 'Download';
+
+  @override
+  String get chapterActionDownloadComing => 'Downloads coming in Phase 6';
+
+  @override
+  String get chapterSwipeMarkRead => 'Mark as read';
+
+  @override
+  String get chapterSwipeBookmark => 'Bookmark';
+
+  @override
   String get libraryEmptyTitle => 'Your library is empty';
 
   @override
@@ -147,4 +198,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryLoadFailed => 'Couldn\'t load your library.';
+
+  @override
+  String get readerLoadFailed => 'Couldn\'t load this chapter.';
+
+  @override
+  String get readerRefreshFailed =>
+      'Couldn\'t refresh — showing previous text.';
+
+  @override
+  String get readerNoContent => 'This chapter is empty.';
+
+  @override
+  String get readerRetry => 'Retry';
+
+  @override
+  String get historyEmptyTitle => 'No reading history yet';
+
+  @override
+  String get historyEmptySubtitle =>
+      'Open a chapter in your library and the History tab will track it for you.';
+
+  @override
+  String get historyClearAll => 'Clear history';
+
+  @override
+  String get historyClearConfirmTitle => 'Clear reading history?';
+
+  @override
+  String get historyClearConfirmBody =>
+      'This removes every entry from your reading history. Your library and chapter read-state are not affected.';
+
+  @override
+  String get historyGroupToday => 'Today';
+
+  @override
+  String get historyGroupYesterday => 'Yesterday';
+
+  @override
+  String get historyGroupThisWeek => 'Earlier this week';
+
+  @override
+  String get historyGroupEarlier => 'Earlier';
+
+  @override
+  String get updatesEmptyTitle => 'No new chapters';
+
+  @override
+  String get updatesEmptySubtitle =>
+      'Pull to refresh — we\'ll check your library for new chapters.';
+
+  @override
+  String get updatesRefreshing => 'Checking for updates…';
+
+  @override
+  String get updatesRefreshFailed => 'Some sources didn\'t respond.';
+
+  @override
+  String get updatesLoadFailed => 'Couldn\'t load updates.';
 }

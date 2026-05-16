@@ -344,6 +344,84 @@ abstract class AppLocalizations {
   /// **'Unknown'**
   String get novelStatusUnknown;
 
+  /// Chapter-row long-press menu action that flips isRead=true
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as read'**
+  String get chapterActionMarkRead;
+
+  /// Chapter-row long-press menu action that flips isRead=false
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unread'**
+  String get chapterActionMarkUnread;
+
+  /// Chapter-row long-press menu action that flips isBookmarked=true
+  ///
+  /// In en, this message translates to:
+  /// **'Add bookmark'**
+  String get chapterActionBookmark;
+
+  /// Chapter-row long-press menu action that flips isBookmarked=false
+  ///
+  /// In en, this message translates to:
+  /// **'Remove bookmark'**
+  String get chapterActionUnbookmark;
+
+  /// Chapter-row long-press menu action that marks every chapter ordered before this one as read
+  ///
+  /// In en, this message translates to:
+  /// **'Mark previous as read'**
+  String get chapterActionMarkPreviousRead;
+
+  /// Title of the selection-mode AppBar on Novel Details, showing how many chapters are currently selected
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 selected} other{{count} selected}}'**
+  String chapterSelectionTitle(int count);
+
+  /// Overflow menu action in selection mode that selects every chapter in the list
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get chapterSelectionSelectAll;
+
+  /// Overflow menu action in selection mode that flips the selected/unselected state of every chapter
+  ///
+  /// In en, this message translates to:
+  /// **'Invert selection'**
+  String get chapterSelectionInvert;
+
+  /// Tooltip on the close button of the selection-mode AppBar
+  ///
+  /// In en, this message translates to:
+  /// **'Exit selection'**
+  String get chapterSelectionExit;
+
+  /// Bottom-bar action label / tooltip for the download icon in chapter selection mode
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get chapterActionDownload;
+
+  /// Placeholder SnackBar shown when tapping the chapter Download action; replaced when Phase 6 ships
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads coming in Phase 6'**
+  String get chapterActionDownloadComing;
+
+  /// Label rendered as the swipe-right reveal background on a chapter row
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as read'**
+  String get chapterSwipeMarkRead;
+
+  /// Label rendered as the swipe-left reveal background on a chapter row
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark'**
+  String get chapterSwipeBookmark;
+
   /// Headline of the empty state shown on Library when zero novels have inLibrary=true
   ///
   /// In en, this message translates to:
@@ -367,6 +445,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load your library.'**
   String get libraryLoadFailed;
+
+  /// Headline of the inline ErrorState on the Reader when no cached chapter text is available
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this chapter.'**
+  String get readerLoadFailed;
+
+  /// Snackbar shown when a chapter refresh fails but cached text is on screen
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh — showing previous text.'**
+  String get readerRefreshFailed;
+
+  /// Empty state shown when the plugin returns zero paragraphs / empty text
+  ///
+  /// In en, this message translates to:
+  /// **'This chapter is empty.'**
+  String get readerNoContent;
+
+  /// Retry action on the Reader error state and snackbars
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get readerRetry;
+
+  /// Headline on the History empty state shown when zero chapters have been marked as read
+  ///
+  /// In en, this message translates to:
+  /// **'No reading history yet'**
+  String get historyEmptyTitle;
+
+  /// Subtitle on the History empty state
+  ///
+  /// In en, this message translates to:
+  /// **'Open a chapter in your library and the History tab will track it for you.'**
+  String get historyEmptySubtitle;
+
+  /// AppBar action on the History tab that wipes all entries
+  ///
+  /// In en, this message translates to:
+  /// **'Clear history'**
+  String get historyClearAll;
+
+  /// Destructive confirm dialog title for clearing all history entries
+  ///
+  /// In en, this message translates to:
+  /// **'Clear reading history?'**
+  String get historyClearConfirmTitle;
+
+  /// Destructive confirm dialog body explaining what Clear history does
+  ///
+  /// In en, this message translates to:
+  /// **'This removes every entry from your reading history. Your library and chapter read-state are not affected.'**
+  String get historyClearConfirmBody;
+
+  /// Date-group header on the History feed for entries read today
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get historyGroupToday;
+
+  /// Date-group header on the History feed for entries read yesterday
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get historyGroupYesterday;
+
+  /// Date-group header for entries from the past 7 days (excluding today/yesterday)
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier this week'**
+  String get historyGroupThisWeek;
+
+  /// Date-group header for entries older than 7 days
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get historyGroupEarlier;
+
+  /// Headline on the Updates empty state when no library novels have new chapters
+  ///
+  /// In en, this message translates to:
+  /// **'No new chapters'**
+  String get updatesEmptyTitle;
+
+  /// Subtitle on the Updates empty state
+  ///
+  /// In en, this message translates to:
+  /// **'Pull to refresh — we\'ll check your library for new chapters.'**
+  String get updatesEmptySubtitle;
+
+  /// Snackbar shown when a library-wide updates refresh is in flight
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for updates…'**
+  String get updatesRefreshing;
+
+  /// Snackbar shown when at least one source's getNovelDetails call failed during a library-wide refresh
+  ///
+  /// In en, this message translates to:
+  /// **'Some sources didn\'t respond.'**
+  String get updatesRefreshFailed;
+
+  /// Headline on the Updates inline ErrorState when the DB stream errors
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load updates.'**
+  String get updatesLoadFailed;
 }
 
 class _AppLocalizationsDelegate

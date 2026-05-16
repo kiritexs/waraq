@@ -206,6 +206,77 @@
         "description": "Novel status badge — status couldn't be parsed from the source"
     },
 
+    "chapterActionMarkRead": "Mark as read",
+    "@chapterActionMarkRead": {
+        "description": "Chapter-row long-press menu action that flips isRead=true"
+    },
+
+    "chapterActionMarkUnread": "Mark as unread",
+    "@chapterActionMarkUnread": {
+        "description": "Chapter-row long-press menu action that flips isRead=false"
+    },
+
+    "chapterActionBookmark": "Add bookmark",
+    "@chapterActionBookmark": {
+        "description": "Chapter-row long-press menu action that flips isBookmarked=true"
+    },
+
+    "chapterActionUnbookmark": "Remove bookmark",
+    "@chapterActionUnbookmark": {
+        "description": "Chapter-row long-press menu action that flips isBookmarked=false"
+    },
+
+    "chapterActionMarkPreviousRead": "Mark previous as read",
+    "@chapterActionMarkPreviousRead": {
+        "description": "Chapter-row long-press menu action that marks every chapter ordered before this one as read"
+    },
+
+    "chapterSelectionTitle": "{count, plural, one{1 selected} other{{count} selected}}",
+    "@chapterSelectionTitle": {
+        "description": "Title of the selection-mode AppBar on Novel Details, showing how many chapters are currently selected",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+
+    "chapterSelectionSelectAll": "Select all",
+    "@chapterSelectionSelectAll": {
+        "description": "Overflow menu action in selection mode that selects every chapter in the list"
+    },
+
+    "chapterSelectionInvert": "Invert selection",
+    "@chapterSelectionInvert": {
+        "description": "Overflow menu action in selection mode that flips the selected/unselected state of every chapter"
+    },
+
+    "chapterSelectionExit": "Exit selection",
+    "@chapterSelectionExit": {
+        "description": "Tooltip on the close button of the selection-mode AppBar"
+    },
+
+    "chapterActionDownload": "Download",
+    "@chapterActionDownload": {
+        "description": "Bottom-bar action label / tooltip for the download icon in chapter selection mode"
+    },
+
+    "chapterActionDownloadComing": "Downloads coming in Phase 6",
+    "@chapterActionDownloadComing": {
+        "description": "Placeholder SnackBar shown when tapping the chapter Download action; replaced when Phase 6 ships"
+    },
+
+    "chapterSwipeMarkRead": "Mark as read",
+    "@chapterSwipeMarkRead": {
+        "description": "Label rendered as the swipe-right reveal background on a chapter row"
+    },
+
+    "chapterSwipeBookmark": "Bookmark",
+    "@chapterSwipeBookmark": {
+        "description": "Label rendered as the swipe-left reveal background on a chapter row"
+    },
+
     "libraryEmptyTitle": "Your library is empty",
     "@libraryEmptyTitle": {
         "description": "Headline of the empty state shown on Library when zero novels have inLibrary=true"
@@ -224,5 +295,95 @@
     "libraryLoadFailed": "Couldn't load your library.",
     "@libraryLoadFailed": {
         "description": "Headline of the inline ErrorState on Library when the DB stream errors"
+    },
+
+    "readerLoadFailed": "Couldn't load this chapter.",
+    "@readerLoadFailed": {
+        "description": "Headline of the inline ErrorState on the Reader when no cached chapter text is available"
+    },
+
+    "readerRefreshFailed": "Couldn't refresh — showing previous text.",
+    "@readerRefreshFailed": {
+        "description": "Snackbar shown when a chapter refresh fails but cached text is on screen"
+    },
+
+    "readerNoContent": "This chapter is empty.",
+    "@readerNoContent": {
+        "description": "Empty state shown when the plugin returns zero paragraphs / empty text"
+    },
+
+    "readerRetry": "Retry",
+    "@readerRetry": {
+        "description": "Retry action on the Reader error state and snackbars"
+    },
+
+    "historyEmptyTitle": "No reading history yet",
+    "@historyEmptyTitle": {
+        "description": "Headline on the History empty state shown when zero chapters have been marked as read"
+    },
+
+    "historyEmptySubtitle": "Open a chapter in your library and the History tab will track it for you.",
+    "@historyEmptySubtitle": {
+        "description": "Subtitle on the History empty state"
+    },
+
+    "historyClearAll": "Clear history",
+    "@historyClearAll": {
+        "description": "AppBar action on the History tab that wipes all entries"
+    },
+
+    "historyClearConfirmTitle": "Clear reading history?",
+    "@historyClearConfirmTitle": {
+        "description": "Destructive confirm dialog title for clearing all history entries"
+    },
+
+    "historyClearConfirmBody": "This removes every entry from your reading history. Your library and chapter read-state are not affected.",
+    "@historyClearConfirmBody": {
+        "description": "Destructive confirm dialog body explaining what Clear history does"
+    },
+
+    "historyGroupToday": "Today",
+    "@historyGroupToday": {
+        "description": "Date-group header on the History feed for entries read today"
+    },
+
+    "historyGroupYesterday": "Yesterday",
+    "@historyGroupYesterday": {
+        "description": "Date-group header on the History feed for entries read yesterday"
+    },
+
+    "historyGroupThisWeek": "Earlier this week",
+    "@historyGroupThisWeek": {
+        "description": "Date-group header for entries from the past 7 days (excluding today/yesterday)"
+    },
+
+    "historyGroupEarlier": "Earlier",
+    "@historyGroupEarlier": {
+        "description": "Date-group header for entries older than 7 days"
+    },
+
+    "updatesEmptyTitle": "No new chapters",
+    "@updatesEmptyTitle": {
+        "description": "Headline on the Updates empty state when no library novels have new chapters"
+    },
+
+    "updatesEmptySubtitle": "Pull to refresh — we'll check your library for new chapters.",
+    "@updatesEmptySubtitle": {
+        "description": "Subtitle on the Updates empty state"
+    },
+
+    "updatesRefreshing": "Checking for updates…",
+    "@updatesRefreshing": {
+        "description": "Snackbar shown when a library-wide updates refresh is in flight"
+    },
+
+    "updatesRefreshFailed": "Some sources didn't respond.",
+    "@updatesRefreshFailed": {
+        "description": "Snackbar shown when at least one source's getNovelDetails call failed during a library-wide refresh"
+    },
+
+    "updatesLoadFailed": "Couldn't load updates.",
+    "@updatesLoadFailed": {
+        "description": "Headline on the Updates inline ErrorState when the DB stream errors"
     }
 }

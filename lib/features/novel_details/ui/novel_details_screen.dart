@@ -22,6 +22,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/database.dart';
@@ -45,6 +46,13 @@ class NovelDetailsScreen extends ConsumerStatefulWidget {
 class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
   bool _descriptionExpanded = false;
 
+  /// Set of currently-selected chapter ids. Empty == normal mode; any
+  /// member == selection mode (chip / AppBar swaps to the selection
+  /// variant). Lives in screen state because it's purely UI — different
+  /// users with the same novel data would have different selections.
+  final Set<int> _selectedChapterIds = <int>{};
+  bool get _isSelectionMode => _selectedChapterIds.isNotEmpty;
+
   Future<void> _refresh() async {
     await ref.read(novelDetailsProvider(widget.novelId).notifier).refresh();
   }
@@ -53,6 +61,66 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
     await ref
         .read(novelDetailsProvider(widget.novelId).notifier)
         .setInLibrary(!current);
+  }
+
+  // ─── Selection-mode plumbing ────────────────────────────────────────
+
+  void _toggleChapterSelection(int chapterId) {
+    setState(() {
+      if (_selectedChapterIds.contains(chapterId)) {
+        _selectedChapterIds.remove(chapterId);
+      } else {
+        _selectedChapterIds.add(chapterId);
+      }
+    });
+  }
+
+  void _exitSelection() {
+    if (_selectedChapterIds.isEmpty) return;
+    setState(_selectedChapterIds.clear);
+  }
+
+  void _selectAll(List<ChapterEntity> chapters) {
+    setState(() {
+      _selectedChapterIds
+        ..clear()
+        ..addAll(chapters.map((c) => c.id));
+    });
+  }
+
+  void _invertSelection(List<ChapterEntity> chapters) {
+    setState(() {
+      final allIds = chapters.map((c) => c.id).toSet();
+      final inverted = allIds.difference(_selectedChapterIds);
+      _selectedChapterIds
+        ..clear()
+        ..addAll(inverted);
+    });
+  }
+
+  Future<void> _applyMarkRead(bool isRead) async {
+    final ids = _selectedChapterIds.toList(growable: false);
+    _exitSelection();
+    await ref
+        .read(novelDetailsProvider(widget.novelId).notifier)
+        .setChaptersRead(ids, isRead);
+  }
+
+  Future<void> _applyBookmark(bool isBookmarked) async {
+    final ids = _selectedChapterIds.toList(growable: false);
+    _exitSelection();
+    await ref
+        .read(novelDetailsProvider(widget.novelId).notifier)
+        .setChaptersBookmark(ids, isBookmarked);
+  }
+
+  Future<void> _applyMarkPreviousFromSelection() async {
+    if (_selectedChapterIds.length != 1) return;
+    final pivotId = _selectedChapterIds.first;
+    _exitSelection();
+    await ref
+        .read(novelDetailsProvider(widget.novelId).notifier)
+        .markPreviousChaptersRead(pivotId);
   }
 
   @override
@@ -99,58 +167,218 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(title: Text(cached.novel.title)),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: _Header(
-                novel: cached.novel,
-                onToggleLibrary: () => _toggleLibrary(cached.novel.inLibrary),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: _DescriptionSection(
-                description: cached.novel.description,
-                expanded: _descriptionExpanded,
-                onToggle: () => setState(
-                  () => _descriptionExpanded = !_descriptionExpanded,
+    // Stale selection entries (chapter ids no longer in `cached.chapters`,
+    // e.g. after a refresh that removed a chapter) — drop them so the
+    // selection AppBar's count stays honest.
+    final liveIds = cached.chapters.map((c) => c.id).toSet();
+    _selectedChapterIds.removeWhere((id) => !liveIds.contains(id));
+
+    // Back-button while in selection mode exits selection instead of
+    // popping the route.
+    return PopScope(
+      canPop: !_isSelectionMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isSelectionMode) _exitSelection();
+      },
+      child: Scaffold(
+        appBar: _isSelectionMode
+            ? _buildSelectionAppBar(context, cached.chapters)
+            : AppBar(title: Text(cached.novel.title)),
+        bottomNavigationBar: _isSelectionMode
+            ? _buildSelectionBottomBar(context, cached.chapters)
+            : null,
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: _Header(
+                  novel: cached.novel,
+                  onToggleLibrary: () => _toggleLibrary(cached.novel.inLibrary),
                 ),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: _ChaptersHeader(count: cached.chapters.length),
-            ),
-            if (cached.chapters.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Center(
-                    child: Text(
-                      t.novelDetailsNoChapters,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+              SliverToBoxAdapter(
+                child: _DescriptionSection(
+                  description: cached.novel.description,
+                  expanded: _descriptionExpanded,
+                  onToggle: () => setState(
+                    () => _descriptionExpanded = !_descriptionExpanded,
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _ChaptersHeader(count: cached.chapters.length),
+              ),
+              if (cached.chapters.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    child: Center(
+                      child: Text(
+                        t.novelDetailsNoChapters,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
+                )
+              else
+                SliverList(
+                  delegate: SliverChildBuilderDelegate((ctx, i) {
+                    final chapter = cached.chapters[i];
+                    final selected = _selectedChapterIds.contains(chapter.id);
+                    // Swipe gestures are disabled while in selection
+                    // mode so they don't fight the tap-to-toggle path.
+                    final notifier = ref.read(
+                      novelDetailsProvider(widget.novelId).notifier,
+                    );
+                    return _ChapterRow(
+                      chapter: chapter,
+                      isSelected: selected,
+                      onTap: () {
+                        if (_isSelectionMode) {
+                          _toggleChapterSelection(chapter.id);
+                        } else {
+                          context.push('/reader/${chapter.id}');
+                        }
+                      },
+                      onLongPress: () => _toggleChapterSelection(chapter.id),
+                      onSwipeMarkRead: _isSelectionMode
+                          ? null
+                          : () => notifier.setChapterRead(
+                              chapter.id,
+                              !chapter.isRead,
+                            ),
+                      onSwipeBookmark: _isSelectionMode
+                          ? null
+                          : () => notifier.setChapterBookmark(
+                              chapter.id,
+                              !chapter.isBookmarked,
+                            ),
+                    );
+                  }, childCount: cached.chapters.length),
                 ),
-              )
-            else
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (ctx, i) => _ChapterRow(chapter: cached.chapters[i]),
-                  childCount: cached.chapters.length,
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// Slim selection-mode AppBar — close + count + overflow only. The
+  /// main actions (Mark read / Mark unread / Bookmark / Mark previous /
+  /// Download) live in the `BottomAppBar` (see [_buildSelectionBottomBar])
+  /// where they fit better on mobile + tablet + desktop without
+  /// crowding the top bar.
+  AppBar _buildSelectionAppBar(
+    BuildContext context,
+    List<ChapterEntity> chapters,
+  ) {
+    final t = AppLocalizations.of(context);
+    return AppBar(
+      leading: IconButton(
+        icon: const Icon(Icons.close),
+        tooltip: t.chapterSelectionExit,
+        onPressed: _exitSelection,
+      ),
+      title: Text(t.chapterSelectionTitle(_selectedChapterIds.length)),
+      actions: [
+        PopupMenuButton<_SelectionOverflowAction>(
+          icon: const Icon(Icons.more_vert),
+          onSelected: (action) {
+            switch (action) {
+              case _SelectionOverflowAction.selectAll:
+                _selectAll(chapters);
+              case _SelectionOverflowAction.invertSelection:
+                _invertSelection(chapters);
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: _SelectionOverflowAction.selectAll,
+              child: Text(t.chapterSelectionSelectAll),
+            ),
+            PopupMenuItem(
+              value: _SelectionOverflowAction.invertSelection,
+              child: Text(t.chapterSelectionInvert),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Bottom action bar — visible only in selection mode. Holds the
+  /// primary chapter actions (read, unread, bookmark toggle, mark
+  /// previous, download placeholder). Wrapped in `SafeArea` so the
+  /// row clears gesture insets on phones with home indicators.
+  Widget _buildSelectionBottomBar(
+    BuildContext context,
+    List<ChapterEntity> chapters,
+  ) {
+    final t = AppLocalizations.of(context);
+    final selectedChapters = chapters
+        .where((c) => _selectedChapterIds.contains(c.id))
+        .toList(growable: false);
+    final allBookmarked =
+        selectedChapters.isNotEmpty &&
+        selectedChapters.every((c) => c.isBookmarked);
+    final canMarkPrevious = _selectedChapterIds.length == 1;
+
+    return BottomAppBar(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.check_circle_outline),
+            tooltip: t.chapterActionMarkRead,
+            onPressed: () => _applyMarkRead(true),
+          ),
+          IconButton(
+            icon: const Icon(Icons.visibility_off_outlined),
+            tooltip: t.chapterActionMarkUnread,
+            onPressed: () => _applyMarkRead(false),
+          ),
+          IconButton(
+            icon: Icon(
+              allBookmarked
+                  ? Icons.bookmark_remove_outlined
+                  : Icons.bookmark_add_outlined,
+            ),
+            tooltip: allBookmarked
+                ? t.chapterActionUnbookmark
+                : t.chapterActionBookmark,
+            onPressed: () => _applyBookmark(!allBookmarked),
+          ),
+          IconButton(
+            icon: const Icon(Icons.checklist_outlined),
+            tooltip: t.chapterActionMarkPreviousRead,
+            onPressed: canMarkPrevious ? _applyMarkPreviousFromSelection : null,
+          ),
+          IconButton(
+            icon: const Icon(Icons.download_outlined),
+            tooltip: t.chapterActionDownload,
+            onPressed: () {
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                SnackBar(
+                  content: Text(t.chapterActionDownloadComing),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+/// Selection-mode overflow menu items. "Mark previous as read" used to
+/// live here in v2 but moved to the BottomAppBar in v3 — keeping the
+/// overflow short (Select all + Invert).
+enum _SelectionOverflowAction { selectAll, invertSelection }
 
 // ─── Header (cover + metadata + add-to-library) ──────────────────────
 
@@ -420,21 +648,59 @@ class _ChaptersHeader extends StatelessWidget {
   }
 }
 
+/// Renders a single chapter row in Novel Details.
+///
+/// Visual states:
+///   - **Read**: title is line-through + dimmed.
+///   - **Bookmarked**: trailing bookmark icon in the brand `primary` colour.
+///   - **Reading (partial)**: thin `LinearProgressIndicator` under the row
+///     when `0 < scrollPosition < 0.95 && !isRead`.
+///   - **Selected**: `ListTile.selected = true` paints the row in
+///     `primaryContainer`. Used while the parent is in multi-select mode.
+///
+/// Interactions are owned by the parent — this widget just renders and
+/// delegates. When `onSwipeMarkRead`/`onSwipeBookmark` are non-null, the
+/// row is wrapped in a `Dismissible` that lets the user swipe-toggle:
+///   - **Swipe start → end** (LTR: rightward, RTL: leftward) toggles read
+///   - **Swipe end → start** toggles bookmark
+/// Both callbacks are passed `null` while the screen is in selection
+/// mode so the swipe gestures don't fight the tap-to-toggle path.
 class _ChapterRow extends StatelessWidget {
-  const _ChapterRow({required this.chapter});
+  const _ChapterRow({
+    required this.chapter,
+    required this.isSelected,
+    required this.onTap,
+    required this.onLongPress,
+    this.onSwipeMarkRead,
+    this.onSwipeBookmark,
+  });
 
   final ChapterEntity chapter;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback? onSwipeMarkRead;
+  final VoidCallback? onSwipeBookmark;
+
+  static const double _partialReadThreshold = 0.95;
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final dimmed = chapter.isRead;
+    final partial =
+        !chapter.isRead &&
+        chapter.scrollPosition > 0 &&
+        chapter.scrollPosition < _partialReadThreshold;
+
     final subtitleParts = <String>[];
     if (chapter.dateUpload != null) {
       subtitleParts.add(_formatDate(context, chapter.dateUpload!));
     }
-    return ListTile(
+
+    Widget tile = ListTile(
+      selected: isSelected,
+      selectedTileColor: scheme.primaryContainer.withValues(alpha: 0.4),
       title: Text(
         chapter.name,
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -455,15 +721,66 @@ class _ChapterRow extends StatelessWidget {
       trailing: chapter.isBookmarked
           ? Icon(Icons.bookmark, color: scheme.primary)
           : null,
-      onTap: () {
-        // Phase 3 will navigate to /reader/:chapterId.
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.novelDetailsReaderComing),
-            duration: const Duration(seconds: 2),
+      onTap: onTap,
+      onLongPress: onLongPress,
+    );
+
+    // Wrap in Dismissible when swipe callbacks are provided (i.e., the
+    // screen is NOT in selection mode). `confirmDismiss` returns false
+    // so the row snaps back to its position after triggering the action.
+    if (onSwipeMarkRead != null && onSwipeBookmark != null) {
+      tile = Dismissible(
+        key: ValueKey('chapter-row-${chapter.id}'),
+        direction: DismissDirection.horizontal,
+        background: _SwipeReveal(
+          alignment: AlignmentDirectional.centerStart,
+          color: scheme.primaryContainer,
+          onColor: scheme.onPrimaryContainer,
+          icon: Icons.check_circle_outline,
+          label: AppLocalizations.of(context).chapterSwipeMarkRead,
+          iconLeading: true,
+        ),
+        secondaryBackground: _SwipeReveal(
+          alignment: AlignmentDirectional.centerEnd,
+          color: scheme.secondaryContainer,
+          onColor: scheme.onSecondaryContainer,
+          icon: Icons.bookmark_add_outlined,
+          label: AppLocalizations.of(context).chapterSwipeBookmark,
+          iconLeading: false,
+        ),
+        confirmDismiss: (direction) async {
+          if (direction == DismissDirection.startToEnd) {
+            onSwipeMarkRead!();
+          } else {
+            onSwipeBookmark!();
+          }
+          // Snap back — we never actually want to remove the row from
+          // the list. Drift stream updates pick up the DB change.
+          return false;
+        },
+        child: tile,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile,
+        if (partial)
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              bottom: AppSpacing.xs,
+            ),
+            child: LinearProgressIndicator(
+              value: chapter.scrollPosition,
+              minHeight: 2,
+              backgroundColor: scheme.surfaceContainerHighest,
+              color: scheme.primary,
+            ),
           ),
-        );
-      },
+      ],
     );
   }
 
@@ -475,5 +792,46 @@ class _ChapterRow extends StatelessWidget {
       // intl may not have the locale's date pattern bundled; fall back.
       return DateFormat.yMMMd().format(date);
     }
+  }
+}
+
+/// Reveal painted behind a `Dismissible` chapter row during a swipe.
+/// Icon + label aligned to the relevant edge, brand-tinted background.
+/// Direction-aware via `AlignmentDirectional`.
+class _SwipeReveal extends StatelessWidget {
+  const _SwipeReveal({
+    required this.alignment,
+    required this.color,
+    required this.onColor,
+    required this.icon,
+    required this.label,
+    required this.iconLeading,
+  });
+
+  final AlignmentGeometry alignment;
+  final Color color;
+  final Color onColor;
+  final IconData icon;
+  final String label;
+  final bool iconLeading;
+
+  @override
+  Widget build(BuildContext context) {
+    final iconWidget = Icon(icon, color: onColor);
+    final labelWidget = Text(
+      label,
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(color: onColor),
+    );
+    return Container(
+      color: color,
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: iconLeading
+            ? [iconWidget, const SizedBox(width: AppSpacing.sm), labelWidget]
+            : [labelWidget, const SizedBox(width: AppSpacing.sm), iconWidget],
+      ),
+    );
   }
 }

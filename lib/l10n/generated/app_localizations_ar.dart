@@ -135,6 +135,57 @@ class AppLocalizationsAr extends AppLocalizations {
   String get novelStatusUnknown => 'غير معروف';
 
   @override
+  String get chapterActionMarkRead => 'وضع علامة كمقروء';
+
+  @override
+  String get chapterActionMarkUnread => 'وضع علامة كغير مقروء';
+
+  @override
+  String get chapterActionBookmark => 'إضافة إشارة مرجعية';
+
+  @override
+  String get chapterActionUnbookmark => 'إزالة الإشارة المرجعية';
+
+  @override
+  String get chapterActionMarkPreviousRead => 'تمييز السابقة كمقروءة';
+
+  @override
+  String chapterSelectionTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'محدد $countString',
+      one: 'محدد 1',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chapterSelectionSelectAll => 'تحديد الكل';
+
+  @override
+  String get chapterSelectionInvert => 'عكس التحديد';
+
+  @override
+  String get chapterSelectionExit => 'إنهاء التحديد';
+
+  @override
+  String get chapterActionDownload => 'تنزيل';
+
+  @override
+  String get chapterActionDownloadComing => 'ميزة التنزيل قادمة في المرحلة 6';
+
+  @override
+  String get chapterSwipeMarkRead => 'وضع علامة كمقروء';
+
+  @override
+  String get chapterSwipeBookmark => 'إشارة مرجعية';
+
+  @override
   String get libraryEmptyTitle => 'مكتبتك فارغة';
 
   @override
@@ -145,4 +196,61 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get libraryLoadFailed => 'تعذر تحميل المكتبة.';
+
+  @override
+  String get readerLoadFailed => 'تعذر تحميل هذا الفصل.';
+
+  @override
+  String get readerRefreshFailed => 'تعذر التحديث — عرض النص السابق.';
+
+  @override
+  String get readerNoContent => 'هذا الفصل فارغ.';
+
+  @override
+  String get readerRetry => 'إعادة المحاولة';
+
+  @override
+  String get historyEmptyTitle => 'لا يوجد سجل قراءة بعد';
+
+  @override
+  String get historyEmptySubtitle =>
+      'افتح فصلًا من مكتبتك وسيتم تتبعه تلقائيًا في تبويب السجل.';
+
+  @override
+  String get historyClearAll => 'مسح السجل';
+
+  @override
+  String get historyClearConfirmTitle => 'مسح سجل القراءة؟';
+
+  @override
+  String get historyClearConfirmBody =>
+      'سيؤدي هذا إلى حذف جميع الإدخالات من سجل القراءة. مكتبتك وحالة قراءة الفصول لن تتأثر.';
+
+  @override
+  String get historyGroupToday => 'اليوم';
+
+  @override
+  String get historyGroupYesterday => 'أمس';
+
+  @override
+  String get historyGroupThisWeek => 'خلال هذا الأسبوع';
+
+  @override
+  String get historyGroupEarlier => 'سابقًا';
+
+  @override
+  String get updatesEmptyTitle => 'لا توجد فصول جديدة';
+
+  @override
+  String get updatesEmptySubtitle =>
+      'اسحب للتحديث — سنبحث عن فصول جديدة في مكتبتك.';
+
+  @override
+  String get updatesRefreshing => 'جارٍ التحقق من التحديثات…';
+
+  @override
+  String get updatesRefreshFailed => 'لم تستجب بعض المصادر.';
+
+  @override
+  String get updatesLoadFailed => 'تعذر تحميل التحديثات.';
 }

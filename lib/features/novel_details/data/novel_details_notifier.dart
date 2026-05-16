@@ -78,6 +78,89 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
     ));
   }
 
+  /// Bulk-flip `chapters.isRead` across a set of chapter ids. Stamps
+  /// `lastReadAt` to now when transitioning to read=true; clears it on
+  /// read=false. Doesn't insert a `history_entries` row — manual
+  /// marking from the chapter list isn't the same UX signal as
+  /// actually opening a chapter via the Reader. Re-reads the chapter
+  /// list afterwards so the UI reflects the change.
+  Future<void> setChaptersRead(Iterable<int> chapterIds, bool isRead) async {
+    final current = state.valueOrNull;
+    if (current == null || chapterIds.isEmpty) return;
+    final ids = chapterIds.toList(growable: false);
+    await (_db.update(_db.chapters)..where((t) => t.id.isIn(ids))).write(
+      ChaptersCompanion(
+        isRead: Value(isRead),
+        lastReadAt: isRead ? Value(DateTime.now()) : const Value(null),
+      ),
+    );
+    final chapters = await _readChapters(current.novel.id);
+    state = AsyncData<NovelDetailsState>((
+      novel: current.novel,
+      chapters: chapters,
+    ));
+  }
+
+  /// Single-chapter shortcut around [setChaptersRead]. Convenience for
+  /// callers that already have a scalar id (tests, single-row UIs).
+  Future<void> setChapterRead(int chapterId, bool isRead) =>
+      setChaptersRead({chapterId}, isRead);
+
+  /// Bulk-flip `chapters.isBookmarked` across a set of chapter ids.
+  Future<void> setChaptersBookmark(
+    Iterable<int> chapterIds,
+    bool isBookmarked,
+  ) async {
+    final current = state.valueOrNull;
+    if (current == null || chapterIds.isEmpty) return;
+    final ids = chapterIds.toList(growable: false);
+    await (_db.update(_db.chapters)..where((t) => t.id.isIn(ids))).write(
+      ChaptersCompanion(isBookmarked: Value(isBookmarked)),
+    );
+    final chapters = await _readChapters(current.novel.id);
+    state = AsyncData<NovelDetailsState>((
+      novel: current.novel,
+      chapters: chapters,
+    ));
+  }
+
+  /// Single-chapter shortcut around [setChaptersBookmark].
+  Future<void> setChapterBookmark(int chapterId, bool isBookmarked) =>
+      setChaptersBookmark({chapterId}, isBookmarked);
+
+  /// Marks every chapter ordered before [chapterId] as read. Useful
+  /// when a reader skips ahead and wants to clear the backlog. No-op
+  /// when [chapterId] is the first chapter (no predecessors).
+  ///
+  /// Operates by `sourceOrder` — the natural ordering the source
+  /// returns chapters in — so the menu works the same regardless of
+  /// how the user sorts the list visually.
+  Future<void> markPreviousChaptersRead(int chapterId) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final pivot = current.chapters.firstWhere(
+      (c) => c.id == chapterId,
+      orElse: () => current.chapters.first,
+    );
+    final pivotOrder = pivot.sourceOrder;
+    if (pivotOrder == null || pivotOrder <= 0) return;
+    final now = DateTime.now();
+    await (_db.update(_db.chapters)..where(
+          (t) =>
+              t.novelId.equals(current.novel.id) &
+              t.sourceOrder.isSmallerThanValue(pivotOrder) &
+              t.isRead.equals(false),
+        ))
+        .write(
+          ChaptersCompanion(isRead: const Value(true), lastReadAt: Value(now)),
+        );
+    final chapters = await _readChapters(current.novel.id);
+    state = AsyncData<NovelDetailsState>((
+      novel: current.novel,
+      chapters: chapters,
+    ));
+  }
+
   // ─── Internal helpers ───────────────────────────────────────────────
 
   Future<NovelEntity> _readNovel(int novelId) {
