@@ -11,5 +11,24 @@
 
     "browseTabSources": "المصادر",
     "browseTabExtensions": "الإضافات",
-    "browseTabMigrate": "نقل"
+    "browseTabMigrate": "نقل",
+
+    "sourceDetailPopular": "الشائع",
+    "sourceDetailLatest": "الأحدث",
+    "sourceDetailSearch": "بحث",
+    "sourceDetailFilter": "تصفية",
+    "sourceDetailFilterEmpty": "هذا المصدر لا يحتوي على عوامل تصفية.",
+    "sourceDetailFilterPhaseHint": "عوامل التصفية الخاصة بالمصادر ستصل في المرحلة 5 مع نظام إعدادات الإضافات (ARCHITECTURE.md §22).",
+    "sourceDetailSearchHint": "ابحث في هذا المصدر…",
+    "sourceDetailSearchEmpty": "اكتب للبحث في هذا المصدر.",
+    "sourceDetailEmptyResults": "لا توجد روايات.",
+    "sourceDetailLoadFailed": "تعذر تحميل الروايات.",
+    "sourceDetailRetry": "إعادة المحاولة",
+    "sourceDetailRefreshFailed": "تعذر التحديث — عرض النتائج السابقة.",
+    "sourceDetailLoadMoreFailed": "تعذر تحميل المزيد.",
+    "sourceDetailSlowSource": "هذا المصدر بطيء — ما زال يحمل…",
+    "sourceDetailPluginErrorTitle": "هذا المصدر أعاد بيانات غير صحيحة",
+    "sourceDetailPluginErrorMessage": "فشلت الإضافة أو أعادت نتيجة غير متوقعة. يمكنك تعطيلها الآن.",
+    "sourceDetailDisablePlugin": "تعطيل الإضافة",
+    "sourceDetailDismiss": "تجاهل"
 }

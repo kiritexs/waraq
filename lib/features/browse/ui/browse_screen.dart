@@ -15,6 +15,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_providers.dart';
@@ -109,15 +110,7 @@ class _SourceRow extends StatelessWidget {
       title: Text(plugin.name),
       subtitle: Text('v${plugin.version}${plugin.isNsfw ? " · 18+" : ""}'),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () {
-        // Phase 4.2: navigate to source detail screen.
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${plugin.name} — coming in Phase 4.2'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      },
+      onTap: () => context.push('/browse/source/${plugin.id}'),
     );
   }
 }
@@ -165,11 +158,66 @@ class _SourcesEmptyState extends StatelessWidget {
 
 // ─── Extensions tab — lifecycle + install ───────────────────────────
 
-class _ExtensionsTab extends ConsumerWidget {
+class _ExtensionsTab extends ConsumerStatefulWidget {
   const _ExtensionsTab();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ExtensionsTab> createState() => _ExtensionsTabState();
+}
+
+class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
+  bool _searchExpanded = false;
+  String _query = '';
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+    _focusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _expandSearch() {
+    setState(() => _searchExpanded = true);
+    // Focus the field on the next frame so the keyboard pops up.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
+
+  void _collapseSearch() {
+    _focusNode.unfocus();
+    _controller.clear();
+    setState(() {
+      _searchExpanded = false;
+      _query = '';
+    });
+  }
+
+  /// Commits the query — only fires on Enter (`onSubmitted`), never on
+  /// every keystroke. The user explicitly asked for "click Enter to
+  /// search" semantics so the list doesn't re-render mid-typing.
+  void _onSubmitted(String value) {
+    setState(() => _query = value.trim());
+  }
+
+  /// Case-insensitive substring match on plugin.name.
+  List<PluginEntity> _filter(List<PluginEntity> plugins) {
+    if (_query.isEmpty) return plugins;
+    final needle = _query.toLowerCase();
+    return plugins.where((p) => p.name.toLowerCase().contains(needle)).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final pluginsAsync = ref.watch(allInstalledPluginsProvider);
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -178,14 +226,13 @@ class _ExtensionsTab extends ConsumerWidget {
         const SizedBox(height: AppSpacing.lg),
         const _DevInstallCard(),
         const SizedBox(height: AppSpacing.xl),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: Text(
-            'Installed',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: Theme.of(context).colorScheme.outline,
-            ),
-          ),
+        _InstalledHeader(
+          searchExpanded: _searchExpanded,
+          controller: _controller,
+          focusNode: _focusNode,
+          onExpand: _expandSearch,
+          onCollapse: _collapseSearch,
+          onSubmitted: _onSubmitted,
         ),
         const SizedBox(height: AppSpacing.sm),
         pluginsAsync.when(
@@ -209,14 +256,101 @@ class _ExtensionsTab extends ConsumerWidget {
                 ),
               );
             }
+            final filtered = _filter(plugins);
+            if (filtered.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Text(
+                  'No extensions match "$_query".',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              );
+            }
             return _LanguageGroupedList(
-              plugins: plugins,
+              plugins: filtered,
               shrinkWrap: true,
               rowBuilder: (p) => _ExtensionRow(plugin: p),
             );
           },
         ),
       ],
+    );
+  }
+}
+
+/// Section header for the Installed list with an expandable search.
+/// Collapsed: "Installed" label + search icon button.
+/// Expanded: a `TextField` filling the row + close button. Filter only
+/// commits on Enter (`onSubmitted`), so the list doesn't re-render on
+/// every keystroke.
+class _InstalledHeader extends StatelessWidget {
+  const _InstalledHeader({
+    required this.searchExpanded,
+    required this.controller,
+    required this.focusNode,
+    required this.onExpand,
+    required this.onCollapse,
+    required this.onSubmitted,
+  });
+
+  final bool searchExpanded;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final VoidCallback onExpand;
+  final VoidCallback onCollapse;
+  final ValueChanged<String> onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    if (!searchExpanded) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Installed',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(color: scheme.outline),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: 'Search extensions',
+              onPressed: onExpand,
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                hintText: 'Search installed extensions',
+                prefixIcon: Icon(Icons.search),
+                isDense: true,
+              ),
+              onSubmitted: onSubmitted,
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: 'Close search',
+            onPressed: onCollapse,
+          ),
+        ],
+      ),
     );
   }
 }

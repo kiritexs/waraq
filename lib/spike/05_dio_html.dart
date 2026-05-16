@@ -66,26 +66,33 @@ class _SpikeHomeState extends State<SpikeHome> {
     var passed = 0;
     var failed = 0;
 
-    final dio = Dio(BaseOptions(
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 30),
-      headers: {
-        'User-Agent':
-            'Novel-Reader-Spike/0.0.1 (https://github.com/kiritexs/novel)',
-      },
-    ));
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 30),
+        headers: {
+          'User-Agent':
+              'Novel-Reader-Spike/0.0.1 (https://github.com/kiritexs/novel)',
+        },
+      ),
+    );
 
     // ─── Test A: Arabic Wikipedia ──────────────────────────────────
     try {
-      const url = 'https://ar.wikipedia.org/wiki/%D8%B1%D9%88%D8%A7%D9%8A%D8%A9';
+      const url =
+          'https://ar.wikipedia.org/wiki/%D8%B1%D9%88%D8%A7%D9%8A%D8%A9';
       _print('A1. Fetching Arabic article (روا��ة)…');
       final response = await dio.get<String>(url);
 
       if (response.statusCode == 200 && (response.data?.length ?? 0) > 1000) {
-        _print('A1 OK Dio: ${response.statusCode}, ${response.data!.length} bytes');
+        _print(
+          'A1 OK Dio: ${response.statusCode}, ${response.data!.length} bytes',
+        );
         passed++;
       } else {
-        _print('A1 FAIL: ${response.statusCode}, ${response.data?.length ?? 0} bytes');
+        _print(
+          'A1 FAIL: ${response.statusCode}, ${response.data?.length ?? 0} bytes',
+        );
         failed++;
       }
 
@@ -95,8 +102,8 @@ class _SpikeHomeState extends State<SpikeHome> {
       passed++;
 
       _print('A3. Extracting <h1> title…');
-      final titleEl = doc.querySelector('h1#firstHeading')
-          ?? doc.querySelector('h1');
+      final titleEl =
+          doc.querySelector('h1#firstHeading') ?? doc.querySelector('h1');
       if (titleEl != null && titleEl.text.trim().isNotEmpty) {
         final title = titleEl.text.trim();
         _print('A3 OK title: "$title"');
@@ -136,7 +143,9 @@ class _SpikeHomeState extends State<SpikeHome> {
       final response = await dio.get<String>(url);
 
       if (response.statusCode == 200 && (response.data?.length ?? 0) > 1000) {
-        _print('B1 OK Dio: ${response.statusCode}, ${response.data!.length} bytes');
+        _print(
+          'B1 OK Dio: ${response.statusCode}, ${response.data!.length} bytes',
+        );
         passed++;
       } else {
         _print('B1 FAIL: ${response.statusCode}');
@@ -144,8 +153,8 @@ class _SpikeHomeState extends State<SpikeHome> {
       }
 
       final doc = parse(response.data!);
-      final titleEl = doc.querySelector('h1#firstHeading')
-          ?? doc.querySelector('h1');
+      final titleEl =
+          doc.querySelector('h1#firstHeading') ?? doc.querySelector('h1');
       if (titleEl != null) {
         final title = titleEl.text.trim();
         _print('B2 OK title: "$title"');

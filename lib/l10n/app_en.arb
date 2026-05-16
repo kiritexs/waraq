@@ -44,5 +44,95 @@
     "browseTabMigrate": "Migrate",
     "@browseTabMigrate": {
         "description": "Browse sub-tab — move library novels between sources"
+    },
+
+    "sourceDetailPopular": "Popular",
+    "@sourceDetailPopular": {
+        "description": "Source Detail inner tab — popular novels from this source"
+    },
+
+    "sourceDetailLatest": "Latest",
+    "@sourceDetailLatest": {
+        "description": "Source Detail inner tab — most recently updated novels"
+    },
+
+    "sourceDetailSearch": "Search",
+    "@sourceDetailSearch": {
+        "description": "AppBar action label (and tooltip) on Source Detail — opens the in-place search input"
+    },
+
+    "sourceDetailFilter": "Filter",
+    "@sourceDetailFilter": {
+        "description": "Source Detail inner tab — applies per-source filters to Popular/Latest results"
+    },
+
+    "sourceDetailFilterEmpty": "This source has no filters yet.",
+    "@sourceDetailFilterEmpty": {
+        "description": "Empty state shown on the Filter tab for plugins that don't declare any filter schema"
+    },
+
+    "sourceDetailFilterPhaseHint": "Per-source filters land in Phase 5 alongside the plugin settings system (ARCHITECTURE.md §22).",
+    "@sourceDetailFilterPhaseHint": {
+        "description": "Secondary hint on the Filter tab pointing at the future implementation"
+    },
+
+    "sourceDetailSearchHint": "Search this source…",
+    "@sourceDetailSearchHint": {
+        "description": "Placeholder text inside the search input on the Search tab"
+    },
+
+    "sourceDetailSearchEmpty": "Type to search this source.",
+    "@sourceDetailSearchEmpty": {
+        "description": "Empty-state shown on the Search tab before the user has typed a query"
+    },
+
+    "sourceDetailEmptyResults": "No novels found.",
+    "@sourceDetailEmptyResults": {
+        "description": "Shown when a Popular/Latest/Search call returns an empty list"
+    },
+
+    "sourceDetailLoadFailed": "Couldn't load novels.",
+    "@sourceDetailLoadFailed": {
+        "description": "Headline of the inline full-screen error when no cached data is available"
+    },
+
+    "sourceDetailRetry": "Retry",
+    "@sourceDetailRetry": {
+        "description": "Retry button on error states and snackbars"
+    },
+
+    "sourceDetailRefreshFailed": "Couldn't refresh — showing previous results.",
+    "@sourceDetailRefreshFailed": {
+        "description": "Snackbar shown when a refresh fails but cached data is still on screen (cache-aware degradation)"
+    },
+
+    "sourceDetailLoadMoreFailed": "Couldn't load more.",
+    "@sourceDetailLoadMoreFailed": {
+        "description": "Snackbar shown when paginated loadMore() fails"
+    },
+
+    "sourceDetailSlowSource": "This source is slow — still waiting…",
+    "@sourceDetailSlowSource": {
+        "description": "Snackbar shown when a first-load fetch hasn't completed after 10 seconds"
+    },
+
+    "sourceDetailPluginErrorTitle": "This source returned bad data",
+    "@sourceDetailPluginErrorTitle": {
+        "description": "Banner title shown when a plugin throws or returns an unexpected shape"
+    },
+
+    "sourceDetailPluginErrorMessage": "The plugin failed or returned an unexpected shape. You can disable it for now.",
+    "@sourceDetailPluginErrorMessage": {
+        "description": "Banner body shown alongside sourceDetailPluginErrorTitle"
+    },
+
+    "sourceDetailDisablePlugin": "Disable plugin",
+    "@sourceDetailDisablePlugin": {
+        "description": "Banner action that disables a misbehaving plugin"
+    },
+
+    "sourceDetailDismiss": "Dismiss",
+    "@sourceDetailDismiss": {
+        "description": "Generic dismiss action on banners"
     }
 }

@@ -1,0 +1,212 @@
+// Phase 4.2 tests — SourceDetailScreen.
+//
+// Asserts the right widget type renders (the §1.7 "defined ≠ wired in"
+// lesson) and that the cache-aware error UX (memory/feedback_error_ux.md)
+// surfaces correctly:
+//   - Happy path: 3 tabs render (Popular/Latest/Filter) with an AppBar
+//     search action; NovelCards mount with the fake data.
+//   - AppBar search: tapping the search icon swaps the AppBar into a
+//     TextField with an empty-state hint until the user submits a query.
+//   - First-load failure → inline ErrorState with Retry (no cached data).
+
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:novel/core/database/database.dart';
+import 'package:novel/core/database/database_provider.dart';
+import 'package:novel/core/plugins/plugin_providers.dart';
+import 'package:novel/core/plugins/plugin_service.dart';
+import 'package:novel/features/browse/ui/source_detail_screen.dart';
+import 'package:novel/l10n/generated/app_localizations.dart';
+import 'package:novel/widgets/novel_card.dart';
+
+/// Test double for [PluginService]. We `implements` rather than `extends`
+/// to avoid the real constructor's `{db, dio}` requirement — only the
+/// public scraping methods are exercised by Source Detail.
+class _FakePluginService implements PluginService {
+  _FakePluginService({
+    this.popular = const [],
+    this.latest = const [],
+    this.searchResults = const [],
+    this.throwError,
+  });
+
+  final List<Map<String, dynamic>> popular;
+  final List<Map<String, dynamic>> latest;
+  final List<Map<String, dynamic>> searchResults;
+  final Object? throwError;
+
+  @override
+  Future<List<Map<String, dynamic>>> getPopular(
+    String pluginId,
+    int page,
+  ) async {
+    if (throwError != null) throw throwError!;
+    return popular;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getLatest(
+    String pluginId,
+    int page,
+  ) async {
+    if (throwError != null) throw throwError!;
+    return latest;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> search(
+    String pluginId,
+    String query,
+    int page,
+  ) async {
+    if (throwError != null) throw throwError!;
+    return searchResults;
+  }
+
+  @override
+  Future<Map<String, dynamic>> getNovelDetails(
+    String pluginId,
+    String novelUrl,
+  ) async => throw UnimplementedError();
+
+  @override
+  Future<Map<String, dynamic>> getChapter(
+    String pluginId,
+    String chapterUrl,
+  ) async => throw UnimplementedError();
+}
+
+Future<AppDatabase> _makeSeededDb({String pluginName = 'Test Source'}) async {
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  await db
+      .into(db.plugins)
+      .insert(
+        PluginsCompanion.insert(
+          id: 'test_id',
+          name: pluginName,
+          language: 'en',
+          version: '1.0.0',
+          repoUrl: 'https://example.test/repo',
+          jsCode: '/* unused in tests */',
+        ),
+      );
+  return db;
+}
+
+Widget _wrap({
+  required AppDatabase db,
+  required PluginService service,
+  String pluginId = 'test_id',
+}) {
+  return ProviderScope(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      pluginServiceProvider.overrideWith((ref) async => service),
+    ],
+    child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: SourceDetailScreen(pluginId: pluginId),
+    ),
+  );
+}
+
+void main() {
+  testWidgets(
+    'renders Popular/Latest/Filter tabs + AppBar search action; shows novel cards',
+    (tester) async {
+      final db = await _makeSeededDb();
+      addTearDown(db.close);
+
+      final service = _FakePluginService(
+        popular: const [
+          {
+            'url': 'https://example.test/n1',
+            'title': 'Novel One',
+            'coverUrl': null,
+          },
+          {
+            'url': 'https://example.test/n2',
+            'title': 'Novel Two',
+            'coverUrl': null,
+          },
+        ],
+      );
+
+      await tester.pumpWidget(_wrap(db: db, service: service));
+      await tester.pumpAndSettle();
+
+      // Tabs: Popular / Latest / Filter (Search is no longer a tab).
+      expect(find.text('Popular'), findsAtLeast(1));
+      expect(find.text('Latest'), findsOneWidget);
+      expect(find.text('Filter'), findsOneWidget);
+      // AppBar search icon is now the search affordance.
+      expect(find.byIcon(Icons.search), findsOneWidget);
+      // Plugin name in AppBar title.
+      expect(find.text('Test Source'), findsOneWidget);
+      // Two novel cards from popular fetch.
+      expect(find.byType(NovelCard), findsNWidgets(2));
+      expect(find.text('Novel One'), findsOneWidget);
+      expect(find.text('Novel Two'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'tapping AppBar search icon expands a TextField with empty hint until Enter',
+    (tester) async {
+      final db = await _makeSeededDb();
+      addTearDown(db.close);
+
+      final service = _FakePluginService();
+
+      await tester.pumpWidget(_wrap(db: db, service: service));
+      await tester.pumpAndSettle();
+
+      // Initially: no TextField (search isn't expanded yet).
+      expect(find.byType(TextField), findsNothing);
+
+      // Tap the AppBar search icon to expand.
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
+
+      // AppBar now contains a TextField + close icon. Empty hint shown.
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(find.text('Type to search this source.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'first-load failure renders inline ErrorState with Retry (no cached data)',
+    (tester) async {
+      final db = await _makeSeededDb();
+      addTearDown(db.close);
+
+      final service = _FakePluginService(throwError: Exception('boom'));
+
+      await tester.pumpWidget(_wrap(db: db, service: service));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Couldn't load novels."), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Filter tab shows the Phase 5 placeholder', (tester) async {
+    final db = await _makeSeededDb();
+    addTearDown(db.close);
+
+    final service = _FakePluginService();
+
+    await tester.pumpWidget(_wrap(db: db, service: service));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Filter'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('This source has no filters yet.'), findsOneWidget);
+  });
+}

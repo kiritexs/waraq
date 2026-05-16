@@ -6,6 +6,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../features/browse/ui/browse_screen.dart';
+import '../../features/browse/ui/source_detail_screen.dart';
 import '../../features/history/ui/history_screen.dart';
 import '../../features/library/ui/library_screen.dart';
 import '../../features/more/ui/more_screen.dart';
@@ -49,6 +50,14 @@ GoRouter createAppRouter() {
               GoRoute(
                 path: '/browse',
                 builder: (_, _) => const BrowseScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'source/:pluginId',
+                    builder: (_, state) => SourceDetailScreen(
+                      pluginId: state.pathParameters['pluginId']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

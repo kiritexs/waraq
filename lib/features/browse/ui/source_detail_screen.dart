@@ -1,0 +1,450 @@
+// Source Detail screen — Phase 4.2 (revised).
+//
+// Reached via tapping a row on the Browse → Sources sub-tab. Two modes:
+//
+//   Browsing (default)
+//     AppBar  — plugin name, search-icon action
+//     TabBar  — Popular / Latest / Filter
+//     Body    — the active tab's content
+//
+//   Searching (after the AppBar search icon is tapped)
+//     AppBar  — TextField title + close action; tabs are hidden
+//     Body    — empty hint until Enter, then search results
+//
+// Search commits **only on Enter** (`onSubmitted`) — the list does not
+// re-render mid-typing. Same UX rule as the Extensions search filter.
+//
+// Filter tab is a Phase 5 placeholder — the per-plugin filters schema
+// lands with the plugin-settings system (ARCHITECTURE.md §22).
+//
+// Error UX (per memory/feedback_error_ux.md — cache-aware degradation):
+//   - First-load failure (no cached data) → inline `ErrorState` widget
+//   - Refresh failure (cached data still visible) → snackbar with Retry
+//   - LoadMore failure → snackbar with Retry
+//   - Slow source (> 10 s on first load) → "still waiting…" snackbar
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/database/database.dart';
+import '../../../core/plugins/plugin_providers.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/error_state.dart';
+import '../../../widgets/novel_card.dart';
+import '../data/source_list_notifier.dart';
+
+/// One-shot lookup of a plugin by id — used to populate the AppBar title
+/// without subscribing to the entire installed-plugins stream.
+final _pluginByIdProvider = FutureProvider.family<PluginEntity?, String>((
+  ref,
+  id,
+) async {
+  final installer = ref.watch(pluginInstallerProvider);
+  return installer.get(id);
+});
+
+class SourceDetailScreen extends ConsumerStatefulWidget {
+  const SourceDetailScreen({super.key, required this.pluginId});
+
+  final String pluginId;
+
+  @override
+  ConsumerState<SourceDetailScreen> createState() => _SourceDetailScreenState();
+}
+
+class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
+  bool _searching = false;
+  String _committedQuery = '';
+  late final TextEditingController _searchController;
+  late final FocusNode _searchFocusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController();
+    _searchFocusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    // Focus on the next frame so the keyboard opens immediately.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocusNode.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _searchFocusNode.unfocus();
+    _searchController.clear();
+    setState(() {
+      _searching = false;
+      _committedQuery = '';
+    });
+  }
+
+  void _onSubmitted(String value) {
+    setState(() => _committedQuery = value.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return _searching ? _buildSearching(t) : _buildBrowsing(t);
+  }
+
+  Widget _buildSearching(AppLocalizations t) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: t.sourceDetailDismiss,
+          onPressed: _closeSearch,
+        ),
+        title: TextField(
+          controller: _searchController,
+          focusNode: _searchFocusNode,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: t.sourceDetailSearchHint,
+            border: InputBorder.none,
+          ),
+          onSubmitted: _onSubmitted,
+        ),
+      ),
+      body: _committedQuery.isEmpty
+          ? EmptyState(message: t.sourceDetailSearchEmpty, icon: Icons.search)
+          : _SourceListView(
+              key: ValueKey('search:$_committedQuery'),
+              keyArg: (
+                pluginId: widget.pluginId,
+                kind: SourceListKind.search,
+                query: _committedQuery,
+              ),
+            ),
+    );
+  }
+
+  Widget _buildBrowsing(AppLocalizations t) {
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: _PluginNameTitle(pluginId: widget.pluginId),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: t.sourceDetailSearch,
+              onPressed: _openSearch,
+            ),
+          ],
+          bottom: TabBar(
+            tabs: [
+              Tab(text: t.sourceDetailPopular),
+              Tab(text: t.sourceDetailLatest),
+              Tab(text: t.sourceDetailFilter),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _SourceListView(
+              keyArg: (
+                pluginId: widget.pluginId,
+                kind: SourceListKind.popular,
+                query: null,
+              ),
+            ),
+            _SourceListView(
+              keyArg: (
+                pluginId: widget.pluginId,
+                kind: SourceListKind.latest,
+                query: null,
+              ),
+            ),
+            const _FilterTab(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PluginNameTitle extends ConsumerWidget {
+  const _PluginNameTitle({required this.pluginId});
+
+  final String pluginId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pluginAsync = ref.watch(_pluginByIdProvider(pluginId));
+    return pluginAsync.maybeWhen(
+      data: (p) => Text(p?.name ?? pluginId),
+      orElse: () => Text(pluginId),
+    );
+  }
+}
+
+// ─── List view (shared by Popular / Latest / Search results) ─────────
+
+class _SourceListView extends ConsumerStatefulWidget {
+  const _SourceListView({super.key, required this.keyArg});
+
+  final SourceListKey keyArg;
+
+  @override
+  ConsumerState<_SourceListView> createState() => _SourceListViewState();
+}
+
+class _SourceListViewState extends ConsumerState<_SourceListView>
+    with AutomaticKeepAliveClientMixin {
+  final _scrollController = ScrollController();
+  Timer? _slowSourceTimer;
+  bool _slowNoticeShown = false;
+  bool _loadMoreInFlight = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    _scheduleSlowNotice();
+  }
+
+  @override
+  void didUpdateWidget(_SourceListView old) {
+    super.didUpdateWidget(old);
+    if (old.keyArg != widget.keyArg) {
+      _slowSourceTimer?.cancel();
+      _slowNoticeShown = false;
+      _loadMoreInFlight = false;
+      _scheduleSlowNotice();
+    }
+  }
+
+  @override
+  void dispose() {
+    _slowSourceTimer?.cancel();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scheduleSlowNotice() {
+    _slowSourceTimer = Timer(const Duration(seconds: 10), () {
+      if (!mounted || _slowNoticeShown) return;
+      final state = ref.read(sourceListProvider(widget.keyArg));
+      if (state.isLoading && state.valueOrNull == null) {
+        _slowNoticeShown = true;
+        final t = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(t.sourceDetailSlowSource),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    });
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 400) {
+      _maybeLoadMore();
+    }
+  }
+
+  Future<void> _maybeLoadMore() async {
+    final notifier = ref.read(sourceListProvider(widget.keyArg).notifier);
+    if (_loadMoreInFlight || notifier.isLoadingMore || !notifier.hasMore) {
+      return;
+    }
+    setState(() => _loadMoreInFlight = true);
+    try {
+      await notifier.loadMore();
+    } catch (e) {
+      if (!mounted) return;
+      final t = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t.sourceDetailLoadMoreFailed),
+          action: SnackBarAction(
+            label: t.sourceDetailRetry,
+            onPressed: _maybeLoadMore,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _loadMoreInFlight = false);
+    }
+  }
+
+  Future<void> _refresh() async {
+    await ref.read(sourceListProvider(widget.keyArg).notifier).refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final t = AppLocalizations.of(context);
+    final asyncList = ref.watch(sourceListProvider(widget.keyArg));
+
+    // Cache-aware degradation: when refresh fails AND we have prior data,
+    // surface a snackbar (one-shot per error) and let the data render.
+    ref.listen<AsyncValue<List<NovelCardItem>>>(
+      sourceListProvider(widget.keyArg),
+      (prev, next) {
+        if (next.hasError && next.valueOrNull != null) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(
+              content: Text(t.sourceDetailRefreshFailed),
+              action: SnackBarAction(
+                label: t.sourceDetailRetry,
+                onPressed: _refresh,
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    final cached = asyncList.valueOrNull;
+
+    // First-load error path — no cached data → inline ErrorState.
+    if (asyncList.hasError && cached == null) {
+      return ErrorState(
+        message: t.sourceDetailLoadFailed,
+        details: asyncList.error.toString(),
+        retryLabel: t.sourceDetailRetry,
+        onRetry: _refresh,
+      );
+    }
+
+    // Initial load with no data yet → spinner.
+    if (cached == null) {
+      return const Center(child: AdaptiveProgressIndicator());
+    }
+
+    // Have data (possibly stale, possibly fresh) → render grid.
+    if (cached.isEmpty) {
+      return EmptyState(message: t.sourceDetailEmptyResults);
+    }
+
+    return _NovelGrid(
+      items: cached,
+      scrollController: _scrollController,
+      onRefresh: _refresh,
+      showTrailingLoader: _loadMoreInFlight,
+    );
+  }
+}
+
+class _NovelGrid extends StatelessWidget {
+  const _NovelGrid({
+    required this.items,
+    required this.scrollController,
+    required this.onRefresh,
+    required this.showTrailingLoader,
+  });
+
+  final List<NovelCardItem> items;
+  final ScrollController scrollController;
+  final Future<void> Function() onRefresh;
+  final bool showTrailingLoader;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: CustomScrollView(
+        controller: scrollController,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 160,
+                mainAxisSpacing: AppSpacing.md,
+                crossAxisSpacing: AppSpacing.md,
+                childAspectRatio: 0.55,
+              ),
+              delegate: SliverChildBuilderDelegate((ctx, i) {
+                final item = items[i];
+                return NovelCard(
+                  title: item.title,
+                  coverUrl: item.coverUrl,
+                  onTap: () {
+                    // Phase 4.3 will navigate to /novel/:id.
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(
+                        content: Text('${item.title} — coming in Phase 4.3'),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                );
+              }, childCount: items.length),
+            ),
+          ),
+          if (showTrailingLoader)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                child: Center(child: AdaptiveProgressIndicator()),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Filter tab (Phase 5 placeholder) ─────────────────────────────────
+
+class _FilterTab extends StatelessWidget {
+  const _FilterTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.tune_outlined, size: 64, color: scheme.outline),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              t.sourceDetailFilterEmpty,
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              t.sourceDetailFilterPhaseHint,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

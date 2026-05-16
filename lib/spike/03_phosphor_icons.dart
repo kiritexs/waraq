@@ -79,7 +79,9 @@ class _SpikeHomeState extends State<SpikeHome> {
       for (final (label, style) in _weights) {
         final iconData = PhosphorIcons.house(style);
         if (iconData.codePoint != 0) {
-          _print('OK weight $label: codepoint ${iconData.codePoint.toRadixString(16)}');
+          _print(
+            'OK weight $label: codepoint ${iconData.codePoint.toRadixString(16)}',
+          );
           passed++;
         } else {
           _print('FAIL weight $label: zero codepoint');
@@ -116,9 +118,7 @@ class _SpikeHomeState extends State<SpikeHome> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Phase 0.3 — Phosphor Icons'),
-      ),
+      appBar: AppBar(title: const Text('Phase 0.3 — Phosphor Icons')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: ListView(
@@ -154,29 +154,45 @@ class _SpikeHomeState extends State<SpikeHome> {
               runSpacing: 12,
               children: [
                 _IconLabel(
-                    icon: PhosphorIcons.bookmarkSimple(PhosphorIconsStyle.regular),
-                    label: 'library'),
+                  icon: PhosphorIcons.bookmarkSimple(
+                    PhosphorIconsStyle.regular,
+                  ),
+                  label: 'library',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.bell(PhosphorIconsStyle.regular),
-                    label: 'updates'),
+                  icon: PhosphorIcons.bell(PhosphorIconsStyle.regular),
+                  label: 'updates',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.clockCounterClockwise(PhosphorIconsStyle.regular),
-                    label: 'history'),
+                  icon: PhosphorIcons.clockCounterClockwise(
+                    PhosphorIconsStyle.regular,
+                  ),
+                  label: 'history',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.compass(PhosphorIconsStyle.regular),
-                    label: 'browse'),
+                  icon: PhosphorIcons.compass(PhosphorIconsStyle.regular),
+                  label: 'browse',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.dotsThree(PhosphorIconsStyle.regular),
-                    label: 'more'),
+                  icon: PhosphorIcons.dotsThree(PhosphorIconsStyle.regular),
+                  label: 'more',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.gear(PhosphorIconsStyle.regular),
-                    label: 'settings'),
+                  icon: PhosphorIcons.gear(PhosphorIconsStyle.regular),
+                  label: 'settings',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.magnifyingGlass(PhosphorIconsStyle.regular),
-                    label: 'search'),
+                  icon: PhosphorIcons.magnifyingGlass(
+                    PhosphorIconsStyle.regular,
+                  ),
+                  label: 'search',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.downloadSimple(PhosphorIconsStyle.regular),
-                    label: 'download'),
+                  icon: PhosphorIcons.downloadSimple(
+                    PhosphorIconsStyle.regular,
+                  ),
+                  label: 'download',
+                ),
               ],
             ),
             const Divider(height: 32),
@@ -190,23 +206,29 @@ class _SpikeHomeState extends State<SpikeHome> {
               runSpacing: 12,
               children: [
                 _IconLabel(
-                    icon: PhosphorIcons.book(PhosphorIconsStyle.regular),
-                    label: 'book'),
+                  icon: PhosphorIcons.book(PhosphorIconsStyle.regular),
+                  label: 'book',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.book(PhosphorIconsStyle.fill),
-                    label: 'book (fill)'),
+                  icon: PhosphorIcons.book(PhosphorIconsStyle.fill),
+                  label: 'book (fill)',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.bookmark(PhosphorIconsStyle.regular),
-                    label: 'bookmark'),
+                  icon: PhosphorIcons.bookmark(PhosphorIconsStyle.regular),
+                  label: 'bookmark',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.bookmark(PhosphorIconsStyle.fill),
-                    label: 'bookmark (fill)'),
+                  icon: PhosphorIcons.bookmark(PhosphorIconsStyle.fill),
+                  label: 'bookmark (fill)',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.textAa(PhosphorIconsStyle.regular),
-                    label: 'font'),
+                  icon: PhosphorIcons.textAa(PhosphorIconsStyle.regular),
+                  label: 'font',
+                ),
                 _IconLabel(
-                    icon: PhosphorIcons.moon(PhosphorIconsStyle.duotone),
-                    label: 'theme (duotone)'),
+                  icon: PhosphorIcons.moon(PhosphorIconsStyle.duotone),
+                  label: 'theme (duotone)',
+                ),
               ],
             ),
             const Divider(height: 32),

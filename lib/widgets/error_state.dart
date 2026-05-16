@@ -1,0 +1,113 @@
+// Reusable inline full-screen error state. Used when a fetch fails AND no
+// cached data is on screen (per the cache-aware degradation rule —
+// memory/feedback_error_ux.md). When prior data IS visible, callers
+// should fire a snackbar with Retry instead of rendering this widget.
+
+import 'package:flutter/material.dart';
+
+import '../core/theme/spacing.dart';
+
+class ErrorState extends StatelessWidget {
+  const ErrorState({
+    super.key,
+    required this.message,
+    this.details,
+    this.onRetry,
+    this.retryLabel,
+    this.icon = Icons.cloud_off_outlined,
+  });
+
+  final String message;
+
+  /// Optional secondary line — e.g. exception message or hint. Rendered
+  /// in muted onSurfaceVariant style.
+  final String? details;
+
+  /// When non-null, a Retry button is shown.
+  final VoidCallback? onRetry;
+
+  /// Label for the retry button. Defaults to "Retry".
+  final String? retryLabel;
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 64, color: scheme.outline),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              message,
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            if (details != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                details!,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                textAlign: TextAlign.center,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            if (onRetry != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                icon: const Icon(Icons.refresh),
+                label: Text(retryLabel ?? 'Retry'),
+                onPressed: onRetry,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Empty state with the same layout as [ErrorState] but without the
+/// red-flag energy. Used when a fetch succeeded but the result list is
+/// empty (e.g., search with no matches).
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.message,
+    this.icon = Icons.inbox_outlined,
+  });
+
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 56, color: scheme.outline),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              message,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

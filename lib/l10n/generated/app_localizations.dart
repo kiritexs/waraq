@@ -151,6 +151,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Migrate'**
   String get browseTabMigrate;
+
+  /// Source Detail inner tab — popular novels from this source
+  ///
+  /// In en, this message translates to:
+  /// **'Popular'**
+  String get sourceDetailPopular;
+
+  /// Source Detail inner tab — most recently updated novels
+  ///
+  /// In en, this message translates to:
+  /// **'Latest'**
+  String get sourceDetailLatest;
+
+  /// AppBar action label (and tooltip) on Source Detail — opens the in-place search input
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get sourceDetailSearch;
+
+  /// Source Detail inner tab — applies per-source filters to Popular/Latest results
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get sourceDetailFilter;
+
+  /// Empty state shown on the Filter tab for plugins that don't declare any filter schema
+  ///
+  /// In en, this message translates to:
+  /// **'This source has no filters yet.'**
+  String get sourceDetailFilterEmpty;
+
+  /// Secondary hint on the Filter tab pointing at the future implementation
+  ///
+  /// In en, this message translates to:
+  /// **'Per-source filters land in Phase 5 alongside the plugin settings system (ARCHITECTURE.md §22).'**
+  String get sourceDetailFilterPhaseHint;
+
+  /// Placeholder text inside the search input on the Search tab
+  ///
+  /// In en, this message translates to:
+  /// **'Search this source…'**
+  String get sourceDetailSearchHint;
+
+  /// Empty-state shown on the Search tab before the user has typed a query
+  ///
+  /// In en, this message translates to:
+  /// **'Type to search this source.'**
+  String get sourceDetailSearchEmpty;
+
+  /// Shown when a Popular/Latest/Search call returns an empty list
+  ///
+  /// In en, this message translates to:
+  /// **'No novels found.'**
+  String get sourceDetailEmptyResults;
+
+  /// Headline of the inline full-screen error when no cached data is available
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load novels.'**
+  String get sourceDetailLoadFailed;
+
+  /// Retry button on error states and snackbars
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get sourceDetailRetry;
+
+  /// Snackbar shown when a refresh fails but cached data is still on screen (cache-aware degradation)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh — showing previous results.'**
+  String get sourceDetailRefreshFailed;
+
+  /// Snackbar shown when paginated loadMore() fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load more.'**
+  String get sourceDetailLoadMoreFailed;
+
+  /// Snackbar shown when a first-load fetch hasn't completed after 10 seconds
+  ///
+  /// In en, this message translates to:
+  /// **'This source is slow — still waiting…'**
+  String get sourceDetailSlowSource;
+
+  /// Banner title shown when a plugin throws or returns an unexpected shape
+  ///
+  /// In en, this message translates to:
+  /// **'This source returned bad data'**
+  String get sourceDetailPluginErrorTitle;
+
+  /// Banner body shown alongside sourceDetailPluginErrorTitle
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin failed or returned an unexpected shape. You can disable it for now.'**
+  String get sourceDetailPluginErrorMessage;
+
+  /// Banner action that disables a misbehaving plugin
+  ///
+  /// In en, this message translates to:
+  /// **'Disable plugin'**
+  String get sourceDetailDisablePlugin;
+
+  /// Generic dismiss action on banners
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get sourceDetailDismiss;
 }
 
 class _AppLocalizationsDelegate

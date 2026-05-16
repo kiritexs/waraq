@@ -60,8 +60,7 @@ class Chapters extends Table {
   RealColumn get chapterNumber => real().nullable()();
   DateTimeColumn get dateUpload => dateTime().nullable()();
   BoolColumn get isRead => boolean().withDefault(const Constant(false))();
-  BoolColumn get isBookmarked =>
-      boolean().withDefault(const Constant(false))();
+  BoolColumn get isBookmarked => boolean().withDefault(const Constant(false))();
 
   /// Paragraph index + intra-paragraph fraction encoded as a single
   /// double — see ARCHITECTURE.md §19.2. Stored as 0.0 until first read.

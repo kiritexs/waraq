@@ -14,10 +14,12 @@ import 'dart:io';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../utils/logger.dart';
+import 'test_fixture_interceptor.dart';
 
 /// Default User-Agent. Plugins may override per-request via
 /// `Options.extra['userAgent']` once the bridge is wired (Phase 2.2).
@@ -61,6 +63,14 @@ Dio buildAppDio({required CookieJar cookieJar}) {
   dio.interceptors
     ..add(CookieManager(cookieJar))
     ..add(_LoggingInterceptor());
+
+  // Debug-only: serve bundled fixture HTML to the test plugin's fake
+  // host so the dev-install button produces visible novel cards instead
+  // of connection errors. Inserted at index 0 so it short-circuits
+  // before the real network ever sees the request.
+  if (kDebugMode) {
+    dio.interceptors.insert(0, TestFixtureInterceptor());
+  }
 
   return dio;
 }

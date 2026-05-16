@@ -6,12 +6,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'novel.freezed.dart';
 part 'novel.g.dart';
 
-enum NovelStatus {
-  ongoing,
-  completed,
-  hiatus,
-  unknown,
-}
+enum NovelStatus { ongoing, completed, hiatus, unknown }
 
 @freezed
 abstract class Novel with _$Novel {

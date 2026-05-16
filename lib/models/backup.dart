@@ -26,8 +26,7 @@ abstract class Backup with _$Backup {
     @Default(<String, String>{}) Map<String, String> settings,
   }) = _Backup;
 
-  factory Backup.fromJson(Map<String, dynamic> json) =>
-      _$BackupFromJson(json);
+  factory Backup.fromJson(Map<String, dynamic> json) => _$BackupFromJson(json);
 }
 
 /// Plugin reference inside a backup. Just enough to re-install on restore.
@@ -47,10 +46,8 @@ abstract class BackupPluginRef with _$BackupPluginRef {
 /// regenerate on restore.
 @freezed
 abstract class BackupCategory with _$BackupCategory {
-  const factory BackupCategory({
-    required String name,
-    required int sortOrder,
-  }) = _BackupCategory;
+  const factory BackupCategory({required String name, required int sortOrder}) =
+      _BackupCategory;
 
   factory BackupCategory.fromJson(Map<String, dynamic> json) =>
       _$BackupCategoryFromJson(json);

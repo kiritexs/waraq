@@ -103,14 +103,16 @@ class _SpikeHomeState extends State<SpikeHome> {
       }
 
       // Query by ID
-      final note2 = await (db.select(db.notes)
-            ..where((t) => t.id.equals(id2)))
-          .getSingle();
+      final note2 = await (db.select(
+        db.notes,
+      )..where((t) => t.id.equals(id2))).getSingle();
       if (note2.body == 'second note') {
         _print('OK select by id: "${note2.body}"');
         passed++;
       } else {
-        _print('FAIL select by id: expected "second note", got "${note2.body}"');
+        _print(
+          'FAIL select by id: expected "second note", got "${note2.body}"',
+        );
         failed++;
       }
 
@@ -118,9 +120,9 @@ class _SpikeHomeState extends State<SpikeHome> {
       await (db.update(db.notes)..where((t) => t.id.equals(id1))).write(
         const NotesCompanion(body: Value('updated first')),
       );
-      final updated = await (db.select(db.notes)
-            ..where((t) => t.id.equals(id1)))
-          .getSingle();
+      final updated = await (db.select(
+        db.notes,
+      )..where((t) => t.id.equals(id1))).getSingle();
       if (updated.body == 'updated first') {
         _print('OK update: "${updated.body}"');
         passed++;
@@ -141,11 +143,12 @@ class _SpikeHomeState extends State<SpikeHome> {
       }
 
       // Where clause + count
-      final firstCount = await (db.selectOnly(db.notes)
-            ..addColumns([db.notes.id.count()])
-            ..where(db.notes.body.like('%first%')))
-          .map((row) => row.read(db.notes.id.count()))
-          .getSingle();
+      final firstCount =
+          await (db.selectOnly(db.notes)
+                ..addColumns([db.notes.id.count()])
+                ..where(db.notes.body.like('%first%')))
+              .map((row) => row.read(db.notes.id.count()))
+              .getSingle();
       if (firstCount == 1) {
         _print('OK count where body LIKE "%first%": $firstCount');
         passed++;

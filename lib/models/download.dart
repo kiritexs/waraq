@@ -5,13 +5,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'download.freezed.dart';
 part 'download.g.dart';
 
-enum DownloadStatus {
-  queued,
-  downloading,
-  done,
-  failed,
-  cancelled,
-}
+enum DownloadStatus { queued, downloading, done, failed, cancelled }
 
 @freezed
 abstract class Download with _$Download {

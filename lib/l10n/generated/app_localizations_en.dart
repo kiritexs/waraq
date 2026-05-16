@@ -34,4 +34,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get browseTabMigrate => 'Migrate';
+
+  @override
+  String get sourceDetailPopular => 'Popular';
+
+  @override
+  String get sourceDetailLatest => 'Latest';
+
+  @override
+  String get sourceDetailSearch => 'Search';
+
+  @override
+  String get sourceDetailFilter => 'Filter';
+
+  @override
+  String get sourceDetailFilterEmpty => 'This source has no filters yet.';
+
+  @override
+  String get sourceDetailFilterPhaseHint =>
+      'Per-source filters land in Phase 5 alongside the plugin settings system (ARCHITECTURE.md §22).';
+
+  @override
+  String get sourceDetailSearchHint => 'Search this source…';
+
+  @override
+  String get sourceDetailSearchEmpty => 'Type to search this source.';
+
+  @override
+  String get sourceDetailEmptyResults => 'No novels found.';
+
+  @override
+  String get sourceDetailLoadFailed => 'Couldn\'t load novels.';
+
+  @override
+  String get sourceDetailRetry => 'Retry';
+
+  @override
+  String get sourceDetailRefreshFailed =>
+      'Couldn\'t refresh — showing previous results.';
+
+  @override
+  String get sourceDetailLoadMoreFailed => 'Couldn\'t load more.';
+
+  @override
+  String get sourceDetailSlowSource => 'This source is slow — still waiting…';
+
+  @override
+  String get sourceDetailPluginErrorTitle => 'This source returned bad data';
+
+  @override
+  String get sourceDetailPluginErrorMessage =>
+      'The plugin failed or returned an unexpected shape. You can disable it for now.';
+
+  @override
+  String get sourceDetailDisablePlugin => 'Disable plugin';
+
+  @override
+  String get sourceDetailDismiss => 'Dismiss';
 }

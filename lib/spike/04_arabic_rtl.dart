@@ -234,9 +234,7 @@ class _OpenLongChapterButton extends StatelessWidget {
       label: const Text('Open 1000-paragraph Arabic chapter'),
       onPressed: () {
         Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const _LongChapterScreen(),
-          ),
+          MaterialPageRoute<void>(builder: (_) => const _LongChapterScreen()),
         );
       },
     );
@@ -256,9 +254,7 @@ class _LongChapterScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Long Chapter Scroll Test'),
-      ),
+      appBar: AppBar(title: const Text('Long Chapter Scroll Test')),
       body: Directionality(
         textDirection: TextDirection.rtl,
         child: CustomScrollView(
