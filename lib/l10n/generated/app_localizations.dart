@@ -259,6 +259,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dismiss'**
   String get sourceDetailDismiss;
+
+  /// Toggle label / button on Novel Details when the novel is NOT in the library
+  ///
+  /// In en, this message translates to:
+  /// **'Add to library'**
+  String get novelDetailsAddToLibrary;
+
+  /// Toggle label / button on Novel Details when the novel IS in the library
+  ///
+  /// In en, this message translates to:
+  /// **'In library'**
+  String get novelDetailsInLibrary;
+
+  /// Section header on Novel Details for the synopsis paragraph
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get novelDetailsDescription;
+
+  /// Section header on Novel Details introducing the chapter list
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get novelDetailsChapters;
+
+  /// Expand-truncated-description affordance
+  ///
+  /// In en, this message translates to:
+  /// **'Read more'**
+  String get novelDetailsExpand;
+
+  /// Collapse-expanded-description affordance
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get novelDetailsCollapse;
+
+  /// Headline of the inline ErrorState on Novel Details when no cached data exists
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this novel.'**
+  String get novelDetailsLoadFailed;
+
+  /// Snackbar shown when a refresh fails but cached novel data is on screen
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh — showing previous data.'**
+  String get novelDetailsRefreshFailed;
+
+  /// Empty state in the chapter list section when the plugin returns zero chapters
+  ///
+  /// In en, this message translates to:
+  /// **'No chapters yet.'**
+  String get novelDetailsNoChapters;
+
+  /// Placeholder SnackBar shown when tapping a chapter row (Phase 4.3); replaced when the Reader lands in Phase 3
+  ///
+  /// In en, this message translates to:
+  /// **'Reader coming in Phase 3'**
+  String get novelDetailsReaderComing;
+
+  /// Novel status badge — work is still being released
+  ///
+  /// In en, this message translates to:
+  /// **'Ongoing'**
+  String get novelStatusOngoing;
+
+  /// Novel status badge — work is finished
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get novelStatusCompleted;
+
+  /// Novel status badge — work is paused but not finished
+  ///
+  /// In en, this message translates to:
+  /// **'Hiatus'**
+  String get novelStatusHiatus;
+
+  /// Novel status badge — status couldn't be parsed from the source
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get novelStatusUnknown;
+
+  /// Headline of the empty state shown on Library when zero novels have inLibrary=true
+  ///
+  /// In en, this message translates to:
+  /// **'Your library is empty'**
+  String get libraryEmptyTitle;
+
+  /// Subtitle of the Library empty state
+  ///
+  /// In en, this message translates to:
+  /// **'Add a novel from Browse to start your collection.'**
+  String get libraryEmptySubtitle;
+
+  /// CTA on the Library empty state that navigates to the Browse tab
+  ///
+  /// In en, this message translates to:
+  /// **'Browse Sources'**
+  String get libraryBrowseSources;
+
+  /// Headline of the inline ErrorState on Library when the DB stream errors
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your library.'**
+  String get libraryLoadFailed;
 }
 
 class _AppLocalizationsDelegate

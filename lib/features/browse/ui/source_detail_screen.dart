@@ -27,6 +27,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_providers.dart';
@@ -35,6 +36,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_card.dart';
+import '../../novel_details/data/novel_lookup_service.dart';
 import '../data/source_list_notifier.dart';
 
 /// One-shot lookup of a plugin by id — used to populate the AppBar title
@@ -348,25 +350,28 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
       scrollController: _scrollController,
       onRefresh: _refresh,
       showTrailingLoader: _loadMoreInFlight,
+      sourceId: widget.keyArg.pluginId,
     );
   }
 }
 
-class _NovelGrid extends StatelessWidget {
+class _NovelGrid extends ConsumerWidget {
   const _NovelGrid({
     required this.items,
     required this.scrollController,
     required this.onRefresh,
     required this.showTrailingLoader,
+    required this.sourceId,
   });
 
   final List<NovelCardItem> items;
   final ScrollController scrollController;
   final Future<void> Function() onRefresh;
   final bool showTrailingLoader;
+  final String sourceId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: CustomScrollView(
@@ -386,15 +391,7 @@ class _NovelGrid extends StatelessWidget {
                 return NovelCard(
                   title: item.title,
                   coverUrl: item.coverUrl,
-                  onTap: () {
-                    // Phase 4.3 will navigate to /novel/:id.
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(
-                        content: Text('${item.title} — coming in Phase 4.3'),
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  },
+                  onTap: () => _openDetails(ctx, ref, item),
                 );
               }, childCount: items.length),
             ),
@@ -409,6 +406,25 @@ class _NovelGrid extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// findOrCreate a `novels` row, then push the full-screen Novel Details
+  /// route with the resulting stable int id. See `NovelLookupService`
+  /// for the Tachiyomi-style pre-save rationale.
+  Future<void> _openDetails(
+    BuildContext context,
+    WidgetRef ref,
+    NovelCardItem item,
+  ) async {
+    final lookup = ref.read(novelLookupServiceProvider);
+    final id = await lookup.findOrCreate(
+      sourceId: sourceId,
+      url: item.url,
+      title: item.title,
+      coverUrl: item.coverUrl,
+    );
+    if (!context.mounted) return;
+    context.push('/novel/$id');
   }
 }
 

@@ -30,5 +30,25 @@
     "sourceDetailPluginErrorTitle": "هذا المصدر أعاد بيانات غير صحيحة",
     "sourceDetailPluginErrorMessage": "فشلت الإضافة أو أعادت نتيجة غير متوقعة. يمكنك تعطيلها الآن.",
     "sourceDetailDisablePlugin": "تعطيل الإضافة",
-    "sourceDetailDismiss": "تجاهل"
+    "sourceDetailDismiss": "تجاهل",
+
+    "novelDetailsAddToLibrary": "أضف إلى المكتبة",
+    "novelDetailsInLibrary": "في المكتبة",
+    "novelDetailsDescription": "الوصف",
+    "novelDetailsChapters": "الفصول",
+    "novelDetailsExpand": "اقرأ المزيد",
+    "novelDetailsCollapse": "عرض أقل",
+    "novelDetailsLoadFailed": "تعذر تحميل هذه الرواية.",
+    "novelDetailsRefreshFailed": "تعذر التحديث — عرض البيانات السابقة.",
+    "novelDetailsNoChapters": "لا توجد فصول بعد.",
+    "novelDetailsReaderComing": "القارئ قادم في المرحلة 3",
+    "novelStatusOngoing": "مستمرة",
+    "novelStatusCompleted": "مكتملة",
+    "novelStatusHiatus": "متوقفة",
+    "novelStatusUnknown": "غير معروف",
+
+    "libraryEmptyTitle": "مكتبتك فارغة",
+    "libraryEmptySubtitle": "أضف رواية من قسم التصفح لبدء مجموعتك.",
+    "libraryBrowseSources": "تصفح المصادر",
+    "libraryLoadFailed": "تعذر تحميل المكتبة."
 }

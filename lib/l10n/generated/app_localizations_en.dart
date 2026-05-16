@@ -91,4 +91,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sourceDetailDismiss => 'Dismiss';
+
+  @override
+  String get novelDetailsAddToLibrary => 'Add to library';
+
+  @override
+  String get novelDetailsInLibrary => 'In library';
+
+  @override
+  String get novelDetailsDescription => 'Description';
+
+  @override
+  String get novelDetailsChapters => 'Chapters';
+
+  @override
+  String get novelDetailsExpand => 'Read more';
+
+  @override
+  String get novelDetailsCollapse => 'Show less';
+
+  @override
+  String get novelDetailsLoadFailed => 'Couldn\'t load this novel.';
+
+  @override
+  String get novelDetailsRefreshFailed =>
+      'Couldn\'t refresh — showing previous data.';
+
+  @override
+  String get novelDetailsNoChapters => 'No chapters yet.';
+
+  @override
+  String get novelDetailsReaderComing => 'Reader coming in Phase 3';
+
+  @override
+  String get novelStatusOngoing => 'Ongoing';
+
+  @override
+  String get novelStatusCompleted => 'Completed';
+
+  @override
+  String get novelStatusHiatus => 'Hiatus';
+
+  @override
+  String get novelStatusUnknown => 'Unknown';
+
+  @override
+  String get libraryEmptyTitle => 'Your library is empty';
+
+  @override
+  String get libraryEmptySubtitle =>
+      'Add a novel from Browse to start your collection.';
+
+  @override
+  String get libraryBrowseSources => 'Browse Sources';
+
+  @override
+  String get libraryLoadFailed => 'Couldn\'t load your library.';
 }

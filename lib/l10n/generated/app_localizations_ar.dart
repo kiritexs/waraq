@@ -90,4 +90,59 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sourceDetailDismiss => 'تجاهل';
+
+  @override
+  String get novelDetailsAddToLibrary => 'أضف إلى المكتبة';
+
+  @override
+  String get novelDetailsInLibrary => 'في المكتبة';
+
+  @override
+  String get novelDetailsDescription => 'الوصف';
+
+  @override
+  String get novelDetailsChapters => 'الفصول';
+
+  @override
+  String get novelDetailsExpand => 'اقرأ المزيد';
+
+  @override
+  String get novelDetailsCollapse => 'عرض أقل';
+
+  @override
+  String get novelDetailsLoadFailed => 'تعذر تحميل هذه الرواية.';
+
+  @override
+  String get novelDetailsRefreshFailed =>
+      'تعذر التحديث — عرض البيانات السابقة.';
+
+  @override
+  String get novelDetailsNoChapters => 'لا توجد فصول بعد.';
+
+  @override
+  String get novelDetailsReaderComing => 'القارئ قادم في المرحلة 3';
+
+  @override
+  String get novelStatusOngoing => 'مستمرة';
+
+  @override
+  String get novelStatusCompleted => 'مكتملة';
+
+  @override
+  String get novelStatusHiatus => 'متوقفة';
+
+  @override
+  String get novelStatusUnknown => 'غير معروف';
+
+  @override
+  String get libraryEmptyTitle => 'مكتبتك فارغة';
+
+  @override
+  String get libraryEmptySubtitle => 'أضف رواية من قسم التصفح لبدء مجموعتك.';
+
+  @override
+  String get libraryBrowseSources => 'تصفح المصادر';
+
+  @override
+  String get libraryLoadFailed => 'تعذر تحميل المكتبة.';
 }

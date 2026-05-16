@@ -134,5 +134,95 @@
     "sourceDetailDismiss": "Dismiss",
     "@sourceDetailDismiss": {
         "description": "Generic dismiss action on banners"
+    },
+
+    "novelDetailsAddToLibrary": "Add to library",
+    "@novelDetailsAddToLibrary": {
+        "description": "Toggle label / button on Novel Details when the novel is NOT in the library"
+    },
+
+    "novelDetailsInLibrary": "In library",
+    "@novelDetailsInLibrary": {
+        "description": "Toggle label / button on Novel Details when the novel IS in the library"
+    },
+
+    "novelDetailsDescription": "Description",
+    "@novelDetailsDescription": {
+        "description": "Section header on Novel Details for the synopsis paragraph"
+    },
+
+    "novelDetailsChapters": "Chapters",
+    "@novelDetailsChapters": {
+        "description": "Section header on Novel Details introducing the chapter list"
+    },
+
+    "novelDetailsExpand": "Read more",
+    "@novelDetailsExpand": {
+        "description": "Expand-truncated-description affordance"
+    },
+
+    "novelDetailsCollapse": "Show less",
+    "@novelDetailsCollapse": {
+        "description": "Collapse-expanded-description affordance"
+    },
+
+    "novelDetailsLoadFailed": "Couldn't load this novel.",
+    "@novelDetailsLoadFailed": {
+        "description": "Headline of the inline ErrorState on Novel Details when no cached data exists"
+    },
+
+    "novelDetailsRefreshFailed": "Couldn't refresh — showing previous data.",
+    "@novelDetailsRefreshFailed": {
+        "description": "Snackbar shown when a refresh fails but cached novel data is on screen"
+    },
+
+    "novelDetailsNoChapters": "No chapters yet.",
+    "@novelDetailsNoChapters": {
+        "description": "Empty state in the chapter list section when the plugin returns zero chapters"
+    },
+
+    "novelDetailsReaderComing": "Reader coming in Phase 3",
+    "@novelDetailsReaderComing": {
+        "description": "Placeholder SnackBar shown when tapping a chapter row (Phase 4.3); replaced when the Reader lands in Phase 3"
+    },
+
+    "novelStatusOngoing": "Ongoing",
+    "@novelStatusOngoing": {
+        "description": "Novel status badge — work is still being released"
+    },
+
+    "novelStatusCompleted": "Completed",
+    "@novelStatusCompleted": {
+        "description": "Novel status badge — work is finished"
+    },
+
+    "novelStatusHiatus": "Hiatus",
+    "@novelStatusHiatus": {
+        "description": "Novel status badge — work is paused but not finished"
+    },
+
+    "novelStatusUnknown": "Unknown",
+    "@novelStatusUnknown": {
+        "description": "Novel status badge — status couldn't be parsed from the source"
+    },
+
+    "libraryEmptyTitle": "Your library is empty",
+    "@libraryEmptyTitle": {
+        "description": "Headline of the empty state shown on Library when zero novels have inLibrary=true"
+    },
+
+    "libraryEmptySubtitle": "Add a novel from Browse to start your collection.",
+    "@libraryEmptySubtitle": {
+        "description": "Subtitle of the Library empty state"
+    },
+
+    "libraryBrowseSources": "Browse Sources",
+    "@libraryBrowseSources": {
+        "description": "CTA on the Library empty state that navigates to the Browse tab"
+    },
+
+    "libraryLoadFailed": "Couldn't load your library.",
+    "@libraryLoadFailed": {
+        "description": "Headline of the inline ErrorState on Library when the DB stream errors"
     }
 }

@@ -10,6 +10,7 @@ import '../../features/browse/ui/source_detail_screen.dart';
 import '../../features/history/ui/history_screen.dart';
 import '../../features/library/ui/library_screen.dart';
 import '../../features/more/ui/more_screen.dart';
+import '../../features/novel_details/ui/novel_details_screen.dart';
 import '../../features/updates/ui/updates_screen.dart';
 import '../../widgets/adaptive_shell_scaffold.dart';
 
@@ -67,6 +68,14 @@ GoRouter createAppRouter() {
             ],
           ),
         ],
+      ),
+      // Full-screen routes outside the shell (ARCHITECTURE.md §16.5).
+      // Reader (`/reader/:chapterId`) lands here in Phase 3.
+      GoRoute(
+        path: '/novel/:novelId',
+        builder: (_, state) => NovelDetailsScreen(
+          novelId: int.parse(state.pathParameters['novelId']!),
+        ),
       ),
     ],
   );
