@@ -47,11 +47,14 @@ class _NovelAppState extends ConsumerState<NovelApp> {
     final appThemeMode =
         ref.watch(appThemeModeProvider).valueOrNull ?? AppThemeMode.system;
     final resolved = resolveThemeMode(appThemeMode);
+    // `null` ⇒ follow the system locale.
+    final locale = ref.watch(appLocaleProvider).valueOrNull;
     return MaterialApp.router(
       onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appName,
       theme: buildLightTheme(),
       darkTheme: resolved.useAmoledDark ? buildAmoledTheme() : buildDarkTheme(),
       themeMode: resolved.materialMode,
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: _router,

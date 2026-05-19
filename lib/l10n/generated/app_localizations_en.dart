@@ -293,6 +293,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moreAboutComingSoon => 'About screen coming soon.';
 
   @override
+  String get aboutLicense => 'License';
+
+  @override
+  String get aboutSourceCode => 'Source code';
+
+  @override
+  String get aboutCopyright => 'Copyright';
+
+  @override
+  String get aboutCopiedToClipboard => 'Link copied to clipboard';
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override
@@ -333,6 +345,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get themeModeAmoledSubtitle =>
       'Pure-black surfaces — saves power on OLED displays';
+
+  @override
+  String get settingsAppearanceThemeSection => 'Theme';
+
+  @override
+  String get settingsAppearanceLanguageSection => 'Language';
+
+  @override
+  String get localeSystem => 'System default';
+
+  @override
+  String get localeSystemSubtitle => 'Follow the device\'s language setting';
 
   @override
   String get libraryEmptyTitle => 'Your library is empty';

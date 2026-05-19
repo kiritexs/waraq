@@ -442,6 +442,26 @@
         "description": "Snackbar shown when the About row is tapped before the About screen is built"
     },
 
+    "aboutLicense": "License",
+    "@aboutLicense": {
+        "description": "Row label for the license SPDX identifier on the About screen"
+    },
+
+    "aboutSourceCode": "Source code",
+    "@aboutSourceCode": {
+        "description": "Row label for the GitHub repository URL on the About screen"
+    },
+
+    "aboutCopyright": "Copyright",
+    "@aboutCopyright": {
+        "description": "Row label for the copyright notice on the About screen"
+    },
+
+    "aboutCopiedToClipboard": "Link copied to clipboard",
+    "@aboutCopiedToClipboard": {
+        "description": "Snackbar shown after tapping the Source code row copies the URL"
+    },
+
     "settingsTitle": "Settings",
     "@settingsTitle": {
         "description": "Title of the Settings index screen (pushed from More)"
@@ -505,6 +525,26 @@
     "themeModeAmoledSubtitle": "Pure-black surfaces — saves power on OLED displays",
     "@themeModeAmoledSubtitle": {
         "description": "Subtitle hint under the AMOLED Black theme-mode option"
+    },
+
+    "settingsAppearanceThemeSection": "Theme",
+    "@settingsAppearanceThemeSection": {
+        "description": "Section header above the theme-mode radio group on Settings → Appearance"
+    },
+
+    "settingsAppearanceLanguageSection": "Language",
+    "@settingsAppearanceLanguageSection": {
+        "description": "Section header above the locale picker radio group on Settings → Appearance"
+    },
+
+    "localeSystem": "System default",
+    "@localeSystem": {
+        "description": "Locale picker option that follows the OS language"
+    },
+
+    "localeSystemSubtitle": "Follow the device's language setting",
+    "@localeSystemSubtitle": {
+        "description": "Subtitle hint under the System locale option"
     },
 
     "libraryEmptyTitle": "Your library is empty",

@@ -620,6 +620,30 @@ abstract class AppLocalizations {
   /// **'About screen coming soon.'**
   String get moreAboutComingSoon;
 
+  /// Row label for the license SPDX identifier on the About screen
+  ///
+  /// In en, this message translates to:
+  /// **'License'**
+  String get aboutLicense;
+
+  /// Row label for the GitHub repository URL on the About screen
+  ///
+  /// In en, this message translates to:
+  /// **'Source code'**
+  String get aboutSourceCode;
+
+  /// Row label for the copyright notice on the About screen
+  ///
+  /// In en, this message translates to:
+  /// **'Copyright'**
+  String get aboutCopyright;
+
+  /// Snackbar shown after tapping the Source code row copies the URL
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied to clipboard'**
+  String get aboutCopiedToClipboard;
+
   /// Title of the Settings index screen (pushed from More)
   ///
   /// In en, this message translates to:
@@ -697,6 +721,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pure-black surfaces — saves power on OLED displays'**
   String get themeModeAmoledSubtitle;
+
+  /// Section header above the theme-mode radio group on Settings → Appearance
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsAppearanceThemeSection;
+
+  /// Section header above the locale picker radio group on Settings → Appearance
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsAppearanceLanguageSection;
+
+  /// Locale picker option that follows the OS language
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get localeSystem;
+
+  /// Subtitle hint under the System locale option
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the device\'s language setting'**
+  String get localeSystemSubtitle;
 
   /// Headline of the empty state shown on Library when zero novels have inLibrary=true
   ///

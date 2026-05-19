@@ -7,7 +7,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/material.dart' show Locale, ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
@@ -88,6 +88,35 @@ void main() {
       // Simulate a future binary writing a richer value or corruption.
       await svc.set(AppSettingKeys.showNsfwSources, 'maybe');
       expect(await svc.getShowNsfwSources(), isFalse);
+    });
+  });
+
+  group('AppSettingsService — typed locale accessors', () {
+    test('getLocale returns null when no row exists (follow system)', () async {
+      final svc = _make();
+      expect(await svc.getLocale(), isNull);
+    });
+
+    test('setLocale(Locale("ar")) → getLocale returns Locale("ar")', () async {
+      final svc = _make();
+      await svc.setLocale(const Locale('ar'));
+      expect(await svc.getLocale(), const Locale('ar'));
+    });
+
+    test(
+      'setLocale(null) clears the override and getLocale returns null',
+      () async {
+        final svc = _make();
+        await svc.setLocale(const Locale('ar'));
+        await svc.setLocale(null);
+        expect(await svc.getLocale(), isNull);
+      },
+    );
+
+    test('empty / whitespace stored value parses to null', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.locale, '');
+      expect(await svc.getLocale(), isNull);
     });
   });
 

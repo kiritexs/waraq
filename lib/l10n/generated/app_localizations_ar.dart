@@ -291,6 +291,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get moreAboutComingSoon => 'شاشة \"حول التطبيق\" قادمة قريبًا.';
 
   @override
+  String get aboutLicense => 'الترخيص';
+
+  @override
+  String get aboutSourceCode => 'الكود المصدري';
+
+  @override
+  String get aboutCopyright => 'حقوق النشر';
+
+  @override
+  String get aboutCopiedToClipboard => 'تم نسخ الرابط';
+
+  @override
   String get settingsTitle => 'الإعدادات';
 
   @override
@@ -331,6 +343,18 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get themeModeAmoledSubtitle =>
       'أسطح سوداء صافية — توفّر الطاقة على شاشات OLED';
+
+  @override
+  String get settingsAppearanceThemeSection => 'السمة';
+
+  @override
+  String get settingsAppearanceLanguageSection => 'اللغة';
+
+  @override
+  String get localeSystem => 'افتراضي النظام';
+
+  @override
+  String get localeSystemSubtitle => 'اتباع لغة الجهاز';
 
   @override
   String get libraryEmptyTitle => 'مكتبتك فارغة';

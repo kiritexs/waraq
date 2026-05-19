@@ -40,13 +40,8 @@ class MoreScreen extends StatelessWidget {
                 ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
-            onTap: () {
-              // About screen lands in a later 5.x slice. Surface a
-              // breadcrumb snackbar instead of a dead tap.
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text(t.moreAboutComingSoon)));
-            },
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/more/about'),
           ),
         ],
       ),

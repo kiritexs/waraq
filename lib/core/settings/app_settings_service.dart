@@ -11,7 +11,7 @@
 // emissions, Riverpod dedups identical AsyncValues).
 
 import 'package:drift/drift.dart';
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/material.dart' show Locale, ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';
@@ -53,6 +53,11 @@ class AppSettingKeys {
   /// OFF per ARCHITECTURE.md §15.3. Stored as `"true"` / `"false"` so
   /// the same `app_settings` text column serves every type.
   static const String showNsfwSources = 'show_nsfw_sources';
+
+  /// BCP-47 locale tag — `"en"`, `"ar"`, etc. Absent or empty → follow
+  /// the system locale (`MaterialApp.locale = null`). Restricted at
+  /// the UI layer to whatever's in `AppLocalizations.supportedLocales`.
+  static const String locale = 'app_locale';
 }
 
 class AppSettingsService {
@@ -120,6 +125,30 @@ class AppSettingsService {
   Stream<bool> watchShowNsfwSources() {
     return watch(AppSettingKeys.showNsfwSources).map((v) => v == 'true');
   }
+
+  /// `null` ⇒ follow the system locale. A non-null `Locale('ar')`
+  /// pins the app even when the device language disagrees. Parsed
+  /// from a single BCP-47 tag; we don't try to round-trip
+  /// region/script qualifiers because `AppLocalizations` doesn't
+  /// vary by region.
+  Future<Locale?> getLocale() async {
+    final raw = await get(AppSettingKeys.locale);
+    if (raw == null || raw.isEmpty) return null;
+    return Locale(raw);
+  }
+
+  /// Pass `null` to fall back to the system locale (deletes the row
+  /// implicitly by writing the empty string — `getLocale` treats both
+  /// the same).
+  Future<void> setLocale(Locale? locale) =>
+      set(AppSettingKeys.locale, locale?.languageCode ?? '');
+
+  Stream<Locale?> watchLocale() {
+    return watch(AppSettingKeys.locale).map((v) {
+      if (v == null || v.isEmpty) return null;
+      return Locale(v);
+    });
+  }
 }
 
 final appSettingsServiceProvider = Provider<AppSettingsService>((ref) {
@@ -139,6 +168,13 @@ final appThemeModeProvider = StreamProvider<AppThemeMode>((ref) {
 /// value resolves to `false` (the default).
 final showNsfwSourcesProvider = StreamProvider<bool>((ref) {
   return ref.watch(appSettingsServiceProvider).watchShowNsfwSources();
+});
+
+/// Reactive `Locale?` for `MaterialApp.locale`. `null` means follow
+/// the system. Live — flipping the picker rebuilds the app under the
+/// new locale in the same frame.
+final appLocaleProvider = StreamProvider<Locale?>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLocale();
 });
 
 /// Resolves the user's [AppThemeMode] selection into the

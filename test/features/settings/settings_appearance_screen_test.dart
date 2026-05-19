@@ -44,8 +44,9 @@ void main() {
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
 
-    // Each labelled tile is present.
-    expect(find.text('System default'), findsOneWidget);
+    // "System default" appears twice (theme + locale sections);
+    // labelled theme tiles each appear once.
+    expect(find.text('System default'), findsNWidgets(2));
     expect(find.text('Light'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);
     expect(find.text('AMOLED Black'), findsOneWidget);
@@ -57,6 +58,57 @@ void main() {
         .map((e) => e.widget as RadioListTile<AppThemeMode>)
         .firstWhere((t) => t.value == AppThemeMode.system);
     expect(systemTile.groupValue, AppThemeMode.system);
+
+    await _settle(tester);
+  });
+
+  testWidgets('renders locale picker section and defaults to System', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Theme'), findsOneWidget);
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('العربية'), findsOneWidget);
+
+    final localeTiles = find
+        .byType(RadioListTile<Locale?>)
+        .evaluate()
+        .map((e) => e.widget as RadioListTile<Locale?>)
+        .toList();
+    expect(localeTiles.length, 3);
+    final systemLocale = localeTiles.firstWhere((t) => t.value == null);
+    expect(systemLocale.groupValue, isNull);
+
+    await _settle(tester);
+  });
+
+  testWidgets('tapping Arabic locale persists and the picker reflects it', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+
+    final svc = AppSettingsService(db);
+    expect(await svc.getLocale(), const Locale('ar'));
+
+    final arabicTile = find
+        .byType(RadioListTile<Locale?>)
+        .evaluate()
+        .map((e) => e.widget as RadioListTile<Locale?>)
+        .firstWhere((t) => t.value == const Locale('ar'));
+    expect(arabicTile.groupValue, const Locale('ar'));
 
     await _settle(tester);
   });

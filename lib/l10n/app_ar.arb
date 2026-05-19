@@ -105,6 +105,10 @@
     "moreAbout": "حول التطبيق",
     "moreAboutTagline": "الإصدار، الترخيص، الكود المصدري",
     "moreAboutComingSoon": "شاشة \"حول التطبيق\" قادمة قريبًا.",
+    "aboutLicense": "الترخيص",
+    "aboutSourceCode": "الكود المصدري",
+    "aboutCopyright": "حقوق النشر",
+    "aboutCopiedToClipboard": "تم نسخ الرابط",
 
     "settingsTitle": "الإعدادات",
     "settingsAppearance": "المظهر",
@@ -119,6 +123,10 @@
     "themeModeDark": "داكن",
     "themeModeAmoled": "AMOLED أسود",
     "themeModeAmoledSubtitle": "أسطح سوداء صافية — توفّر الطاقة على شاشات OLED",
+    "settingsAppearanceThemeSection": "السمة",
+    "settingsAppearanceLanguageSection": "اللغة",
+    "localeSystem": "افتراضي النظام",
+    "localeSystemSubtitle": "اتباع لغة الجهاز",
 
     "libraryEmptyTitle": "مكتبتك فارغة",
     "libraryEmptySubtitle": "أضف رواية من قسم التصفح لبدء مجموعتك.",
