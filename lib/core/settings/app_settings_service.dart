@@ -47,6 +47,12 @@ class AppSettingKeys {
 
   /// Stored as `AppThemeMode.key` (`light` / `dark` / `amoled` / `system`).
   static const String themeMode = 'app_theme_mode';
+
+  /// Boolean — `"true"` shows 18+ plugins in Sources / Extensions /
+  /// Available; anything else (including absence) hides them. Default
+  /// OFF per ARCHITECTURE.md §15.3. Stored as `"true"` / `"false"` so
+  /// the same `app_settings` text column serves every type.
+  static const String showNsfwSources = 'show_nsfw_sources';
 }
 
 class AppSettingsService {
@@ -100,6 +106,20 @@ class AppSettingsService {
   Stream<AppThemeMode> watchThemeMode() {
     return watch(AppSettingKeys.themeMode).map(AppThemeMode.fromKey);
   }
+
+  /// Default OFF — anything other than the literal `"true"` is treated
+  /// as "hide". Keeps the binary's behaviour safe even if the row gets
+  /// corrupted or a future build writes a richer value.
+  Future<bool> getShowNsfwSources() async {
+    return (await get(AppSettingKeys.showNsfwSources)) == 'true';
+  }
+
+  Future<void> setShowNsfwSources(bool show) =>
+      set(AppSettingKeys.showNsfwSources, show ? 'true' : 'false');
+
+  Stream<bool> watchShowNsfwSources() {
+    return watch(AppSettingKeys.showNsfwSources).map((v) => v == 'true');
+  }
 }
 
 final appSettingsServiceProvider = Provider<AppSettingsService>((ref) {
@@ -112,6 +132,13 @@ final appSettingsServiceProvider = Provider<AppSettingsService>((ref) {
 /// shows for one frame on cold start.
 final appThemeModeProvider = StreamProvider<AppThemeMode>((ref) {
   return ref.watch(appSettingsServiceProvider).watchThemeMode();
+});
+
+/// Reactive "Show NSFW sources" boolean. Browse-side filters
+/// `ref.watch(...)` this and exclude `isNsfw == true` rows when the
+/// value resolves to `false` (the default).
+final showNsfwSourcesProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchShowNsfwSources();
 });
 
 /// Resolves the user's [AppThemeMode] selection into the

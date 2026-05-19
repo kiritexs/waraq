@@ -300,6 +300,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsAppearanceSubtitle => 'السمة، الوضع الداكن، AMOLED';
 
   @override
+  String get settingsContent => 'المحتوى';
+
+  @override
+  String get settingsContentSubtitle =>
+      'تصفية المحتوى للبالغين، اللغة الافتراضية';
+
+  @override
+  String get settingsShowNsfwSources => 'إظهار المصادر +18';
+
+  @override
+  String get settingsShowNsfwSourcesSubtitle =>
+      'عند الإيقاف، تُخفى الإضافات +18 من قوائم المصادر والمتاحة. الروايات في مكتبتك تبقى ظاهرة.';
+
+  @override
   String get themeModeSystem => 'افتراضي النظام';
 
   @override

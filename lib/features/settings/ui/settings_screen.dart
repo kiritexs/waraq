@@ -27,6 +27,14 @@ class SettingsScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/more/settings/appearance'),
           ),
+          const Divider(height: 1),
+          ListTile(
+            leading: Icon(Icons.tune_outlined, color: scheme.primary),
+            title: Text(t.settingsContent),
+            subtitle: Text(t.settingsContentSubtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/more/settings/content'),
+          ),
         ],
       ),
     );

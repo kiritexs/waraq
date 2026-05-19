@@ -59,6 +59,38 @@ void main() {
     );
   });
 
+  group('AppSettingsService — typed NSFW accessors', () {
+    test('getShowNsfwSources defaults to false when no row exists', () async {
+      final svc = _make();
+      expect(await svc.getShowNsfwSources(), isFalse);
+    });
+
+    test(
+      'setShowNsfwSources(true) → getShowNsfwSources returns true',
+      () async {
+        final svc = _make();
+        await svc.setShowNsfwSources(true);
+        expect(await svc.getShowNsfwSources(), isTrue);
+      },
+    );
+
+    test('toggling off persists false (not just absence)', () async {
+      final svc = _make();
+      await svc.setShowNsfwSources(true);
+      await svc.setShowNsfwSources(false);
+      expect(await svc.getShowNsfwSources(), isFalse);
+      // And the row actually stores `'false'` — not deleted.
+      expect(await svc.get(AppSettingKeys.showNsfwSources), 'false');
+    });
+
+    test('non-"true" values parse as false (safe default)', () async {
+      final svc = _make();
+      // Simulate a future binary writing a richer value or corruption.
+      await svc.set(AppSettingKeys.showNsfwSources, 'maybe');
+      expect(await svc.getShowNsfwSources(), isFalse);
+    });
+  });
+
   group('AppSettingsService — typed theme-mode accessors', () {
     test('getThemeMode defaults to system when no row is present', () async {
       final svc = _make();

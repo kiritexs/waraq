@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_providers.dart';
+import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/utils/version_compare.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -55,6 +56,8 @@ class AvailablePluginsSection extends ConsumerWidget {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final availableAsync = ref.watch(availablePluginsProvider);
+    // Hidden-by-default — same fallback rule as Sources.
+    final showNsfw = ref.watch(showNsfwSourcesProvider).valueOrNull ?? false;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -79,7 +82,10 @@ class AvailablePluginsSection extends ConsumerWidget {
             child: Text('Failed to load available plugins: $e'),
           ),
           data: (plugins) {
-            if (plugins.isEmpty) {
+            final visible = showNsfw
+                ? plugins
+                : plugins.where((p) => !p.entry.nsfw).toList(growable: false);
+            if (visible.isEmpty) {
               return Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.sm,
@@ -95,7 +101,7 @@ class AvailablePluginsSection extends ConsumerWidget {
             }
             return Column(
               children: [
-                for (final plugin in plugins)
+                for (final plugin in visible)
                   _AvailablePluginRow(plugin: plugin),
               ],
             );

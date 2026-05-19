@@ -638,6 +638,30 @@ abstract class AppLocalizations {
   /// **'Theme, dark mode, AMOLED'**
   String get settingsAppearanceSubtitle;
 
+  /// Title of the Settings → Content category (NSFW filter, language defaults)
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get settingsContent;
+
+  /// Subtitle of the Settings → Content row, summarising what it controls
+  ///
+  /// In en, this message translates to:
+  /// **'NSFW filter, language defaults'**
+  String get settingsContentSubtitle;
+
+  /// Label of the Show-NSFW-sources toggle in Settings → Content
+  ///
+  /// In en, this message translates to:
+  /// **'Show NSFW sources'**
+  String get settingsShowNsfwSources;
+
+  /// Subtitle explaining what the Show-NSFW-sources toggle does
+  ///
+  /// In en, this message translates to:
+  /// **'When OFF, 18+ plugins are hidden from Sources and the Available list. Library novels stay visible.'**
+  String get settingsShowNsfwSourcesSubtitle;
+
   /// Theme-mode picker option that follows the OS light/dark setting
   ///
   /// In en, this message translates to:

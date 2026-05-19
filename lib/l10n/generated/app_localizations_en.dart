@@ -302,6 +302,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceSubtitle => 'Theme, dark mode, AMOLED';
 
   @override
+  String get settingsContent => 'Content';
+
+  @override
+  String get settingsContentSubtitle => 'NSFW filter, language defaults';
+
+  @override
+  String get settingsShowNsfwSources => 'Show NSFW sources';
+
+  @override
+  String get settingsShowNsfwSourcesSubtitle =>
+      'When OFF, 18+ plugins are hidden from Sources and the Available list. Library novels stay visible.';
+
+  @override
   String get themeModeSystem => 'System default';
 
   @override

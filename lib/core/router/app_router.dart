@@ -13,6 +13,7 @@ import '../../features/more/ui/more_screen.dart';
 import '../../features/novel_details/ui/novel_details_screen.dart';
 import '../../features/reader/ui/reader_screen.dart';
 import '../../features/settings/ui/settings_appearance_screen.dart';
+import '../../features/settings/ui/settings_content_screen.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import '../../features/updates/ui/updates_screen.dart';
 import '../../widgets/adaptive_shell_scaffold.dart';
@@ -78,6 +79,10 @@ GoRouter createAppRouter() {
                       GoRoute(
                         path: 'appearance',
                         builder: (_, _) => const SettingsAppearanceScreen(),
+                      ),
+                      GoRoute(
+                        path: 'content',
+                        builder: (_, _) => const SettingsContentScreen(),
                       ),
                     ],
                   ),

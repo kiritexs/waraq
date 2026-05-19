@@ -457,6 +457,26 @@
         "description": "Subtitle of the Settings → Appearance row, summarising what it controls"
     },
 
+    "settingsContent": "Content",
+    "@settingsContent": {
+        "description": "Title of the Settings → Content category (NSFW filter, language defaults)"
+    },
+
+    "settingsContentSubtitle": "NSFW filter, language defaults",
+    "@settingsContentSubtitle": {
+        "description": "Subtitle of the Settings → Content row, summarising what it controls"
+    },
+
+    "settingsShowNsfwSources": "Show NSFW sources",
+    "@settingsShowNsfwSources": {
+        "description": "Label of the Show-NSFW-sources toggle in Settings → Content"
+    },
+
+    "settingsShowNsfwSourcesSubtitle": "When OFF, 18+ plugins are hidden from Sources and the Available list. Library novels stay visible.",
+    "@settingsShowNsfwSourcesSubtitle": {
+        "description": "Subtitle explaining what the Show-NSFW-sources toggle does"
+    },
+
     "themeModeSystem": "System default",
     "@themeModeSystem": {
         "description": "Theme-mode picker option that follows the OS light/dark setting"

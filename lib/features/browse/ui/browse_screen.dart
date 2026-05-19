@@ -20,6 +20,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_settings_service.dart';
+import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
@@ -82,6 +83,10 @@ class _SourcesTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pluginsAsync = ref.watch(installedSourcesProvider);
+    // Default to false until the stream resolves — matches the
+    // service's own default and keeps NSFW rows hidden during the
+    // first-frame race.
+    final showNsfw = ref.watch(showNsfwSourcesProvider).valueOrNull ?? false;
     return pluginsAsync.when(
       loading: () => const Center(child: AdaptiveProgressIndicator()),
       error: (e, _) => Center(
@@ -91,9 +96,12 @@ class _SourcesTab extends ConsumerWidget {
         ),
       ),
       data: (plugins) {
-        if (plugins.isEmpty) return const _SourcesEmptyState();
+        final visible = showNsfw
+            ? plugins
+            : plugins.where((p) => !p.isNsfw).toList(growable: false);
+        if (visible.isEmpty) return const _SourcesEmptyState();
         return _LanguageGroupedList(
-          plugins: plugins,
+          plugins: visible,
           rowBuilder: (p) => _SourceRow(plugin: p),
         );
       },
