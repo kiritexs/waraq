@@ -12,6 +12,8 @@ import '../../features/library/ui/library_screen.dart';
 import '../../features/more/ui/more_screen.dart';
 import '../../features/novel_details/ui/novel_details_screen.dart';
 import '../../features/reader/ui/reader_screen.dart';
+import '../../features/settings/ui/settings_appearance_screen.dart';
+import '../../features/settings/ui/settings_screen.dart';
 import '../../features/updates/ui/updates_screen.dart';
 import '../../widgets/adaptive_shell_scaffold.dart';
 
@@ -65,7 +67,22 @@ GoRouter createAppRouter() {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/more', builder: (_, _) => const MoreScreen()),
+              GoRoute(
+                path: '/more',
+                builder: (_, _) => const MoreScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'settings',
+                    builder: (_, _) => const SettingsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'appearance',
+                        builder: (_, _) => const SettingsAppearanceScreen(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ],
           ),
         ],

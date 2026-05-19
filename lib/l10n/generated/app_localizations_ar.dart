@@ -186,6 +186,139 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chapterSwipeBookmark => 'إشارة مرجعية';
 
   @override
+  String get pluginReposSectionTitle => 'مستودعات الإضافات';
+
+  @override
+  String get pluginReposExplainer =>
+      'أضف رابط GitHub raw يشير إلى `index.min.json` لسحب الإضافات القابلة للتثبيت.';
+
+  @override
+  String get pluginReposAddAction => 'إضافة رابط مستودع';
+
+  @override
+  String get pluginReposAddDialogTitle => 'إضافة مستودع إضافات';
+
+  @override
+  String get pluginReposAddDialogHint =>
+      'https://raw.githubusercontent.com/.../index.min.json';
+
+  @override
+  String get pluginReposAddFailed => 'تعذر قراءة البيان في هذا الرابط.';
+
+  @override
+  String get pluginReposCancel => 'إلغاء';
+
+  @override
+  String get pluginReposSyncNow => 'مزامنة الآن';
+
+  @override
+  String get pluginReposSyncing => 'جارٍ المزامنة…';
+
+  @override
+  String get pluginReposSyncFailed =>
+      'فشلت المزامنة — تم الإبقاء على البيان المخزن.';
+
+  @override
+  String get pluginReposLastSyncedNever => 'لم تتم المزامنة بعد';
+
+  @override
+  String get pluginReposLastSyncedJust => 'تمت المزامنة الآن';
+
+  @override
+  String get pluginReposRemove => 'إزالة المستودع';
+
+  @override
+  String get pluginReposRemoveConfirmTitle => 'إزالة هذا المستودع؟';
+
+  @override
+  String get pluginReposRemoveConfirmBody =>
+      'الإضافات التي ثبتها بالفعل من هذا المستودع ستبقى مثبتة — فقط لن تتلقى تحديثات من هنا.';
+
+  @override
+  String get pluginReposEmpty => 'لا توجد مستودعات إضافات بعد.';
+
+  @override
+  String get availablePluginsSection => 'المتاحة';
+
+  @override
+  String get availablePluginsEmpty =>
+      'لا توجد إضافات جديدة للتثبيت — أضف مستودعًا لترى الإضافات هنا.';
+
+  @override
+  String get availablePluginsInstall => 'تثبيت';
+
+  @override
+  String get availablePluginsInstalling => 'جارٍ التثبيت…';
+
+  @override
+  String get availablePluginsInstallFailed =>
+      'فشل التثبيت — عدم تطابق المجموع الاختباري أو خطأ في الشبكة.';
+
+  @override
+  String get availablePluginsAlreadyInstalled => 'مثبتة';
+
+  @override
+  String get availablePluginsUpdate => 'تحديث';
+
+  @override
+  String get pluginSettingsTitle => 'إعدادات الإضافة';
+
+  @override
+  String get pluginSettingsSave => 'حفظ';
+
+  @override
+  String get pluginSettingsCancel => 'إلغاء';
+
+  @override
+  String get pluginSettingsResetDefaults => 'استرجاع الإعدادات الافتراضية';
+
+  @override
+  String get pluginSettingsMenuItem => 'الإعدادات';
+
+  @override
+  String get pluginSettingsSaveFailed => 'تعذر حفظ الإعدادات — حاول مرة أخرى.';
+
+  @override
+  String get moreSettings => 'الإعدادات';
+
+  @override
+  String get moreAbout => 'حول التطبيق';
+
+  @override
+  String get moreAboutTagline => 'الإصدار، الترخيص، الكود المصدري';
+
+  @override
+  String get moreAboutComingSoon => 'شاشة \"حول التطبيق\" قادمة قريبًا.';
+
+  @override
+  String get settingsTitle => 'الإعدادات';
+
+  @override
+  String get settingsAppearance => 'المظهر';
+
+  @override
+  String get settingsAppearanceSubtitle => 'السمة، الوضع الداكن، AMOLED';
+
+  @override
+  String get themeModeSystem => 'افتراضي النظام';
+
+  @override
+  String get themeModeSystemSubtitle => 'اتباع إعداد الإضاءة في الجهاز';
+
+  @override
+  String get themeModeLight => 'فاتح';
+
+  @override
+  String get themeModeDark => 'داكن';
+
+  @override
+  String get themeModeAmoled => 'AMOLED أسود';
+
+  @override
+  String get themeModeAmoledSubtitle =>
+      'أسطح سوداء صافية — توفّر الطاقة على شاشات OLED';
+
+  @override
   String get libraryEmptyTitle => 'مكتبتك فارغة';
 
   @override

@@ -1,0 +1,317 @@
+// Plugin repositories section — Phase 5a MVP.
+//
+// Renders inside Browse → Extensions, above the Dev install card.
+// Section header with title + Add button on the right; a list of
+// `ListTile` rows showing each repo's URL + last-synced timestamp;
+// per-row overflow menu with Sync-now and Remove (destructive
+// confirm).
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/database/database.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/adaptive/adaptive.dart';
+import '../data/plugin_repo_providers.dart';
+
+class PluginReposSection extends ConsumerWidget {
+  const PluginReposSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final reposAsync = ref.watch(pluginReposStreamProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t.pluginReposSectionTitle,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(color: scheme.outline),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.add_link),
+                tooltip: t.pluginReposAddAction,
+                onPressed: () => _showAddRepoDialog(context, ref),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            0,
+            AppSpacing.sm,
+            AppSpacing.sm,
+          ),
+          child: Text(
+            t.pluginReposExplainer,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
+        reposAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(AppSpacing.lg),
+            child: Center(child: AdaptiveProgressIndicator()),
+          ),
+          error: (e, _) => Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Text('Failed to read plugin repos: $e'),
+          ),
+          data: (repos) {
+            if (repos.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Text(
+                  t.pluginReposEmpty,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              );
+            }
+            return Column(
+              children: [for (final r in repos) _PluginRepoRow(repo: r)],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _PluginRepoRow extends ConsumerStatefulWidget {
+  const _PluginRepoRow({required this.repo});
+
+  final PluginRepoEntity repo;
+
+  @override
+  ConsumerState<_PluginRepoRow> createState() => _PluginRepoRowState();
+}
+
+class _PluginRepoRowState extends ConsumerState<_PluginRepoRow> {
+  bool _syncing = false;
+
+  Future<void> _syncNow() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final service = await ref.read(pluginRepoServiceProvider.future);
+      await service.syncRepo(widget.repo.id);
+    } catch (_) {
+      messenger?.showSnackBar(SnackBar(content: Text(t.pluginReposSyncFailed)));
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  Future<void> _confirmRemove() async {
+    final t = AppLocalizations.of(context);
+    final confirmed = await showAdaptiveDestructiveDialog(
+      context: context,
+      title: t.pluginReposRemoveConfirmTitle,
+      message: t.pluginReposRemoveConfirmBody,
+      destructiveLabel: t.pluginReposRemove,
+      cancelLabel: t.pluginReposCancel,
+    );
+    if (confirmed != true) return;
+    final service = await ref.read(pluginRepoServiceProvider.future);
+    await service.removeRepo(widget.repo.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      leading: Icon(Icons.cloud_outlined, color: scheme.primary),
+      title: Text(
+        widget.repo.name?.isNotEmpty == true
+            ? widget.repo.name!
+            : widget.repo.url,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        _formatLastSynced(context, widget.repo.lastSyncedAt),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+      trailing: PopupMenuButton<_RepoAction>(
+        icon: _syncing
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: AdaptiveProgressIndicator(),
+              )
+            : const Icon(Icons.more_vert),
+        enabled: !_syncing,
+        onSelected: (action) {
+          switch (action) {
+            case _RepoAction.sync:
+              _syncNow();
+            case _RepoAction.remove:
+              _confirmRemove();
+          }
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: _RepoAction.sync,
+            child: Row(
+              children: [
+                const Icon(Icons.refresh),
+                const SizedBox(width: AppSpacing.md),
+                Text(t.pluginReposSyncNow),
+              ],
+            ),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: _RepoAction.remove,
+            child: Row(
+              children: [
+                Icon(Icons.delete_outline, color: scheme.error),
+                const SizedBox(width: AppSpacing.md),
+                Text(
+                  t.pluginReposRemove,
+                  style: TextStyle(color: scheme.error),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatLastSynced(BuildContext context, DateTime? lastSynced) {
+    final t = AppLocalizations.of(context);
+    if (lastSynced == null) return t.pluginReposLastSyncedNever;
+    final diff = DateTime.now().difference(lastSynced);
+    if (diff.inSeconds < 60) return t.pluginReposLastSyncedJust;
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    final locale = Localizations.localeOf(context).toString();
+    try {
+      return DateFormat.yMMMd(locale).format(lastSynced);
+    } catch (_) {
+      return DateFormat.yMMMd().format(lastSynced);
+    }
+  }
+}
+
+enum _RepoAction { sync, remove }
+
+// ─── Add-repo dialog ──────────────────────────────────────────────
+
+Future<void> _showAddRepoDialog(BuildContext context, WidgetRef ref) async {
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _AddRepoDialog(parentRef: ref),
+  );
+}
+
+class _AddRepoDialog extends StatefulWidget {
+  const _AddRepoDialog({required this.parentRef});
+
+  final WidgetRef parentRef;
+
+  @override
+  State<_AddRepoDialog> createState() => _AddRepoDialogState();
+}
+
+class _AddRepoDialogState extends State<_AddRepoDialog> {
+  final _controller = TextEditingController();
+  bool _adding = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onAdd() async {
+    final url = _controller.text.trim();
+    if (url.isEmpty) return;
+    setState(() {
+      _adding = true;
+      _error = null;
+    });
+    try {
+      final service = await widget.parentRef.read(
+        pluginRepoServiceProvider.future,
+      );
+      await service.addRepo(url);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _adding = false;
+        _error = AppLocalizations.of(context).pluginReposAddFailed;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(t.pluginReposAddDialogTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              hintText: t.pluginReposAddDialogHint,
+              prefixIcon: const Icon(Icons.link),
+              errorText: _error,
+            ),
+            onSubmitted: (_) => _onAdd(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _adding ? null : () => Navigator.of(context).pop(),
+          child: Text(t.pluginReposCancel),
+        ),
+        FilledButton(
+          onPressed: _adding ? null : _onAdd,
+          child: _adding
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: AdaptiveProgressIndicator(),
+                )
+              : Text(t.pluginReposAddAction),
+        ),
+      ],
+    );
+  }
+}

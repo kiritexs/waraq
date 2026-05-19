@@ -10,6 +10,7 @@ import '../database/database_provider.dart';
 import '../network/network_providers.dart';
 import 'plugin_installer.dart';
 import 'plugin_service.dart';
+import 'plugin_settings_service.dart';
 
 final pluginInstallerProvider = Provider<PluginInstaller>((ref) {
   final db = ref.watch(databaseProvider);
@@ -19,5 +20,6 @@ final pluginInstallerProvider = Provider<PluginInstaller>((ref) {
 final pluginServiceProvider = FutureProvider<PluginService>((ref) async {
   final db = ref.watch(databaseProvider);
   final dio = await ref.watch(dioProvider.future);
-  return PluginService(db: db, dio: dio);
+  final settingsService = ref.watch(pluginSettingsServiceProvider);
+  return PluginService(db: db, dio: dio, settingsService: settingsService);
 });

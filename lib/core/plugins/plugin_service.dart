@@ -19,6 +19,8 @@ import 'package:dio/dio.dart';
 import '../database/database.dart';
 import '../js_engine/host_api/host_api.dart';
 import '../js_engine/js_runtime.dart';
+import 'plugin_settings_schema.dart';
+import 'plugin_settings_service.dart';
 
 /// Thrown for any plugin invocation failure — bad source, bad method,
 /// schema mismatch in the result, plugin disabled / not installed.
@@ -35,12 +37,17 @@ class PluginException implements Exception {
 /// Public invocation API. The rest of the app (Browse, Search, Library
 /// auto-update, etc.) talks to plugins exclusively through this class.
 class PluginService {
-  PluginService({required AppDatabase db, required Dio dio})
-    : _db = db,
-      _dio = dio;
+  PluginService({
+    required AppDatabase db,
+    required Dio dio,
+    required PluginSettingsService settingsService,
+  }) : _db = db,
+       _dio = dio,
+       _settingsService = settingsService;
 
   final AppDatabase _db;
   final Dio _dio;
+  final PluginSettingsService _settingsService;
 
   // ─── Public method shims (per ARCHITECTURE.md §20.4) ───────────────
 
@@ -114,9 +121,28 @@ class PluginService {
       throw PluginException(pluginId: pluginId, message: 'Plugin is disabled');
     }
 
+    // Per-plugin settings (ARCHITECTURE.md §22) — layer the user's
+    // persisted values on top of the schema defaults so `app.settings.get`
+    // returns a meaningful value even on first run. Schema extraction
+    // is a separate JS evaluation pass because the plugin's `settings`
+    // array must be readable BEFORE we set up the real runtime — we
+    // need the defaults to feed into `setupAppSettings`.
+    final schema = await extractSettingsSchema(plugin.jsCode);
+    final persisted = await _settingsService.getMany(pluginId);
+    final merged = <String, String>{
+      for (final entry in schema) entry.key: entry.defaultValue,
+      ...persisted,
+    };
+
     final runtime = JsRuntime();
     try {
       await setupHostApi(runtime, dio: _dio, pluginId: pluginId);
+      await setupAppSettings(
+        runtime,
+        pluginId: pluginId,
+        service: _settingsService,
+        initialSettings: merged,
+      );
 
       // Polyfill `module.exports` — plugin code uses `module.exports = {...}`
       // to register itself (Node.js / Tachiyomi convention).

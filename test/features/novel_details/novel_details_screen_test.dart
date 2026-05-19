@@ -601,89 +601,87 @@ void main() {
     },
   );
 
-  testWidgets(
-    'swipe right (start→end) on a chapter row toggles isRead',
-    (tester) async {
-      final seeded = await _makeSeeded();
-      addTearDown(seeded.db.close);
+  testWidgets('swipe right (start→end) on a chapter row toggles isRead', (
+    tester,
+  ) async {
+    final seeded = await _makeSeeded();
+    addTearDown(seeded.db.close);
 
-      final service = _FakePluginService(
-        details: const {
-          'title': 'Test',
-          'status': 'unknown',
-          'genres': <String>[],
-          'chapters': [
-            {
-              'url': 'https://example.test/ch1',
-              'name': 'Chapter 1',
-              'chapterNumber': 1,
-              'dateUpload': null,
-            },
-          ],
-        },
-      );
+    final service = _FakePluginService(
+      details: const {
+        'title': 'Test',
+        'status': 'unknown',
+        'genres': <String>[],
+        'chapters': [
+          {
+            'url': 'https://example.test/ch1',
+            'name': 'Chapter 1',
+            'chapterNumber': 1,
+            'dateUpload': null,
+          },
+        ],
+      },
+    );
 
-      await tester.pumpWidget(
-        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+    );
+    await tester.pumpAndSettle();
 
-      // Find the Dismissible by its key (chapter-row-<id>).
-      final row = find.byKey(
-        ValueKey('chapter-row-${await _firstChapterId(seeded.db)}'),
-      );
-      expect(row, findsOneWidget);
+    // Find the Dismissible by its key (chapter-row-<id>).
+    final row = find.byKey(
+      ValueKey('chapter-row-${await _firstChapterId(seeded.db)}'),
+    );
+    expect(row, findsOneWidget);
 
-      // Fling right past the dismiss threshold.
-      await tester.fling(row, const Offset(500, 0), 1000);
-      await tester.pumpAndSettle();
+    // Fling right past the dismiss threshold.
+    await tester.fling(row, const Offset(500, 0), 1000);
+    await tester.pumpAndSettle();
 
-      final chapter = await (seeded.db.select(
-        seeded.db.chapters,
-      )..where((t) => t.url.equals('https://example.test/ch1'))).getSingle();
-      expect(chapter.isRead, isTrue);
-    },
-  );
+    final chapter = await (seeded.db.select(
+      seeded.db.chapters,
+    )..where((t) => t.url.equals('https://example.test/ch1'))).getSingle();
+    expect(chapter.isRead, isTrue);
+  });
 
-  testWidgets(
-    'swipe left (end→start) on a chapter row toggles isBookmarked',
-    (tester) async {
-      final seeded = await _makeSeeded();
-      addTearDown(seeded.db.close);
+  testWidgets('swipe left (end→start) on a chapter row toggles isBookmarked', (
+    tester,
+  ) async {
+    final seeded = await _makeSeeded();
+    addTearDown(seeded.db.close);
 
-      final service = _FakePluginService(
-        details: const {
-          'title': 'Test',
-          'status': 'unknown',
-          'genres': <String>[],
-          'chapters': [
-            {
-              'url': 'https://example.test/ch1',
-              'name': 'Chapter 1',
-              'chapterNumber': 1,
-              'dateUpload': null,
-            },
-          ],
-        },
-      );
+    final service = _FakePluginService(
+      details: const {
+        'title': 'Test',
+        'status': 'unknown',
+        'genres': <String>[],
+        'chapters': [
+          {
+            'url': 'https://example.test/ch1',
+            'name': 'Chapter 1',
+            'chapterNumber': 1,
+            'dateUpload': null,
+          },
+        ],
+      },
+    );
 
-      await tester.pumpWidget(
-        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+    );
+    await tester.pumpAndSettle();
 
-      final row = find.byKey(
-        ValueKey('chapter-row-${await _firstChapterId(seeded.db)}'),
-      );
-      await tester.fling(row, const Offset(-500, 0), 1000);
-      await tester.pumpAndSettle();
+    final row = find.byKey(
+      ValueKey('chapter-row-${await _firstChapterId(seeded.db)}'),
+    );
+    await tester.fling(row, const Offset(-500, 0), 1000);
+    await tester.pumpAndSettle();
 
-      final chapter = await (seeded.db.select(
-        seeded.db.chapters,
-      )..where((t) => t.url.equals('https://example.test/ch1'))).getSingle();
-      expect(chapter.isBookmarked, isTrue);
-    },
-  );
+    final chapter = await (seeded.db.select(
+      seeded.db.chapters,
+    )..where((t) => t.url.equals('https://example.test/ch1'))).getSingle();
+    expect(chapter.isBookmarked, isTrue);
+  });
 
   testWidgets(
     'swipe is disabled in selection mode (Dismissible absent from chapter rows)',

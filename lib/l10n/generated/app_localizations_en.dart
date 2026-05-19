@@ -187,6 +187,141 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chapterSwipeBookmark => 'Bookmark';
 
   @override
+  String get pluginReposSectionTitle => 'Plugin repositories';
+
+  @override
+  String get pluginReposExplainer =>
+      'Add a GitHub raw URL pointing at an `index.min.json` to pull installable plugins.';
+
+  @override
+  String get pluginReposAddAction => 'Add repo URL';
+
+  @override
+  String get pluginReposAddDialogTitle => 'Add plugin repository';
+
+  @override
+  String get pluginReposAddDialogHint =>
+      'https://raw.githubusercontent.com/.../index.min.json';
+
+  @override
+  String get pluginReposAddFailed => 'Couldn\'t read manifest at that URL.';
+
+  @override
+  String get pluginReposCancel => 'Cancel';
+
+  @override
+  String get pluginReposSyncNow => 'Sync now';
+
+  @override
+  String get pluginReposSyncing => 'Syncing…';
+
+  @override
+  String get pluginReposSyncFailed =>
+      'Sync failed — leaving cached manifest in place.';
+
+  @override
+  String get pluginReposLastSyncedNever => 'Not synced yet';
+
+  @override
+  String get pluginReposLastSyncedJust => 'Synced just now';
+
+  @override
+  String get pluginReposRemove => 'Remove repository';
+
+  @override
+  String get pluginReposRemoveConfirmTitle => 'Remove this repository?';
+
+  @override
+  String get pluginReposRemoveConfirmBody =>
+      'Plugins you already installed from this repo stay installed — they just won\'t receive updates from here anymore.';
+
+  @override
+  String get pluginReposEmpty => 'No plugin repositories yet.';
+
+  @override
+  String get availablePluginsSection => 'Available';
+
+  @override
+  String get availablePluginsEmpty =>
+      'No new plugins to install — add a repository to see plugins listed here.';
+
+  @override
+  String get availablePluginsInstall => 'Install';
+
+  @override
+  String get availablePluginsInstalling => 'Installing…';
+
+  @override
+  String get availablePluginsInstallFailed =>
+      'Install failed — checksum mismatch or network error.';
+
+  @override
+  String get availablePluginsAlreadyInstalled => 'Installed';
+
+  @override
+  String get availablePluginsUpdate => 'Update';
+
+  @override
+  String get pluginSettingsTitle => 'Plugin settings';
+
+  @override
+  String get pluginSettingsSave => 'Save';
+
+  @override
+  String get pluginSettingsCancel => 'Cancel';
+
+  @override
+  String get pluginSettingsResetDefaults => 'Reset to defaults';
+
+  @override
+  String get pluginSettingsMenuItem => 'Settings';
+
+  @override
+  String get pluginSettingsSaveFailed =>
+      'Couldn\'t save settings — please try again.';
+
+  @override
+  String get moreSettings => 'Settings';
+
+  @override
+  String get moreAbout => 'About';
+
+  @override
+  String get moreAboutTagline => 'Version, license, source code';
+
+  @override
+  String get moreAboutComingSoon => 'About screen coming soon.';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceSubtitle => 'Theme, dark mode, AMOLED';
+
+  @override
+  String get themeModeSystem => 'System default';
+
+  @override
+  String get themeModeSystemSubtitle =>
+      'Follow the device\'s light/dark setting';
+
+  @override
+  String get themeModeLight => 'Light';
+
+  @override
+  String get themeModeDark => 'Dark';
+
+  @override
+  String get themeModeAmoled => 'AMOLED Black';
+
+  @override
+  String get themeModeAmoledSubtitle =>
+      'Pure-black surfaces — saves power on OLED displays';
+
+  @override
   String get libraryEmptyTitle => 'Your library is empty';
 
   @override

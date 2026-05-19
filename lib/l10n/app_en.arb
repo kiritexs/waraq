@@ -277,6 +277,216 @@
         "description": "Label rendered as the swipe-left reveal background on a chapter row"
     },
 
+    "pluginReposSectionTitle": "Plugin repositories",
+    "@pluginReposSectionTitle": {
+        "description": "Title of the Plugin repositories section / card on Browse → Extensions"
+    },
+
+    "pluginReposExplainer": "Add a GitHub raw URL pointing at an `index.min.json` to pull installable plugins.",
+    "@pluginReposExplainer": {
+        "description": "Helper text under the Plugin repositories section title"
+    },
+
+    "pluginReposAddAction": "Add repo URL",
+    "@pluginReposAddAction": {
+        "description": "Button + dialog confirm action for adding a new plugin repo"
+    },
+
+    "pluginReposAddDialogTitle": "Add plugin repository",
+    "@pluginReposAddDialogTitle": {
+        "description": "Title of the add-repo modal dialog"
+    },
+
+    "pluginReposAddDialogHint": "https://raw.githubusercontent.com/.../index.min.json",
+    "@pluginReposAddDialogHint": {
+        "description": "Placeholder text inside the add-repo URL TextField"
+    },
+
+    "pluginReposAddFailed": "Couldn't read manifest at that URL.",
+    "@pluginReposAddFailed": {
+        "description": "Error shown in the dialog when the URL fetch / JSON parse fails"
+    },
+
+    "pluginReposCancel": "Cancel",
+    "@pluginReposCancel": {
+        "description": "Generic cancel action on the add-repo dialog and remove-repo confirm"
+    },
+
+    "pluginReposSyncNow": "Sync now",
+    "@pluginReposSyncNow": {
+        "description": "Per-repo button that re-fetches the manifest"
+    },
+
+    "pluginReposSyncing": "Syncing…",
+    "@pluginReposSyncing": {
+        "description": "Snackbar shown while a sync is in flight"
+    },
+
+    "pluginReposSyncFailed": "Sync failed — leaving cached manifest in place.",
+    "@pluginReposSyncFailed": {
+        "description": "Snackbar shown when a sync errors"
+    },
+
+    "pluginReposLastSyncedNever": "Not synced yet",
+    "@pluginReposLastSyncedNever": {
+        "description": "Subtitle on a repo row when lastSyncedAt is null"
+    },
+
+    "pluginReposLastSyncedJust": "Synced just now",
+    "@pluginReposLastSyncedJust": {
+        "description": "Subtitle on a repo row when lastSyncedAt is < 1 minute ago"
+    },
+
+    "pluginReposRemove": "Remove repository",
+    "@pluginReposRemove": {
+        "description": "Per-repo overflow item / destructive button label"
+    },
+
+    "pluginReposRemoveConfirmTitle": "Remove this repository?",
+    "@pluginReposRemoveConfirmTitle": {
+        "description": "Destructive confirm dialog title for removing a repo"
+    },
+
+    "pluginReposRemoveConfirmBody": "Plugins you already installed from this repo stay installed — they just won't receive updates from here anymore.",
+    "@pluginReposRemoveConfirmBody": {
+        "description": "Destructive confirm dialog body for removing a repo"
+    },
+
+    "pluginReposEmpty": "No plugin repositories yet.",
+    "@pluginReposEmpty": {
+        "description": "Placeholder shown in the Plugin repositories section when zero repos are added"
+    },
+
+    "availablePluginsSection": "Available",
+    "@availablePluginsSection": {
+        "description": "Section header for installable plugins from synced repos in Browse → Extensions"
+    },
+
+    "availablePluginsEmpty": "No new plugins to install — add a repository to see plugins listed here.",
+    "@availablePluginsEmpty": {
+        "description": "Placeholder shown when no enabled repo offers any installable plugin (or no repos added)"
+    },
+
+    "availablePluginsInstall": "Install",
+    "@availablePluginsInstall": {
+        "description": "Per-row install button for an available plugin"
+    },
+
+    "availablePluginsInstalling": "Installing…",
+    "@availablePluginsInstalling": {
+        "description": "In-flight install state shown on the row's button"
+    },
+
+    "availablePluginsInstallFailed": "Install failed — checksum mismatch or network error.",
+    "@availablePluginsInstallFailed": {
+        "description": "Snackbar shown when an install fails (sha256 mismatch or HTTP error)"
+    },
+
+    "availablePluginsAlreadyInstalled": "Installed",
+    "@availablePluginsAlreadyInstalled": {
+        "description": "Disabled state label on the install button when the plugin is already at the offered version"
+    },
+
+    "availablePluginsUpdate": "Update",
+    "@availablePluginsUpdate": {
+        "description": "Button label on an Available plugin row when the manifest advertises a newer version than the one installed (Phase 5c)"
+    },
+
+    "pluginSettingsTitle": "Plugin settings",
+    "@pluginSettingsTitle": {
+        "description": "Title of the per-plugin settings sheet"
+    },
+
+    "pluginSettingsSave": "Save",
+    "@pluginSettingsSave": {
+        "description": "Save button on the settings sheet"
+    },
+
+    "pluginSettingsCancel": "Cancel",
+    "@pluginSettingsCancel": {
+        "description": "Cancel button on the settings sheet"
+    },
+
+    "pluginSettingsResetDefaults": "Reset to defaults",
+    "@pluginSettingsResetDefaults": {
+        "description": "Action that restores every field to the plugin's declared default values"
+    },
+
+    "pluginSettingsMenuItem": "Settings",
+    "@pluginSettingsMenuItem": {
+        "description": "Label of the Settings item in the Extensions row overflow menu"
+    },
+
+    "pluginSettingsSaveFailed": "Couldn't save settings — please try again.",
+    "@pluginSettingsSaveFailed": {
+        "description": "Snackbar shown when the settings setMany write fails"
+    },
+
+    "moreSettings": "Settings",
+    "@moreSettings": {
+        "description": "Title of the Settings row on the More screen"
+    },
+
+    "moreAbout": "About",
+    "@moreAbout": {
+        "description": "Title of the About row on the More screen"
+    },
+
+    "moreAboutTagline": "Version, license, source code",
+    "@moreAboutTagline": {
+        "description": "Subtitle of the About row hinting at what the About screen shows"
+    },
+
+    "moreAboutComingSoon": "About screen coming soon.",
+    "@moreAboutComingSoon": {
+        "description": "Snackbar shown when the About row is tapped before the About screen is built"
+    },
+
+    "settingsTitle": "Settings",
+    "@settingsTitle": {
+        "description": "Title of the Settings index screen (pushed from More)"
+    },
+
+    "settingsAppearance": "Appearance",
+    "@settingsAppearance": {
+        "description": "Title of the Settings → Appearance row + sub-screen (theme mode picker)"
+    },
+
+    "settingsAppearanceSubtitle": "Theme, dark mode, AMOLED",
+    "@settingsAppearanceSubtitle": {
+        "description": "Subtitle of the Settings → Appearance row, summarising what it controls"
+    },
+
+    "themeModeSystem": "System default",
+    "@themeModeSystem": {
+        "description": "Theme-mode picker option that follows the OS light/dark setting"
+    },
+
+    "themeModeSystemSubtitle": "Follow the device's light/dark setting",
+    "@themeModeSystemSubtitle": {
+        "description": "Subtitle hint under the System theme-mode option"
+    },
+
+    "themeModeLight": "Light",
+    "@themeModeLight": {
+        "description": "Theme-mode picker option — light"
+    },
+
+    "themeModeDark": "Dark",
+    "@themeModeDark": {
+        "description": "Theme-mode picker option — Material 3 dark"
+    },
+
+    "themeModeAmoled": "AMOLED Black",
+    "@themeModeAmoled": {
+        "description": "Theme-mode picker option — pure-black dark variant for OLED displays"
+    },
+
+    "themeModeAmoledSubtitle": "Pure-black surfaces — saves power on OLED displays",
+    "@themeModeAmoledSubtitle": {
+        "description": "Subtitle hint under the AMOLED Black theme-mode option"
+    },
+
     "libraryEmptyTitle": "Your library is empty",
     "@libraryEmptyTitle": {
         "description": "Headline of the empty state shown on Library when zero novels have inLibrary=true"

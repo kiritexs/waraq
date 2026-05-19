@@ -4090,6 +4090,275 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingEntity> {
   }
 }
 
+class $PluginSettingsTable extends PluginSettings
+    with TableInfo<$PluginSettingsTable, PluginSettingEntity> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PluginSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pluginIdMeta = const VerificationMeta(
+    'pluginId',
+  );
+  @override
+  late final GeneratedColumn<String> pluginId = GeneratedColumn<String>(
+    'plugin_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES plugins (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [pluginId, key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'plugin_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PluginSettingEntity> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('plugin_id')) {
+      context.handle(
+        _pluginIdMeta,
+        pluginId.isAcceptableOrUnknown(data['plugin_id']!, _pluginIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pluginIdMeta);
+    }
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {pluginId, key};
+  @override
+  PluginSettingEntity map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PluginSettingEntity(
+      pluginId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plugin_id'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $PluginSettingsTable createAlias(String alias) {
+    return $PluginSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class PluginSettingEntity extends DataClass
+    implements Insertable<PluginSettingEntity> {
+  final String pluginId;
+  final String key;
+  final String value;
+  const PluginSettingEntity({
+    required this.pluginId,
+    required this.key,
+    required this.value,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['plugin_id'] = Variable<String>(pluginId);
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  PluginSettingsCompanion toCompanion(bool nullToAbsent) {
+    return PluginSettingsCompanion(
+      pluginId: Value(pluginId),
+      key: Value(key),
+      value: Value(value),
+    );
+  }
+
+  factory PluginSettingEntity.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PluginSettingEntity(
+      pluginId: serializer.fromJson<String>(json['pluginId']),
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'pluginId': serializer.toJson<String>(pluginId),
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  PluginSettingEntity copyWith({
+    String? pluginId,
+    String? key,
+    String? value,
+  }) => PluginSettingEntity(
+    pluginId: pluginId ?? this.pluginId,
+    key: key ?? this.key,
+    value: value ?? this.value,
+  );
+  PluginSettingEntity copyWithCompanion(PluginSettingsCompanion data) {
+    return PluginSettingEntity(
+      pluginId: data.pluginId.present ? data.pluginId.value : this.pluginId,
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PluginSettingEntity(')
+          ..write('pluginId: $pluginId, ')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(pluginId, key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PluginSettingEntity &&
+          other.pluginId == this.pluginId &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class PluginSettingsCompanion extends UpdateCompanion<PluginSettingEntity> {
+  final Value<String> pluginId;
+  final Value<String> key;
+  final Value<String> value;
+  final Value<int> rowid;
+  const PluginSettingsCompanion({
+    this.pluginId = const Value.absent(),
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PluginSettingsCompanion.insert({
+    required String pluginId,
+    required String key,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : pluginId = Value(pluginId),
+       key = Value(key),
+       value = Value(value);
+  static Insertable<PluginSettingEntity> custom({
+    Expression<String>? pluginId,
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (pluginId != null) 'plugin_id': pluginId,
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PluginSettingsCompanion copyWith({
+    Value<String>? pluginId,
+    Value<String>? key,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return PluginSettingsCompanion(
+      pluginId: pluginId ?? this.pluginId,
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (pluginId.present) {
+      map['plugin_id'] = Variable<String>(pluginId.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PluginSettingsCompanion(')
+          ..write('pluginId: $pluginId, ')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4104,6 +4373,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HistoryEntriesTable historyEntries = $HistoryEntriesTable(this);
   late final $DownloadsTable downloads = $DownloadsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $PluginSettingsTable pluginSettings = $PluginSettingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4118,6 +4388,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     historyEntries,
     downloads,
     appSettings,
+    pluginSettings,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4155,6 +4426,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('downloads', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'plugins',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('plugin_settings', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -5431,6 +5709,29 @@ typedef $$PluginsTableUpdateCompanionBuilder =
       Value<int> rowid,
     });
 
+final class $$PluginsTableReferences
+    extends BaseReferences<_$AppDatabase, $PluginsTable, PluginEntity> {
+  $$PluginsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$PluginSettingsTable, List<PluginSettingEntity>>
+  _pluginSettingsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pluginSettings,
+    aliasName: $_aliasNameGenerator(db.plugins.id, db.pluginSettings.pluginId),
+  );
+
+  $$PluginSettingsTableProcessedTableManager get pluginSettingsRefs {
+    final manager = $$PluginSettingsTableTableManager(
+      $_db,
+      $_db.pluginSettings,
+    ).filter((f) => f.pluginId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pluginSettingsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
 class $$PluginsTableFilterComposer
     extends Composer<_$AppDatabase, $PluginsTable> {
   $$PluginsTableFilterComposer({
@@ -5489,6 +5790,31 @@ class $$PluginsTableFilterComposer
     column: $table.enabled,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> pluginSettingsRefs(
+    Expression<bool> Function($$PluginSettingsTableFilterComposer f) f,
+  ) {
+    final $$PluginSettingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pluginSettings,
+      getReferencedColumn: (t) => t.pluginId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PluginSettingsTableFilterComposer(
+            $db: $db,
+            $table: $db.pluginSettings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$PluginsTableOrderingComposer
@@ -5591,6 +5917,31 @@ class $$PluginsTableAnnotationComposer
 
   GeneratedColumn<bool> get enabled =>
       $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  Expression<T> pluginSettingsRefs<T extends Object>(
+    Expression<T> Function($$PluginSettingsTableAnnotationComposer a) f,
+  ) {
+    final $$PluginSettingsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pluginSettings,
+      getReferencedColumn: (t) => t.pluginId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PluginSettingsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pluginSettings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$PluginsTableTableManager
@@ -5604,12 +5955,9 @@ class $$PluginsTableTableManager
           $$PluginsTableAnnotationComposer,
           $$PluginsTableCreateCompanionBuilder,
           $$PluginsTableUpdateCompanionBuilder,
-          (
-            PluginEntity,
-            BaseReferences<_$AppDatabase, $PluginsTable, PluginEntity>,
-          ),
+          (PluginEntity, $$PluginsTableReferences),
           PluginEntity,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool pluginSettingsRefs})
         > {
   $$PluginsTableTableManager(_$AppDatabase db, $PluginsTable table)
     : super(
@@ -5675,9 +6023,44 @@ class $$PluginsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PluginsTableReferences(db, table, e),
+                ),
+              )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({pluginSettingsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (pluginSettingsRefs) db.pluginSettings,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (pluginSettingsRefs)
+                    await $_getPrefetchedData<
+                      PluginEntity,
+                      $PluginsTable,
+                      PluginSettingEntity
+                    >(
+                      currentTable: table,
+                      referencedTable: $$PluginsTableReferences
+                          ._pluginSettingsRefsTable(db),
+                      managerFromTypedResult: (p0) => $$PluginsTableReferences(
+                        db,
+                        table,
+                        p0,
+                      ).pluginSettingsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.pluginId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -5692,12 +6075,9 @@ typedef $$PluginsTableProcessedTableManager =
       $$PluginsTableAnnotationComposer,
       $$PluginsTableCreateCompanionBuilder,
       $$PluginsTableUpdateCompanionBuilder,
-      (
-        PluginEntity,
-        BaseReferences<_$AppDatabase, $PluginsTable, PluginEntity>,
-      ),
+      (PluginEntity, $$PluginsTableReferences),
       PluginEntity,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool pluginSettingsRefs})
     >;
 typedef $$PluginReposTableCreateCompanionBuilder =
     PluginReposCompanion Function({
@@ -7334,6 +7714,299 @@ typedef $$AppSettingsTableProcessedTableManager =
       AppSettingEntity,
       PrefetchHooks Function()
     >;
+typedef $$PluginSettingsTableCreateCompanionBuilder =
+    PluginSettingsCompanion Function({
+      required String pluginId,
+      required String key,
+      required String value,
+      Value<int> rowid,
+    });
+typedef $$PluginSettingsTableUpdateCompanionBuilder =
+    PluginSettingsCompanion Function({
+      Value<String> pluginId,
+      Value<String> key,
+      Value<String> value,
+      Value<int> rowid,
+    });
+
+final class $$PluginSettingsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $PluginSettingsTable,
+          PluginSettingEntity
+        > {
+  $$PluginSettingsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $PluginsTable _pluginIdTable(_$AppDatabase db) =>
+      db.plugins.createAlias(
+        $_aliasNameGenerator(db.pluginSettings.pluginId, db.plugins.id),
+      );
+
+  $$PluginsTableProcessedTableManager get pluginId {
+    final $_column = $_itemColumn<String>('plugin_id')!;
+
+    final manager = $$PluginsTableTableManager(
+      $_db,
+      $_db.plugins,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_pluginIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PluginSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $PluginSettingsTable> {
+  $$PluginSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PluginsTableFilterComposer get pluginId {
+    final $$PluginsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pluginId,
+      referencedTable: $db.plugins,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PluginsTableFilterComposer(
+            $db: $db,
+            $table: $db.plugins,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PluginSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PluginSettingsTable> {
+  $$PluginSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PluginsTableOrderingComposer get pluginId {
+    final $$PluginsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pluginId,
+      referencedTable: $db.plugins,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PluginsTableOrderingComposer(
+            $db: $db,
+            $table: $db.plugins,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PluginSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PluginSettingsTable> {
+  $$PluginSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+
+  $$PluginsTableAnnotationComposer get pluginId {
+    final $$PluginsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pluginId,
+      referencedTable: $db.plugins,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PluginsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.plugins,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PluginSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PluginSettingsTable,
+          PluginSettingEntity,
+          $$PluginSettingsTableFilterComposer,
+          $$PluginSettingsTableOrderingComposer,
+          $$PluginSettingsTableAnnotationComposer,
+          $$PluginSettingsTableCreateCompanionBuilder,
+          $$PluginSettingsTableUpdateCompanionBuilder,
+          (PluginSettingEntity, $$PluginSettingsTableReferences),
+          PluginSettingEntity,
+          PrefetchHooks Function({bool pluginId})
+        > {
+  $$PluginSettingsTableTableManager(
+    _$AppDatabase db,
+    $PluginSettingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PluginSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PluginSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PluginSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> pluginId = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<String> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PluginSettingsCompanion(
+                pluginId: pluginId,
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String pluginId,
+                required String key,
+                required String value,
+                Value<int> rowid = const Value.absent(),
+              }) => PluginSettingsCompanion.insert(
+                pluginId: pluginId,
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PluginSettingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({pluginId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (pluginId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.pluginId,
+                                referencedTable: $$PluginSettingsTableReferences
+                                    ._pluginIdTable(db),
+                                referencedColumn:
+                                    $$PluginSettingsTableReferences
+                                        ._pluginIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PluginSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PluginSettingsTable,
+      PluginSettingEntity,
+      $$PluginSettingsTableFilterComposer,
+      $$PluginSettingsTableOrderingComposer,
+      $$PluginSettingsTableAnnotationComposer,
+      $$PluginSettingsTableCreateCompanionBuilder,
+      $$PluginSettingsTableUpdateCompanionBuilder,
+      (PluginSettingEntity, $$PluginSettingsTableReferences),
+      PluginSettingEntity,
+      PrefetchHooks Function({bool pluginId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7356,4 +8029,6 @@ class $AppDatabaseManager {
       $$DownloadsTableTableManager(_db, _db.downloads);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$PluginSettingsTableTableManager get pluginSettings =>
+      $$PluginSettingsTableTableManager(_db, _db.pluginSettings);
 }

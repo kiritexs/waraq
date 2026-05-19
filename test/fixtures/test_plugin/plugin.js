@@ -13,6 +13,52 @@ const Source = {
     nsfw: false,
     baseUrl: 'https://example-novels.test',
 
+    // Per-plugin settings schema (ARCHITECTURE.md §22). The host renders
+    // this list into a modal bottom sheet when the user taps the
+    // Settings item in the Extensions row's overflow menu. Values
+    // declared here are read by `app.settings.get(key)` inside the
+    // scraping methods below. We include one of each type purely to
+    // exercise the schema-driven sheet during Phase 5b verification.
+    settings: [
+        {
+            key: 'preferred_mirror',
+            label: 'Preferred mirror',
+            type: 'select',
+            default: 'main',
+            options: [
+                { value: 'main', label: 'Main (.test)' },
+                { value: 'eu', label: 'EU mirror' },
+                { value: 'auto', label: 'Auto-detect' },
+            ],
+        },
+        {
+            key: 'show_drafts',
+            label: 'Show draft chapters',
+            type: 'boolean',
+            default: false,
+        },
+        {
+            key: 'username',
+            label: 'Username',
+            type: 'text',
+            default: '',
+        },
+        {
+            key: 'password',
+            label: 'Password',
+            type: 'password',
+            default: '',
+        },
+        {
+            key: 'min_chapter_count',
+            label: 'Hide novels with fewer than N chapters',
+            type: 'integer',
+            default: 1,
+            min: 0,
+            max: 1000,
+        },
+    ],
+
     async getPopular(page) {
         const html = await app.request(`${this.baseUrl}/popular?page=${page}`);
         return await this._parseList(html);

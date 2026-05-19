@@ -179,6 +179,23 @@ class AppSettings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// Per-plugin settings store — ARCHITECTURE.md §22. Each plugin
+/// declares its own schema on `module.exports.settings`; this table
+/// just persists `(key → value)` pairs scoped by plugin id. Values are
+/// stored as strings (JSON-encoded for non-strings) so the DB stays
+/// flat. `pluginId` FKs to `plugins.id` with `ON DELETE CASCADE` so
+/// uninstalling a plugin sweeps its settings automatically.
+@DataClassName('PluginSettingEntity')
+class PluginSettings extends Table {
+  TextColumn get pluginId =>
+      text().references(Plugins, #id, onDelete: KeyAction.cascade)();
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {pluginId, key};
+}
+
 // ─── Database ──────────────────────────────────────────────────────────
 
 @DriftDatabase(
@@ -192,6 +209,7 @@ class AppSettings extends Table {
     HistoryEntries,
     Downloads,
     AppSettings,
+    PluginSettings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -201,13 +219,22 @@ class AppDatabase extends _$AppDatabase {
   /// Test constructor — pass `NativeDatabase.memory()` for unit tests.
   AppDatabase.forTesting(super.executor);
 
+  /// `schemaVersion = 2` introduced the `plugin_settings` table in
+  /// Phase 5b (2026-05-07). When changing the schema, bump this number
+  /// AND add an `onUpgrade` step — real users' on-disk DBs need the
+  /// migration path.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(pluginSettings);
+      }
     },
     beforeOpen: (details) async {
       // Enforce foreign keys (off by default in SQLite).

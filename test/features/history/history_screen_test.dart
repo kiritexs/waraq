@@ -110,12 +110,18 @@ void main() {
         url: 'https://example.test/ch2',
       );
 
+      // Anchor the "yesterday" timestamp to noon-of-yesterday so the
+      // assertion can't fall into the "two days ago" bucket when the
+      // suite happens to run just after midnight. `now - 26h` was the
+      // previous form and tripped at 00:05 local on 2026-05-17.
       final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final yesterdayNoon = today.subtract(const Duration(hours: 12));
       await _seedHistory(db, chapterId: chapterTodayId, readAt: now);
       await _seedHistory(
         db,
         chapterId: chapterYesterdayId,
-        readAt: now.subtract(const Duration(days: 1, hours: 2)),
+        readAt: yesterdayNoon,
       );
 
       await tester.pumpWidget(_wrap(db: db));

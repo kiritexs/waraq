@@ -17,6 +17,7 @@ import 'app_utils.dart';
 
 export 'app_parse_html.dart';
 export 'app_request.dart';
+export 'app_settings.dart';
 export 'app_utils.dart';
 
 /// Installs the full `app.*` host API on [runtime]:

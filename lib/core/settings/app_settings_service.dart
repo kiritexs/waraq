@@ -1,0 +1,132 @@
+// App-wide key/value settings service.
+//
+// Persists arbitrary string values against the `app_settings` Drift
+// table (ARCHITECTURE.md §17.4). Typed wrappers (`AppThemeMode` etc.)
+// live alongside the raw `get`/`set`/`watch` so callers don't have to
+// re-implement enum<->string serialization at every site.
+//
+// Performance note: theme/font lookups happen on every rebuild, so
+// they're served from a Riverpod `StreamProvider` wrapping a Drift
+// stream — the value cache is implicit (Drift dedups identical
+// emissions, Riverpod dedups identical AsyncValues).
+
+import 'package:drift/drift.dart';
+import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../database/database.dart';
+import '../database/database_provider.dart';
+
+/// User-selectable app theme mode. Maps to a `ThemeMode` + a choice of
+/// `darkTheme` builder via [resolveThemeMode]:
+///   - light  → ThemeMode.light + buildLightTheme
+///   - dark   → ThemeMode.dark  + buildDarkTheme
+///   - amoled → ThemeMode.dark  + buildAmoledTheme (pure-black surfaces)
+///   - system → ThemeMode.system + buildDarkTheme
+enum AppThemeMode {
+  light,
+  dark,
+  amoled,
+  system;
+
+  static AppThemeMode fromKey(String? raw) {
+    return switch (raw) {
+      'light' => AppThemeMode.light,
+      'dark' => AppThemeMode.dark,
+      'amoled' => AppThemeMode.amoled,
+      _ => AppThemeMode.system,
+    };
+  }
+
+  String get key => name;
+}
+
+/// Setting key constants — keep in sync with ARCHITECTURE.md §17.4.
+class AppSettingKeys {
+  AppSettingKeys._();
+
+  /// Stored as `AppThemeMode.key` (`light` / `dark` / `amoled` / `system`).
+  static const String themeMode = 'app_theme_mode';
+}
+
+class AppSettingsService {
+  AppSettingsService(this._db);
+
+  final AppDatabase _db;
+
+  /// One-shot read. Returns `null` if the key has never been written.
+  Future<String?> get(String key) async {
+    final row =
+        await (_db.select(_db.appSettings)
+              ..where((t) => t.key.equals(key))
+              ..limit(1))
+            .getSingleOrNull();
+    return row?.value;
+  }
+
+  /// Upsert — same row PK is `key`, so re-writing updates the value.
+  Future<void> set(String key, String value) async {
+    await _db
+        .into(_db.appSettings)
+        .insert(
+          AppSettingsCompanion.insert(key: key, value: value),
+          onConflict: DoUpdate(
+            (_) => AppSettingsCompanion(value: Value(value)),
+            target: [_db.appSettings.key],
+          ),
+        );
+  }
+
+  /// Drift stream of a single key. Emits whenever any write to the
+  /// `app_settings` table affects this row (Drift dedups by content).
+  /// Use this to power a `StreamProvider` so widgets rebuild when the
+  /// user flips a toggle elsewhere in the app.
+  Stream<String?> watch(String key) {
+    final query = (_db.select(_db.appSettings)
+      ..where((t) => t.key.equals(key))
+      ..limit(1));
+    return query.watchSingleOrNull().map((row) => row?.value);
+  }
+
+  // ─── Typed accessors ───────────────────────────────────────────────
+
+  Future<AppThemeMode> getThemeMode() async {
+    return AppThemeMode.fromKey(await get(AppSettingKeys.themeMode));
+  }
+
+  Future<void> setThemeMode(AppThemeMode mode) =>
+      set(AppSettingKeys.themeMode, mode.key);
+
+  Stream<AppThemeMode> watchThemeMode() {
+    return watch(AppSettingKeys.themeMode).map(AppThemeMode.fromKey);
+  }
+}
+
+final appSettingsServiceProvider = Provider<AppSettingsService>((ref) {
+  return AppSettingsService(ref.watch(databaseProvider));
+});
+
+/// Reactive `AppThemeMode` for `MaterialApp.themeMode`. Defaults to
+/// `system` until the first DB read resolves — the underlying stream
+/// emits immediately for missing rows, so the initial `system` only
+/// shows for one frame on cold start.
+final appThemeModeProvider = StreamProvider<AppThemeMode>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchThemeMode();
+});
+
+/// Resolves the user's [AppThemeMode] selection into the
+/// `MaterialApp` knobs. Returns `(materialMode, useAmoledDark)` so the
+/// caller can pick the right `darkTheme` builder.
+({ThemeMode materialMode, bool useAmoledDark}) resolveThemeMode(
+  AppThemeMode mode,
+) {
+  return switch (mode) {
+    AppThemeMode.light => (materialMode: ThemeMode.light, useAmoledDark: false),
+    AppThemeMode.dark => (materialMode: ThemeMode.dark, useAmoledDark: false),
+    AppThemeMode.amoled => (materialMode: ThemeMode.dark, useAmoledDark: true),
+    AppThemeMode.system => (
+      materialMode: ThemeMode.system,
+      useAmoledDark: false,
+    ),
+  };
+}

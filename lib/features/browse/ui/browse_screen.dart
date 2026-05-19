@@ -19,9 +19,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_providers.dart';
+import '../../../core/plugins/plugin_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../plugin_repos/ui/available_plugins_section.dart';
+import '../../plugin_repos/ui/plugin_repos_section.dart';
+import '../../plugin_repos/ui/plugin_settings_sheet.dart';
 
 // Tab index constants — keep in sync with [TabBar] order below.
 const int _kSourcesIndex = 0;
@@ -222,9 +226,11 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
-        const _PluginReposCard(),
-        const SizedBox(height: AppSpacing.lg),
+        const PluginReposSection(),
+        const SizedBox(height: AppSpacing.xl),
         const _DevInstallCard(),
+        const SizedBox(height: AppSpacing.xl),
+        const AvailablePluginsSection(),
         const SizedBox(height: AppSpacing.xl),
         _InstalledHeader(
           searchExpanded: _searchExpanded,
@@ -355,50 +361,6 @@ class _InstalledHeader extends StatelessWidget {
   }
 }
 
-class _PluginReposCard extends StatelessWidget {
-  const _PluginReposCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.cloud_download_outlined, color: scheme.primary),
-                const SizedBox(width: AppSpacing.md),
-                Text(
-                  'Plugin repositories',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Add a GitHub raw URL pointing at an `index.min.json` to '
-              'pull installable plugins. The decentralised plugin model '
-              '(ARCHITECTURE.md §6) lands in Phase 5.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.add_link),
-              label: const Text('Add repo URL'),
-              onPressed: null, // Phase 5
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _DevInstallCard extends ConsumerWidget {
   const _DevInstallCard();
 
@@ -496,7 +458,7 @@ class _ExtensionRow extends ConsumerWidget {
   }
 }
 
-enum _ExtensionAction { toggleEnabled, uninstall }
+enum _ExtensionAction { settings, toggleEnabled, uninstall }
 
 class _ExtensionRowMenu extends ConsumerWidget {
   const _ExtensionRowMenu({required this.plugin});
@@ -506,12 +468,27 @@ class _ExtensionRowMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final t = AppLocalizations.of(context);
+    // Hide the Settings menu item when the plugin declares no
+    // `settings: [...]` array (ARCHITECTURE.md §22.5). Cached per
+    // pluginId by `pluginSettingsSchemaProvider`.
+    final schemaAsync = ref.watch(pluginSettingsSchemaProvider(plugin.id));
+    final hasSchema = schemaAsync.valueOrNull?.isNotEmpty ?? false;
     return PopupMenuButton<_ExtensionAction>(
       icon: const Icon(Icons.more_vert),
       tooltip: 'Manage extension',
       itemBuilder: (_) => [
-        // Phase 5 will insert a "Settings" item here when the plugin
-        // declares a non-empty `settings` schema (ARCHITECTURE.md §22).
+        if (hasSchema)
+          PopupMenuItem(
+            value: _ExtensionAction.settings,
+            child: Row(
+              children: [
+                const Icon(Icons.settings_outlined),
+                const SizedBox(width: AppSpacing.md),
+                Text(t.pluginSettingsMenuItem),
+              ],
+            ),
+          ),
         PopupMenuItem(
           value: _ExtensionAction.toggleEnabled,
           child: Row(
@@ -550,6 +527,8 @@ class _ExtensionRowMenu extends ConsumerWidget {
     final installer = ref.read(pluginInstallerProvider);
     final messenger = ScaffoldMessenger.of(context);
     switch (action) {
+      case _ExtensionAction.settings:
+        await showPluginSettingsSheet(context, plugin: plugin);
       case _ExtensionAction.toggleEnabled:
         await installer.setEnabled(plugin.id, enabled: !plugin.enabled);
         messenger.showSnackBar(

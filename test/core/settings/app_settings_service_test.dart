@@ -1,0 +1,123 @@
+// Phase 5c tests — AppSettingsService + resolveThemeMode.
+//
+// Drift-side service is fully testable against an in-memory DB;
+// the resolveThemeMode function is pure Dart. Both live in the
+// same file because the service is small.
+
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:novel/core/database/database.dart';
+import 'package:novel/core/settings/app_settings_service.dart';
+
+AppSettingsService _make() {
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(db.close);
+  return AppSettingsService(db);
+}
+
+void main() {
+  group('AppSettingsService — raw get/set/watch', () {
+    test('get returns null for an unset key', () async {
+      final svc = _make();
+      expect(await svc.get('does_not_exist'), isNull);
+    });
+
+    test('set then get returns the persisted value', () async {
+      final svc = _make();
+      await svc.set('locale', 'ar');
+      expect(await svc.get('locale'), 'ar');
+    });
+
+    test('set is idempotent — writing the same key twice overwrites', () async {
+      final svc = _make();
+      await svc.set('locale', 'en');
+      await svc.set('locale', 'ar');
+      expect(await svc.get('locale'), 'ar');
+    });
+
+    test(
+      'watch emits null for missing keys, then the value on write',
+      () async {
+        final svc = _make();
+        // Take two emissions: the initial (null) + post-write value.
+        final stream = svc.watch('locale');
+        final iter = StreamIterator(stream);
+        try {
+          expect(await iter.moveNext(), isTrue);
+          expect(iter.current, isNull);
+          await svc.set('locale', 'ar');
+          expect(await iter.moveNext(), isTrue);
+          expect(iter.current, 'ar');
+        } finally {
+          await iter.cancel();
+        }
+      },
+    );
+  });
+
+  group('AppSettingsService — typed theme-mode accessors', () {
+    test('getThemeMode defaults to system when no row is present', () async {
+      final svc = _make();
+      expect(await svc.getThemeMode(), AppThemeMode.system);
+    });
+
+    test('setThemeMode persists and getThemeMode reads it back', () async {
+      final svc = _make();
+      await svc.setThemeMode(AppThemeMode.amoled);
+      expect(await svc.getThemeMode(), AppThemeMode.amoled);
+    });
+
+    test('unknown key value parses back to `system` (safe fallback)', () async {
+      final svc = _make();
+      // Simulate a future binary writing a value this build doesn't
+      // know about (e.g., post-downgrade). We must not throw.
+      await svc.set(AppSettingKeys.themeMode, 'midnight');
+      expect(await svc.getThemeMode(), AppThemeMode.system);
+    });
+  });
+
+  group('AppThemeMode.fromKey', () {
+    test('maps each known string to the right enum', () {
+      expect(AppThemeMode.fromKey('light'), AppThemeMode.light);
+      expect(AppThemeMode.fromKey('dark'), AppThemeMode.dark);
+      expect(AppThemeMode.fromKey('amoled'), AppThemeMode.amoled);
+      expect(AppThemeMode.fromKey('system'), AppThemeMode.system);
+    });
+
+    test('null + garbage fall back to system', () {
+      expect(AppThemeMode.fromKey(null), AppThemeMode.system);
+      expect(AppThemeMode.fromKey(''), AppThemeMode.system);
+      expect(AppThemeMode.fromKey('midnight'), AppThemeMode.system);
+    });
+  });
+
+  group('resolveThemeMode', () {
+    test('light → light, no AMOLED', () {
+      final r = resolveThemeMode(AppThemeMode.light);
+      expect(r.materialMode, ThemeMode.light);
+      expect(r.useAmoledDark, isFalse);
+    });
+
+    test('dark → dark, no AMOLED', () {
+      final r = resolveThemeMode(AppThemeMode.dark);
+      expect(r.materialMode, ThemeMode.dark);
+      expect(r.useAmoledDark, isFalse);
+    });
+
+    test('amoled → dark, with AMOLED override', () {
+      final r = resolveThemeMode(AppThemeMode.amoled);
+      expect(r.materialMode, ThemeMode.dark);
+      expect(r.useAmoledDark, isTrue);
+    });
+
+    test('system → system, no AMOLED', () {
+      final r = resolveThemeMode(AppThemeMode.system);
+      expect(r.materialMode, ThemeMode.system);
+      expect(r.useAmoledDark, isFalse);
+    });
+  });
+}

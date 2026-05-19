@@ -422,6 +422,258 @@ abstract class AppLocalizations {
   /// **'Bookmark'**
   String get chapterSwipeBookmark;
 
+  /// Title of the Plugin repositories section / card on Browse → Extensions
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin repositories'**
+  String get pluginReposSectionTitle;
+
+  /// Helper text under the Plugin repositories section title
+  ///
+  /// In en, this message translates to:
+  /// **'Add a GitHub raw URL pointing at an `index.min.json` to pull installable plugins.'**
+  String get pluginReposExplainer;
+
+  /// Button + dialog confirm action for adding a new plugin repo
+  ///
+  /// In en, this message translates to:
+  /// **'Add repo URL'**
+  String get pluginReposAddAction;
+
+  /// Title of the add-repo modal dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Add plugin repository'**
+  String get pluginReposAddDialogTitle;
+
+  /// Placeholder text inside the add-repo URL TextField
+  ///
+  /// In en, this message translates to:
+  /// **'https://raw.githubusercontent.com/.../index.min.json'**
+  String get pluginReposAddDialogHint;
+
+  /// Error shown in the dialog when the URL fetch / JSON parse fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read manifest at that URL.'**
+  String get pluginReposAddFailed;
+
+  /// Generic cancel action on the add-repo dialog and remove-repo confirm
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get pluginReposCancel;
+
+  /// Per-repo button that re-fetches the manifest
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get pluginReposSyncNow;
+
+  /// Snackbar shown while a sync is in flight
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get pluginReposSyncing;
+
+  /// Snackbar shown when a sync errors
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed — leaving cached manifest in place.'**
+  String get pluginReposSyncFailed;
+
+  /// Subtitle on a repo row when lastSyncedAt is null
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get pluginReposLastSyncedNever;
+
+  /// Subtitle on a repo row when lastSyncedAt is < 1 minute ago
+  ///
+  /// In en, this message translates to:
+  /// **'Synced just now'**
+  String get pluginReposLastSyncedJust;
+
+  /// Per-repo overflow item / destructive button label
+  ///
+  /// In en, this message translates to:
+  /// **'Remove repository'**
+  String get pluginReposRemove;
+
+  /// Destructive confirm dialog title for removing a repo
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this repository?'**
+  String get pluginReposRemoveConfirmTitle;
+
+  /// Destructive confirm dialog body for removing a repo
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins you already installed from this repo stay installed — they just won\'t receive updates from here anymore.'**
+  String get pluginReposRemoveConfirmBody;
+
+  /// Placeholder shown in the Plugin repositories section when zero repos are added
+  ///
+  /// In en, this message translates to:
+  /// **'No plugin repositories yet.'**
+  String get pluginReposEmpty;
+
+  /// Section header for installable plugins from synced repos in Browse → Extensions
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get availablePluginsSection;
+
+  /// Placeholder shown when no enabled repo offers any installable plugin (or no repos added)
+  ///
+  /// In en, this message translates to:
+  /// **'No new plugins to install — add a repository to see plugins listed here.'**
+  String get availablePluginsEmpty;
+
+  /// Per-row install button for an available plugin
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get availablePluginsInstall;
+
+  /// In-flight install state shown on the row's button
+  ///
+  /// In en, this message translates to:
+  /// **'Installing…'**
+  String get availablePluginsInstalling;
+
+  /// Snackbar shown when an install fails (sha256 mismatch or HTTP error)
+  ///
+  /// In en, this message translates to:
+  /// **'Install failed — checksum mismatch or network error.'**
+  String get availablePluginsInstallFailed;
+
+  /// Disabled state label on the install button when the plugin is already at the offered version
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get availablePluginsAlreadyInstalled;
+
+  /// Button label on an Available plugin row when the manifest advertises a newer version than the one installed (Phase 5c)
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get availablePluginsUpdate;
+
+  /// Title of the per-plugin settings sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin settings'**
+  String get pluginSettingsTitle;
+
+  /// Save button on the settings sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get pluginSettingsSave;
+
+  /// Cancel button on the settings sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get pluginSettingsCancel;
+
+  /// Action that restores every field to the plugin's declared default values
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to defaults'**
+  String get pluginSettingsResetDefaults;
+
+  /// Label of the Settings item in the Extensions row overflow menu
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get pluginSettingsMenuItem;
+
+  /// Snackbar shown when the settings setMany write fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save settings — please try again.'**
+  String get pluginSettingsSaveFailed;
+
+  /// Title of the Settings row on the More screen
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get moreSettings;
+
+  /// Title of the About row on the More screen
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get moreAbout;
+
+  /// Subtitle of the About row hinting at what the About screen shows
+  ///
+  /// In en, this message translates to:
+  /// **'Version, license, source code'**
+  String get moreAboutTagline;
+
+  /// Snackbar shown when the About row is tapped before the About screen is built
+  ///
+  /// In en, this message translates to:
+  /// **'About screen coming soon.'**
+  String get moreAboutComingSoon;
+
+  /// Title of the Settings index screen (pushed from More)
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// Title of the Settings → Appearance row + sub-screen (theme mode picker)
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// Subtitle of the Settings → Appearance row, summarising what it controls
+  ///
+  /// In en, this message translates to:
+  /// **'Theme, dark mode, AMOLED'**
+  String get settingsAppearanceSubtitle;
+
+  /// Theme-mode picker option that follows the OS light/dark setting
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get themeModeSystem;
+
+  /// Subtitle hint under the System theme-mode option
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the device\'s light/dark setting'**
+  String get themeModeSystemSubtitle;
+
+  /// Theme-mode picker option — light
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeModeLight;
+
+  /// Theme-mode picker option — Material 3 dark
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeModeDark;
+
+  /// Theme-mode picker option — pure-black dark variant for OLED displays
+  ///
+  /// In en, this message translates to:
+  /// **'AMOLED Black'**
+  String get themeModeAmoled;
+
+  /// Subtitle hint under the AMOLED Black theme-mode option
+  ///
+  /// In en, this message translates to:
+  /// **'Pure-black surfaces — saves power on OLED displays'**
+  String get themeModeAmoledSubtitle;
+
   /// Headline of the empty state shown on Library when zero novels have inLibrary=true
   ///
   /// In en, this message translates to:
