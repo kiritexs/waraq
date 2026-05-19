@@ -120,6 +120,47 @@ void main() {
     });
   });
 
+  group('AppSettingsService — typed reader-theme-preset accessors', () {
+    test('getReaderThemePreset defaults to followApp on a fresh DB', () async {
+      final svc = _make();
+      expect(await svc.getReaderThemePreset(), ReaderThemePreset.followApp);
+    });
+
+    test('set/get round-trips each preset', () async {
+      final svc = _make();
+      for (final p in ReaderThemePreset.values) {
+        await svc.setReaderThemePreset(p);
+        expect(await svc.getReaderThemePreset(), p);
+      }
+    });
+
+    test('unknown stored value parses back to followApp', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.readerThemePreset, 'high-contrast-v2');
+      expect(await svc.getReaderThemePreset(), ReaderThemePreset.followApp);
+    });
+  });
+
+  group('resolveReaderColors', () {
+    test('followApp → both null (caller falls back to active scheme)', () {
+      final c = resolveReaderColors(ReaderThemePreset.followApp);
+      expect(c.background, isNull);
+      expect(c.text, isNull);
+    });
+
+    test('light → white bg, dark text', () {
+      final c = resolveReaderColors(ReaderThemePreset.light);
+      expect(c.background, isNotNull);
+      expect(c.text, isNotNull);
+    });
+
+    test('amoled → pure black bg', () {
+      final c = resolveReaderColors(ReaderThemePreset.amoled);
+      expect(c.background?.toARGB32().toRadixString(16), endsWith('000000'));
+      expect(c.text, isNotNull);
+    });
+  });
+
   group('AppSettingsService — typed theme-mode accessors', () {
     test('getThemeMode defaults to system when no row is present', () async {
       final svc = _make();

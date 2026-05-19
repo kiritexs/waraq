@@ -532,6 +532,41 @@
         "description": "Section header above the locale picker radio group on Settings → Appearance"
     },
 
+    "settingsAppearanceReaderSection": "Reader",
+    "@settingsAppearanceReaderSection": {
+        "description": "Section header above the Reader theme preset picker on Settings → Appearance"
+    },
+
+    "readerThemeFollowApp": "Follow app theme",
+    "@readerThemeFollowApp": {
+        "description": "Reader theme preset that inherits whatever the app theme is doing (default)"
+    },
+
+    "readerThemeFollowAppSubtitle": "Use the same colours as the rest of the app",
+    "@readerThemeFollowAppSubtitle": {
+        "description": "Subtitle hint for the Follow app theme reader preset"
+    },
+
+    "readerThemeLight": "Light",
+    "@readerThemeLight": {
+        "description": "Reader theme preset — white background, dark text"
+    },
+
+    "readerThemeSepia": "Sepia",
+    "@readerThemeSepia": {
+        "description": "Reader theme preset — warm cream background, brown text, lowest fatigue"
+    },
+
+    "readerThemeDark": "Dark",
+    "@readerThemeDark": {
+        "description": "Reader theme preset — dark background, light text"
+    },
+
+    "readerThemeAmoled": "AMOLED Black",
+    "@readerThemeAmoled": {
+        "description": "Reader theme preset — pure-black background for OLED screens"
+    },
+
     "localeSystem": "System default",
     "@localeSystem": {
         "description": "Locale picker option that follows the OS language"

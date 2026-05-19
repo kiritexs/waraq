@@ -124,6 +124,13 @@
     "themeModeAmoledSubtitle": "أسطح سوداء صافية — توفّر الطاقة على شاشات OLED",
     "settingsAppearanceThemeSection": "السمة",
     "settingsAppearanceLanguageSection": "اللغة",
+    "settingsAppearanceReaderSection": "القارئ",
+    "readerThemeFollowApp": "تابع سمة التطبيق",
+    "readerThemeFollowAppSubtitle": "استخدم نفس ألوان بقية التطبيق",
+    "readerThemeLight": "فاتح",
+    "readerThemeSepia": "سيبيا",
+    "readerThemeDark": "داكن",
+    "readerThemeAmoled": "AMOLED أسود",
     "localeSystem": "افتراضي النظام",
     "localeSystemSubtitle": "اتباع لغة الجهاز",
 

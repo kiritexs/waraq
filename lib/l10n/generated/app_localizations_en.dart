@@ -350,6 +350,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceLanguageSection => 'Language';
 
   @override
+  String get settingsAppearanceReaderSection => 'Reader';
+
+  @override
+  String get readerThemeFollowApp => 'Follow app theme';
+
+  @override
+  String get readerThemeFollowAppSubtitle =>
+      'Use the same colours as the rest of the app';
+
+  @override
+  String get readerThemeLight => 'Light';
+
+  @override
+  String get readerThemeSepia => 'Sepia';
+
+  @override
+  String get readerThemeDark => 'Dark';
+
+  @override
+  String get readerThemeAmoled => 'AMOLED Black';
+
+  @override
   String get localeSystem => 'System default';
 
   @override

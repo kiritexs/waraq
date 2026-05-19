@@ -11,11 +11,12 @@
 // emissions, Riverpod dedups identical AsyncValues).
 
 import 'package:drift/drift.dart';
-import 'package:flutter/material.dart' show Locale, ThemeMode;
+import 'package:flutter/material.dart' show Color, Locale, ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';
 import '../database/database_provider.dart';
+import '../theme/theme_tokens.dart';
 
 /// User-selectable app theme mode. Maps to a `ThemeMode` + a choice of
 /// `darkTheme` builder via [resolveThemeMode]:
@@ -41,6 +42,34 @@ enum AppThemeMode {
   String get key => name;
 }
 
+/// Reader-screen theme preset — INDEPENDENT of the app chrome theme.
+/// A user can read in Sepia while the rest of the app sits in Dark,
+/// or vice versa. ARCHITECTURE.md §17.5.
+///
+///   - `followApp` → use the active app theme's `colorScheme` (the
+///     reader inherits whatever the chrome looks like).  Default.
+///   - `light` / `sepia` / `dark` / `amoled` → pin specific bg/text
+///     colours from [AppReaderPalette] regardless of the app theme.
+enum ReaderThemePreset {
+  followApp,
+  light,
+  sepia,
+  dark,
+  amoled;
+
+  static ReaderThemePreset fromKey(String? raw) {
+    return switch (raw) {
+      'light' => ReaderThemePreset.light,
+      'sepia' => ReaderThemePreset.sepia,
+      'dark' => ReaderThemePreset.dark,
+      'amoled' => ReaderThemePreset.amoled,
+      _ => ReaderThemePreset.followApp,
+    };
+  }
+
+  String get key => name;
+}
+
 /// Setting key constants — keep in sync with ARCHITECTURE.md §17.4.
 class AppSettingKeys {
   AppSettingKeys._();
@@ -58,6 +87,11 @@ class AppSettingKeys {
   /// the system locale (`MaterialApp.locale = null`). Restricted at
   /// the UI layer to whatever's in `AppLocalizations.supportedLocales`.
   static const String locale = 'app_locale';
+
+  /// One of `ReaderThemePreset.key` (`followApp` / `light` / `sepia` /
+  /// `dark` / `amoled`). Independent of the app theme — see §17.5.
+  /// Default `followApp`.
+  static const String readerThemePreset = 'reader_theme_preset';
 }
 
 class AppSettingsService {
@@ -149,6 +183,21 @@ class AppSettingsService {
       return Locale(v);
     });
   }
+
+  Future<ReaderThemePreset> getReaderThemePreset() async {
+    return ReaderThemePreset.fromKey(
+      await get(AppSettingKeys.readerThemePreset),
+    );
+  }
+
+  Future<void> setReaderThemePreset(ReaderThemePreset preset) =>
+      set(AppSettingKeys.readerThemePreset, preset.key);
+
+  Stream<ReaderThemePreset> watchReaderThemePreset() {
+    return watch(
+      AppSettingKeys.readerThemePreset,
+    ).map(ReaderThemePreset.fromKey);
+  }
 }
 
 final appSettingsServiceProvider = Provider<AppSettingsService>((ref) {
@@ -176,6 +225,40 @@ final showNsfwSourcesProvider = StreamProvider<bool>((ref) {
 final appLocaleProvider = StreamProvider<Locale?>((ref) {
   return ref.watch(appSettingsServiceProvider).watchLocale();
 });
+
+/// Reactive reader-screen theme preset. `ReaderScreen` watches this
+/// and rebuilds its body bg + text colours when the user flips the
+/// picker — see `resolveReaderColors` for the (bg, text) tuple.
+final readerThemePresetProvider = StreamProvider<ReaderThemePreset>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderThemePreset();
+});
+
+/// Resolves a [ReaderThemePreset] to the (background, text) colour
+/// pair the reader screen should paint with. `followApp` returns
+/// `null` for both — caller falls back to the active `ColorScheme`.
+({Color? background, Color? text}) resolveReaderColors(
+  ReaderThemePreset preset,
+) {
+  return switch (preset) {
+    ReaderThemePreset.followApp => (background: null, text: null),
+    ReaderThemePreset.light => (
+      background: AppReaderPalette.lightBg,
+      text: AppReaderPalette.lightText,
+    ),
+    ReaderThemePreset.sepia => (
+      background: AppReaderPalette.sepiaBg,
+      text: AppReaderPalette.sepiaText,
+    ),
+    ReaderThemePreset.dark => (
+      background: AppReaderPalette.darkBg,
+      text: AppReaderPalette.darkText,
+    ),
+    ReaderThemePreset.amoled => (
+      background: AppReaderPalette.amoledBg,
+      text: AppReaderPalette.amoledText,
+    ),
+  };
+}
 
 /// Resolves the user's [AppThemeMode] selection into the
 /// `MaterialApp` knobs. Returns `(materialMode, useAmoledDark)` so the

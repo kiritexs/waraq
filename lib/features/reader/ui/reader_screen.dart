@@ -34,6 +34,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
@@ -182,11 +183,25 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _recordHistoryIfNeeded();
 
     final direction = textDirectionForLanguage(cached.novel.language);
+    // `followApp` is the default; resolves to (null, null) which means
+    // "inherit from the active app `ColorScheme`".  Any other preset
+    // pins explicit bg + text colours.
+    final preset =
+        ref.watch(readerThemePresetProvider).valueOrNull ??
+        ReaderThemePreset.followApp;
+    final readerColors = resolveReaderColors(preset);
+    final bg = readerColors.background;
+    final fg = readerColors.text;
 
     return Directionality(
       textDirection: direction,
       child: Scaffold(
+        backgroundColor: bg,
         appBar: AppBar(
+          // Match the AppBar to the reader bg so the chrome blends
+          // instead of fighting the preset.
+          backgroundColor: bg,
+          foregroundColor: fg,
           title: Text(
             cached.chapter.name,
             maxLines: 1,
@@ -200,7 +215,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   child: Text(
                     t.readerNoContent,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      color:
+                          fg?.withValues(alpha: 0.7) ??
+                          Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -220,9 +237,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       return _ChapterTitleBlock(
                         novelTitle: cached.novel.title,
                         chapterName: cached.chapter.name,
+                        overrideTextColor: fg,
                       );
                     }
-                    return _ReaderParagraph(text: cached.paragraphs[i - 1]);
+                    return _ReaderParagraph(
+                      text: cached.paragraphs[i - 1],
+                      overrideTextColor: fg,
+                    );
                   },
                 ),
               ),
@@ -238,14 +259,22 @@ class _ChapterTitleBlock extends StatelessWidget {
   const _ChapterTitleBlock({
     required this.novelTitle,
     required this.chapterName,
+    this.overrideTextColor,
   });
 
   final String novelTitle;
   final String chapterName;
 
+  /// When non-null, applied to all three text rows so reader presets
+  /// (Sepia / AMOLED / etc) read on top of the preset bg.
+  final Color? overrideTextColor;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Muted helpers when no override — preserve the existing M3 look.
+    final mutedColor =
+        overrideTextColor?.withValues(alpha: 0.55) ?? scheme.outline;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       child: Column(
@@ -256,13 +285,15 @@ class _ChapterTitleBlock extends StatelessWidget {
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
-            ).textTheme.labelMedium?.copyWith(color: scheme.outline),
+            ).textTheme.labelMedium?.copyWith(color: mutedColor),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             chapterName,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(color: overrideTextColor),
           ),
           const SizedBox(height: AppSpacing.md),
           Center(
@@ -270,7 +301,7 @@ class _ChapterTitleBlock extends StatelessWidget {
               '── ✦ ──',
               style: Theme.of(
                 context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.outline),
+              ).textTheme.bodySmall?.copyWith(color: mutedColor),
             ),
           ),
         ],
@@ -283,9 +314,13 @@ class _ChapterTitleBlock extends StatelessWidget {
 /// hard-code `left`/`right` so RTL flows correctly. `letterSpacing: 0`
 /// avoids breaking Arabic ligatures (§7).
 class _ReaderParagraph extends StatelessWidget {
-  const _ReaderParagraph({required this.text});
+  const _ReaderParagraph({required this.text, this.overrideTextColor});
 
   final String text;
+
+  /// When non-null, applied as the body-text colour so reader presets
+  /// (Sepia / AMOLED / etc) read on top of the preset bg.
+  final Color? overrideTextColor;
 
   @override
   Widget build(BuildContext context) {
@@ -294,9 +329,11 @@ class _ReaderParagraph extends StatelessWidget {
       child: Text(
         text,
         textAlign: TextAlign.start,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyLarge?.copyWith(height: 1.7, letterSpacing: 0),
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+          height: 1.7,
+          letterSpacing: 0,
+          color: overrideTextColor,
+        ),
       ),
     );
   }

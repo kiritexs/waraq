@@ -348,6 +348,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsAppearanceLanguageSection => 'اللغة';
 
   @override
+  String get settingsAppearanceReaderSection => 'القارئ';
+
+  @override
+  String get readerThemeFollowApp => 'تابع سمة التطبيق';
+
+  @override
+  String get readerThemeFollowAppSubtitle => 'استخدم نفس ألوان بقية التطبيق';
+
+  @override
+  String get readerThemeLight => 'فاتح';
+
+  @override
+  String get readerThemeSepia => 'سيبيا';
+
+  @override
+  String get readerThemeDark => 'داكن';
+
+  @override
+  String get readerThemeAmoled => 'AMOLED أسود';
+
+  @override
   String get localeSystem => 'افتراضي النظام';
 
   @override

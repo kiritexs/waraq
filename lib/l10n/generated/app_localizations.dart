@@ -728,6 +728,48 @@ abstract class AppLocalizations {
   /// **'Language'**
   String get settingsAppearanceLanguageSection;
 
+  /// Section header above the Reader theme preset picker on Settings → Appearance
+  ///
+  /// In en, this message translates to:
+  /// **'Reader'**
+  String get settingsAppearanceReaderSection;
+
+  /// Reader theme preset that inherits whatever the app theme is doing (default)
+  ///
+  /// In en, this message translates to:
+  /// **'Follow app theme'**
+  String get readerThemeFollowApp;
+
+  /// Subtitle hint for the Follow app theme reader preset
+  ///
+  /// In en, this message translates to:
+  /// **'Use the same colours as the rest of the app'**
+  String get readerThemeFollowAppSubtitle;
+
+  /// Reader theme preset — white background, dark text
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get readerThemeLight;
+
+  /// Reader theme preset — warm cream background, brown text, lowest fatigue
+  ///
+  /// In en, this message translates to:
+  /// **'Sepia'**
+  String get readerThemeSepia;
+
+  /// Reader theme preset — dark background, light text
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get readerThemeDark;
+
+  /// Reader theme preset — pure-black background for OLED screens
+  ///
+  /// In en, this message translates to:
+  /// **'AMOLED Black'**
+  String get readerThemeAmoled;
+
   /// Locale picker option that follows the OS language
   ///
   /// In en, this message translates to:
