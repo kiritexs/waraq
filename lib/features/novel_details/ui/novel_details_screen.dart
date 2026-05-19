@@ -410,6 +410,7 @@ class _Header extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.card),
                     child: NovelCover(
                       coverUrl: novel.coverUrl,
+                      title: novel.title,
                       memCacheWidth: 480,
                     ),
                   ),

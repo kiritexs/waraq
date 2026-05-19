@@ -26,7 +26,7 @@ class NovelCard extends StatelessWidget {
           children: [
             AspectRatio(
               aspectRatio: 3 / 4,
-              child: NovelCover(coverUrl: coverUrl),
+              child: NovelCover(coverUrl: coverUrl, title: title),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(

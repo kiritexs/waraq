@@ -1,14 +1,16 @@
-// More tab — top-level entry point for Settings / About / etc.
+// More tab — Settings / About / etc.
 //
-// Phase 5c: real `ListView` of menu items, replacing the placeholder.
-// Each tile pushes a child route. Sub-pages (Settings, About) live
-// outside the More branch but are reachable from here via `context.push`.
+// Refactored 2026-05-18 to use the custom AppPanel + AppListRow
+// widgets instead of Material ListTiles — the M3 chrome was the
+// thing that read as "default Flutter app".
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/app_icon.dart';
+import '../../../widgets/app_panel.dart';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
@@ -16,35 +18,46 @@ class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(t.tabMore)),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
         children: [
-          ListTile(
-            leading: Icon(Icons.settings_outlined, color: scheme.primary),
-            title: Text(t.moreSettings),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/more/settings'),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: Icon(Icons.info_outline, color: scheme.primary),
-            title: Text(t.moreAbout),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text(
-                t.moreAboutTagline,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          AppPanel(
+            children: [
+              AppListRow(
+                title: t.moreSettings,
+                leadingIcon: AppIcons.settings,
+                trailing: const _Chevron(),
+                onTap: () => context.push('/more/settings'),
               ),
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/more/about'),
+              AppListRow(
+                title: t.moreAbout,
+                subtitle: t.moreAboutTagline,
+                leadingIcon: AppIcons.about,
+                trailing: const _Chevron(),
+                onTap: () => context.push('/more/about'),
+              ),
+            ],
           ),
         ],
       ),
     );
+  }
+}
+
+/// Small, muted chevron — far softer than M3's default `chevron_right`.
+class _Chevron extends StatelessWidget {
+  const _Chevron();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Icon(Icons.chevron_right, size: 18, color: scheme.onSurfaceVariant);
   }
 }

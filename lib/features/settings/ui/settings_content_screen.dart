@@ -1,20 +1,17 @@
-// Settings → Content — Phase 5c.
+// Settings → Content — Phase 5c. Repainted 2026-05-18.
 //
-// Currently hosts a single toggle: "Show NSFW sources". When OFF
-// (default), Browse → Sources and the Available section in
-// Extensions both hide rows whose `isNsfw == true` (per
-// ARCHITECTURE.md §15.3). Library novels added while the toggle was
-// ON remain visible — we don't apply the filter to user data, only to
-// source discovery.
-//
-// Later 5.x slices will add more content settings here (default
-// content language, age-gate confirmation flow, blocked-source list).
+// Single toggle (Show NSFW sources) hosted inside a grouped AppPanel.
+// Custom switch styling lives in app_theme.dart's switchTheme so the
+// stock Switch widget already matches the new palette.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/app_settings_service.dart';
+import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/app_icon.dart';
+import '../../../widgets/app_panel.dart';
 
 class SettingsContentScreen extends ConsumerWidget {
   const SettingsContentScreen({super.key});
@@ -26,17 +23,28 @@ class SettingsContentScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t.settingsContent)),
       body: ListView(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
         children: [
-          SwitchListTile(
-            value: showNsfw,
-            onChanged: (next) {
-              ref.read(appSettingsServiceProvider).setShowNsfwSources(next);
-            },
-            title: Text(t.settingsShowNsfwSources),
-            subtitle: Text(t.settingsShowNsfwSourcesSubtitle),
-            secondary: Icon(
-              Icons.no_adult_content_outlined,
-              color: Theme.of(context).colorScheme.primary,
+          AppSectionHeader(t.settingsContent),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: AppPanel(
+              children: [
+                AppListRow(
+                  title: t.settingsShowNsfwSources,
+                  subtitle: t.settingsShowNsfwSourcesSubtitle,
+                  leadingIcon: AppIcons.noNsfw,
+                  trailing: Switch(
+                    value: showNsfw,
+                    onChanged: (next) => ref
+                        .read(appSettingsServiceProvider)
+                        .setShowNsfwSources(next),
+                  ),
+                  onTap: () => ref
+                      .read(appSettingsServiceProvider)
+                      .setShowNsfwSources(!showNsfw),
+                ),
+              ],
             ),
           ),
         ],

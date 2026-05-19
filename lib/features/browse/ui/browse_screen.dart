@@ -24,6 +24,7 @@ import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_icon.dart';
 import '../../plugin_repos/ui/available_plugins_section.dart';
 import '../../plugin_repos/ui/plugin_repos_section.dart';
 import '../../plugin_repos/ui/plugin_settings_sheet.dart';
@@ -118,7 +119,7 @@ class _SourceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Icon(Icons.extension_outlined, color: scheme.primary),
+      leading: Icon(AppIcons.extension, color: scheme.primary),
       title: Text(plugin.name),
       subtitle: Text('v${plugin.version}${plugin.isNsfw ? " · 18+" : ""}'),
       trailing: const Icon(Icons.chevron_right),
@@ -139,7 +140,7 @@ class _SourcesEmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.extension_off_outlined, size: 64, color: scheme.outline),
+            Icon(AppIcons.extensionOff, size: 64, color: scheme.outline),
             const SizedBox(height: AppSpacing.lg),
             Text(
               'No sources installed',
@@ -450,7 +451,7 @@ class _ExtensionRow extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
       leading: Icon(
-        Icons.extension_outlined,
+        AppIcons.extension,
         color: plugin.enabled
             ? scheme.primary
             : Theme.of(context).disabledColor,

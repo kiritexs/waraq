@@ -288,9 +288,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get moreAboutTagline => 'الإصدار، الترخيص، الكود المصدري';
 
   @override
-  String get moreAboutComingSoon => 'شاشة \"حول التطبيق\" قادمة قريبًا.';
-
-  @override
   String get aboutLicense => 'الترخيص';
 
   @override

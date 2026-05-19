@@ -2,7 +2,9 @@
 //
 // Asserts the NSFW toggle reads from `showNsfwSourcesProvider`, defaults
 // to off (per ARCHITECTURE.md §15.3), and flips the persisted setting
-// when the user taps it.
+// when the user taps it. Repainted 2026-05-18 — the screen now uses
+// a bare `Switch` inside the trailing slot of an `AppListRow`
+// (custom widget) instead of `SwitchListTile`.
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -41,13 +43,13 @@ void main() {
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
 
-    final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
-    expect(tile.value, isFalse);
+    final sw = tester.widget<Switch>(find.byType(Switch));
+    expect(sw.value, isFalse);
 
     await _settle(tester);
   });
 
-  testWidgets('tapping the switch persists true and the tile reflects it', (
+  testWidgets('tapping the row persists true and the switch reflects it', (
     tester,
   ) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -56,16 +58,17 @@ void main() {
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
 
-    // Tap the switch — the tile renders the label, tapping anywhere
-    // on the SwitchListTile toggles it.
-    await tester.tap(find.byType(SwitchListTile));
+    // Tap the row label — `onTap` on AppListRow flips the setting.
+    // Tapping the Switch directly also works but lands at the same
+    // codepath; using the label tap proves the row's onTap wiring.
+    await tester.tap(find.text('Show NSFW sources'));
     await tester.pumpAndSettle();
 
     final svc = AppSettingsService(db);
     expect(await svc.getShowNsfwSources(), isTrue);
 
-    final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
-    expect(tile.value, isTrue);
+    final sw = tester.widget<Switch>(find.byType(Switch));
+    expect(sw.value, isTrue);
 
     await _settle(tester);
   });

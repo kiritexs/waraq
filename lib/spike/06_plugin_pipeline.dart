@@ -28,6 +28,7 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/network/app_dio.dart';
 import 'package:novel/core/plugins/plugin_installer.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
+import 'package:novel/core/plugins/plugin_settings_service.dart';
 
 void main() => runApp(const SpikeApp());
 
@@ -142,8 +143,15 @@ class _SpikeHomeState extends State<SpikeHome> {
       _print('OK mock Dio wired (FixtureInterceptor)');
       passed++;
 
-      // 5. Spin up PluginService.
-      final svc = PluginService(db: db, dio: dio);
+      // 5. Spin up PluginService. Phase 5b added `settingsService` —
+      //    the plugin pre-loads its `module.exports.settings` schema
+      //    + persisted overrides into `globalThis.__appSettings` at
+      //    invocation time so `app.settings.get(key)` is sync.
+      final svc = PluginService(
+        db: db,
+        dio: dio,
+        settingsService: PluginSettingsService(db),
+      );
       _print('OK PluginService created');
       passed++;
 

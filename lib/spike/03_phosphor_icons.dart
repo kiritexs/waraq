@@ -44,15 +44,6 @@ class _SpikeHomeState extends State<SpikeHome> {
     ('Duotone', PhosphorIconsStyle.duotone),
   ];
 
-  // App-relevant icons we'll actually use in the real app.
-  static const _appIcons = <(String, IconData)>[
-    ('library', Icons.bookmarks),
-    ('updates', Icons.new_releases),
-    ('history', Icons.history),
-    ('browse', Icons.explore),
-    ('more', Icons.more_horiz),
-  ];
-
   void _print(String line) {
     // ignore: avoid_print
     print('[spike] $line');

@@ -437,11 +437,6 @@
         "description": "Subtitle of the About row hinting at what the About screen shows"
     },
 
-    "moreAboutComingSoon": "About screen coming soon.",
-    "@moreAboutComingSoon": {
-        "description": "Snackbar shown when the About row is tapped before the About screen is built"
-    },
-
     "aboutLicense": "License",
     "@aboutLicense": {
         "description": "Row label for the license SPDX identifier on the About screen"

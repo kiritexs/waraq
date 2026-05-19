@@ -1,18 +1,24 @@
 // AdaptiveShellScaffold — responsive nav scaffold.
 // See ARCHITECTURE.md §16.2 for the breakpoint contract.
 //
-//   < 600 dp        : NavigationBar (bottom)
+//   < 600 dp        : _FloatingBottomNav — custom pill-shaped nav floating
+//                     above the body with shadow + rounded corners.
+//                     Replaced Material 3's `NavigationBar` 2026-05-18
+//                     because the default felt too plain.
 //   600 – 840 dp    : NavigationRail collapsed (icons only)
 //   > 840 dp        : NavigationRail extended (icons + labels)
-//
-// User-toggle (Phase 1.7 deferred to a later iteration when we have
-// `app_settings.nav_rail_extended` persisted) — for now the rail follows
-// width purely.
+
+import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:go_router/go_router.dart';
 
+import '../core/theme/spacing.dart';
+import '../core/theme/theme_tokens.dart';
 import '../l10n/generated/app_localizations.dart';
+import 'app_icon.dart';
 
 class AdaptiveShellScaffold extends StatelessWidget {
   const AdaptiveShellScaffold({super.key, required this.navigationShell});
@@ -53,28 +59,28 @@ class AdaptiveShellScaffold extends StatelessWidget {
     return [
       _NavDest(
         label: t.tabLibrary,
-        icon: Icons.bookmarks_outlined,
-        selectedIcon: Icons.bookmarks,
+        icon: AppIcons.libraryOutlined,
+        selectedIcon: AppIcons.librarySelected,
       ),
       _NavDest(
         label: t.tabUpdates,
-        icon: Icons.new_releases_outlined,
-        selectedIcon: Icons.new_releases,
+        icon: AppIcons.updatesOutlined,
+        selectedIcon: AppIcons.updatesSelected,
       ),
       _NavDest(
         label: t.tabHistory,
-        icon: Icons.history_outlined,
-        selectedIcon: Icons.history,
+        icon: AppIcons.historyOutlined,
+        selectedIcon: AppIcons.historySelected,
       ),
       _NavDest(
         label: t.tabBrowse,
-        icon: Icons.explore_outlined,
-        selectedIcon: Icons.explore,
+        icon: AppIcons.browseOutlined,
+        selectedIcon: AppIcons.browseSelected,
       ),
       _NavDest(
         label: t.tabMore,
-        icon: Icons.more_horiz_outlined,
-        selectedIcon: Icons.more_horiz,
+        icon: AppIcons.moreOutlined,
+        selectedIcon: AppIcons.moreSelected,
       ),
     ];
   }
@@ -104,19 +110,224 @@ class _BottomNavLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The nav floats over the body with safe-area padding handled
+    // internally — Stack so we don't reserve space and the body can
+    // scroll behind the translucent pill.
     return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: onSelected,
-        destinations: [
-          for (final d in destinations)
-            NavigationDestination(
-              icon: Icon(d.icon),
-              selectedIcon: Icon(d.selectedIcon),
-              label: d.label,
+      body: Stack(
+        children: [
+          // Pad the body bottom so list content can scroll past the
+          // floating nav without the last row being permanently masked.
+          Positioned.fill(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewPaddingOf(context).bottom + 88,
+                ),
+                child: navigationShell,
+              ),
             ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                ),
+                child: _FloatingBottomNav(
+                  destinations: destinations,
+                  currentIndex: navigationShell.currentIndex,
+                  onSelected: onSelected,
+                ),
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Custom pill-shaped bottom nav, Salomon-style.
+///
+/// Tiles self-size — the selected tile grows to fit `[icon, label]`
+/// while the rest stay icon-only. The transition is driven by a single
+/// `TweenAnimationBuilder<double>` per tile so the pill background,
+/// glyph colour, and label width/opacity all interpolate together on
+/// the same curve.  A `lightImpact` haptic fires on every tap so the
+/// switch feels tactile.
+///
+/// The nav bar itself sits inside a `BackdropFilter` blur so content
+/// scrolling beneath it bleeds through subtly — gives a "frosted
+/// glass" floating panel feel without leaning on cliched glassmorphism.
+class _FloatingBottomNav extends StatelessWidget {
+  const _FloatingBottomNav({
+    required this.destinations,
+    required this.currentIndex,
+    required this.onSelected,
+  });
+
+  final List<_NavDest> destinations;
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.nav),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.08),
+            blurRadius: 28,
+            spreadRadius: -6,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.nav),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            // Translucent surface — the BackdropFilter behind gives
+            // depth without going full glassmorphism.
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh.withValues(alpha: 0.88),
+              borderRadius: BorderRadius.circular(AppRadius.nav),
+              border: Border.all(color: scheme.outlineVariant, width: 0.6),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (var i = 0; i < destinations.length; i++)
+                  _FloatingNavTile(
+                    destination: destinations[i],
+                    selected: i == currentIndex,
+                    onTap: () {
+                      if (i == currentIndex) return;
+                      HapticFeedback.lightImpact();
+                      onSelected(i);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One destination tile. Self-sizes: icon-only when inactive, icon +
+/// label when active. The entire selected→unselected transition runs
+/// off a single 0→1 tween so colour, padding, background alpha, label
+/// width-factor and label opacity all advance on the same frame.
+class _FloatingNavTile extends StatelessWidget {
+  const _FloatingNavTile({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _NavDest destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  // Slightly longer than the default 200ms so the width animation has
+  // room to breathe.  easeOutCubic decelerates at the end — feels
+  // settled rather than springy (no overshoot).
+  static const Duration _duration = Duration(milliseconds: 380);
+  static const Curve _curve = Curves.easeOutCubic;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final selectedColor = scheme.onPrimaryContainer;
+    final unselectedColor = scheme.onSurfaceVariant;
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: destination.label,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.0, end: selected ? 1.0 : 0.0),
+        duration: _duration,
+        curve: _curve,
+        builder: (context, t, _) {
+          final color = Color.lerp(unselectedColor, selectedColor, t)!;
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(99),
+              splashFactory: NoSplash.splashFactory,
+              highlightColor: Colors.transparent,
+              hoverColor: scheme.primaryContainer.withValues(alpha: 0.25),
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  // Horizontal padding grows with selection so the pill
+                  // visibly inflates as the label slides in.
+                  horizontal: 12 + 4 * t,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer.withValues(alpha: t),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _AnimatedNavIcon(
+                      outlined: destination.icon,
+                      filled: destination.selectedIcon,
+                      color: color,
+                      t: t,
+                    ),
+                    // Width-clipped reveal — `widthFactor: t` grows the
+                    // child's allocated horizontal space from 0 to its
+                    // natural width, opacity fades in over the same `t`.
+                    ClipRect(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: t,
+                        heightFactor: 1.0,
+                        child: Padding(
+                          padding: EdgeInsets.only(left: 8 * t),
+                          child: Opacity(
+                            opacity: t,
+                            child: Text(
+                              destination.label,
+                              style: text.labelLarge?.copyWith(
+                                color: color,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.1,
+                              ),
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -157,6 +368,62 @@ class _RailLayout extends StatelessWidget {
           const VerticalDivider(width: 1),
           Expanded(child: navigationShell),
         ],
+      ),
+    );
+  }
+}
+
+/// Nav icon that morphs between outlined and filled glyphs as the
+/// selection tween advances.
+///
+/// Three things happen at once on the same `t`:
+///   - **Cross-fade**: the outlined glyph fades out (`1 - t`) while
+///     the filled glyph fades in (`t`).  Two `Icon`s in a Stack.
+///   - **Lift**: a Y-translate of `-2 * t` raises the icon two
+///     pixels into the pill — adds verticality so the change reads
+///     even if the user isn't looking directly at the colour.
+///   - **Scale hump**: `1 + 0.10 * sin(t * π)` peaks at `t = 0.5`
+///     and returns to 1.0 at both endpoints, so the icon momentarily
+///     "pops" mid-transition without overshooting at rest.
+class _AnimatedNavIcon extends StatelessWidget {
+  const _AnimatedNavIcon({
+    required this.outlined,
+    required this.filled,
+    required this.color,
+    required this.t,
+  });
+
+  final IconData outlined;
+  final IconData filled;
+  final Color color;
+  final double t;
+
+  @override
+  Widget build(BuildContext context) {
+    // Sine hump — symmetric mid-transition pop.
+    final scale = 1.0 + 0.10 * math.sin(t * math.pi);
+    final lift = -2.0 * t;
+    return Transform.translate(
+      offset: Offset(0, lift),
+      child: Transform.scale(
+        scale: scale,
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Opacity(
+                opacity: 1 - t,
+                child: Icon(outlined, color: color, size: 22),
+              ),
+              Opacity(
+                opacity: t,
+                child: Icon(filled, color: color, size: 22),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

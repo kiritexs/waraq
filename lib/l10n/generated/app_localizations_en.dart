@@ -290,9 +290,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moreAboutTagline => 'Version, license, source code';
 
   @override
-  String get moreAboutComingSoon => 'About screen coming soon.';
-
-  @override
   String get aboutLicense => 'License';
 
   @override

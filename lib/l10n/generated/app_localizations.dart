@@ -614,12 +614,6 @@ abstract class AppLocalizations {
   /// **'Version, license, source code'**
   String get moreAboutTagline;
 
-  /// Snackbar shown when the About row is tapped before the About screen is built
-  ///
-  /// In en, this message translates to:
-  /// **'About screen coming soon.'**
-  String get moreAboutComingSoon;
-
   /// Row label for the license SPDX identifier on the About screen
   ///
   /// In en, this message translates to:

@@ -39,6 +39,10 @@ dependencies:
   cached_network_image: ^3.4.1
   super_sliver_list: ^0.4.1
   extended_text: ^15.0.0
+  # System-fallback-with-download font loading — used for Inter (body)
+  # + Lora (headlines) to get a hand-crafted feel without bundling
+  # font assets. See `lib/core/theme/app_typography.dart`.
+  google_fonts: ^6.2.1
 
   # ─── Models & Serialization ──────────────────────────────────────
   freezed_annotation: ^3.0.0

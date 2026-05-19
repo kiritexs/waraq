@@ -26,16 +26,12 @@ import 'package:novel/widgets/novel_card.dart';
 /// to avoid the real constructor's `{db, dio}` requirement — only the
 /// public scraping methods are exercised by Source Detail.
 class _FakePluginService implements PluginService {
-  _FakePluginService({
-    this.popular = const [],
-    this.latest = const [],
-    this.searchResults = const [],
-    this.throwError,
-  });
+  _FakePluginService({this.popular = const [], this.throwError});
 
+  /// Only Popular is exercised by the current Source Detail tests.
+  /// Latest + search are reserved for tests that probe those tabs —
+  /// add `latest:` / `searchResults:` params back here when needed.
   final List<Map<String, dynamic>> popular;
-  final List<Map<String, dynamic>> latest;
-  final List<Map<String, dynamic>> searchResults;
   final Object? throwError;
 
   @override
@@ -53,7 +49,7 @@ class _FakePluginService implements PluginService {
     int page,
   ) async {
     if (throwError != null) throw throwError!;
-    return latest;
+    return const [];
   }
 
   @override
@@ -63,7 +59,7 @@ class _FakePluginService implements PluginService {
     int page,
   ) async {
     if (throwError != null) throw throwError!;
-    return searchResults;
+    return const [];
   }
 
   @override

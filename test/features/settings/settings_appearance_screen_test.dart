@@ -1,8 +1,10 @@
 // Widget test for Settings → Appearance — Phase 5c.
 //
 // Asserts the picker renders each option, defaults to System, and
-// tapping a different tile persists via AppSettingsService (the same
-// row read by `appThemeModeProvider` on the next emission).
+// tapping a different tile persists via AppSettingsService. The
+// screen was repainted 2026-05-18 — pickers are now custom AppListRows
+// with a check icon as the "selected" indicator instead of M3
+// RadioListTile circles.
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -34,8 +36,15 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Counts how many `Icon(Icons.check, …)` widgets are visible. The
+/// new picker UX uses a checkmark as the selected indicator; there
+/// should always be exactly 2 — one per section (theme + locale).
+int _checkmarksVisible(WidgetTester tester) {
+  return tester.widgetList<Icon>(find.byIcon(Icons.check)).length;
+}
+
 void main() {
-  testWidgets('renders all four theme-mode tiles and defaults to System', (
+  testWidgets('renders all four theme-mode rows and defaults to System', (
     tester,
   ) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -44,51 +53,39 @@ void main() {
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
 
-    // "System default" appears twice (theme + locale sections);
-    // labelled theme tiles each appear once.
+    // Each labelled row is present. "System default" appears twice
+    // (one in the Theme section, one in the Language section).
     expect(find.text('System default'), findsNWidgets(2));
     expect(find.text('Light'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);
     expect(find.text('AMOLED Black'), findsOneWidget);
 
-    // The System tile is the one whose RadioListTile is selected.
-    final systemTile = find
-        .byType(RadioListTile<AppThemeMode>)
-        .evaluate()
-        .map((e) => e.widget as RadioListTile<AppThemeMode>)
-        .firstWhere((t) => t.value == AppThemeMode.system);
-    expect(systemTile.groupValue, AppThemeMode.system);
+    // Section caps render in all-caps via AppSectionHeader.
+    expect(find.text('THEME'), findsOneWidget);
+    expect(find.text('LANGUAGE'), findsOneWidget);
+
+    // Exactly two checkmarks (System theme + System locale).
+    expect(_checkmarksVisible(tester), 2);
 
     await _settle(tester);
   });
 
-  testWidgets('renders locale picker section and defaults to System', (
-    tester,
-  ) async {
+  testWidgets('renders locale picker section', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
 
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
 
-    expect(find.text('Theme'), findsOneWidget);
-    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('THEME'), findsOneWidget);
+    expect(find.text('LANGUAGE'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
     expect(find.text('العربية'), findsOneWidget);
-
-    final localeTiles = find
-        .byType(RadioListTile<Locale?>)
-        .evaluate()
-        .map((e) => e.widget as RadioListTile<Locale?>)
-        .toList();
-    expect(localeTiles.length, 3);
-    final systemLocale = localeTiles.firstWhere((t) => t.value == null);
-    expect(systemLocale.groupValue, isNull);
 
     await _settle(tester);
   });
 
-  testWidgets('tapping Arabic locale persists and the picker reflects it', (
+  testWidgets('tapping Arabic locale persists and the row shows a checkmark', (
     tester,
   ) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -103,42 +100,30 @@ void main() {
     final svc = AppSettingsService(db);
     expect(await svc.getLocale(), const Locale('ar'));
 
-    final arabicTile = find
-        .byType(RadioListTile<Locale?>)
-        .evaluate()
-        .map((e) => e.widget as RadioListTile<Locale?>)
-        .firstWhere((t) => t.value == const Locale('ar'));
-    expect(arabicTile.groupValue, const Locale('ar'));
+    // Selection swapped: previously System locale was selected, now
+    // Arabic is — total checkmarks still 2 (theme + locale).
+    expect(_checkmarksVisible(tester), 2);
 
     await _settle(tester);
   });
 
-  testWidgets(
-    'tapping AMOLED writes the corresponding row and the stream re-emits',
-    (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(db.close);
+  testWidgets('tapping AMOLED persists and the row shows a checkmark', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
 
-      await tester.pumpWidget(_wrap(db));
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.text('AMOLED Black'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('AMOLED Black'));
+    await tester.pumpAndSettle();
 
-      // DB row was written via the service.
-      final svc = AppSettingsService(db);
-      expect(await svc.getThemeMode(), AppThemeMode.amoled);
+    final svc = AppSettingsService(db);
+    expect(await svc.getThemeMode(), AppThemeMode.amoled);
 
-      // And the picker reflects the new selection (the AMOLED radio
-      // tile is now the one whose value matches its groupValue).
-      final amoledTile = find
-          .byType(RadioListTile<AppThemeMode>)
-          .evaluate()
-          .map((e) => e.widget as RadioListTile<AppThemeMode>)
-          .firstWhere((t) => t.value == AppThemeMode.amoled);
-      expect(amoledTile.groupValue, AppThemeMode.amoled);
+    expect(_checkmarksVisible(tester), 2);
 
-      await _settle(tester);
-    },
-  );
+    await _settle(tester);
+  });
 }

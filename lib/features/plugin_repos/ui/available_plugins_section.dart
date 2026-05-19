@@ -26,6 +26,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/utils/version_compare.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_icon.dart';
 import '../data/plugin_repo_providers.dart';
 import '../data/plugin_repo_service.dart';
 
@@ -169,7 +170,7 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
       ..write(' · ${widget.plugin.repoName}');
 
     return ListTile(
-      leading: Icon(Icons.extension_outlined, color: scheme.primary),
+      leading: Icon(AppIcons.extension, color: scheme.primary),
       title: Text(widget.plugin.entry.name),
       subtitle: Text(
         subtitle.toString(),
@@ -194,7 +195,7 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
                   height: 18,
                   child: AdaptiveProgressIndicator(),
                 )
-              : const Icon(Icons.upgrade),
+              : Icon(AppIcons.extensionUpdate),
           label: Text(t.availablePluginsUpdate),
         ),
         AvailableRowState.notInstalled => FilledButton(

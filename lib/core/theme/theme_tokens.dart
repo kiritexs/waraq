@@ -1,39 +1,50 @@
-// Design tokens. The single source of truth for colors, fonts, and other
-// constants used by the theme system.
+// Design tokens — the single source of truth for fonts, radii, and
+// motion constants that the app theme + custom widgets share.
 //
-// Brand seed comes from ARCHITECTURE.md §17.2. Reader preset hex values
-// come from §17.5. Font names from §17.6. Bundle the actual .ttf files
-// in `assets/fonts/` in Phase 3.
+// **No app colours live here.** They moved to `app_palette.dart`
+// when we abandoned `ColorScheme.fromSeed(...)` for a hand-picked
+// `ColorScheme`. The old `AppColors.brandSeed` is gone — never
+// re-introduce it unless you're going back to seed-derivation
+// (which would un-do the warm-cream + indigo decoupling, see
+// `app_palette.dart` header for the rationale).
+//
+// Reader theme presets (ARCHITECTURE.md §17.5) live in
+// `AppReaderPalette` below — those are independent from the app
+// chrome and will get wired into the Reader theme preset picker
+// in a future 5.x slice.
+//
+// Reader font names (§17.6) live in `AppFonts` — bundled in
+// `assets/fonts/` when the Reader font picker lands.
 
 import 'package:flutter/material.dart';
 
-abstract final class AppColors {
-  // Brand seed (§17.2). Dusty rose / muted brick. Material 3 derives the
-  // full palette from this via `ColorScheme.fromSeed`.
-  static const Color brandSeed = Color(0xFFA4525B);
+/// Reader-only background + text colors (ARCHITECTURE.md §17.5).
+/// Independent of the app theme: a user can read in Sepia while the
+/// rest of the app sits in Dark, etc. Will be wired into the Reader
+/// theme preset picker (deferred 5.x slice).
+abstract final class AppReaderPalette {
+  static const Color lightBg = Color(0xFFFFFFFF);
+  static const Color lightText = Color(0xFF1C1B1F);
 
-  // Reader preset hex values (§17.5). Reader theme is INDEPENDENT of the
-  // app theme — these are not used by `app_theme.dart`. Will be wired
-  // into a `ReaderTheme` model in Phase 3.
-  static const Color readerLightBg = Color(0xFFFFFFFF);
-  static const Color readerLightText = Color(0xFF1C1B1F);
+  static const Color sepiaBg = Color(0xFFF4ECD8);
+  static const Color sepiaText = Color(0xFF5C4B37);
 
-  static const Color readerSepiaBg = Color(0xFFF4ECD8);
-  static const Color readerSepiaText = Color(0xFF5C4B37);
+  static const Color darkBg = Color(0xFF1C1B1F);
+  static const Color darkText = Color(0xFFE6E1E5);
 
-  static const Color readerDarkBg = Color(0xFF1C1B1F);
-  static const Color readerDarkText = Color(0xFFE6E1E5);
-
-  static const Color readerAmoledBg = Color(0xFF000000);
-  static const Color readerAmoledText = Color(0xFFE6E1E5);
+  static const Color amoledBg = Color(0xFF000000);
+  static const Color amoledText = Color(0xFFE6E1E5);
 }
 
 abstract final class AppFonts {
-  // App UI fonts: system default per platform (§17.6). Not enumerated
-  // because we don't bundle them — Flutter falls back to platform default
-  // (San Francisco on iOS/macOS, Roboto on Android, Segoe UI on Windows).
+  // App UI font is Inter via `google_fonts` (see `app_typography.dart`).
+  // Bundling it later as an asset is a perf optimisation, not a
+  // dependency — Inter falls back to the platform sans on cold-start
+  // network failures.
 
-  // Reader fonts (§17.6) — bundled in assets/fonts/ in Phase 3.
+  // Reader fonts (§17.6) — bundled in `assets/fonts/` when the Reader
+  // font picker lands. Inter doubles up: it's both an app body font
+  // and a Latin reader-font option.
   static const String notoNaskhArabic = 'NotoNaskhArabic';
   static const String amiri = 'Amiri';
   static const String tajawal = 'Tajawal';
@@ -64,15 +75,20 @@ abstract final class AppFonts {
 }
 
 abstract final class AppRadius {
-  // Consistent corner radius from §17.9 modern-flat token spec.
-  static const double card = 8;
-  static const double button = 8;
-  static const double input = 8;
-  static const double bottomSheet = 16;
+  // Softer than vanilla M3. Cards/sheets feel less "default Material".
+  // Floating nav has its own larger `nav` for the pill shape.
+  static const double card = 16;
+  static const double button = 12;
+  static const double input = 12;
+  static const double bottomSheet = 24;
+  static const double nav = 28;
 }
 
 abstract final class AppMotion {
-  // Animation philosophy from §17.9. 200 ms ease-out as the default.
+  // The nav uses 380 ms with easeOutCubic for its Salomon-style
+  // morph — not these tokens, because the longer duration is
+  // animation-specific. These remain as the catalogue default for
+  // anywhere else that needs a sane easing.
   static const Duration short = Duration(milliseconds: 200);
   static const Duration medium = Duration(milliseconds: 300);
 

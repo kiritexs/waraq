@@ -202,7 +202,11 @@ class _HistoryRowTile extends StatelessWidget {
           aspectRatio: 3 / 4,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.card / 2),
-            child: NovelCover(coverUrl: row.novel.coverUrl, memCacheWidth: 120),
+            child: NovelCover(
+              coverUrl: row.novel.coverUrl,
+              title: row.novel.title,
+              memCacheWidth: 120,
+            ),
           ),
         ),
       ),

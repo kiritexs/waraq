@@ -23,7 +23,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database.dart';
-import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_settings_schema.dart';
 import '../../../core/plugins/plugin_settings_service.dart';
 import '../../../core/theme/spacing.dart';
