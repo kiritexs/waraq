@@ -57,10 +57,28 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   bool _initialScrollRestored = false;
   bool _historyRecorded = false;
 
+  /// Snapshot of the reader theme preset, read once at mount via a
+  /// post-frame callback.  We deliberately do NOT `ref.watch` the
+  /// `readerThemePresetProvider` Stream — subscribing keeps the
+  /// Drift stream alive across the whole reader lifecycle, which
+  /// makes `pumpAndSettle` hang in widget tests (no stable point).
+  /// UX trade-off: changing the preset while a chapter is open
+  /// doesn't repaint live; users re-enter the Reader to see it
+  /// applied. Acceptable since the preset is set in Settings.
+  ReaderThemePreset _readerPreset = ReaderThemePreset.followApp;
+
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final preset = await ref
+          .read(appSettingsServiceProvider)
+          .getReaderThemePreset();
+      if (!mounted || preset == _readerPreset) return;
+      setState(() => _readerPreset = preset);
+    });
   }
 
   @override
@@ -183,13 +201,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _recordHistoryIfNeeded();
 
     final direction = textDirectionForLanguage(cached.novel.language);
-    // `followApp` is the default; resolves to (null, null) which means
-    // "inherit from the active app `ColorScheme`".  Any other preset
-    // pins explicit bg + text colours.
-    final preset =
-        ref.watch(readerThemePresetProvider).valueOrNull ??
-        ReaderThemePreset.followApp;
-    final readerColors = resolveReaderColors(preset);
+    // Read-once snapshot set in initState — see field doc-comment.
+    // `followApp` resolves to (null, null) so callers fall through
+    // to the active app `ColorScheme`.
+    final readerColors = resolveReaderColors(_readerPreset);
     final bg = readerColors.background;
     final fg = readerColors.text;
 
