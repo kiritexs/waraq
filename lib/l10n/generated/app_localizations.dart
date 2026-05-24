@@ -770,6 +770,114 @@ abstract class AppLocalizations {
   /// **'AMOLED Black'**
   String get readerThemeAmoled;
 
+  /// Title of the modal bottom sheet for Reader font + spacing tuning
+  ///
+  /// In en, this message translates to:
+  /// **'Reader settings'**
+  String get readerSettingsTitle;
+
+  /// Slider label for paragraph font size in the Reader settings sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get readerSettingsFontSize;
+
+  /// Slider label for paragraph line-height multiplier in the Reader settings sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Line height'**
+  String get readerSettingsLineHeight;
+
+  /// Section header above the font-size + line-height sliders on Settings → Reader
+  ///
+  /// In en, this message translates to:
+  /// **'Typography'**
+  String get readerSettingsTypographySection;
+
+  /// Title of the Settings → Reader category (theme preset + font size + line height)
+  ///
+  /// In en, this message translates to:
+  /// **'Reader'**
+  String get settingsReader;
+
+  /// Subtitle of the Settings → Reader row, summarising what it controls
+  ///
+  /// In en, this message translates to:
+  /// **'Reader theme, font size, line height'**
+  String get settingsReaderSubtitle;
+
+  /// Section header for text alignment + margin controls in the Reader settings sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get readerSettingsLayoutSection;
+
+  /// Slider label for em-based paragraph spacing
+  ///
+  /// In en, this message translates to:
+  /// **'Paragraph spacing'**
+  String get readerSettingsParagraphSpacing;
+
+  /// Segmented-control label for paragraph alignment (start vs justify)
+  ///
+  /// In en, this message translates to:
+  /// **'Text alignment'**
+  String get readerSettingsTextAlign;
+
+  /// Text-align option that flows naturally (left in LTR, right in RTL)
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get readerTextAlignStart;
+
+  /// Text-align option that evens both edges
+  ///
+  /// In en, this message translates to:
+  /// **'Justify'**
+  String get readerTextAlignJustify;
+
+  /// Segmented-control label for horizontal page margin
+  ///
+  /// In en, this message translates to:
+  /// **'Margin'**
+  String get readerSettingsMargin;
+
+  /// Horizontal margin preset — minimal padding
+  ///
+  /// In en, this message translates to:
+  /// **'Narrow'**
+  String get readerMarginNarrow;
+
+  /// Horizontal margin preset — default padding
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get readerMarginNormal;
+
+  /// Horizontal margin preset — generous padding
+  ///
+  /// In en, this message translates to:
+  /// **'Wide'**
+  String get readerMarginWide;
+
+  /// Title of the chapters list sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get readerChaptersTitle;
+
+  /// Singular noun used after the chapter count in the chapters sheet header
+  ///
+  /// In en, this message translates to:
+  /// **'chapter'**
+  String get readerChaptersOne;
+
+  /// Plural noun used after the chapter count in the chapters sheet header
+  ///
+  /// In en, this message translates to:
+  /// **'chapters'**
+  String get readerChaptersMany;
+
   /// Locale picker option that follows the OS language
   ///
   /// In en, this message translates to:

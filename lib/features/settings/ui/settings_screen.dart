@@ -35,6 +35,13 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => context.push('/more/settings/appearance'),
               ),
               AppListRow(
+                title: t.settingsReader,
+                subtitle: t.settingsReaderSubtitle,
+                leadingIcon: AppIcons.book,
+                trailing: const _Chevron(),
+                onTap: () => context.push('/more/settings/reader'),
+              ),
+              AppListRow(
                 title: t.settingsContent,
                 subtitle: t.settingsContentSubtitle,
                 leadingIcon: AppIcons.content,

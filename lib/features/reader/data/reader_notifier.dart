@@ -37,10 +37,15 @@ import '../../../core/plugins/plugin_providers.dart';
 /// Aggregate state. `paragraphs` is the text body split for rendering;
 /// keeping `chapter` + `novel` separate lets the screen read scroll
 /// position, language, and chapter name without re-querying the DB.
+///
+/// `siblings` is every chapter in the novel ordered by `sourceOrder`
+/// (then `id` as a stable tie-breaker) — used by the reader bottom
+/// bar to compute prev/next + render the chapter-list sheet.
 typedef ReaderState = ({
   NovelEntity novel,
   ChapterEntity chapter,
   List<String> paragraphs,
+  List<ChapterEntity> siblings,
 });
 
 class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
@@ -50,10 +55,16 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   Future<ReaderState> build(int chapterId) async {
     final chapter = await _readChapter(chapterId);
     final novel = await _readNovel(chapter.novelId);
+    final siblings = await _readSiblings(novel.id);
     final service = await ref.read(pluginServiceProvider.future);
     final raw = await service.getChapter(novel.sourceId, chapter.url);
     final paragraphs = _paragraphsFromResult(raw);
-    return (novel: novel, chapter: chapter, paragraphs: paragraphs);
+    return (
+      novel: novel,
+      chapter: chapter,
+      paragraphs: paragraphs,
+      siblings: siblings,
+    );
   }
 
   /// Pull-to-refresh / retry. Preserves previous text through the
@@ -127,6 +138,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
       novel: current.novel,
       chapter: refreshed,
       paragraphs: current.paragraphs,
+      siblings: current.siblings,
     ));
   }
 
@@ -156,6 +168,19 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
           ..where((t) => t.id.equals(id))
           ..limit(1))
         .getSingle();
+  }
+
+  /// All chapters in [novelId] ordered by `sourceOrder` (NULLs last
+  /// via id tie-breaker). Used by the bottom-bar prev/next + the
+  /// chapters list sheet.
+  Future<List<ChapterEntity>> _readSiblings(int novelId) {
+    final query = _db.select(_db.chapters)
+      ..where((t) => t.novelId.equals(novelId))
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.sourceOrder),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
+    return query.get();
   }
 
   /// Normalizes the plugin's getChapter result into a list of paragraph

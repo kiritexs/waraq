@@ -77,14 +77,23 @@ class AppListRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leadingIcon,
+    this.leading,
     this.trailing,
     this.onTap,
     this.destructive = false,
-  });
+  }) : assert(
+         leadingIcon == null || leading == null,
+         'Pass either leadingIcon or leading, not both.',
+       );
 
   final String title;
   final String? subtitle;
   final IconData? leadingIcon;
+
+  /// Escape hatch for rows that need a richer leading visual than a
+  /// flat icon — e.g. reader-preset swatches.  Wins over [leadingIcon]
+  /// when set (assert prevents both from being passed).
+  final Widget? leading;
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool destructive;
@@ -104,7 +113,10 @@ class AppListRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            if (leadingIcon != null) ...[
+            if (leading != null) ...[
+              leading!,
+              const SizedBox(width: 14),
+            ] else if (leadingIcon != null) ...[
               Icon(leadingIcon, size: 18, color: iconColor),
               const SizedBox(width: 14),
             ],

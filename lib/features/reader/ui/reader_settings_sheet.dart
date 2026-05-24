@@ -1,0 +1,418 @@
+// Reader settings sheet — Phase 3 polish.
+//
+// Modal bottom sheet opened from the Reader bottom bar's "tune" icon.
+// Exposes every reader knob that mid-read users actually want:
+//   - Theme preset (Follow app / Light / Sepia / Dark / AMOLED)
+//   - Font size + line height + paragraph spacing (sliders)
+//   - Text alignment (start vs justify)
+//   - Horizontal margin (narrow / normal / wide)
+//
+// **Controlled widget** — the caller (ReaderScreen) owns every value
+// + persistence. This avoids subscribing to Drift streams from inside
+// the reader subtree, which would make `pumpAndSettle` hang in widget
+// tests. Trade-off: ReaderScreen threads several extra fields through
+// its state; the sheet stays a pure controlled View.
+
+import 'package:flutter/material.dart';
+
+import '../../../core/settings/app_settings_service.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/app_panel.dart';
+import '../../../widgets/responsive_sheet.dart';
+
+/// Bundle of current reader-settings values + setters. Keeps the
+/// public-facing `showReaderSettingsSheet` signature short — one
+/// record instead of N positional callbacks.
+class ReaderSettingsBundle {
+  const ReaderSettingsBundle({
+    required this.preset,
+    required this.fontSize,
+    required this.lineHeight,
+    required this.paragraphSpacing,
+    required this.textAlign,
+    required this.margin,
+    required this.onPresetChanged,
+    required this.onFontSizeChanged,
+    required this.onLineHeightChanged,
+    required this.onParagraphSpacingChanged,
+    required this.onTextAlignChanged,
+    required this.onMarginChanged,
+  });
+
+  final ReaderThemePreset preset;
+  final int fontSize;
+  final double lineHeight;
+  final double paragraphSpacing;
+  final ReaderTextAlign textAlign;
+  final ReaderMargin margin;
+
+  final ValueChanged<ReaderThemePreset> onPresetChanged;
+  final ValueChanged<int> onFontSizeChanged;
+  final ValueChanged<double> onLineHeightChanged;
+  final ValueChanged<double> onParagraphSpacingChanged;
+  final ValueChanged<ReaderTextAlign> onTextAlignChanged;
+  final ValueChanged<ReaderMargin> onMarginChanged;
+}
+
+/// Opens the reader settings sheet — bottom modal on phones,
+/// trailing-edge side panel on tablet / desktop. See
+/// `showResponsiveSheet` for the breakpoint contract.
+Future<void> showReaderSettingsSheet(
+  BuildContext context, {
+  required ReaderSettingsBundle bundle,
+}) async {
+  final t = AppLocalizations.of(context);
+  await showResponsiveSheet<void>(
+    context,
+    title: t.readerSettingsTitle,
+    body: (_) => _ReaderSettingsSheet(bundle: bundle),
+  );
+}
+
+class _ReaderSettingsSheet extends StatefulWidget {
+  const _ReaderSettingsSheet({required this.bundle});
+
+  final ReaderSettingsBundle bundle;
+
+  @override
+  State<_ReaderSettingsSheet> createState() => _ReaderSettingsSheetState();
+}
+
+class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
+  late ReaderThemePreset _preset = widget.bundle.preset;
+  late int _fontSize = widget.bundle.fontSize;
+  late double _lineHeight = widget.bundle.lineHeight;
+  late double _paragraphSpacing = widget.bundle.paragraphSpacing;
+  late ReaderTextAlign _textAlign = widget.bundle.textAlign;
+  late ReaderMargin _margin = widget.bundle.margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: ListView(
+        children: [
+          AppSectionHeader(t.settingsAppearanceReaderSection),
+          AppPanel(children: _buildPresetRows()),
+          AppSectionHeader(t.readerSettingsTypographySection),
+          AppPanel(
+            children: [
+              _SliderRow(
+                label: t.readerSettingsFontSize,
+                trailing: '${_fontSize}sp',
+                value: _fontSize.toDouble(),
+                min: 12,
+                max: 28,
+                divisions: 16,
+                onChanged: (v) {
+                  final next = v.round();
+                  if (next == _fontSize) return;
+                  setState(() => _fontSize = next);
+                  widget.bundle.onFontSizeChanged(next);
+                },
+              ),
+              _SliderRow(
+                label: t.readerSettingsLineHeight,
+                trailing: _lineHeight.toStringAsFixed(2),
+                value: _lineHeight,
+                min: 1.4,
+                max: 2.2,
+                divisions: 16,
+                onChanged: (v) {
+                  setState(() => _lineHeight = v);
+                  widget.bundle.onLineHeightChanged(v);
+                },
+              ),
+              _SliderRow(
+                label: t.readerSettingsParagraphSpacing,
+                trailing: _paragraphSpacing.toStringAsFixed(2),
+                value: _paragraphSpacing,
+                min: 0.4,
+                max: 1.5,
+                divisions: 22,
+                onChanged: (v) {
+                  setState(() => _paragraphSpacing = v);
+                  widget.bundle.onParagraphSpacingChanged(v);
+                },
+              ),
+            ],
+          ),
+          AppSectionHeader(t.readerSettingsLayoutSection),
+          AppPanel(
+            children: [
+              _SegmentedRow(
+                label: t.readerSettingsTextAlign,
+                options: [
+                  (
+                    ReaderTextAlign.start,
+                    t.readerTextAlignStart,
+                    Icons.format_align_left_outlined,
+                  ),
+                  (
+                    ReaderTextAlign.justify,
+                    t.readerTextAlignJustify,
+                    Icons.format_align_justify_outlined,
+                  ),
+                ],
+                selected: _textAlign,
+                onChanged: (v) {
+                  setState(() => _textAlign = v);
+                  widget.bundle.onTextAlignChanged(v);
+                },
+              ),
+              _SegmentedRow(
+                label: t.readerSettingsMargin,
+                options: [
+                  (
+                    ReaderMargin.narrow,
+                    t.readerMarginNarrow,
+                    Icons.unfold_more_outlined,
+                  ),
+                  (
+                    ReaderMargin.normal,
+                    t.readerMarginNormal,
+                    Icons.format_indent_increase_outlined,
+                  ),
+                  (
+                    ReaderMargin.wide,
+                    t.readerMarginWide,
+                    Icons.format_indent_decrease_outlined,
+                  ),
+                ],
+                selected: _margin,
+                onChanged: (v) {
+                  setState(() => _margin = v);
+                  widget.bundle.onMarginChanged(v);
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildPresetRows() {
+    final t = AppLocalizations.of(context);
+    Widget tile(String label, ReaderThemePreset value) => _PresetRow(
+      label: label,
+      preset: value,
+      selected: _preset == value,
+      onTap: () {
+        setState(() => _preset = value);
+        widget.bundle.onPresetChanged(value);
+      },
+    );
+    return [
+      tile(t.readerThemeFollowApp, ReaderThemePreset.followApp),
+      tile(t.readerThemeLight, ReaderThemePreset.light),
+      tile(t.readerThemeSepia, ReaderThemePreset.sepia),
+      tile(t.readerThemeDark, ReaderThemePreset.dark),
+      tile(t.readerThemeAmoled, ReaderThemePreset.amoled),
+    ];
+  }
+}
+
+/// Reader-preset row with a swatch leading — mirrors the version on
+/// `SettingsReaderScreen` so the two surfaces look identical.
+class _PresetRow extends StatelessWidget {
+  const _PresetRow({
+    required this.label,
+    required this.preset,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final ReaderThemePreset preset;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AppListRow(
+      title: label,
+      leading: _PresetSwatch(preset: preset),
+      onTap: onTap,
+      trailing: selected
+          ? Icon(Icons.check, size: 18, color: scheme.primary)
+          : const SizedBox(width: 18),
+    );
+  }
+}
+
+class _PresetSwatch extends StatelessWidget {
+  const _PresetSwatch({required this.preset});
+
+  final ReaderThemePreset preset;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    if (preset == ReaderThemePreset.followApp) {
+      return Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: scheme.outlineVariant, width: 0.6),
+        ),
+        child: ClipOval(
+          child: Row(
+            children: [
+              Expanded(child: Container(color: scheme.surface)),
+              Expanded(child: Container(color: scheme.inverseSurface)),
+            ],
+          ),
+        ),
+      );
+    }
+    final colors = resolveReaderColors(preset);
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        color: colors.background ?? scheme.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: scheme.outlineVariant, width: 0.6),
+      ),
+      child: Center(
+        child: Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: colors.text ?? scheme.onSurface,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Slider laid out like an [AppListRow]: title + value chip on top,
+/// slider below.
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    required this.label,
+    required this.trailing,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String trailing;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 14, AppSpacing.lg, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                ),
+              ),
+              Text(
+                trailing,
+                style: text.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: divisions,
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Segmented control laid out like an [AppListRow]: title on top,
+/// row of icon+label buttons below. Generic on T so it serves both
+/// alignment + margin.
+class _SegmentedRow<T> extends StatelessWidget {
+  const _SegmentedRow({
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String label;
+  final List<(T, String, IconData)> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 14, AppSpacing.lg, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            label,
+            style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SegmentedButton<T>(
+            segments: [
+              for (final (value, label, icon) in options)
+                ButtonSegment<T>(
+                  value: value,
+                  label: Text(label),
+                  icon: Icon(icon),
+                ),
+            ],
+            selected: {selected},
+            showSelectedIcon: false,
+            onSelectionChanged: (set) {
+              if (set.isEmpty) return;
+              onChanged(set.first);
+            },
+            style: SegmentedButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerLow,
+              foregroundColor: scheme.onSurfaceVariant,
+              selectedBackgroundColor: scheme.primaryContainer,
+              selectedForegroundColor: scheme.onPrimaryContainer,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

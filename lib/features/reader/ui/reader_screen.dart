@@ -33,6 +33,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
@@ -40,6 +41,9 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/error_state.dart';
 import '../data/reader_notifier.dart';
+import 'reader_bottom_bar.dart';
+import 'reader_chapters_sheet.dart';
+import 'reader_settings_sheet.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen({super.key, required this.chapterId});
@@ -57,6 +61,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   bool _initialScrollRestored = false;
   bool _historyRecorded = false;
 
+  /// Auto-hide chrome: AppBar + floating dock slide out on
+  /// scroll-down (reading forward), back in on scroll-up. Always
+  /// visible near the top of the chapter. Tap on the body toggles.
+  /// Pocket / Twitter / Medium pattern — distraction-free reading.
+  bool _chromeVisible = true;
+  double _lastScrollOffset = 0;
+
   /// Snapshot of the reader theme preset, read once at mount via a
   /// post-frame callback.  We deliberately do NOT `ref.watch` the
   /// `readerThemePresetProvider` Stream — subscribing keeps the
@@ -67,17 +78,37 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   /// applied. Acceptable since the preset is set in Settings.
   ReaderThemePreset _readerPreset = ReaderThemePreset.followApp;
 
+  /// Snapshots of every reader setting — read once on mount, live-
+  /// updated from the in-reader settings sheet's onChange callbacks
+  /// (sheet writes to the service AND back into these via setState).
+  int _readerFontSize = 18;
+  double _readerLineHeight = 1.7;
+  double _readerParagraphSpacing = 0.7;
+  ReaderTextAlign _readerTextAlign = ReaderTextAlign.start;
+  ReaderMargin _readerMargin = ReaderMargin.normal;
+
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final preset = await ref
-          .read(appSettingsServiceProvider)
-          .getReaderThemePreset();
-      if (!mounted || preset == _readerPreset) return;
-      setState(() => _readerPreset = preset);
+      final svc = ref.read(appSettingsServiceProvider);
+      final preset = await svc.getReaderThemePreset();
+      final fontSize = await svc.getReaderFontSize();
+      final lineHeight = await svc.getReaderLineHeight();
+      final paragraphSpacing = await svc.getReaderParagraphSpacing();
+      final textAlign = await svc.getReaderTextAlign();
+      final margin = await svc.getReaderMargin();
+      if (!mounted) return;
+      setState(() {
+        _readerPreset = preset;
+        _readerFontSize = fontSize;
+        _readerLineHeight = lineHeight;
+        _readerParagraphSpacing = paragraphSpacing;
+        _readerTextAlign = textAlign;
+        _readerMargin = margin;
+      });
     });
   }
 
@@ -93,7 +124,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   /// Schedules a 2-second-debounced scroll-position save and triggers
-  /// `markAsRead` once we've passed 95 % of the chapter (§19.2).
+  /// `markAsRead` once we've passed 95 % of the chapter (§19.2). Also
+  /// drives the auto-hide chrome — hide on scroll-down past a
+  /// threshold, show on scroll-up, always show near scroll = 0.
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     final pos = _scrollController.position;
@@ -112,6 +145,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       _markedAsRead = true;
       ref.read(readerProvider(widget.chapterId).notifier).markAsRead();
     }
+
+    // Auto-hide chrome on direction-aware scroll.
+    if (pos.pixels <= 24) {
+      // Always visible near the top — no chrome to "uncover".
+      if (!_chromeVisible) setState(() => _chromeVisible = true);
+    } else {
+      final delta = pos.pixels - _lastScrollOffset;
+      if (delta > 12 && _chromeVisible) {
+        setState(() => _chromeVisible = false);
+      } else if (delta < -12 && !_chromeVisible) {
+        setState(() => _chromeVisible = true);
+      }
+    }
+    _lastScrollOffset = pos.pixels;
   }
 
   void _flushScrollSave() {
@@ -208,6 +255,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final bg = readerColors.background;
     final fg = readerColors.text;
 
+    // Where the current chapter sits in the novel-wide list — drives
+    // prev/next enablement + the "N / M" counter.
+    final siblings = cached.siblings;
+    final currentIndex = siblings.indexWhere((c) => c.id == cached.chapter.id);
+    final prevId = currentIndex > 0 ? siblings[currentIndex - 1].id : null;
+    final nextId = currentIndex >= 0 && currentIndex < siblings.length - 1
+        ? siblings[currentIndex + 1].id
+        : null;
+
+    final marginPx = _readerMargin.marginPx;
+    // ≥ 600 dp → desktop / tablet: floating dock anchored to the
+    // bottom-trailing corner (BR in LTR, BL in RTL). Compact pill,
+    // mouse-reachable. < 600 dp → mobile: full-width bottom bar in
+    // the thumb zone.
+    final isWide = MediaQuery.sizeOf(context).width >= 600;
+
     return Directionality(
       textDirection: direction,
       child: Scaffold(
@@ -223,45 +286,161 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        body: cached.paragraphs.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Text(
-                    t.readerNoContent,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color:
-                          fg?.withValues(alpha: 0.7) ??
-                          Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+        body: Stack(
+          children: [
+            // Pad bottom so list content scrolls past the floating
+            // dock. Mobile pads more because the dock spans full
+            // width; desktop only needs a small buffer since the
+            // corner dock only covers the BR area.
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom:
+                      MediaQuery.viewPaddingOf(context).bottom +
+                      (isWide ? 24 : 88),
                 ),
-              )
-            : RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.lg,
+                child: cached.paragraphs.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.xl),
+                          child: Text(
+                            t.readerNoContent,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color:
+                                      fg?.withValues(alpha: 0.7) ??
+                                      Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _refresh,
+                        // Cap the reader column to a sensible book-
+                        // page width on desktop / tablets — line
+                        // lengths above ~75 chars hurt readability,
+                        // and without the cap the margin slider has
+                        // no visible effect on wide windows.
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 720),
+                            child: ListView.builder(
+                              controller: _scrollController,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: marginPx,
+                                vertical: AppSpacing.lg,
+                              ),
+                              itemCount: cached.paragraphs.length + 1,
+                              itemBuilder: (ctx, i) {
+                                if (i == 0) {
+                                  return _ChapterTitleBlock(
+                                    novelTitle: cached.novel.title,
+                                    chapterName: cached.chapter.name,
+                                    overrideTextColor: fg,
+                                  );
+                                }
+                                return _ReaderParagraph(
+                                  text: cached.paragraphs[i - 1],
+                                  overrideTextColor: fg,
+                                  fontSize: _readerFontSize.toDouble(),
+                                  lineHeight: _readerLineHeight,
+                                  textAlign: _readerTextAlign,
+                                  paragraphSpacingEm: _readerParagraphSpacing,
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            // Desktop / tablet → compact corner-anchored dock
+            // (BR in LTR, BL in RTL via Positioned.directional).
+            // Mobile → full-width centred bottom bar.
+            Positioned.directional(
+              textDirection: direction,
+              start: isWide ? null : 0,
+              end: isWide ? AppSpacing.lg : 0,
+              bottom: 0,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: isWide
+                      ? const EdgeInsets.only(bottom: AppSpacing.lg)
+                      : const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          0,
+                          AppSpacing.lg,
+                          AppSpacing.md,
+                        ),
+                  child: ReaderBottomBar(
+                    compact: isWide,
+                    currentIndex: currentIndex < 0 ? 0 : currentIndex,
+                    total: siblings.length,
+                    onPrev: prevId == null
+                        ? null
+                        // pushReplacement (not `go`) so Novel Details
+                        // stays underneath as a back target — `go`
+                        // wipes the whole nav stack.
+                        : () => context.pushReplacement('/reader/$prevId'),
+                    onNext: nextId == null
+                        ? null
+                        : () => context.pushReplacement('/reader/$nextId'),
+                    onChaptersList: () => showChaptersListSheet(
+                      context,
+                      novelTitle: cached.novel.title,
+                      siblings: siblings,
+                      currentChapterId: cached.chapter.id,
+                    ),
+                    onSettings: _openSettingsSheet,
+                    foregroundColor: fg,
                   ),
-                  // +1 for the title block sliver header.
-                  itemCount: cached.paragraphs.length + 1,
-                  itemBuilder: (ctx, i) {
-                    if (i == 0) {
-                      return _ChapterTitleBlock(
-                        novelTitle: cached.novel.title,
-                        chapterName: cached.chapter.name,
-                        overrideTextColor: fg,
-                      );
-                    }
-                    return _ReaderParagraph(
-                      text: cached.paragraphs[i - 1],
-                      overrideTextColor: fg,
-                    );
-                  },
                 ),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openSettingsSheet() {
+    final svc = ref.read(appSettingsServiceProvider);
+    showReaderSettingsSheet(
+      context,
+      bundle: ReaderSettingsBundle(
+        preset: _readerPreset,
+        fontSize: _readerFontSize,
+        lineHeight: _readerLineHeight,
+        paragraphSpacing: _readerParagraphSpacing,
+        textAlign: _readerTextAlign,
+        margin: _readerMargin,
+        onPresetChanged: (v) {
+          svc.setReaderThemePreset(v);
+          setState(() => _readerPreset = v);
+        },
+        onFontSizeChanged: (v) {
+          svc.setReaderFontSize(v);
+          setState(() => _readerFontSize = v);
+        },
+        onLineHeightChanged: (v) {
+          svc.setReaderLineHeight(v);
+          setState(() => _readerLineHeight = v);
+        },
+        onParagraphSpacingChanged: (v) {
+          svc.setReaderParagraphSpacing(v);
+          setState(() => _readerParagraphSpacing = v);
+        },
+        onTextAlignChanged: (v) {
+          svc.setReaderTextAlign(v);
+          setState(() => _readerTextAlign = v);
+        },
+        onMarginChanged: (v) {
+          svc.setReaderMargin(v);
+          setState(() => _readerMargin = v);
+        },
       ),
     );
   }
@@ -329,7 +508,14 @@ class _ChapterTitleBlock extends StatelessWidget {
 /// hard-code `left`/`right` so RTL flows correctly. `letterSpacing: 0`
 /// avoids breaking Arabic ligatures (§7).
 class _ReaderParagraph extends StatelessWidget {
-  const _ReaderParagraph({required this.text, this.overrideTextColor});
+  const _ReaderParagraph({
+    required this.text,
+    this.overrideTextColor,
+    this.fontSize = 18,
+    this.lineHeight = 1.7,
+    this.textAlign = ReaderTextAlign.start,
+    this.paragraphSpacingEm = 0.7,
+  });
 
   final String text;
 
@@ -337,15 +523,27 @@ class _ReaderParagraph extends StatelessWidget {
   /// (Sepia / AMOLED / etc) read on top of the preset bg.
   final Color? overrideTextColor;
 
+  /// Reader typography — fed live from the settings sheet. Defaults
+  /// match §19.5.
+  final double fontSize;
+  final double lineHeight;
+  final ReaderTextAlign textAlign;
+
+  /// Vertical space between paragraphs in em (× current font size).
+  final double paragraphSpacingEm;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: EdgeInsets.only(bottom: paragraphSpacingEm * fontSize),
       child: Text(
         text,
-        textAlign: TextAlign.start,
+        textAlign: textAlign == ReaderTextAlign.justify
+            ? TextAlign.justify
+            : TextAlign.start,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          height: 1.7,
+          fontSize: fontSize,
+          height: lineHeight,
           letterSpacing: 0,
           color: overrideTextColor,
         ),

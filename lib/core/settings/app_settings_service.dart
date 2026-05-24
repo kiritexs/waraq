@@ -42,6 +42,54 @@ enum AppThemeMode {
   String get key => name;
 }
 
+/// Reader text alignment (§19.5). `start` flows naturally with RTL
+/// (Arabic right-aligns automatically). `justify` evens both edges —
+/// looks classic in Latin scripts but breaks Arabic without kashida.
+enum ReaderTextAlign {
+  start,
+  justify;
+
+  static ReaderTextAlign fromKey(String? raw) {
+    return switch (raw) {
+      'justify' => ReaderTextAlign.justify,
+      _ => ReaderTextAlign.start,
+    };
+  }
+
+  String get key => name;
+}
+
+/// Reader horizontal margin preset (§19.5). The screen translates
+/// `narrow` / `normal` / `wide` into pixel padding around the body
+/// column (see `marginPx` getter).
+enum ReaderMargin {
+  narrow,
+  normal,
+  wide;
+
+  static ReaderMargin fromKey(String? raw) {
+    return switch (raw) {
+      'narrow' => ReaderMargin.narrow,
+      'wide' => ReaderMargin.wide,
+      _ => ReaderMargin.normal,
+    };
+  }
+
+  String get key => name;
+
+  /// Horizontal padding in logical pixels applied around the reader
+  /// body column. Wider spread than the original 12/24/40 so the
+  /// difference reads on both phone and desktop. The reader body is
+  /// also max-width-capped (see ReaderScreen) so on wide windows the
+  /// margin acts against a sensible 700dp column instead of the full
+  /// window width.
+  double get marginPx => switch (this) {
+    ReaderMargin.narrow => 8,
+    ReaderMargin.normal => 28,
+    ReaderMargin.wide => 64,
+  };
+}
+
 /// Reader-screen theme preset — INDEPENDENT of the app chrome theme.
 /// A user can read in Sepia while the rest of the app sits in Dark,
 /// or vice versa. ARCHITECTURE.md §17.5.
@@ -92,6 +140,29 @@ class AppSettingKeys {
   /// `dark` / `amoled`). Independent of the app theme — see §17.5.
   /// Default `followApp`.
   static const String readerThemePreset = 'reader_theme_preset';
+
+  /// Reader paragraph font size in logical pixels. Clamped 12–28 at
+  /// the UI layer (ARCHITECTURE.md §19.5). Default 18.
+  static const String readerFontSize = 'reader_font_size';
+
+  /// Reader paragraph `TextStyle.height` (line-height multiplier).
+  /// Stored as a fixed-point string ('1.7') because the
+  /// `app_settings` table only holds text. Clamped 1.4–2.2 at the UI
+  /// layer. Default 1.7 (matches §19.5 Arabic default).
+  static const String readerLineHeight = 'reader_line_height';
+
+  /// Reader text alignment — `ReaderTextAlign.key` (`start` / `justify`).
+  /// Default `start` per §19.5 ("Arabic looks broken without kashida").
+  static const String readerTextAlign = 'reader_text_align';
+
+  /// Reader horizontal margin — `ReaderMargin.key` (`narrow` / `normal`
+  /// / `wide`). Default `normal`. The screen converts this to a
+  /// concrete pixel padding (16 / 24 / 40 dp).
+  static const String readerMargin = 'reader_margin';
+
+  /// Paragraph spacing in em — clamped 0.4–1.5, default 0.7 per §19.5.
+  /// Stored as a fixed-point string ('0.7').
+  static const String readerParagraphSpacing = 'reader_paragraph_spacing';
 }
 
 class AppSettingsService {
@@ -198,6 +269,102 @@ class AppSettingsService {
       AppSettingKeys.readerThemePreset,
     ).map(ReaderThemePreset.fromKey);
   }
+
+  /// Reader font size — int in `[12, 28]`. Missing / garbage values
+  /// fall back to the §19.5 default of 18.
+  Future<int> getReaderFontSize() async {
+    final raw = await get(AppSettingKeys.readerFontSize);
+    return _clampFontSize(int.tryParse(raw ?? ''));
+  }
+
+  Future<void> setReaderFontSize(int size) =>
+      set(AppSettingKeys.readerFontSize, '${_clampFontSize(size)}');
+
+  Stream<int> watchReaderFontSize() {
+    return watch(
+      AppSettingKeys.readerFontSize,
+    ).map((v) => _clampFontSize(int.tryParse(v ?? '')));
+  }
+
+  /// Reader line-height multiplier — double in `[1.4, 2.2]`. Defaults
+  /// to 1.7 (Arabic-friendly per §19.5).
+  Future<double> getReaderLineHeight() async {
+    final raw = await get(AppSettingKeys.readerLineHeight);
+    return _clampLineHeight(double.tryParse(raw ?? ''));
+  }
+
+  Future<void> setReaderLineHeight(double height) => set(
+    AppSettingKeys.readerLineHeight,
+    _clampLineHeight(height).toStringAsFixed(2),
+  );
+
+  Stream<double> watchReaderLineHeight() {
+    return watch(
+      AppSettingKeys.readerLineHeight,
+    ).map((v) => _clampLineHeight(double.tryParse(v ?? '')));
+  }
+
+  Future<ReaderTextAlign> getReaderTextAlign() async {
+    return ReaderTextAlign.fromKey(await get(AppSettingKeys.readerTextAlign));
+  }
+
+  Future<void> setReaderTextAlign(ReaderTextAlign value) =>
+      set(AppSettingKeys.readerTextAlign, value.key);
+
+  Stream<ReaderTextAlign> watchReaderTextAlign() {
+    return watch(AppSettingKeys.readerTextAlign).map(ReaderTextAlign.fromKey);
+  }
+
+  Future<ReaderMargin> getReaderMargin() async {
+    return ReaderMargin.fromKey(await get(AppSettingKeys.readerMargin));
+  }
+
+  Future<void> setReaderMargin(ReaderMargin value) =>
+      set(AppSettingKeys.readerMargin, value.key);
+
+  Stream<ReaderMargin> watchReaderMargin() {
+    return watch(AppSettingKeys.readerMargin).map(ReaderMargin.fromKey);
+  }
+
+  /// Paragraph spacing in em — clamped 0.4–1.5, default 0.7 (§19.5).
+  Future<double> getReaderParagraphSpacing() async {
+    final raw = await get(AppSettingKeys.readerParagraphSpacing);
+    return _clampParagraphSpacing(double.tryParse(raw ?? ''));
+  }
+
+  Future<void> setReaderParagraphSpacing(double spacing) => set(
+    AppSettingKeys.readerParagraphSpacing,
+    _clampParagraphSpacing(spacing).toStringAsFixed(2),
+  );
+
+  Stream<double> watchReaderParagraphSpacing() {
+    return watch(
+      AppSettingKeys.readerParagraphSpacing,
+    ).map((v) => _clampParagraphSpacing(double.tryParse(v ?? '')));
+  }
+}
+
+// ─── Internal clamps so service callers don't have to repeat them ──
+
+int _clampFontSize(int? raw) {
+  if (raw == null) return 18;
+  if (raw < 12) return 12;
+  if (raw > 28) return 28;
+  return raw;
+}
+
+double _clampLineHeight(double? raw) {
+  if (raw == null || raw.isNaN) return 1.7;
+  if (raw < 1.4) return 1.4;
+  if (raw > 2.2) return 2.2;
+  return raw;
+}
+
+double _clampParagraphSpacing(double? raw) {
+  if (raw == null || raw.isNaN) return 0.7;
+  if (raw < 0.4) return 0.4;
+  if (raw > 1.5) return 1.5;
+  return raw;
 }
 
 final appSettingsServiceProvider = Provider<AppSettingsService>((ref) {
@@ -231,6 +398,30 @@ final appLocaleProvider = StreamProvider<Locale?>((ref) {
 /// picker — see `resolveReaderColors` for the (bg, text) tuple.
 final readerThemePresetProvider = StreamProvider<ReaderThemePreset>((ref) {
   return ref.watch(appSettingsServiceProvider).watchReaderThemePreset();
+});
+
+/// Reactive reader paragraph font size (int, 12–28). Drives the
+/// reader-settings-sheet slider and is read by paragraph widgets.
+final readerFontSizeProvider = StreamProvider<int>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderFontSize();
+});
+
+/// Reactive reader line-height multiplier (double, 1.4–2.2).
+final readerLineHeightProvider = StreamProvider<double>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderLineHeight();
+});
+
+final readerTextAlignProvider = StreamProvider<ReaderTextAlign>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderTextAlign();
+});
+
+final readerMarginProvider = StreamProvider<ReaderMargin>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderMargin();
+});
+
+/// Reactive paragraph spacing in em (double, 0.4–1.5).
+final readerParagraphSpacingProvider = StreamProvider<double>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderParagraphSpacing();
 });
 
 /// Resolves a [ReaderThemePreset] to the (background, text) colour

@@ -141,6 +141,105 @@ void main() {
     });
   });
 
+  group('AppSettingsService — reader font size + line height', () {
+    test('getReaderFontSize defaults to 18 on a fresh DB', () async {
+      final svc = _make();
+      expect(await svc.getReaderFontSize(), 18);
+    });
+
+    test('setReaderFontSize round-trips and clamps to [12, 28]', () async {
+      final svc = _make();
+      await svc.setReaderFontSize(20);
+      expect(await svc.getReaderFontSize(), 20);
+
+      // Below floor.
+      await svc.setReaderFontSize(8);
+      expect(await svc.getReaderFontSize(), 12);
+
+      // Above ceiling.
+      await svc.setReaderFontSize(40);
+      expect(await svc.getReaderFontSize(), 28);
+    });
+
+    test('garbage stored value parses back to 18', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.readerFontSize, 'large');
+      expect(await svc.getReaderFontSize(), 18);
+    });
+
+    test('getReaderLineHeight defaults to 1.7 on a fresh DB', () async {
+      final svc = _make();
+      expect(await svc.getReaderLineHeight(), closeTo(1.7, 1e-9));
+    });
+
+    test('setReaderLineHeight round-trips and clamps to [1.4, 2.2]', () async {
+      final svc = _make();
+      await svc.setReaderLineHeight(1.9);
+      expect(await svc.getReaderLineHeight(), closeTo(1.9, 1e-2));
+
+      await svc.setReaderLineHeight(0.5);
+      expect(await svc.getReaderLineHeight(), 1.4);
+
+      await svc.setReaderLineHeight(3.0);
+      expect(await svc.getReaderLineHeight(), 2.2);
+    });
+  });
+
+  group(
+    'AppSettingsService — reader text align / margin / paragraph spacing',
+    () {
+      test('getReaderTextAlign defaults to start', () async {
+        final svc = _make();
+        expect(await svc.getReaderTextAlign(), ReaderTextAlign.start);
+      });
+
+      test('setReaderTextAlign round-trips', () async {
+        final svc = _make();
+        await svc.setReaderTextAlign(ReaderTextAlign.justify);
+        expect(await svc.getReaderTextAlign(), ReaderTextAlign.justify);
+      });
+
+      test('getReaderMargin defaults to normal', () async {
+        final svc = _make();
+        expect(await svc.getReaderMargin(), ReaderMargin.normal);
+      });
+
+      test('setReaderMargin round-trips all three values', () async {
+        final svc = _make();
+        for (final m in ReaderMargin.values) {
+          await svc.setReaderMargin(m);
+          expect(await svc.getReaderMargin(), m);
+        }
+      });
+
+      test(
+        'ReaderMargin.marginPx maps narrow/normal/wide to ascending values',
+        () {
+          expect(
+            ReaderMargin.narrow.marginPx,
+            lessThan(ReaderMargin.normal.marginPx),
+          );
+          expect(
+            ReaderMargin.normal.marginPx,
+            lessThan(ReaderMargin.wide.marginPx),
+          );
+        },
+      );
+
+      test(
+        'paragraph spacing defaults to 0.7 + clamps to [0.4, 1.5]',
+        () async {
+          final svc = _make();
+          expect(await svc.getReaderParagraphSpacing(), closeTo(0.7, 1e-9));
+          await svc.setReaderParagraphSpacing(0.1);
+          expect(await svc.getReaderParagraphSpacing(), 0.4);
+          await svc.setReaderParagraphSpacing(3.0);
+          expect(await svc.getReaderParagraphSpacing(), 1.5);
+        },
+      );
+    },
+  );
+
   group('resolveReaderColors', () {
     test('followApp → both null (caller falls back to active scheme)', () {
       final c = resolveReaderColors(ReaderThemePreset.followApp);

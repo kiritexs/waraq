@@ -369,6 +369,60 @@ class AppLocalizationsAr extends AppLocalizations {
   String get readerThemeAmoled => 'AMOLED أسود';
 
   @override
+  String get readerSettingsTitle => 'إعدادات القارئ';
+
+  @override
+  String get readerSettingsFontSize => 'حجم الخط';
+
+  @override
+  String get readerSettingsLineHeight => 'ارتفاع السطر';
+
+  @override
+  String get readerSettingsTypographySection => 'الطباعة';
+
+  @override
+  String get settingsReader => 'القارئ';
+
+  @override
+  String get settingsReaderSubtitle => 'سمة القارئ، حجم الخط، ارتفاع السطر';
+
+  @override
+  String get readerSettingsLayoutSection => 'التخطيط';
+
+  @override
+  String get readerSettingsParagraphSpacing => 'تباعد الفقرات';
+
+  @override
+  String get readerSettingsTextAlign => 'محاذاة النص';
+
+  @override
+  String get readerTextAlignStart => 'بداية';
+
+  @override
+  String get readerTextAlignJustify => 'ضبط';
+
+  @override
+  String get readerSettingsMargin => 'الهوامش';
+
+  @override
+  String get readerMarginNarrow => 'ضيقة';
+
+  @override
+  String get readerMarginNormal => 'عادية';
+
+  @override
+  String get readerMarginWide => 'واسعة';
+
+  @override
+  String get readerChaptersTitle => 'الفصول';
+
+  @override
+  String get readerChaptersOne => 'فصل';
+
+  @override
+  String get readerChaptersMany => 'فصول';
+
+  @override
   String get localeSystem => 'افتراضي النظام';
 
   @override

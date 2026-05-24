@@ -567,6 +567,96 @@
         "description": "Reader theme preset — pure-black background for OLED screens"
     },
 
+    "readerSettingsTitle": "Reader settings",
+    "@readerSettingsTitle": {
+        "description": "Title of the modal bottom sheet for Reader font + spacing tuning"
+    },
+
+    "readerSettingsFontSize": "Font size",
+    "@readerSettingsFontSize": {
+        "description": "Slider label for paragraph font size in the Reader settings sheet"
+    },
+
+    "readerSettingsLineHeight": "Line height",
+    "@readerSettingsLineHeight": {
+        "description": "Slider label for paragraph line-height multiplier in the Reader settings sheet"
+    },
+
+    "readerSettingsTypographySection": "Typography",
+    "@readerSettingsTypographySection": {
+        "description": "Section header above the font-size + line-height sliders on Settings → Reader"
+    },
+
+    "settingsReader": "Reader",
+    "@settingsReader": {
+        "description": "Title of the Settings → Reader category (theme preset + font size + line height)"
+    },
+
+    "settingsReaderSubtitle": "Reader theme, font size, line height",
+    "@settingsReaderSubtitle": {
+        "description": "Subtitle of the Settings → Reader row, summarising what it controls"
+    },
+
+    "readerSettingsLayoutSection": "Layout",
+    "@readerSettingsLayoutSection": {
+        "description": "Section header for text alignment + margin controls in the Reader settings sheet"
+    },
+
+    "readerSettingsParagraphSpacing": "Paragraph spacing",
+    "@readerSettingsParagraphSpacing": {
+        "description": "Slider label for em-based paragraph spacing"
+    },
+
+    "readerSettingsTextAlign": "Text alignment",
+    "@readerSettingsTextAlign": {
+        "description": "Segmented-control label for paragraph alignment (start vs justify)"
+    },
+
+    "readerTextAlignStart": "Start",
+    "@readerTextAlignStart": {
+        "description": "Text-align option that flows naturally (left in LTR, right in RTL)"
+    },
+
+    "readerTextAlignJustify": "Justify",
+    "@readerTextAlignJustify": {
+        "description": "Text-align option that evens both edges"
+    },
+
+    "readerSettingsMargin": "Margin",
+    "@readerSettingsMargin": {
+        "description": "Segmented-control label for horizontal page margin"
+    },
+
+    "readerMarginNarrow": "Narrow",
+    "@readerMarginNarrow": {
+        "description": "Horizontal margin preset — minimal padding"
+    },
+
+    "readerMarginNormal": "Normal",
+    "@readerMarginNormal": {
+        "description": "Horizontal margin preset — default padding"
+    },
+
+    "readerMarginWide": "Wide",
+    "@readerMarginWide": {
+        "description": "Horizontal margin preset — generous padding"
+    },
+
+    "readerChaptersTitle": "Chapters",
+    "@readerChaptersTitle": {
+        "description": "Title of the chapters list sheet"
+    },
+
+    "readerChaptersOne": "chapter",
+    "@readerChaptersOne": {
+        "description": "Singular noun used after the chapter count in the chapters sheet header"
+    },
+
+    "readerChaptersMany": "chapters",
+    "@readerChaptersMany": {
+        "description": "Plural noun used after the chapter count in the chapters sheet header"
+    },
+
     "localeSystem": "System default",
     "@localeSystem": {
         "description": "Locale picker option that follows the OS language"

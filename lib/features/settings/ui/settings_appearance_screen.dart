@@ -23,7 +23,6 @@ class SettingsAppearanceScreen extends ConsumerWidget {
     final t = AppLocalizations.of(context);
     final themeAsync = ref.watch(appThemeModeProvider);
     final localeAsync = ref.watch(appLocaleProvider);
-    final readerPresetAsync = ref.watch(readerThemePresetProvider);
     return Scaffold(
       appBar: AppBar(title: Text(t.settingsAppearance)),
       body: themeAsync.when(
@@ -50,19 +49,6 @@ class SettingsAppearanceScreen extends ConsumerWidget {
                   localeAsync.valueOrNull,
                   (next) =>
                       ref.read(appSettingsServiceProvider).setLocale(next),
-                ),
-              ),
-            ),
-            AppSectionHeader(t.settingsAppearanceReaderSection),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: AppPanel(
-                children: _buildReaderPresetRows(
-                  t,
-                  readerPresetAsync.valueOrNull ?? ReaderThemePreset.followApp,
-                  (next) => ref
-                      .read(appSettingsServiceProvider)
-                      .setReaderThemePreset(next),
                 ),
               ),
             ),
@@ -103,50 +89,6 @@ List<Widget> _buildThemeRows(
       t.themeModeAmoled,
       t.themeModeAmoledSubtitle,
       AppThemeMode.amoled,
-      AppIcons.themeAmoled,
-    ),
-  ];
-}
-
-/// Reader theme rows — same picker pattern. The `followApp` choice
-/// inherits whatever the app theme is doing (most users won't want
-/// to set a separate reader theme).
-List<Widget> _buildReaderPresetRows(
-  AppLocalizations t,
-  ReaderThemePreset current,
-  ValueChanged<ReaderThemePreset> onChanged,
-) {
-  Widget tile(
-    String label,
-    String? subtitle,
-    ReaderThemePreset value,
-    IconData icon,
-  ) => _PickerRow(
-    label: label,
-    subtitle: subtitle,
-    icon: icon,
-    selected: current == value,
-    onTap: () => onChanged(value),
-  );
-  return [
-    tile(
-      t.readerThemeFollowApp,
-      t.readerThemeFollowAppSubtitle,
-      ReaderThemePreset.followApp,
-      AppIcons.themeSystem,
-    ),
-    tile(
-      t.readerThemeLight,
-      null,
-      ReaderThemePreset.light,
-      AppIcons.themeLight,
-    ),
-    tile(t.readerThemeSepia, null, ReaderThemePreset.sepia, AppIcons.book),
-    tile(t.readerThemeDark, null, ReaderThemePreset.dark, AppIcons.themeDark),
-    tile(
-      t.readerThemeAmoled,
-      null,
-      ReaderThemePreset.amoled,
       AppIcons.themeAmoled,
     ),
   ];

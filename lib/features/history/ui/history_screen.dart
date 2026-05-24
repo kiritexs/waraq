@@ -103,8 +103,9 @@ class _HistoryList extends StatelessWidget {
       itemCount: items.length,
       itemBuilder: (ctx, i) {
         final item = items[i];
-        if (item is _HeaderItem)
+        if (item is _HeaderItem) {
           return _HistorySectionHeader(bucket: item.bucket);
+        }
         return _HistoryRowTile(row: (item as _RowItem).row);
       },
     );

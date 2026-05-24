@@ -372,6 +372,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerThemeAmoled => 'AMOLED Black';
 
   @override
+  String get readerSettingsTitle => 'Reader settings';
+
+  @override
+  String get readerSettingsFontSize => 'Font size';
+
+  @override
+  String get readerSettingsLineHeight => 'Line height';
+
+  @override
+  String get readerSettingsTypographySection => 'Typography';
+
+  @override
+  String get settingsReader => 'Reader';
+
+  @override
+  String get settingsReaderSubtitle => 'Reader theme, font size, line height';
+
+  @override
+  String get readerSettingsLayoutSection => 'Layout';
+
+  @override
+  String get readerSettingsParagraphSpacing => 'Paragraph spacing';
+
+  @override
+  String get readerSettingsTextAlign => 'Text alignment';
+
+  @override
+  String get readerTextAlignStart => 'Start';
+
+  @override
+  String get readerTextAlignJustify => 'Justify';
+
+  @override
+  String get readerSettingsMargin => 'Margin';
+
+  @override
+  String get readerMarginNarrow => 'Narrow';
+
+  @override
+  String get readerMarginNormal => 'Normal';
+
+  @override
+  String get readerMarginWide => 'Wide';
+
+  @override
+  String get readerChaptersTitle => 'Chapters';
+
+  @override
+  String get readerChaptersOne => 'chapter';
+
+  @override
+  String get readerChaptersMany => 'chapters';
+
+  @override
   String get localeSystem => 'System default';
 
   @override
