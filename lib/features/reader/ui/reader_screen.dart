@@ -275,15 +275,23 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       textDirection: direction,
       child: Scaffold(
         backgroundColor: bg,
-        appBar: AppBar(
-          // Match the AppBar to the reader bg so the chrome blends
-          // instead of fighting the preset.
-          backgroundColor: bg,
-          foregroundColor: fg,
-          title: Text(
-            cached.chapter.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        appBar: PreferredSize(
+          preferredSize: const Size.fromHeight(kToolbarHeight),
+          child: AnimatedSlide(
+            offset: _chromeVisible ? Offset.zero : const Offset(0, -1),
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            child: AppBar(
+              // Match the AppBar to the reader bg so the chrome
+              // blends instead of fighting the preset.
+              backgroundColor: bg,
+              foregroundColor: fg,
+              title: Text(
+                cached.chapter.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
         ),
         body: Stack(
@@ -292,68 +300,76 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             // dock. Mobile pads more because the dock spans full
             // width; desktop only needs a small buffer since the
             // corner dock only covers the BR area.
+            //
+            // GestureDetector wraps the body so a single tap on the
+            // reading surface toggles the auto-hide chrome — gives
+            // the user a way back when bars hide on scroll-down.
             Positioned.fill(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom:
-                      MediaQuery.viewPaddingOf(context).bottom +
-                      (isWide ? 24 : 88),
-                ),
-                child: cached.paragraphs.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.xl),
-                          child: Text(
-                            t.readerNoContent,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color:
-                                      fg?.withValues(alpha: 0.7) ??
-                                      Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                ),
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => setState(() => _chromeVisible = !_chromeVisible),
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom:
+                        MediaQuery.viewPaddingOf(context).bottom +
+                        (isWide ? 24 : 88),
+                  ),
+                  child: cached.paragraphs.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xl),
+                            child: Text(
+                              t.readerNoContent,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color:
+                                        fg?.withValues(alpha: 0.7) ??
+                                        Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
                           ),
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _refresh,
-                        // Cap the reader column to a sensible book-
-                        // page width on desktop / tablets — line
-                        // lengths above ~75 chars hurt readability,
-                        // and without the cap the margin slider has
-                        // no visible effect on wide windows.
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 720),
-                            child: ListView.builder(
-                              controller: _scrollController,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: marginPx,
-                                vertical: AppSpacing.lg,
-                              ),
-                              itemCount: cached.paragraphs.length + 1,
-                              itemBuilder: (ctx, i) {
-                                if (i == 0) {
-                                  return _ChapterTitleBlock(
-                                    novelTitle: cached.novel.title,
-                                    chapterName: cached.chapter.name,
+                        )
+                      : RefreshIndicator(
+                          onRefresh: _refresh,
+                          // Cap the reader column to a sensible book-
+                          // page width on desktop / tablets — line
+                          // lengths above ~75 chars hurt readability,
+                          // and without the cap the margin slider has
+                          // no visible effect on wide windows.
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 720),
+                              child: ListView.builder(
+                                controller: _scrollController,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: marginPx,
+                                  vertical: AppSpacing.lg,
+                                ),
+                                itemCount: cached.paragraphs.length + 1,
+                                itemBuilder: (ctx, i) {
+                                  if (i == 0) {
+                                    return _ChapterTitleBlock(
+                                      novelTitle: cached.novel.title,
+                                      chapterName: cached.chapter.name,
+                                      overrideTextColor: fg,
+                                    );
+                                  }
+                                  return _ReaderParagraph(
+                                    text: cached.paragraphs[i - 1],
                                     overrideTextColor: fg,
+                                    fontSize: _readerFontSize.toDouble(),
+                                    lineHeight: _readerLineHeight,
+                                    textAlign: _readerTextAlign,
+                                    paragraphSpacingEm: _readerParagraphSpacing,
                                   );
-                                }
-                                return _ReaderParagraph(
-                                  text: cached.paragraphs[i - 1],
-                                  overrideTextColor: fg,
-                                  fontSize: _readerFontSize.toDouble(),
-                                  lineHeight: _readerLineHeight,
-                                  textAlign: _readerTextAlign,
-                                  paragraphSpacingEm: _readerParagraphSpacing,
-                                );
-                              },
+                                },
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                ),
               ),
             ),
             // Desktop / tablet → compact corner-anchored dock
@@ -366,36 +382,41 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               bottom: 0,
               child: SafeArea(
                 top: false,
-                child: Padding(
-                  padding: isWide
-                      ? const EdgeInsets.only(bottom: AppSpacing.lg)
-                      : const EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          0,
-                          AppSpacing.lg,
-                          AppSpacing.md,
-                        ),
-                  child: ReaderBottomBar(
-                    compact: isWide,
-                    currentIndex: currentIndex < 0 ? 0 : currentIndex,
-                    total: siblings.length,
-                    onPrev: prevId == null
-                        ? null
-                        // pushReplacement (not `go`) so Novel Details
-                        // stays underneath as a back target — `go`
-                        // wipes the whole nav stack.
-                        : () => context.pushReplacement('/reader/$prevId'),
-                    onNext: nextId == null
-                        ? null
-                        : () => context.pushReplacement('/reader/$nextId'),
-                    onChaptersList: () => showChaptersListSheet(
-                      context,
-                      novelTitle: cached.novel.title,
-                      siblings: siblings,
-                      currentChapterId: cached.chapter.id,
+                child: AnimatedSlide(
+                  offset: _chromeVisible ? Offset.zero : const Offset(0, 1.5),
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  child: Padding(
+                    padding: isWide
+                        ? const EdgeInsets.only(bottom: AppSpacing.lg)
+                        : const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            0,
+                            AppSpacing.lg,
+                            AppSpacing.md,
+                          ),
+                    child: ReaderBottomBar(
+                      compact: isWide,
+                      currentIndex: currentIndex < 0 ? 0 : currentIndex,
+                      total: siblings.length,
+                      onPrev: prevId == null
+                          ? null
+                          // pushReplacement (not `go`) so Novel Details
+                          // stays underneath as a back target — `go`
+                          // wipes the whole nav stack.
+                          : () => context.pushReplacement('/reader/$prevId'),
+                      onNext: nextId == null
+                          ? null
+                          : () => context.pushReplacement('/reader/$nextId'),
+                      onChaptersList: () => showChaptersListSheet(
+                        context,
+                        novelTitle: cached.novel.title,
+                        siblings: siblings,
+                        currentChapterId: cached.chapter.id,
+                      ),
+                      onSettings: _openSettingsSheet,
+                      foregroundColor: fg,
                     ),
-                    onSettings: _openSettingsSheet,
-                    foregroundColor: fg,
                   ),
                 ),
               ),
