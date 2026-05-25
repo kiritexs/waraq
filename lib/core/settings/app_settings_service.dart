@@ -42,6 +42,61 @@ enum AppThemeMode {
   String get key => name;
 }
 
+/// Library card layout — grid is the dense visual mode, list is the
+/// information-dense row mode. ARCHITECTURE.md §18.2 / §18.4.
+enum LibraryViewMode {
+  grid,
+  list;
+
+  static LibraryViewMode fromKey(String? raw) {
+    return switch (raw) {
+      'list' => LibraryViewMode.list,
+      _ => LibraryViewMode.grid,
+    };
+  }
+
+  String get key => name;
+}
+
+/// Library "read status" filter — independent of sort.
+///   - `all`: no filter.
+///   - `hasUnread`: only show novels with at least one unread chapter.
+///   - `allRead`: only show novels where every chapter is read.
+enum LibraryReadFilter {
+  all,
+  hasUnread,
+  allRead;
+
+  static LibraryReadFilter fromKey(String? raw) {
+    return switch (raw) {
+      'hasUnread' => LibraryReadFilter.hasUnread,
+      'allRead' => LibraryReadFilter.allRead,
+      _ => LibraryReadFilter.all,
+    };
+  }
+
+  String get key => name;
+}
+
+/// Library sort order. ARCHITECTURE.md §18.7. Default `title` matches
+/// the current MVP behaviour; `dateAdded` and `lastRead` will land in
+/// follow-up iterations as those columns get reliable values.
+enum LibrarySort {
+  title,
+  dateAdded,
+  lastRead;
+
+  static LibrarySort fromKey(String? raw) {
+    return switch (raw) {
+      'dateAdded' => LibrarySort.dateAdded,
+      'lastRead' => LibrarySort.lastRead,
+      _ => LibrarySort.title,
+    };
+  }
+
+  String get key => name;
+}
+
 /// Reader text alignment (§19.5). `start` flows naturally with RTL
 /// (Arabic right-aligns automatically). `justify` evens both edges —
 /// looks classic in Latin scripts but breaks Arabic without kashida.
@@ -163,6 +218,28 @@ class AppSettingKeys {
   /// Paragraph spacing in em — clamped 0.4–1.5, default 0.7 per §19.5.
   /// Stored as a fixed-point string ('0.7').
   static const String readerParagraphSpacing = 'reader_paragraph_spacing';
+
+  /// Library card layout — `LibraryViewMode.key` (`grid` / `list`).
+  /// Default `grid`.
+  static const String libraryViewMode = 'library_view_mode';
+
+  /// Library sort order — `LibrarySort.key` (`title` / `dateAdded`
+  /// / `lastRead`). Default `title`.
+  static const String librarySort = 'library_sort';
+
+  /// `LibraryReadFilter.key`. Default `all`.
+  static const String libraryReadFilter = 'library_read_filter';
+
+  /// CSV of BCP-47 language tags the user wants to see (empty → all).
+  /// e.g. `"en,ar"` or `""`.
+  static const String libraryLanguageFilter = 'library_language_filter';
+
+  /// CSV of plugin ids the user wants to see (empty → all).
+  static const String libraryPluginFilter = 'library_plugin_filter';
+
+  /// Last-selected category id on Library (int as string, "-1" or
+  /// empty → All).
+  static const String libraryCategoryId = 'library_category_id';
 }
 
 class AppSettingsService {
@@ -342,6 +419,91 @@ class AppSettingsService {
       AppSettingKeys.readerParagraphSpacing,
     ).map((v) => _clampParagraphSpacing(double.tryParse(v ?? '')));
   }
+
+  Future<LibraryViewMode> getLibraryViewMode() async {
+    return LibraryViewMode.fromKey(await get(AppSettingKeys.libraryViewMode));
+  }
+
+  Future<void> setLibraryViewMode(LibraryViewMode mode) =>
+      set(AppSettingKeys.libraryViewMode, mode.key);
+
+  Stream<LibraryViewMode> watchLibraryViewMode() {
+    return watch(AppSettingKeys.libraryViewMode).map(LibraryViewMode.fromKey);
+  }
+
+  Future<LibrarySort> getLibrarySort() async {
+    return LibrarySort.fromKey(await get(AppSettingKeys.librarySort));
+  }
+
+  Future<void> setLibrarySort(LibrarySort sort) =>
+      set(AppSettingKeys.librarySort, sort.key);
+
+  Stream<LibrarySort> watchLibrarySort() {
+    return watch(AppSettingKeys.librarySort).map(LibrarySort.fromKey);
+  }
+
+  Future<LibraryReadFilter> getLibraryReadFilter() async {
+    return LibraryReadFilter.fromKey(
+      await get(AppSettingKeys.libraryReadFilter),
+    );
+  }
+
+  Future<void> setLibraryReadFilter(LibraryReadFilter v) =>
+      set(AppSettingKeys.libraryReadFilter, v.key);
+
+  Stream<LibraryReadFilter> watchLibraryReadFilter() {
+    return watch(
+      AppSettingKeys.libraryReadFilter,
+    ).map(LibraryReadFilter.fromKey);
+  }
+
+  /// CSV → Set<String> for filter accessors. Empty string → empty set
+  /// (= "no filter, show everything").
+  static Set<String> _csvToSet(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const <String>{};
+    return raw
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+  }
+
+  Future<Set<String>> getLibraryLanguageFilter() async =>
+      _csvToSet(await get(AppSettingKeys.libraryLanguageFilter));
+
+  Future<void> setLibraryLanguageFilter(Set<String> langs) =>
+      set(AppSettingKeys.libraryLanguageFilter, langs.join(','));
+
+  Stream<Set<String>> watchLibraryLanguageFilter() {
+    return watch(AppSettingKeys.libraryLanguageFilter).map(_csvToSet);
+  }
+
+  Future<Set<String>> getLibraryPluginFilter() async =>
+      _csvToSet(await get(AppSettingKeys.libraryPluginFilter));
+
+  Future<void> setLibraryPluginFilter(Set<String> plugins) =>
+      set(AppSettingKeys.libraryPluginFilter, plugins.join(','));
+
+  Stream<Set<String>> watchLibraryPluginFilter() {
+    return watch(AppSettingKeys.libraryPluginFilter).map(_csvToSet);
+  }
+
+  /// `null` (or invalid) → All categories.
+  Future<int?> getLibraryCategoryId() async {
+    final raw = await get(AppSettingKeys.libraryCategoryId);
+    final parsed = int.tryParse(raw ?? '');
+    return (parsed == null || parsed < 0) ? null : parsed;
+  }
+
+  Future<void> setLibraryCategoryId(int? id) =>
+      set(AppSettingKeys.libraryCategoryId, id == null ? '' : '$id');
+
+  Stream<int?> watchLibraryCategoryId() {
+    return watch(AppSettingKeys.libraryCategoryId).map((v) {
+      final parsed = int.tryParse(v ?? '');
+      return (parsed == null || parsed < 0) ? null : parsed;
+    });
+  }
 }
 
 // ─── Internal clamps so service callers don't have to repeat them ──
@@ -422,6 +584,30 @@ final readerMarginProvider = StreamProvider<ReaderMargin>((ref) {
 /// Reactive paragraph spacing in em (double, 0.4–1.5).
 final readerParagraphSpacingProvider = StreamProvider<double>((ref) {
   return ref.watch(appSettingsServiceProvider).watchReaderParagraphSpacing();
+});
+
+final libraryViewModeProvider = StreamProvider<LibraryViewMode>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryViewMode();
+});
+
+final librarySortProvider = StreamProvider<LibrarySort>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibrarySort();
+});
+
+final libraryReadFilterProvider = StreamProvider<LibraryReadFilter>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryReadFilter();
+});
+
+final libraryLanguageFilterProvider = StreamProvider<Set<String>>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryLanguageFilter();
+});
+
+final libraryPluginFilterProvider = StreamProvider<Set<String>>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryPluginFilter();
+});
+
+final libraryCategoryIdProvider = StreamProvider<int?>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryCategoryId();
 });
 
 /// Resolves a [ReaderThemePreset] to the (background, text) colour

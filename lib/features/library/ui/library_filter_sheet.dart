@@ -1,0 +1,190 @@
+// Library filter sheet — opened from the AppBar filter icon.
+//
+// Filters: read status (all / has-unread / all-read), language
+// (multi-select pulled from the novels currently in the library),
+// source plugin (multi-select pulled from installed plugins).
+//
+// Bottom-sheet on mobile, side-panel on tablet/desktop via the
+// shared `showResponsiveSheet`. State is owned by the sheet itself
+// and committed back through callbacks per change so the Library
+// behind updates live as filters toggle.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/database/database.dart';
+import '../../../core/settings/app_settings_service.dart';
+import '../data/library_plugin_providers.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/app_panel.dart';
+import '../../../widgets/responsive_sheet.dart';
+import '../data/library_providers.dart';
+
+Future<void> showLibraryFilterSheet(BuildContext context) async {
+  final t = AppLocalizations.of(context);
+  await showResponsiveSheet<void>(
+    context,
+    title: t.libraryFilterTitle,
+    body: (_) => const _LibraryFilterSheet(),
+  );
+}
+
+class _LibraryFilterSheet extends ConsumerWidget {
+  const _LibraryFilterSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final svc = ref.read(appSettingsServiceProvider);
+    final read =
+        ref.watch(libraryReadFilterProvider).valueOrNull ??
+        LibraryReadFilter.all;
+    final selectedLangs =
+        ref.watch(libraryLanguageFilterProvider).valueOrNull ??
+        const <String>{};
+    final selectedPlugins =
+        ref.watch(libraryPluginFilterProvider).valueOrNull ?? const <String>{};
+    final novels = ref.watch(libraryNovelsProvider).valueOrNull ?? const [];
+    final plugins =
+        ref.watch(installedPluginsProvider).valueOrNull ??
+        const <PluginEntity>[];
+
+    // Derive available languages from the current library — only
+    // show filter chips for languages the user actually has, so the
+    // sheet doesn't list every plugin language.
+    final availableLangs = <String>{
+      for (final n in novels)
+        if (n.language != null && n.language!.isNotEmpty) n.language!,
+    }..addAll(selectedLangs); // keep selected ones visible even if 0 novels
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      children: [
+        AppSectionHeader(t.libraryFilterReadStatus),
+        AppPanel(
+          children: [
+            for (final option in LibraryReadFilter.values)
+              AppListRow(
+                title: switch (option) {
+                  LibraryReadFilter.all => t.libraryFilterReadAll,
+                  LibraryReadFilter.hasUnread => t.libraryFilterReadHasUnread,
+                  LibraryReadFilter.allRead => t.libraryFilterReadAllRead,
+                },
+                onTap: () => svc.setLibraryReadFilter(option),
+                trailing: option == read
+                    ? Icon(
+                        Icons.check,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : const SizedBox(width: 18),
+              ),
+          ],
+        ),
+        if (availableLangs.isNotEmpty) ...[
+          AppSectionHeader(t.libraryFilterLanguage),
+          _ChipWrap(
+            options: availableLangs.toList()..sort(),
+            selected: selectedLangs,
+            labelOf: (raw) => _languageLabel(raw),
+            onChanged: svc.setLibraryLanguageFilter,
+          ),
+        ],
+        if (plugins.isNotEmpty) ...[
+          AppSectionHeader(t.libraryFilterSource),
+          _ChipWrap(
+            options: plugins.map((p) => p.id).toList(),
+            selected: selectedPlugins,
+            labelOf: (pid) => plugins.firstWhere((p) => p.id == pid).name,
+            onChanged: svc.setLibraryPluginFilter,
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        OutlinedButton.icon(
+          onPressed: () async {
+            await svc.setLibraryReadFilter(LibraryReadFilter.all);
+            await svc.setLibraryLanguageFilter(const {});
+            await svc.setLibraryPluginFilter(const {});
+          },
+          icon: const Icon(Icons.refresh),
+          label: Text(t.libraryFilterReset),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+      ],
+    );
+  }
+}
+
+/// Multi-select chip cloud — each option is a `FilterChip`. Tap
+/// toggles its membership in [selected]; the new set is passed to
+/// [onChanged] for persistence.
+class _ChipWrap extends StatelessWidget {
+  const _ChipWrap({
+    required this.options,
+    required this.selected,
+    required this.labelOf,
+    required this.onChanged,
+  });
+
+  final List<String> options;
+  final Set<String> selected;
+  final String Function(String) labelOf;
+  final ValueChanged<Set<String>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        vertical: AppSpacing.sm,
+        horizontal: 4,
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final o in options)
+            FilterChip(
+              label: Text(labelOf(o)),
+              selected: selected.contains(o),
+              onSelected: (on) {
+                final next = Set<String>.from(selected);
+                if (on) {
+                  next.add(o);
+                } else {
+                  next.remove(o);
+                }
+                onChanged(next);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// BCP-47 tag → user-facing label. Mirrors the convention used by
+/// `_LanguageHeader` in browse_screen.dart.
+String _languageLabel(String tag) {
+  return switch (tag.toLowerCase()) {
+    'en' => 'English',
+    'ar' => 'العربية',
+    'fa' => 'فارسی',
+    'he' => 'עברית',
+    'ur' => 'اردو',
+    'es' => 'Español',
+    'fr' => 'Français',
+    'de' => 'Deutsch',
+    'it' => 'Italiano',
+    'pt' => 'Português',
+    'ru' => 'Русский',
+    'zh' => '中文',
+    'ja' => '日本語',
+    'ko' => '한국어',
+    'tr' => 'Türkçe',
+    'id' => 'Bahasa Indonesia',
+    'vi' => 'Tiếng Việt',
+    'th' => 'ไทย',
+    _ => tag.toUpperCase(),
+  };
+}

@@ -687,6 +687,195 @@
         "description": "Headline of the inline ErrorState on Library when the DB stream errors"
     },
 
+    "librarySearch": "Search library",
+    "@librarySearch": {
+        "description": "Tooltip on the AppBar search icon on Library"
+    },
+
+    "librarySearchHint": "Search your library",
+    "@librarySearchHint": {
+        "description": "Placeholder text inside the expanded library search field"
+    },
+
+    "librarySearchClose": "Close search",
+    "@librarySearchClose": {
+        "description": "Tooltip on the close-X button of the expanded library search field"
+    },
+
+    "librarySearchNoResults": "No novels match \"{query}\".",
+    "@librarySearchNoResults": {
+        "description": "Empty state when a non-empty search returns zero matching library novels",
+        "placeholders": {
+            "query": { "type": "String" }
+        }
+    },
+
+    "librarySort": "Sort",
+    "@librarySort": {
+        "description": "Tooltip on the AppBar sort icon on Library"
+    },
+
+    "librarySortTitle": "Title",
+    "@librarySortTitle": {
+        "description": "Library sort option — alphabetical by title"
+    },
+
+    "librarySortDateAdded": "Date added",
+    "@librarySortDateAdded": {
+        "description": "Library sort option — most recently added first"
+    },
+
+    "librarySortLastRead": "Last read",
+    "@librarySortLastRead": {
+        "description": "Library sort option — most recently read first"
+    },
+
+    "libraryViewModeSwitchToList": "List view",
+    "@libraryViewModeSwitchToList": {
+        "description": "Tooltip on the view-mode toggle icon when currently in grid mode"
+    },
+
+    "libraryViewModeSwitchToGrid": "Grid view",
+    "@libraryViewModeSwitchToGrid": {
+        "description": "Tooltip on the view-mode toggle icon when currently in list mode"
+    },
+
+    "libraryFilterTitle": "Filter library",
+    "@libraryFilterTitle": {
+        "description": "Title of the library filter sheet"
+    },
+
+    "libraryFilterReadStatus": "Read status",
+    "@libraryFilterReadStatus": {
+        "description": "Section header inside the library filter sheet for the read-status group"
+    },
+
+    "libraryFilterReadAll": "All",
+    "@libraryFilterReadAll": {
+        "description": "Read-status option — no filter"
+    },
+
+    "libraryFilterReadHasUnread": "Has unread",
+    "@libraryFilterReadHasUnread": {
+        "description": "Read-status option — only novels with ≥ 1 unread chapter"
+    },
+
+    "libraryFilterReadAllRead": "All read",
+    "@libraryFilterReadAllRead": {
+        "description": "Read-status option — only novels where every chapter is read"
+    },
+
+    "libraryFilterLanguage": "Language",
+    "@libraryFilterLanguage": {
+        "description": "Section header for the language multi-select"
+    },
+
+    "libraryFilterSource": "Source",
+    "@libraryFilterSource": {
+        "description": "Section header for the source-plugin multi-select"
+    },
+
+    "libraryFilterReset": "Reset filters",
+    "@libraryFilterReset": {
+        "description": "Button on the library filter sheet that clears every filter"
+    },
+
+    "libraryFilterNoResults": "No novels match the current filters.",
+    "@libraryFilterNoResults": {
+        "description": "Empty-state copy when the library has novels but every active filter excludes them"
+    },
+
+    "libraryContinueReading": "Continue reading",
+    "@libraryContinueReading": {
+        "description": "Label on the FAB that resumes the most-recently-opened library chapter"
+    },
+
+    "libraryCategoryAll": "All",
+    "@libraryCategoryAll": {
+        "description": "Default tab name for the categories TabBar — shows every library novel"
+    },
+
+    "librarySelectionClose": "Close selection",
+    "@librarySelectionClose": {
+        "description": "Tooltip on the X button that exits library multi-select"
+    },
+
+    "librarySelectionCount": "{count, plural, one{{count} selected} other{{count} selected}}",
+    "@librarySelectionCount": {
+        "description": "AppBar title while in library multi-select",
+        "placeholders": {
+            "count": { "type": "int", "format": "decimalPattern" }
+        }
+    },
+
+    "librarySelectionAll": "Select all",
+    "@librarySelectionAll": {
+        "description": "Tooltip on the select-all action in library multi-select"
+    },
+
+    "librarySelectionInvert": "Invert selection",
+    "@librarySelectionInvert": {
+        "description": "Tooltip on the invert action in library multi-select"
+    },
+
+    "librarySelectionRemove": "Remove from library",
+    "@librarySelectionRemove": {
+        "description": "Tooltip on the Remove action in the library selection bottom bar"
+    },
+
+    "librarySelectionMoveToCategory": "Move to category",
+    "@librarySelectionMoveToCategory": {
+        "description": "Tooltip on the Move-to-category action in the library selection bottom bar"
+    },
+
+    "categoriesTitle": "Categories",
+    "@categoriesTitle": {
+        "description": "Title of the Settings → Categories screen"
+    },
+
+    "categoriesAdd": "Add category",
+    "@categoriesAdd": {
+        "description": "FAB label on the categories screen + dialog title when adding"
+    },
+
+    "categoriesRename": "Rename category",
+    "@categoriesRename": {
+        "description": "Dialog title when renaming an existing category"
+    },
+
+    "categoriesNameHint": "Category name",
+    "@categoriesNameHint": {
+        "description": "Hint text inside the category add/rename dialog TextField"
+    },
+
+    "categoriesDelete": "Delete",
+    "@categoriesDelete": {
+        "description": "Label of the destructive Delete action on a category row"
+    },
+
+    "categoriesDeleteTitle": "Delete \"{name}\"?",
+    "@categoriesDeleteTitle": {
+        "description": "Adaptive-destructive-dialog title when deleting a category",
+        "placeholders": {
+            "name": { "type": "String" }
+        }
+    },
+
+    "categoriesDeleteBody": "Novels in this category stay in your library — they just lose the tag.",
+    "@categoriesDeleteBody": {
+        "description": "Adaptive-destructive-dialog body explaining what category deletion does"
+    },
+
+    "categoriesEmptyTitle": "No categories yet",
+    "@categoriesEmptyTitle": {
+        "description": "Empty-state headline on the categories screen"
+    },
+
+    "categoriesEmptyBody": "Add a category to organise your library — Reading, Plan to read, Finished, etc.",
+    "@categoriesEmptyBody": {
+        "description": "Empty-state subtitle explaining what categories are for"
+    },
+
     "readerLoadFailed": "Couldn't load this chapter.",
     "@readerLoadFailed": {
         "description": "Headline of the inline ErrorState on the Reader when no cached chapter text is available"

@@ -240,6 +240,38 @@ void main() {
     },
   );
 
+  group('AppSettingsService — library view mode + sort', () {
+    test('library view mode defaults to grid', () async {
+      final svc = _make();
+      expect(await svc.getLibraryViewMode(), LibraryViewMode.grid);
+    });
+
+    test('library view mode round-trips list', () async {
+      final svc = _make();
+      await svc.setLibraryViewMode(LibraryViewMode.list);
+      expect(await svc.getLibraryViewMode(), LibraryViewMode.list);
+    });
+
+    test('library sort defaults to title', () async {
+      final svc = _make();
+      expect(await svc.getLibrarySort(), LibrarySort.title);
+    });
+
+    test('library sort round-trips all values', () async {
+      final svc = _make();
+      for (final s in LibrarySort.values) {
+        await svc.setLibrarySort(s);
+        expect(await svc.getLibrarySort(), s);
+      }
+    });
+
+    test('unknown sort key parses to title fallback', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.librarySort, 'unread-count');
+      expect(await svc.getLibrarySort(), LibrarySort.title);
+    });
+  });
+
   group('resolveReaderColors', () {
     test('followApp → both null (caller falls back to active scheme)', () {
       final c = resolveReaderColors(ReaderThemePreset.followApp);

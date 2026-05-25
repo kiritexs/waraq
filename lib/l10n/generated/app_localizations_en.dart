@@ -445,6 +445,132 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryLoadFailed => 'Couldn\'t load your library.';
 
   @override
+  String get librarySearch => 'Search library';
+
+  @override
+  String get librarySearchHint => 'Search your library';
+
+  @override
+  String get librarySearchClose => 'Close search';
+
+  @override
+  String librarySearchNoResults(String query) {
+    return 'No novels match \"$query\".';
+  }
+
+  @override
+  String get librarySort => 'Sort';
+
+  @override
+  String get librarySortTitle => 'Title';
+
+  @override
+  String get librarySortDateAdded => 'Date added';
+
+  @override
+  String get librarySortLastRead => 'Last read';
+
+  @override
+  String get libraryViewModeSwitchToList => 'List view';
+
+  @override
+  String get libraryViewModeSwitchToGrid => 'Grid view';
+
+  @override
+  String get libraryFilterTitle => 'Filter library';
+
+  @override
+  String get libraryFilterReadStatus => 'Read status';
+
+  @override
+  String get libraryFilterReadAll => 'All';
+
+  @override
+  String get libraryFilterReadHasUnread => 'Has unread';
+
+  @override
+  String get libraryFilterReadAllRead => 'All read';
+
+  @override
+  String get libraryFilterLanguage => 'Language';
+
+  @override
+  String get libraryFilterSource => 'Source';
+
+  @override
+  String get libraryFilterReset => 'Reset filters';
+
+  @override
+  String get libraryFilterNoResults => 'No novels match the current filters.';
+
+  @override
+  String get libraryContinueReading => 'Continue reading';
+
+  @override
+  String get libraryCategoryAll => 'All';
+
+  @override
+  String get librarySelectionClose => 'Close selection';
+
+  @override
+  String librarySelectionCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString selected',
+      one: '$countString selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get librarySelectionAll => 'Select all';
+
+  @override
+  String get librarySelectionInvert => 'Invert selection';
+
+  @override
+  String get librarySelectionRemove => 'Remove from library';
+
+  @override
+  String get librarySelectionMoveToCategory => 'Move to category';
+
+  @override
+  String get categoriesTitle => 'Categories';
+
+  @override
+  String get categoriesAdd => 'Add category';
+
+  @override
+  String get categoriesRename => 'Rename category';
+
+  @override
+  String get categoriesNameHint => 'Category name';
+
+  @override
+  String get categoriesDelete => 'Delete';
+
+  @override
+  String categoriesDeleteTitle(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String get categoriesDeleteBody =>
+      'Novels in this category stay in your library — they just lose the tag.';
+
+  @override
+  String get categoriesEmptyTitle => 'No categories yet';
+
+  @override
+  String get categoriesEmptyBody =>
+      'Add a category to organise your library — Reading, Plan to read, Finished, etc.';
+
+  @override
   String get readerLoadFailed => 'Couldn\'t load this chapter.';
 
   @override

@@ -914,6 +914,222 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load your library.'**
   String get libraryLoadFailed;
 
+  /// Tooltip on the AppBar search icon on Library
+  ///
+  /// In en, this message translates to:
+  /// **'Search library'**
+  String get librarySearch;
+
+  /// Placeholder text inside the expanded library search field
+  ///
+  /// In en, this message translates to:
+  /// **'Search your library'**
+  String get librarySearchHint;
+
+  /// Tooltip on the close-X button of the expanded library search field
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get librarySearchClose;
+
+  /// Empty state when a non-empty search returns zero matching library novels
+  ///
+  /// In en, this message translates to:
+  /// **'No novels match \"{query}\".'**
+  String librarySearchNoResults(String query);
+
+  /// Tooltip on the AppBar sort icon on Library
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get librarySort;
+
+  /// Library sort option — alphabetical by title
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get librarySortTitle;
+
+  /// Library sort option — most recently added first
+  ///
+  /// In en, this message translates to:
+  /// **'Date added'**
+  String get librarySortDateAdded;
+
+  /// Library sort option — most recently read first
+  ///
+  /// In en, this message translates to:
+  /// **'Last read'**
+  String get librarySortLastRead;
+
+  /// Tooltip on the view-mode toggle icon when currently in grid mode
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get libraryViewModeSwitchToList;
+
+  /// Tooltip on the view-mode toggle icon when currently in list mode
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get libraryViewModeSwitchToGrid;
+
+  /// Title of the library filter sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Filter library'**
+  String get libraryFilterTitle;
+
+  /// Section header inside the library filter sheet for the read-status group
+  ///
+  /// In en, this message translates to:
+  /// **'Read status'**
+  String get libraryFilterReadStatus;
+
+  /// Read-status option — no filter
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get libraryFilterReadAll;
+
+  /// Read-status option — only novels with ≥ 1 unread chapter
+  ///
+  /// In en, this message translates to:
+  /// **'Has unread'**
+  String get libraryFilterReadHasUnread;
+
+  /// Read-status option — only novels where every chapter is read
+  ///
+  /// In en, this message translates to:
+  /// **'All read'**
+  String get libraryFilterReadAllRead;
+
+  /// Section header for the language multi-select
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get libraryFilterLanguage;
+
+  /// Section header for the source-plugin multi-select
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get libraryFilterSource;
+
+  /// Button on the library filter sheet that clears every filter
+  ///
+  /// In en, this message translates to:
+  /// **'Reset filters'**
+  String get libraryFilterReset;
+
+  /// Empty-state copy when the library has novels but every active filter excludes them
+  ///
+  /// In en, this message translates to:
+  /// **'No novels match the current filters.'**
+  String get libraryFilterNoResults;
+
+  /// Label on the FAB that resumes the most-recently-opened library chapter
+  ///
+  /// In en, this message translates to:
+  /// **'Continue reading'**
+  String get libraryContinueReading;
+
+  /// Default tab name for the categories TabBar — shows every library novel
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get libraryCategoryAll;
+
+  /// Tooltip on the X button that exits library multi-select
+  ///
+  /// In en, this message translates to:
+  /// **'Close selection'**
+  String get librarySelectionClose;
+
+  /// AppBar title while in library multi-select
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} selected} other{{count} selected}}'**
+  String librarySelectionCount(int count);
+
+  /// Tooltip on the select-all action in library multi-select
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get librarySelectionAll;
+
+  /// Tooltip on the invert action in library multi-select
+  ///
+  /// In en, this message translates to:
+  /// **'Invert selection'**
+  String get librarySelectionInvert;
+
+  /// Tooltip on the Remove action in the library selection bottom bar
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get librarySelectionRemove;
+
+  /// Tooltip on the Move-to-category action in the library selection bottom bar
+  ///
+  /// In en, this message translates to:
+  /// **'Move to category'**
+  String get librarySelectionMoveToCategory;
+
+  /// Title of the Settings → Categories screen
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get categoriesTitle;
+
+  /// FAB label on the categories screen + dialog title when adding
+  ///
+  /// In en, this message translates to:
+  /// **'Add category'**
+  String get categoriesAdd;
+
+  /// Dialog title when renaming an existing category
+  ///
+  /// In en, this message translates to:
+  /// **'Rename category'**
+  String get categoriesRename;
+
+  /// Hint text inside the category add/rename dialog TextField
+  ///
+  /// In en, this message translates to:
+  /// **'Category name'**
+  String get categoriesNameHint;
+
+  /// Label of the destructive Delete action on a category row
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get categoriesDelete;
+
+  /// Adaptive-destructive-dialog title when deleting a category
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"?'**
+  String categoriesDeleteTitle(String name);
+
+  /// Adaptive-destructive-dialog body explaining what category deletion does
+  ///
+  /// In en, this message translates to:
+  /// **'Novels in this category stay in your library — they just lose the tag.'**
+  String get categoriesDeleteBody;
+
+  /// Empty-state headline on the categories screen
+  ///
+  /// In en, this message translates to:
+  /// **'No categories yet'**
+  String get categoriesEmptyTitle;
+
+  /// Empty-state subtitle explaining what categories are for
+  ///
+  /// In en, this message translates to:
+  /// **'Add a category to organise your library — Reading, Plan to read, Finished, etc.'**
+  String get categoriesEmptyBody;
+
   /// Headline of the inline ErrorState on the Reader when no cached chapter text is available
   ///
   /// In en, this message translates to:

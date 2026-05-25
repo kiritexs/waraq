@@ -441,6 +441,132 @@ class AppLocalizationsAr extends AppLocalizations {
   String get libraryLoadFailed => 'تعذر تحميل المكتبة.';
 
   @override
+  String get librarySearch => 'بحث في المكتبة';
+
+  @override
+  String get librarySearchHint => 'ابحث في مكتبتك';
+
+  @override
+  String get librarySearchClose => 'إغلاق البحث';
+
+  @override
+  String librarySearchNoResults(String query) {
+    return 'لا توجد روايات تطابق \"$query\".';
+  }
+
+  @override
+  String get librarySort => 'الترتيب';
+
+  @override
+  String get librarySortTitle => 'العنوان';
+
+  @override
+  String get librarySortDateAdded => 'تاريخ الإضافة';
+
+  @override
+  String get librarySortLastRead => 'آخر قراءة';
+
+  @override
+  String get libraryViewModeSwitchToList => 'عرض القائمة';
+
+  @override
+  String get libraryViewModeSwitchToGrid => 'عرض الشبكة';
+
+  @override
+  String get libraryFilterTitle => 'تصفية المكتبة';
+
+  @override
+  String get libraryFilterReadStatus => 'حالة القراءة';
+
+  @override
+  String get libraryFilterReadAll => 'الكل';
+
+  @override
+  String get libraryFilterReadHasUnread => 'غير مقروء';
+
+  @override
+  String get libraryFilterReadAllRead => 'مقروء بالكامل';
+
+  @override
+  String get libraryFilterLanguage => 'اللغة';
+
+  @override
+  String get libraryFilterSource => 'المصدر';
+
+  @override
+  String get libraryFilterReset => 'إعادة تعيين المرشحات';
+
+  @override
+  String get libraryFilterNoResults => 'لا توجد روايات تطابق المرشحات الحالية.';
+
+  @override
+  String get libraryContinueReading => 'متابعة القراءة';
+
+  @override
+  String get libraryCategoryAll => 'الكل';
+
+  @override
+  String get librarySelectionClose => 'إغلاق التحديد';
+
+  @override
+  String librarySelectionCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم تحديد $countString',
+      one: 'تم تحديد $countString',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get librarySelectionAll => 'تحديد الكل';
+
+  @override
+  String get librarySelectionInvert => 'عكس التحديد';
+
+  @override
+  String get librarySelectionRemove => 'إزالة من المكتبة';
+
+  @override
+  String get librarySelectionMoveToCategory => 'نقل إلى فئة';
+
+  @override
+  String get categoriesTitle => 'الفئات';
+
+  @override
+  String get categoriesAdd => 'إضافة فئة';
+
+  @override
+  String get categoriesRename => 'إعادة تسمية الفئة';
+
+  @override
+  String get categoriesNameHint => 'اسم الفئة';
+
+  @override
+  String get categoriesDelete => 'حذف';
+
+  @override
+  String categoriesDeleteTitle(String name) {
+    return 'حذف \"$name\"؟';
+  }
+
+  @override
+  String get categoriesDeleteBody =>
+      'الروايات في هذه الفئة تبقى في مكتبتك — تفقد الوسم فقط.';
+
+  @override
+  String get categoriesEmptyTitle => 'لا فئات بعد';
+
+  @override
+  String get categoriesEmptyBody =>
+      'أضف فئة لتنظيم مكتبتك — يُقرأ، خطة للقراءة، منتهٍ، إلخ.';
+
+  @override
   String get readerLoadFailed => 'تعذر تحميل هذا الفصل.';
 
   @override
