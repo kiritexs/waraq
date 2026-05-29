@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import 'package:novel/features/updates/data/updates_providers.dart';
 import 'package:novel/features/updates/ui/updates_screen.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
@@ -172,5 +173,75 @@ void main() {
 
       await _settle(tester);
     },
+  );
+
+  testWidgets(
+    'AppBar subtitle defaults to never-refreshed copy on a fresh DB',
+    (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Pull down or tap refresh to check for updates'),
+        findsOneWidget,
+      );
+
+      await _settle(tester);
+    },
+  );
+
+  group('isChapterNew', () {
+    test('returns false when there is no previous refresh watermark', () {
+      final row = _mkRow(dateUpload: DateTime(2026, 5, 1));
+      expect(isChapterNew(row, null), isFalse);
+    });
+
+    test('returns false when the chapter has no dateUpload', () {
+      final row = _mkRow(dateUpload: null);
+      expect(isChapterNew(row, DateTime(2026, 1, 1)), isFalse);
+    });
+
+    test('returns true when dateUpload is strictly after the watermark', () {
+      final row = _mkRow(dateUpload: DateTime(2026, 5, 10));
+      expect(isChapterNew(row, DateTime(2026, 5, 1)), isTrue);
+    });
+
+    test('returns false when dateUpload equals the watermark', () {
+      final stamp = DateTime(2026, 5, 1);
+      final row = _mkRow(dateUpload: stamp);
+      expect(isChapterNew(row, stamp), isFalse);
+    });
+
+    test('returns false when dateUpload is before the watermark', () {
+      final row = _mkRow(dateUpload: DateTime(2026, 4, 1));
+      expect(isChapterNew(row, DateTime(2026, 5, 1)), isFalse);
+    });
+  });
+}
+
+UpdatesRow _mkRow({required DateTime? dateUpload}) {
+  return (
+    chapter: ChapterEntity(
+      id: 1,
+      novelId: 1,
+      url: 'https://example.test/ch',
+      name: 'Test Chapter',
+      dateUpload: dateUpload,
+      isRead: false,
+      isBookmarked: false,
+      scrollPosition: 0,
+    ),
+    novel: const NovelEntity(
+      id: 1,
+      sourceId: 'test_plugin',
+      url: 'https://example.test/n',
+      title: 'Test Novel',
+      inLibrary: true,
+      unreadCount: 0,
+      isManga: false,
+    ),
   );
 }

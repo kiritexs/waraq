@@ -22,6 +22,7 @@ import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_service.dart';
+import '../../../core/settings/app_settings_service.dart';
 
 /// One row of the Updates feed — joined chapter + parent novel.
 typedef UpdatesRow = ({ChapterEntity chapter, NovelEntity novel});
@@ -87,11 +88,14 @@ class LibraryRefreshService {
   LibraryRefreshService({
     required AppDatabase db,
     required PluginService service,
+    required AppSettingsService settings,
   }) : _db = db,
-       _service = service;
+       _service = service,
+       _settings = settings;
 
   final AppDatabase _db;
   final PluginService _service;
+  final AppSettingsService _settings;
 
   Future<LibraryRefreshResult> refreshAll() async {
     final libraryNovels = await (_db.select(
@@ -100,7 +104,8 @@ class LibraryRefreshService {
     var ok = 0;
     var fail = 0;
     final errors = <int, String>{};
-    for (final novel in libraryNovels) {
+    for (var i = 0; i < libraryNovels.length; i++) {
+      final novel = libraryNovels[i];
       try {
         final details = await _service.getNovelDetails(
           novel.sourceId,
@@ -112,7 +117,19 @@ class LibraryRefreshService {
         fail++;
         errors[novel.id] = e.toString();
       }
+      // Yield to the event loop between novels so Flutter can draw
+      // frames + handle taps. The plugin engine is pinned to the
+      // main isolate (CLAUDE.md locked decision — channels can't
+      // bridge to Dart-side Dio across isolates), so this is the
+      // cheapest way to keep the UI breathable during a full sweep.
+      if (i < libraryNovels.length - 1) {
+        await Future<void>.delayed(Duration.zero);
+      }
     }
+    // Stamp the refresh window even on partial failure — users still
+    // want the AppBar subtitle to advance, and the next refresh will
+    // pick up anything we missed.
+    await _settings.stampRefreshNow();
     return LibraryRefreshResult(succeeded: ok, failed: fail, errors: errors);
   }
 
@@ -143,40 +160,43 @@ class LibraryRefreshService {
     final chapters =
         (details['chapters'] as List?)?.cast<Map<String, dynamic>>() ??
         const [];
-    for (var i = 0; i < chapters.length; i++) {
-      final c = chapters[i];
-      final url = (c['url'] as String?) ?? '';
-      final name = (c['name'] as String?) ?? '';
-      final dateStr = c['dateUpload'] as String?;
-      final date = (dateStr != null && dateStr.isNotEmpty)
-          ? DateTime.tryParse(dateStr)
-          : null;
-      final number = c['chapterNumber'];
-      final numberValue = number is num
-          ? number.toDouble()
-          : (number is String ? double.tryParse(number) : null);
-      await _db
-          .into(_db.chapters)
-          .insert(
-            ChaptersCompanion.insert(
-              novelId: novel.id,
-              url: url,
-              name: name,
+    // Single-transaction batch upsert — see NovelDetailsNotifier._persist
+    // for why (one fsync instead of one-per-chapter).
+    await _db.batch((b) {
+      for (var i = 0; i < chapters.length; i++) {
+        final c = chapters[i];
+        final url = (c['url'] as String?) ?? '';
+        final name = (c['name'] as String?) ?? '';
+        final dateStr = c['dateUpload'] as String?;
+        final date = (dateStr != null && dateStr.isNotEmpty)
+            ? DateTime.tryParse(dateStr)
+            : null;
+        final number = c['chapterNumber'];
+        final numberValue = number is num
+            ? number.toDouble()
+            : (number is String ? double.tryParse(number) : null);
+        b.insert(
+          _db.chapters,
+          ChaptersCompanion.insert(
+            novelId: novel.id,
+            url: url,
+            name: name,
+            chapterNumber: Value(numberValue),
+            dateUpload: Value(date),
+            sourceOrder: Value(i),
+          ),
+          onConflict: DoUpdate(
+            (old) => ChaptersCompanion(
+              name: Value(name),
               chapterNumber: Value(numberValue),
               dateUpload: Value(date),
               sourceOrder: Value(i),
             ),
-            onConflict: DoUpdate(
-              (old) => ChaptersCompanion(
-                name: Value(name),
-                chapterNumber: Value(numberValue),
-                dateUpload: Value(date),
-                sourceOrder: Value(i),
-              ),
-              target: [_db.chapters.novelId, _db.chapters.url],
-            ),
-          );
-    }
+            target: [_db.chapters.novelId, _db.chapters.url],
+          ),
+        );
+      }
+    });
   }
 }
 
@@ -185,5 +205,6 @@ final libraryRefreshServiceProvider = FutureProvider<LibraryRefreshService>((
 ) async {
   final db = ref.watch(databaseProvider);
   final service = await ref.watch(pluginServiceProvider.future);
-  return LibraryRefreshService(db: db, service: service);
+  final settings = ref.watch(appSettingsServiceProvider);
+  return LibraryRefreshService(db: db, service: service, settings: settings);
 });

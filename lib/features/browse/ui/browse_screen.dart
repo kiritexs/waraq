@@ -397,17 +397,35 @@ class _DevInstallCard extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Install the bundled test plugin to exercise the read flow '
+              'Install a bundled plugin to exercise the read flow '
               'end-to-end. Removed before v1 ships.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: scheme.onTertiaryContainer,
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
+            // Fake "Test Source" against bundled HTML fixtures — wired
+            // through TestFixtureInterceptor in debug mode.
             FilledButton.icon(
               icon: const Icon(Icons.download),
               label: const Text('Install test source (dev)'),
               onPressed: () => _installTestPlugin(context, ref),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            // Real-world Arabic plugin hitting kolnovel.com. Lets us
+            // shake out the host API + reader against live data
+            // without setting up a plugin repo.
+            OutlinedButton.icon(
+              icon: const Icon(Icons.cloud_download_outlined),
+              label: const Text('Install KolNovel (live)'),
+              onPressed: () => _installKolnovelPlugin(context, ref),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            // Sibling instance pointed at the free.kolnovel.com mirror.
+            OutlinedButton.icon(
+              icon: const Icon(Icons.cloud_download_outlined),
+              label: const Text('Install Free KolNovel (live)'),
+              onPressed: () => _installFreeKolnovelPlugin(context, ref),
             ),
           ],
         ),
@@ -433,6 +451,62 @@ class _DevInstallCard extends ConsumerWidget {
       );
       messenger.showSnackBar(
         const SnackBar(content: Text('Test source installed')),
+      );
+      controller.animateTo(_kSourcesIndex);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Install failed: $e')));
+    }
+  }
+
+  Future<void> _installKolnovelPlugin(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final installer = ref.read(pluginInstallerProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final controller = DefaultTabController.of(context);
+    try {
+      final pluginJs = await rootBundle.loadString(
+        'test/fixtures/kolnovel_plugin/plugin.js',
+      );
+      await installer.install(
+        id: 'kolnovel',
+        name: 'KolNovel (dev)',
+        language: 'ar',
+        version: '1.0.0',
+        repoUrl: 'https://kolnovel.com/repo',
+        jsCode: pluginJs,
+      );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('KolNovel installed')),
+      );
+      controller.animateTo(_kSourcesIndex);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Install failed: $e')));
+    }
+  }
+
+  Future<void> _installFreeKolnovelPlugin(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final installer = ref.read(pluginInstallerProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final controller = DefaultTabController.of(context);
+    try {
+      final pluginJs = await rootBundle.loadString(
+        'test/fixtures/freekolnovel_plugin/plugin.js',
+      );
+      await installer.install(
+        id: 'freekolnovel',
+        name: 'Free KolNovel (dev)',
+        language: 'ar',
+        version: '1.0.0',
+        repoUrl: 'https://free.kolnovel.com/repo',
+        jsCode: pluginJs,
+      );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Free KolNovel installed')),
       );
       controller.animateTo(_kSourcesIndex);
     } catch (e) {

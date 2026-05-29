@@ -31,6 +31,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
+import '../../../core/utils/logger.dart';
 
 /// Aggregate state — the novel row plus its chapters (sorted by
 /// `sourceOrder`). Records give value equality so Riverpod doesn't
@@ -42,12 +43,31 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
 
   @override
   Future<NovelDetailsState> build(int novelId) async {
+    // TEMP instrumentation (remove once the freeze is diagnosed). Logs
+    // how long each phase of a novel-detail load takes so we can see
+    // whether the cost is the plugin fetch (worker), the persist (DB
+    // writes on main), or the final reads — independent of guesswork.
+    final sw = Stopwatch()..start();
     final novel = await _readNovel(novelId);
+    final tRead = sw.elapsedMilliseconds;
     final service = await ref.read(pluginServiceProvider.future);
     final details = await service.getNovelDetails(novel.sourceId, novel.url);
+    final tFetch = sw.elapsedMilliseconds;
+    final chCount = (details['chapters'] as List?)?.length ?? 0;
+    final descLen = (details['description'] as String?)?.length ?? 0;
     await _persist(novel, details);
+    final tPersist = sw.elapsedMilliseconds;
     final refreshed = await _readNovel(novelId);
     final chapters = await _readChapters(novelId);
+    sw.stop();
+    log.d(
+      '[novel-detail timing] ${novel.url}\n'
+      '  readNovel:   ${tRead}ms\n'
+      '  getDetails:  ${tFetch - tRead}ms  (chapters=$chCount, descLen=$descLen)\n'
+      '  persist:     ${tPersist - tFetch}ms\n'
+      '  finalReads:  ${sw.elapsedMilliseconds - tPersist}ms\n'
+      '  TOTAL:       ${sw.elapsedMilliseconds}ms',
+    );
     return (novel: refreshed, chapters: chapters);
   }
 
@@ -189,6 +209,21 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
         : novel.coverUrl;
     final genresList = (details['genres'] as List?)?.cast<String>() ?? const [];
 
+    // Inherit `language` from the source plugin's `language` column so
+    // textDirectionForLanguage(...) can flip the Reader to RTL for
+    // Arabic/Hebrew/Farsi/Urdu sources. Plugins can also override
+    // explicitly via `details['language']` per-novel if needed.
+    final detailsLang = details['language'] as String?;
+    String? language = detailsLang ?? novel.language;
+    if (language == null || language.isEmpty) {
+      final pluginRow =
+          await (_db.select(_db.plugins)
+                ..where((t) => t.id.equals(novel.sourceId))
+                ..limit(1))
+              .getSingleOrNull();
+      language = pluginRow?.language;
+    }
+
     await (_db.update(_db.novels)..where((t) => t.id.equals(novel.id))).write(
       NovelsCompanion(
         author: Value(author),
@@ -196,6 +231,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
         status: Value(status),
         coverUrl: Value(coverUrl),
         genres: Value(jsonEncode(genresList)),
+        language: Value(language),
         lastUpdateCheck: Value(DateTime.now()),
       ),
     );
@@ -214,40 +250,47 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
     final chapters =
         (details['chapters'] as List?)?.cast<Map<String, dynamic>>() ??
         const [];
-    for (var i = 0; i < chapters.length; i++) {
-      final c = chapters[i];
-      final url = (c['url'] as String?) ?? '';
-      final name = (c['name'] as String?) ?? '';
-      final dateStr = c['dateUpload'] as String?;
-      final date = (dateStr != null && dateStr.isNotEmpty)
-          ? DateTime.tryParse(dateStr)
-          : null;
-      final number = c['chapterNumber'];
-      final numberValue = number is num
-          ? number.toDouble()
-          : (number is String ? double.tryParse(number) : null);
-      await _db
-          .into(_db.chapters)
-          .insert(
-            ChaptersCompanion.insert(
-              novelId: novel.id,
-              url: url,
-              name: name,
+    // Batch ALL chapter upserts into a single transaction. Previously
+    // this was a `for` loop of awaited `insert`s — each its own
+    // implicit transaction (= one disk fsync per chapter on the main
+    // isolate). For a novel with hundreds/thousands of chapters that's
+    // hundreds of fsyncs blocking the UI. `batch()` runs them in one
+    // transaction → one fsync → orders of magnitude faster.
+    await _db.batch((b) {
+      for (var i = 0; i < chapters.length; i++) {
+        final c = chapters[i];
+        final url = (c['url'] as String?) ?? '';
+        final name = (c['name'] as String?) ?? '';
+        final dateStr = c['dateUpload'] as String?;
+        final date = (dateStr != null && dateStr.isNotEmpty)
+            ? DateTime.tryParse(dateStr)
+            : null;
+        final number = c['chapterNumber'];
+        final numberValue = number is num
+            ? number.toDouble()
+            : (number is String ? double.tryParse(number) : null);
+        b.insert(
+          _db.chapters,
+          ChaptersCompanion.insert(
+            novelId: novel.id,
+            url: url,
+            name: name,
+            chapterNumber: Value(numberValue),
+            dateUpload: Value(date),
+            sourceOrder: Value(i),
+          ),
+          onConflict: DoUpdate(
+            (old) => ChaptersCompanion(
+              name: Value(name),
               chapterNumber: Value(numberValue),
               dateUpload: Value(date),
               sourceOrder: Value(i),
             ),
-            onConflict: DoUpdate(
-              (old) => ChaptersCompanion(
-                name: Value(name),
-                chapterNumber: Value(numberValue),
-                dateUpload: Value(date),
-                sourceOrder: Value(i),
-              ),
-              target: [_db.chapters.novelId, _db.chapters.url],
-            ),
-          );
-    }
+            target: [_db.chapters.novelId, _db.chapters.url],
+          ),
+        );
+      }
+    });
   }
 }
 

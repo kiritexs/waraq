@@ -282,10 +282,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
             child: AppBar(
-              // Match the AppBar to the reader bg so the chrome
-              // blends instead of fighting the preset.
+              // Match the AppBar to the reader bg so the chrome blends
+              // instead of fighting the preset.
               backgroundColor: bg,
               foregroundColor: fg,
+              elevation: 0,
+              scrolledUnderElevation: 0,
               title: Text(
                 cached.chapter.name,
                 maxLines: 1,

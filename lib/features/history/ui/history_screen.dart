@@ -6,6 +6,11 @@
 // week / Earlier — with a small cover thumb + novel title + chapter
 // name + relative time. Tap → push `/reader/:chapterId`.
 //
+// Layout uses a `CustomScrollView` so each bucket gets its own
+// `SliverPersistentHeader(pinned: true)` — the header stays glued to
+// the top of the viewport as rows in its bucket scroll past, then is
+// pushed up by the next bucket's header (iOS/Telegram convention).
+//
 // AppBar action: "Clear history" with adaptive destructive confirm.
 // Wipes `history_entries` rows only — does NOT touch
 // `chapters.isRead` / `lastReadAt`, so the user's reading state is
@@ -58,7 +63,7 @@ class HistoryScreen extends ConsumerWidget {
         ),
         data: (entries) {
           if (entries.isEmpty) return const _HistoryEmptyState();
-          return _HistoryList(entries: entries);
+          return _HistorySlivers(entries: entries);
         },
       ),
     );
@@ -77,37 +82,30 @@ class HistoryScreen extends ConsumerWidget {
   }
 }
 
-// ─── List + grouping ────────────────────────────────────────────────
+// ─── Slivers + grouping ─────────────────────────────────────────────
 
-class _HistoryList extends StatelessWidget {
-  const _HistoryList({required this.entries});
+class _HistorySlivers extends StatelessWidget {
+  const _HistorySlivers({required this.entries});
 
   final List<HistoryRow> entries;
 
   @override
   Widget build(BuildContext context) {
     final groups = _groupByBucket(entries);
-    // Flatten groups into a single ListView with sticky-ish headers.
-    // (Not StickyHeaderList yet — adequate for v1; can add a sticky
-    // implementation in a polish iteration.)
-    final items = <_HistoryItem>[];
-    for (final entry in groups.entries) {
-      items.add(_HeaderItem(bucket: entry.key));
-      for (final row in entry.value) {
-        items.add(_RowItem(row: row));
-      }
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-      itemCount: items.length,
-      itemBuilder: (ctx, i) {
-        final item = items[i];
-        if (item is _HeaderItem) {
-          return _HistorySectionHeader(bucket: item.bucket);
-        }
-        return _HistoryRowTile(row: (item as _RowItem).row);
-      },
+    return CustomScrollView(
+      slivers: [
+        for (final entry in groups.entries) ...[
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _BucketHeaderDelegate(bucket: entry.key),
+          ),
+          SliverList.builder(
+            itemCount: entry.value.length,
+            itemBuilder: (ctx, i) => _HistoryRowTile(row: entry.value[i]),
+          ),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+      ],
     );
   }
 
@@ -139,20 +137,34 @@ class _HistoryList extends StatelessWidget {
 
 enum _Bucket { today, yesterday, thisWeek, earlier }
 
-/// Sealed-ish item kinds for the flat list. Keeps the builder linear
-/// without an external sticky-header dep.
-sealed class _HistoryItem {
-  const _HistoryItem();
-}
+/// Pinned sliver header that displays the bucket label. Fixed extent
+/// keeps layout cheap — no measure pass per scroll tick.
+class _BucketHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _BucketHeaderDelegate({required this.bucket});
 
-class _HeaderItem extends _HistoryItem {
-  const _HeaderItem({required this.bucket});
   final _Bucket bucket;
-}
 
-class _RowItem extends _HistoryItem {
-  const _RowItem({required this.row});
-  final HistoryRow row;
+  static const double _extent = 36;
+
+  @override
+  double get minExtent => _extent;
+
+  @override
+  double get maxExtent => _extent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return _HistorySectionHeader(bucket: bucket);
+  }
+
+  @override
+  bool shouldRebuild(covariant _BucketHeaderDelegate oldDelegate) {
+    return oldDelegate.bucket != bucket;
+  }
 }
 
 class _HistorySectionHeader extends StatelessWidget {
@@ -172,16 +184,20 @@ class _HistorySectionHeader extends StatelessWidget {
     };
     return Container(
       width: double.infinity,
+      // Opaque surface — rows scrolling underneath the pinned header
+      // need to be masked, not show through.
       color: scheme.surfaceContainerHighest,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.lg,
         vertical: AppSpacing.sm,
       ),
+      alignment: AlignmentDirectional.centerStart,
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: scheme.onSurfaceVariant,
           letterSpacing: 0.5,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

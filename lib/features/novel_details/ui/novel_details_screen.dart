@@ -32,6 +32,8 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_cover.dart';
+import '../../downloads/data/download_service.dart';
+import '../../reader/data/reader_notifier.dart' show textDirectionForLanguage;
 import '../data/novel_details_notifier.dart';
 
 class NovelDetailsScreen extends ConsumerStatefulWidget {
@@ -123,6 +125,67 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
         .markPreviousChaptersRead(pivotId);
   }
 
+  /// Multi-select Download — only enqueues chapters that aren't
+  /// already in the `done` state. If every selected chapter is already
+  /// downloaded the BottomAppBar shows a Delete icon instead and routes
+  /// to [_applyDeleteFromSelection].
+  Future<void> _applyDownloadFromSelection(
+    Map<int, DownloadStatus> statuses,
+  ) async {
+    final toEnqueue = _selectedChapterIds
+        .where((id) => statuses[id] != DownloadStatus.done)
+        .toList(growable: false);
+    _exitSelection();
+    if (toEnqueue.isEmpty) return;
+    final svc = await ref.read(downloadServiceProvider.future);
+    await svc.enqueueMany(toEnqueue);
+  }
+
+  Future<void> _applyDeleteFromSelection() async {
+    final t = AppLocalizations.of(context);
+    final ids = _selectedChapterIds.toList(growable: false);
+    final confirmed = await showAdaptiveDestructiveDialog(
+      context: context,
+      title: t.chapterDownloadRemoveConfirmTitle,
+      message: t.chapterDownloadRemoveConfirmBody,
+      destructiveLabel: t.chapterDownloadRemove,
+    );
+    if (confirmed != true) return;
+    _exitSelection();
+    final svc = await ref.read(downloadServiceProvider.future);
+    for (final id in ids) {
+      await svc.remove(id);
+    }
+  }
+
+  Future<void> _downloadOne(int chapterId) async {
+    final svc = await ref.read(downloadServiceProvider.future);
+    await svc.enqueue(chapterId);
+  }
+
+  Future<void> _cancelDownload(int chapterId) async {
+    final svc = await ref.read(downloadServiceProvider.future);
+    await svc.cancel(chapterId);
+  }
+
+  Future<void> _retryDownload(int chapterId) async {
+    final svc = await ref.read(downloadServiceProvider.future);
+    await svc.retry(chapterId);
+  }
+
+  Future<void> _removeDownload(int chapterId) async {
+    final t = AppLocalizations.of(context);
+    final confirmed = await showAdaptiveDestructiveDialog(
+      context: context,
+      title: t.chapterDownloadRemoveConfirmTitle,
+      message: t.chapterDownloadRemoveConfirmBody,
+      destructiveLabel: t.chapterDownloadRemove,
+    );
+    if (confirmed != true) return;
+    final svc = await ref.read(downloadServiceProvider.future);
+    await svc.remove(chapterId);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -183,7 +246,18 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
       child: Scaffold(
         appBar: _isSelectionMode
             ? _buildSelectionAppBar(context, cached.chapters)
-            : AppBar(title: Text(cached.novel.title)),
+            : AppBar(
+                title: Text(cached.novel.title),
+                actions: [
+                  // Refresh — same handler as pull-to-refresh, but
+                  // always present as a click target for desktop.
+                  IconButton(
+                    icon: const Icon(Icons.refresh),
+                    tooltip: AppLocalizations.of(context).updatesRefreshing,
+                    onPressed: _refresh,
+                  ),
+                ],
+              ),
         bottomNavigationBar: _isSelectionMode
             ? _buildSelectionBottomBar(context, cached.chapters)
             : null,
@@ -200,6 +274,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
               SliverToBoxAdapter(
                 child: _DescriptionSection(
                   description: cached.novel.description,
+                  language: cached.novel.language,
                   expanded: _descriptionExpanded,
                   onToggle: () => setState(
                     () => _descriptionExpanded = !_descriptionExpanded,
@@ -234,9 +309,13 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
                     final notifier = ref.read(
                       novelDetailsProvider(widget.novelId).notifier,
                     );
+                    final downloadStatus = ref
+                        .watch(downloadStatusesProvider)
+                        .valueOrNull?[chapter.id];
                     return _ChapterRow(
                       chapter: chapter,
                       isSelected: selected,
+                      downloadStatus: downloadStatus,
                       onTap: () {
                         if (_isSelectionMode) {
                           _toggleChapterSelection(chapter.id);
@@ -245,6 +324,18 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
                         }
                       },
                       onLongPress: () => _toggleChapterSelection(chapter.id),
+                      onDownload: _isSelectionMode
+                          ? null
+                          : () => _downloadOne(chapter.id),
+                      onCancelDownload: _isSelectionMode
+                          ? null
+                          : () => _cancelDownload(chapter.id),
+                      onRetryDownload: _isSelectionMode
+                          ? null
+                          : () => _retryDownload(chapter.id),
+                      onRemoveDownload: _isSelectionMode
+                          ? null
+                          : () => _removeDownload(chapter.id),
                       onSwipeMarkRead: _isSelectionMode
                           ? null
                           : () => notifier.setChapterRead(
@@ -327,6 +418,13 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
         selectedChapters.every((c) => c.isBookmarked);
     final canMarkPrevious = _selectedChapterIds.length == 1;
 
+    final statuses =
+        ref.watch(downloadStatusesProvider).valueOrNull ??
+        const <int, DownloadStatus>{};
+    final allDownloaded =
+        selectedChapters.isNotEmpty &&
+        selectedChapters.every((c) => statuses[c.id] == DownloadStatus.done);
+
     return BottomAppBar(
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -357,18 +455,18 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
             tooltip: t.chapterActionMarkPreviousRead,
             onPressed: canMarkPrevious ? _applyMarkPreviousFromSelection : null,
           ),
-          IconButton(
-            icon: const Icon(Icons.download_outlined),
-            tooltip: t.chapterActionDownload,
-            onPressed: () {
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                SnackBar(
-                  content: Text(t.chapterActionDownloadComing),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            },
-          ),
+          if (allDownloaded)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: t.chapterDownloadRemove,
+              onPressed: _applyDeleteFromSelection,
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.download_outlined),
+              tooltip: t.chapterActionDownload,
+              onPressed: () => _applyDownloadFromSelection(statuses),
+            ),
         ],
       ),
     );
@@ -541,11 +639,17 @@ class _GenreChip extends StatelessWidget {
 class _DescriptionSection extends StatelessWidget {
   const _DescriptionSection({
     required this.description,
+    required this.language,
     required this.expanded,
     required this.onToggle,
   });
 
   final String? description;
+
+  /// Source novel's content language (`ar`, `en`, …) — the description
+  /// body wraps in this direction so Arabic text reads RTL even when
+  /// the app UI is set to English.
+  final String? language;
   final bool expanded;
   final VoidCallback onToggle;
 
@@ -558,6 +662,7 @@ class _DescriptionSection extends StatelessWidget {
     }
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final contentDirection = textDirectionForLanguage(language);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -580,11 +685,16 @@ class _DescriptionSection extends StatelessWidget {
             duration: AppMotion.short,
             curve: AppMotion.easeOut,
             alignment: Alignment.topCenter,
-            child: Text(
-              description!,
-              maxLines: expanded ? null : _collapsedMaxLines,
-              overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodyMedium,
+            child: Directionality(
+              textDirection: contentDirection,
+              child: Text(
+                description!,
+                maxLines: expanded ? null : _collapsedMaxLines,
+                overflow: expanded
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
             ),
           ),
           // Only show the toggle if the description is long enough to
@@ -672,6 +782,11 @@ class _ChapterRow extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     required this.onLongPress,
+    this.downloadStatus,
+    this.onDownload,
+    this.onCancelDownload,
+    this.onRetryDownload,
+    this.onRemoveDownload,
     this.onSwipeMarkRead,
     this.onSwipeBookmark,
   });
@@ -680,6 +795,22 @@ class _ChapterRow extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+
+  /// Download status of this chapter (null = not in the queue at all).
+  final DownloadStatus? downloadStatus;
+
+  /// Tapped when no row exists in `downloads` yet.
+  final VoidCallback? onDownload;
+
+  /// Tapped while status is `queued` / `downloading`.
+  final VoidCallback? onCancelDownload;
+
+  /// Tapped while status is `failed` / `cancelled`.
+  final VoidCallback? onRetryDownload;
+
+  /// Tapped while status is `done`.
+  final VoidCallback? onRemoveDownload;
+
   final VoidCallback? onSwipeMarkRead;
   final VoidCallback? onSwipeBookmark;
 
@@ -698,6 +829,8 @@ class _ChapterRow extends StatelessWidget {
     if (chapter.dateUpload != null) {
       subtitleParts.add(_formatDate(context, chapter.dateUpload!));
     }
+
+    final trailing = _buildTrailing(context, scheme);
 
     Widget tile = ListTile(
       selected: isSelected,
@@ -719,9 +852,7 @@ class _ChapterRow extends StatelessWidget {
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
-      trailing: chapter.isBookmarked
-          ? Icon(Icons.bookmark, color: scheme.primary)
-          : null,
+      trailing: trailing,
       onTap: onTap,
       onLongPress: onLongPress,
     );
@@ -783,6 +914,104 @@ class _ChapterRow extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  /// Trailing slot — bookmark icon (if bookmarked) plus a small
+  /// download-status icon. The download icon's appearance + on-tap
+  /// behaviour switches on the current [downloadStatus]:
+  ///   - null         → idle download glyph, taps [onDownload]
+  ///   - queued       → animated hourglass, taps [onCancelDownload]
+  ///   - downloading  → spinner, taps [onCancelDownload]
+  ///   - done         → check-disc in primary, taps [onRemoveDownload]
+  ///   - failed       → red retry, taps [onRetryDownload]
+  ///   - cancelled    → outlined refresh, taps [onRetryDownload]
+  /// Hidden entirely when no callback is provided (selection-mode).
+  Widget? _buildTrailing(BuildContext context, ColorScheme scheme) {
+    final bookmark = chapter.isBookmarked
+        ? Icon(Icons.bookmark, color: scheme.primary, size: 20)
+        : null;
+    final download = _buildDownloadIcon(context, scheme);
+    if (bookmark == null && download == null) return null;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (bookmark != null) ...[
+          bookmark,
+          if (download != null) const SizedBox(width: 4),
+        ],
+        if (download != null) download,
+      ],
+    );
+  }
+
+  Widget? _buildDownloadIcon(BuildContext context, ColorScheme scheme) {
+    if (onDownload == null) return null; // selection mode hides the icon
+    final t = AppLocalizations.of(context);
+    switch (downloadStatus) {
+      case null:
+        return IconButton(
+          icon: const Icon(Icons.download_outlined),
+          iconSize: 20,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          color: scheme.onSurfaceVariant,
+          tooltip: t.chapterActionDownload,
+          onPressed: onDownload,
+        );
+      case DownloadStatus.queued:
+        return IconButton(
+          icon: const Icon(Icons.hourglass_top_outlined),
+          iconSize: 20,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          color: scheme.primary,
+          tooltip: t.chapterDownloadQueued,
+          onPressed: onCancelDownload,
+        );
+      case DownloadStatus.downloading:
+        return IconButton(
+          icon: const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          iconSize: 20,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          tooltip: t.chapterDownloadDownloading,
+          onPressed: onCancelDownload,
+        );
+      case DownloadStatus.done:
+        return IconButton(
+          icon: const Icon(Icons.download_done),
+          iconSize: 20,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          color: scheme.primary,
+          tooltip: t.chapterDownloadRemove,
+          onPressed: onRemoveDownload,
+        );
+      case DownloadStatus.failed:
+        return IconButton(
+          icon: const Icon(Icons.error_outline),
+          iconSize: 20,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          color: scheme.error,
+          tooltip: t.chapterDownloadRetry,
+          onPressed: onRetryDownload,
+        );
+      case DownloadStatus.cancelled:
+        return IconButton(
+          icon: const Icon(Icons.refresh),
+          iconSize: 20,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          color: scheme.onSurfaceVariant,
+          tooltip: t.chapterDownloadRetry,
+          onPressed: onRetryDownload,
+        );
+    }
   }
 
   static String _formatDate(BuildContext context, DateTime date) {

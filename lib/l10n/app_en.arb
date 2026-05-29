@@ -262,9 +262,34 @@
         "description": "Bottom-bar action label / tooltip for the download icon in chapter selection mode"
     },
 
-    "chapterActionDownloadComing": "Downloads coming in Phase 6",
-    "@chapterActionDownloadComing": {
-        "description": "Placeholder SnackBar shown when tapping the chapter Download action; replaced when Phase 6 ships"
+    "chapterDownloadQueued": "Cancel download",
+    "@chapterDownloadQueued": {
+        "description": "Tooltip on a chapter row whose download is waiting in the queue"
+    },
+
+    "chapterDownloadDownloading": "Cancel download",
+    "@chapterDownloadDownloading": {
+        "description": "Tooltip on a chapter row that is actively being downloaded"
+    },
+
+    "chapterDownloadRemove": "Remove download",
+    "@chapterDownloadRemove": {
+        "description": "Tooltip on a chapter row whose download is complete; tap to delete the file"
+    },
+
+    "chapterDownloadRemoveConfirmTitle": "Remove downloaded chapter?",
+    "@chapterDownloadRemoveConfirmTitle": {
+        "description": "Title of the adaptive destructive dialog shown before deleting a downloaded chapter's file"
+    },
+
+    "chapterDownloadRemoveConfirmBody": "The downloaded file will be deleted. You can re-download it later if needed.",
+    "@chapterDownloadRemoveConfirmBody": {
+        "description": "Body of the adaptive destructive dialog shown before deleting a downloaded chapter's file"
+    },
+
+    "chapterDownloadRetry": "Retry download",
+    "@chapterDownloadRetry": {
+        "description": "Tooltip on a chapter row whose download failed or was cancelled"
     },
 
     "chapterSwipeMarkRead": "Mark as read",
@@ -964,5 +989,140 @@
     "updatesLoadFailed": "Couldn't load updates.",
     "@updatesLoadFailed": {
         "description": "Headline on the Updates inline ErrorState when the DB stream errors"
+    },
+
+    "updatesRefreshedAgo": "Refreshed {ago}",
+    "@updatesRefreshedAgo": {
+        "description": "AppBar subtitle on Updates showing when the last refresh happened. {ago} is a short relative-time chunk like '5m', '3h', '2d', or 'just now'.",
+        "placeholders": {
+            "ago": {
+                "type": "String"
+            }
+        }
+    },
+
+    "updatesRefreshedJustNow": "just now",
+    "@updatesRefreshedJustNow": {
+        "description": "Inserted as {ago} in updatesRefreshedAgo when the last refresh was less than a minute ago."
+    },
+
+    "updatesRefreshedNever": "Pull down or tap refresh to check for updates",
+    "@updatesRefreshedNever": {
+        "description": "AppBar subtitle on Updates before the user has triggered any refresh"
+    },
+
+    "updatesNewBadge": "NEW",
+    "@updatesNewBadge": {
+        "description": "Tiny pill on an Updates row whose chapter dateUpload is newer than the previous refresh watermark"
+    },
+
+    "moreDownloads": "Downloads",
+    "@moreDownloads": {
+        "description": "Row label on the More screen that opens the Downloads Queue inspector"
+    },
+
+    "moreDownloadsSubtitle": "Manage your chapter downloads",
+    "@moreDownloadsSubtitle": {
+        "description": "Secondary copy on the More → Downloads row"
+    },
+
+    "downloadsQueueTitle": "Downloads",
+    "@downloadsQueueTitle": {
+        "description": "AppBar title on the Downloads Queue screen"
+    },
+
+    "downloadsLoadFailed": "Couldn't load downloads.",
+    "@downloadsLoadFailed": {
+        "description": "Inline ErrorState headline when the downloads stream errors"
+    },
+
+    "downloadsEmptyTitle": "No downloads yet",
+    "@downloadsEmptyTitle": {
+        "description": "Empty state heading on the Downloads Queue screen"
+    },
+
+    "downloadsEmptyBody": "Chapters you download for offline reading appear here.",
+    "@downloadsEmptyBody": {
+        "description": "Empty state subtitle on the Downloads Queue screen"
+    },
+
+    "downloadsSectionDownloading": "Downloading",
+    "@downloadsSectionDownloading": {
+        "description": "Section header for chapters currently being downloaded"
+    },
+
+    "downloadsSectionQueued": "Queued",
+    "@downloadsSectionQueued": {
+        "description": "Section header for chapters waiting in the queue"
+    },
+
+    "downloadsSectionFailed": "Failed",
+    "@downloadsSectionFailed": {
+        "description": "Section header for chapters whose download failed"
+    },
+
+    "downloadsSectionCancelled": "Cancelled",
+    "@downloadsSectionCancelled": {
+        "description": "Section header for chapters whose download was cancelled by the user"
+    },
+
+    "downloadsSectionDone": "Completed",
+    "@downloadsSectionDone": {
+        "description": "Section header for chapters whose download finished"
+    },
+
+    "downloadsClearCompleted": "Clear completed",
+    "@downloadsClearCompleted": {
+        "description": "AppBar action on Downloads Queue that removes every `done` download in one batch"
+    },
+
+    "downloadsClearCompletedConfirmTitle": "Clear completed downloads?",
+    "@downloadsClearCompletedConfirmTitle": {
+        "description": "Title of the destructive confirm dialog before clearing all completed downloads"
+    },
+
+    "downloadsClearCompletedConfirmBody": "All completed download files will be deleted. You can re-download chapters later.",
+    "@downloadsClearCompletedConfirmBody": {
+        "description": "Body of the destructive confirm dialog before clearing all completed downloads"
+    },
+
+    "downloadsChapterCount": "{count, plural, one{{count} chapter} other{{count} chapters}}",
+    "@downloadsChapterCount": {
+        "description": "Pluralised chapter count shown under each novel header in the Downloads Queue (e.g. '3 chapters')",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+
+    "downloadsBulkDeleteTooltip": "Delete all downloads for this novel",
+    "@downloadsBulkDeleteTooltip": {
+        "description": "Tooltip on the trailing icon of a Completed-bucket novel row; deletes every downloaded chapter for that novel"
+    },
+
+    "downloadsBulkCancelTooltip": "Cancel all for this novel",
+    "@downloadsBulkCancelTooltip": {
+        "description": "Tooltip on the trailing icon of a Queued/Downloading-bucket novel row; cancels every in-flight or queued chapter for that novel"
+    },
+
+    "downloadsBulkRetryTooltip": "Retry all for this novel",
+    "@downloadsBulkRetryTooltip": {
+        "description": "Tooltip on the trailing icon of a Failed/Cancelled-bucket novel row; re-queues every chapter in that bucket"
+    },
+
+    "downloadsBulkDeleteConfirmTitle": "Delete all downloads?",
+    "@downloadsBulkDeleteConfirmTitle": {
+        "description": "Title of the destructive confirm dialog before deleting every downloaded chapter of one novel"
+    },
+
+    "downloadsBulkDeleteConfirmBody": "Every downloaded chapter for \"{novelTitle}\" will be removed. You can re-download them later.",
+    "@downloadsBulkDeleteConfirmBody": {
+        "description": "Body of the destructive confirm dialog before bulk-deleting one novel's downloads; novelTitle is interpolated.",
+        "placeholders": {
+            "novelTitle": {
+                "type": "String"
+            }
+        }
     }
 }

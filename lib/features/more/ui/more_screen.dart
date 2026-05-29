@@ -37,6 +37,13 @@ class MoreScreen extends StatelessWidget {
                 onTap: () => context.push('/more/settings'),
               ),
               AppListRow(
+                title: t.moreDownloads,
+                subtitle: t.moreDownloadsSubtitle,
+                leadingIcon: Icons.download_outlined,
+                trailing: const _Chevron(),
+                onTap: () => context.push('/more/downloads'),
+              ),
+              AppListRow(
                 title: t.moreAbout,
                 subtitle: t.moreAboutTagline,
                 leadingIcon: AppIcons.about,

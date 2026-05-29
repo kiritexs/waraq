@@ -8,6 +8,7 @@
 // Phase 5c (now): `themeMode` + AMOLED dark variant resolved from
 // the user's `app_theme_mode` setting (Settings → Appearance).
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,23 @@ import 'core/router/app_router.dart';
 import 'core/settings/app_settings_service.dart';
 import 'core/theme/app_theme.dart';
 import 'l10n/generated/app_localizations.dart';
+
+/// Custom scroll behaviour that lets the mouse drag-scroll lists +
+/// trigger `RefreshIndicator` pull-to-refresh on desktop. Without
+/// this, the default Material behaviour only allows touch + trackpad
+/// + stylus drags — clicking-and-dragging with a mouse does nothing.
+class _DragEverywhereScrollBehavior extends MaterialScrollBehavior {
+  const _DragEverywhereScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+  };
+}
 
 class NovelApp extends ConsumerStatefulWidget {
   const NovelApp({super.key});
@@ -57,6 +75,10 @@ class _NovelAppState extends ConsumerState<NovelApp> {
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      // Mouse-drag scrolling + pull-to-refresh on desktop. Without
+      // this override, click-and-drag does nothing on Windows /
+      // macOS / Linux — only touch + trackpad work.
+      scrollBehavior: const _DragEverywhereScrollBehavior(),
       routerConfig: _router,
     );
   }

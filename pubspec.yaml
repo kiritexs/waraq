@@ -68,12 +68,12 @@ dependencies:
 
   cupertino_icons: ^1.0.8
 
-  # ─── Phase 0.3 spike: Phosphor icons ─────────────────────────────
-  # 6-weight icon system (Thin, Light, Regular, Bold, Fill, Duotone)
-  # gives visual hierarchy without color overuse. Pub last published
-  # 24 months ago — verifying in Phase 0.3 whether it still works.
-  # Fallback if broken: lucide_icons_flutter ^3.1.13 (active, RTL).
-  phosphor_flutter: ^2.1.0
+  # NOTE: phosphor_flutter was removed at Flutter 3.44 — that release
+  # made `IconData` a `final class`, which the (2+ years unmaintained)
+  # phosphor_flutter 2.1.0 can't satisfy because it subclasses
+  # IconData. The `AppIcons` catalogue now uses Material's built-in
+  # icon set. If a thin-stroke icon set is wanted later, the active
+  # `lucide_icons_flutter` is the drop-in replacement.
 
   # ─── Phase 0 spike: JS engine ────────────────────────────────────
   # flutter_qjs is the only Flutter package satisfying our "same QuickJS
@@ -119,6 +119,11 @@ flutter:
     # Phase 2.8 spike fixtures — bundled so the spike can run on any
     # platform via rootBundle. Removed before v1 along with lib/spike/.
     - test/fixtures/test_plugin/
+    # Real-world dev plugins (kolnovel.com + free.kolnovel.com)
+    # installable from the Browse → Developer panel. Removed before
+    # v1 along with the dev panel.
+    - test/fixtures/kolnovel_plugin/
+    - test/fixtures/freekolnovel_plugin/
 
   # assets:
   #   - assets/icons/

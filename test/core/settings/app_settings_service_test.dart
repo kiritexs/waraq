@@ -353,4 +353,70 @@ void main() {
       expect(r.useAmoledDark, isFalse);
     });
   });
+
+  group('AppSettingsService — refresh timestamps', () {
+    test('both accessors return null on a fresh DB', () async {
+      final svc = _make();
+      expect(await svc.getLastRefreshedAt(), isNull);
+      expect(await svc.getPreviousRefreshedAt(), isNull);
+    });
+
+    test(
+      'first stampRefreshNow writes last only, previous stays null',
+      () async {
+        final svc = _make();
+        final t1 = DateTime(2026, 5, 26, 12, 0, 0);
+        await svc.stampRefreshNow(t1);
+        expect(await svc.getLastRefreshedAt(), t1);
+        expect(await svc.getPreviousRefreshedAt(), isNull);
+      },
+    );
+
+    test(
+      'second stampRefreshNow shifts the prior last into previous',
+      () async {
+        final svc = _make();
+        final t1 = DateTime(2026, 5, 25, 9, 30, 0);
+        final t2 = DateTime(2026, 5, 26, 9, 30, 0);
+        await svc.stampRefreshNow(t1);
+        await svc.stampRefreshNow(t2);
+        expect(await svc.getLastRefreshedAt(), t2);
+        expect(await svc.getPreviousRefreshedAt(), t1);
+      },
+    );
+
+    test('a third stamp moves only the most recent into previous', () async {
+      final svc = _make();
+      final t1 = DateTime(2026, 5, 24, 0);
+      final t2 = DateTime(2026, 5, 25, 0);
+      final t3 = DateTime(2026, 5, 26, 0);
+      await svc.stampRefreshNow(t1);
+      await svc.stampRefreshNow(t2);
+      await svc.stampRefreshNow(t3);
+      expect(await svc.getLastRefreshedAt(), t3);
+      // Previous is t2, not t1 — only one step of history is kept.
+      expect(await svc.getPreviousRefreshedAt(), t2);
+    });
+
+    test('watchLastRefreshedAt emits null then the stamped value', () async {
+      final svc = _make();
+      final iter = StreamIterator(svc.watchLastRefreshedAt());
+      try {
+        expect(await iter.moveNext(), isTrue);
+        expect(iter.current, isNull);
+        final t = DateTime(2026, 5, 26, 12);
+        await svc.stampRefreshNow(t);
+        expect(await iter.moveNext(), isTrue);
+        expect(iter.current, t);
+      } finally {
+        await iter.cancel();
+      }
+    });
+
+    test('corrupted ISO string parses back to null', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.updatesLastRefreshedAt, 'not a date');
+      expect(await svc.getLastRefreshedAt(), isNull);
+    });
+  });
 }

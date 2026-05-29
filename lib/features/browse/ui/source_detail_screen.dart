@@ -36,6 +36,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_card.dart';
+import '../../library/data/library_providers.dart';
 import '../../novel_details/data/novel_lookup_service.dart';
 import '../data/source_list_notifier.dart';
 
@@ -69,6 +70,20 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
     super.initState();
     _searchController = TextEditingController();
     _searchFocusNode = FocusNode();
+    // Fire-and-forget plugin warmup. By the time the user taps a
+    // novel card, the JsRuntime is hot, the host API is set up, and
+    // the plugin source is parsed — so the first getNovelDetails
+    // call doesn't pay the ~hundreds-of-ms cold-start cost on the
+    // main isolate. Errors are swallowed; the real invocation will
+    // surface them.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final pluginService = await ref.read(
+        pluginServiceProvider.future,
+      );
+      if (!mounted) return;
+      unawaited(pluginService.warmUp(widget.pluginId));
+    });
   }
 
   @override
@@ -76,6 +91,31 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  /// Refreshes the source list for whichever tab is currently active
+  /// (Popular / Latest / Filter). In search mode, refreshes the
+  /// committed-query results instead. The active tab index lives on
+  /// the surrounding `DefaultTabController`, so the caller must pass
+  /// its current index.
+  Future<void> _refreshActiveTab(int tabIndex) async {
+    final pluginId = widget.pluginId;
+    final SourceListKey key;
+    if (_searching && _committedQuery.isNotEmpty) {
+      key = (
+        pluginId: pluginId,
+        kind: SourceListKind.search,
+        query: _committedQuery,
+      );
+    } else {
+      // Tab order matches the TabBar above: 0=Popular, 1=Latest,
+      // 2=Filter (placeholder — no provider).
+      final kind = tabIndex == 1
+          ? SourceListKind.latest
+          : SourceListKind.popular;
+      key = (pluginId: pluginId, kind: kind, query: null);
+    }
+    await ref.read(sourceListProvider(key).notifier).refresh();
   }
 
   void _openSearch() {
@@ -148,6 +188,20 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
               icon: const Icon(Icons.search),
               tooltip: t.sourceDetailSearch,
               onPressed: _openSearch,
+            ),
+            // Refresh — same effect as the RefreshIndicator below.
+            // Discoverable on desktop where the pull-to-refresh
+            // gesture is awkward with a mouse. Builder gets us the
+            // `DefaultTabController` inherited so we can hand the
+            // current index to `_refreshActiveTab`.
+            Builder(
+              builder: (innerCtx) => IconButton(
+                icon: const Icon(Icons.refresh),
+                tooltip: t.updatesRefreshing,
+                onPressed: () => _refreshActiveTab(
+                  DefaultTabController.of(innerCtx).index,
+                ),
+              ),
             ),
           ],
           bottom: TabBar(
@@ -372,6 +426,9 @@ class _NovelGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final libraryUrls =
+        ref.watch(inLibraryNovelUrlsProvider(sourceId)).valueOrNull ??
+        const <String>{};
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: CustomScrollView(
@@ -391,6 +448,7 @@ class _NovelGrid extends ConsumerWidget {
                 return NovelCard(
                   title: item.title,
                   coverUrl: item.coverUrl,
+                  inLibrary: libraryUrls.contains(item.url),
                   onTap: () => _openDetails(ctx, ref, item),
                 );
               }, childCount: items.length),

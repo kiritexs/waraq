@@ -259,6 +259,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       novelCategories: novelCategories,
     );
     if (filtered.isEmpty) {
+      // No RefreshIndicator — the underlying libraryNovelsProvider is
+      // a Drift stream that already auto-updates whenever in_library
+      // flips elsewhere in the app. No "pull to refresh" needed.
       return _LibraryNoResults(query: _query);
     }
     return viewMode == LibraryViewMode.grid

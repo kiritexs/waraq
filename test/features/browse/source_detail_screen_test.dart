@@ -73,6 +73,15 @@ class _FakePluginService implements PluginService {
     String pluginId,
     String chapterUrl,
   ) async => throw UnimplementedError();
+
+  @override
+  void disposePool() {}
+
+  @override
+  void dispose() {}
+
+  @override
+  Future<void> warmUp(String pluginId) async {}
 }
 
 Future<AppDatabase> _makeSeededDb({String pluginName = 'Test Source'}) async {

@@ -1,0 +1,834 @@
+// Off-isolate plugin pipeline.
+//
+// Before this file, every plugin call ran on the main isolate:
+//   - JS engine spin-up + plugin source parse (~100 KB of JS)
+//   - HTML parsing via package:html (200-500 KB DOM trees)
+//   - JS regex passes on chapter HTML
+// Anything CPU-bound froze the UI for seconds. Even with the runtime
+// pool + chunked-await mitigations, big plugins like KolNovel still
+// stalled the main isolate when fetching novel details.
+//
+// This module spawns a single long-lived **worker isolate** that
+// hosts the entire plugin pipeline:
+//   - The `JsRuntime` pool (one runtime per plugin)
+//   - The `app.*` host API (`request` / `parseHtml` / `utils` / `settings`)
+//   - The invocation pump loop
+//
+// Communication is bidirectional over Dart SendPort/ReceivePort:
+//
+//   Main ↔ Worker
+//   ─────────────
+//   main → worker:  'invoke' (start a method call)
+//                   'hostResponse' (reply to a host-API request)
+//                   'shutdown' (tear down)
+//   worker → main:  'ready' (initial handshake with the worker's SendPort)
+//                   'result' (invocation done — success or error)
+//                   'hostRequest' (worker needs main to do a host call:
+//                                  Dio fetch, settings DB write)
+//
+// `app.parseHtml` runs locally in the worker — `package:html` is pure
+// Dart and works on any isolate.  `app.utils.*` is pure JS, no host
+// bouncing needed.  `app.settings.get` reads from the snapshot sent
+// at invoke time (so cheap reads don't bounce back to main).  Only
+// `app.request` and `app.settings.set` round-trip back to main.
+//
+// Messages are encoded as `Map<String, dynamic>` rather than sealed
+// classes because Dart's isolate transfer guarantees JSON-shape values
+// but not arbitrary object identity.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_qjs/flutter_qjs.dart';
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html_parser;
+
+import 'plugin_service.dart' show PluginException;
+import 'plugin_settings_service.dart';
+
+// ─── Main-side proxy ───────────────────────────────────────────────
+
+/// Thin proxy around the worker isolate. PluginService delegates
+/// every `_invoke` call here.
+///
+/// Lifecycle:
+///   - First `invoke` call spawns the worker isolate (lazy).
+///   - Worker stays alive for the rest of the app session.
+///   - `dispose` tears it down.
+class PluginWorker {
+  PluginWorker({required Dio dio, required PluginSettingsService settings})
+    : _dio = dio,
+      _settings = settings;
+
+  final Dio _dio;
+  final PluginSettingsService _settings;
+
+  Isolate? _isolate;
+  SendPort? _toWorker;
+  ReceivePort? _fromWorker;
+  Completer<void>? _readyCompleter;
+
+  // Pending main-side completers for invocations.
+  final Map<int, Completer<dynamic>> _invocations = {};
+  int _invocationSeq = 0;
+
+  /// Spawn the worker isolate on first use. Subsequent calls are
+  /// instant.
+  Future<void> _ensureStarted() async {
+    if (_readyCompleter != null) return _readyCompleter!.future;
+    _readyCompleter = Completer<void>();
+    _fromWorker = ReceivePort();
+    _fromWorker!.listen(_handleFromWorker);
+    _isolate = await Isolate.spawn(
+      _pluginWorkerEntryPoint,
+      _fromWorker!.sendPort,
+      debugName: 'plugin-worker',
+    );
+    return _readyCompleter!.future;
+  }
+
+  /// Send a method invocation to the worker. Returns the JSON-decoded
+  /// result, or throws [PluginException] on failure.
+  Future<dynamic> invoke({
+    required String pluginId,
+    required String jsCode,
+    required String method,
+    required List<dynamic> args,
+    required Map<String, String> settings,
+  }) async {
+    await _ensureStarted();
+    final reqId = ++_invocationSeq;
+    final completer = Completer<dynamic>();
+    _invocations[reqId] = completer;
+    _toWorker!.send({
+      'kind': 'invoke',
+      'reqId': reqId,
+      'pluginId': pluginId,
+      'jsCode': jsCode,
+      'method': method,
+      'args': args,
+      'settings': settings,
+    });
+    return completer.future;
+  }
+
+  /// Tear down the worker isolate. After this, `invoke` will respawn
+  /// on next use.
+  void dispose() {
+    try {
+      _toWorker?.send({'kind': 'shutdown'});
+    } catch (_) {}
+    _isolate?.kill(priority: Isolate.immediate);
+    _isolate = null;
+    _fromWorker?.close();
+    _fromWorker = null;
+    _toWorker = null;
+    _readyCompleter = null;
+    // Fail any pending invocations.
+    for (final c in _invocations.values) {
+      if (!c.isCompleted) {
+        c.completeError(
+          PluginException(
+            pluginId: '?',
+            message: 'PluginWorker was disposed mid-invocation',
+          ),
+        );
+      }
+    }
+    _invocations.clear();
+  }
+
+  void _handleFromWorker(dynamic raw) {
+    if (raw is! Map) return;
+    final kind = raw['kind'];
+    switch (kind) {
+      case 'ready':
+        _toWorker = raw['port'] as SendPort;
+        _readyCompleter?.complete();
+        break;
+      case 'result':
+        _handleResult(raw);
+        break;
+      case 'hostRequest':
+        // Fire-and-forget — `_handleHostRequest` schedules the work
+        // on the main isolate and posts the result back to the worker
+        // when done. The worker's JS pump waits for the response.
+        unawaited(_handleHostRequest(raw));
+        break;
+    }
+  }
+
+  void _handleResult(Map raw) {
+    final reqId = raw['reqId'] as int;
+    final completer = _invocations.remove(reqId);
+    if (completer == null || completer.isCompleted) return;
+    final error = raw['error'];
+    if (error != null) {
+      completer.completeError(
+        PluginException(
+          pluginId: (raw['pluginId'] as String?) ?? '?',
+          message: error.toString(),
+        ),
+      );
+      return;
+    }
+    final jsonResult = raw['result'] as String?;
+    if (jsonResult == null) {
+      completer.complete(null);
+      return;
+    }
+    try {
+      completer.complete(jsonDecode(jsonResult));
+    } on FormatException catch (e) {
+      completer.completeError(
+        PluginException(
+          pluginId: (raw['pluginId'] as String?) ?? '?',
+          message: 'Plugin returned non-JSON: ${e.message}',
+        ),
+      );
+    }
+  }
+
+  /// Worker → main host-API bridge. Handles `request` (Dio call) and
+  /// `settings.set` (DB write). Posts the result back to the worker
+  /// via the same SendPort.
+  Future<void> _handleHostRequest(Map raw) async {
+    final reqId = raw['reqId'] as int;
+    final method = raw['method'] as String;
+    final args = (raw['args'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final pluginId = (raw['pluginId'] as String?) ?? '?';
+    try {
+      switch (method) {
+        case 'request':
+          final url = (args['url'] as String?) ?? '';
+          final opts =
+              (args['opts'] as Map?)?.cast<String, dynamic>() ?? const {};
+          final reqMethod =
+              (opts['method'] as String?)?.toUpperCase() ?? 'GET';
+          final headers =
+              (opts['headers'] as Map?)?.cast<String, dynamic>();
+          final body = opts['body'];
+          final response = await _dio.request<String>(
+            url,
+            data: body,
+            options: Options(
+              method: reqMethod,
+              headers: headers,
+              extra: {'pluginId': pluginId},
+              validateStatus: (s) => s != null && s < 600,
+            ),
+          );
+          _toWorker?.send({
+            'kind': 'hostResponse',
+            'reqId': reqId,
+            'result': response.data ?? '',
+          });
+          break;
+        case 'settings.set':
+          final key = (args['key'] as String?) ?? '';
+          final value = (args['value'] as String?) ?? '';
+          await _settings.setOne(pluginId, key, value);
+          _toWorker?.send({
+            'kind': 'hostResponse',
+            'reqId': reqId,
+            'result': '',
+          });
+          break;
+        default:
+          _toWorker?.send({
+            'kind': 'hostResponse',
+            'reqId': reqId,
+            'error': 'Unknown host method: $method',
+          });
+      }
+    } catch (e) {
+      _toWorker?.send({
+        'kind': 'hostResponse',
+        'reqId': reqId,
+        'error': e.toString(),
+      });
+    }
+  }
+}
+
+// ─── Worker entry point + body ─────────────────────────────────────
+
+/// Per-plugin pooled runtime — same model as the old main-isolate
+/// pool, just lives in the worker now.
+class _PooledRuntime {
+  _PooledRuntime({required this.runtime, required this.pluginId});
+
+  final JavascriptRuntime runtime;
+  final String pluginId;
+
+  // Per-invocation completers keyed by request id (JS-side).
+  final Map<int, ({Completer<dynamic> completer, String method})> pending = {};
+  int _reqSeq = 0;
+  int nextRequestId() => ++_reqSeq;
+
+  Future<void> _previousCall = Future.value();
+
+  /// Serializer — only one JS invocation in flight per plugin runtime.
+  Future<T> run<T>(Future<T> Function() body) {
+    final prior = _previousCall;
+    final completer = Completer<T>();
+    _previousCall = completer.future.then((_) {}, onError: (_) {});
+    Future<void>(() async {
+      try {
+        await prior;
+        final result = await body();
+        completer.complete(result);
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
+}
+
+// HTML document handle registry (worker-local). Mirrors what
+// `app_parse_html.dart` does on main.
+final Map<int, dynamic> _docRegistry = {};
+int _docHandleSeq = 0;
+
+// Pending host-API call completers (worker-side). Keyed by the
+// request id we send to main.
+final Map<int, Completer<dynamic>> _pendingHostCalls = {};
+int _hostCallSeq = 0;
+
+// The worker's SendPort back to main, set on startup.
+SendPort? _toMain;
+
+/// Worker isolate entry. Receives a SendPort to main, sets up its
+/// own ReceivePort, sends the port back, then loops on incoming
+/// messages.
+void _pluginWorkerEntryPoint(SendPort mainPort) async {
+  _toMain = mainPort;
+  final receive = ReceivePort();
+  mainPort.send({'kind': 'ready', 'port': receive.sendPort});
+
+  final pool = <String, _PooledRuntime>{};
+
+  await for (final raw in receive) {
+    if (raw is! Map) continue;
+    switch (raw['kind']) {
+      case 'invoke':
+        // Don't await — let multiple plugins run in parallel
+        // (different runtimes). The per-runtime serializer inside
+        // `_PooledRuntime.run` prevents same-runtime concurrency.
+        unawaited(_handleInvoke(raw, pool, mainPort));
+        break;
+      case 'hostResponse':
+        final reqId = raw['reqId'] as int;
+        final completer = _pendingHostCalls.remove(reqId);
+        if (completer == null || completer.isCompleted) break;
+        if (raw['error'] != null) {
+          completer.completeError(Exception(raw['error'].toString()));
+        } else {
+          completer.complete(raw['result']);
+        }
+        break;
+      case 'shutdown':
+        for (final p in pool.values) {
+          try {
+            p.runtime.dispose();
+          } catch (_) {}
+        }
+        pool.clear();
+        receive.close();
+        Isolate.exit();
+    }
+  }
+}
+
+Future<void> _handleInvoke(
+  Map raw,
+  Map<String, _PooledRuntime> pool,
+  SendPort mainPort,
+) async {
+  final reqId = raw['reqId'] as int;
+  final pluginId = raw['pluginId'] as String;
+  final jsCode = raw['jsCode'] as String;
+  final method = raw['method'] as String;
+  final args = raw['args'] as List<dynamic>;
+  final settings = (raw['settings'] as Map).cast<String, String>();
+
+  try {
+    final pooled = await _acquireWorkerRuntime(
+      pool,
+      pluginId: pluginId,
+      jsCode: jsCode,
+      settings: settings,
+    );
+
+    final result = await pooled.run<dynamic>(() async {
+      // Refresh `__appSettings` snapshot for this call.
+      pooled.runtime.evaluate(
+        'globalThis.__appSettings = ${jsonEncode(settings)};',
+      );
+      final jsReqId = pooled.nextRequestId();
+      final completer = Completer<dynamic>();
+      pooled.pending[jsReqId] = (completer: completer, method: method);
+      try {
+        final argsJson = jsonEncode(args);
+        pooled.runtime.evaluate(
+          '__pluginInvoke(${jsonEncode(method)}, $argsJson, $jsReqId);',
+        );
+        const timeout = Duration(seconds: 60);
+        final deadline = DateTime.now().add(timeout);
+        while (!completer.isCompleted) {
+          if (DateTime.now().isAfter(deadline)) {
+            throw Exception(
+              'Plugin invocation timed out after ${timeout.inSeconds}s',
+            );
+          }
+          // Adaptive pump: when JS made progress (a microtask ran —
+          // e.g. a local app.parseHtml DOM op resolved), keep pumping
+          // tight (Duration.zero still yields to the event loop so
+          // port messages + timers are processed, but adds no latency).
+          // When idle (jobs == 0, i.e. we're awaiting a network
+          // response from main), back off a touch to avoid busy-spin.
+          // This is what makes DOM-heavy cleanup fast in the worker —
+          // each querySelector / text / remove resolves on the next
+          // tick instead of 5 ms later.
+          final jobs = pooled.runtime.executePendingJob();
+          await Future<void>.delayed(
+            jobs > 0 ? Duration.zero : const Duration(milliseconds: 2),
+          );
+        }
+        return await completer.future;
+      } finally {
+        pooled.pending.remove(jsReqId);
+      }
+    });
+
+    mainPort.send({
+      'kind': 'result',
+      'reqId': reqId,
+      'pluginId': pluginId,
+      'result': jsonEncode(result),
+    });
+  } catch (e) {
+    mainPort.send({
+      'kind': 'result',
+      'reqId': reqId,
+      'pluginId': pluginId,
+      'error': e.toString(),
+    });
+  }
+}
+
+Future<_PooledRuntime> _acquireWorkerRuntime(
+  Map<String, _PooledRuntime> pool, {
+  required String pluginId,
+  required String jsCode,
+  required Map<String, String> settings,
+}) async {
+  final key = '$pluginId:${jsCode.hashCode}';
+  final cached = pool[key];
+  if (cached != null) return cached;
+
+  // Stale entry for the same plugin id but different code? Dispose it.
+  for (final oldKey in pool.keys.toList()) {
+    if (oldKey.startsWith('$pluginId:')) {
+      try {
+        pool.remove(oldKey)?.runtime.dispose();
+      } catch (_) {}
+    }
+  }
+
+  final runtime = getJavascriptRuntime();
+  final pooled = _PooledRuntime(runtime: runtime, pluginId: pluginId);
+
+  // ─── Wire up host API ───
+  // `app.request` proxies to main via SendPort.
+  runtime.onMessage('AppRequest', (args) {
+    final map = args is Map ? args : const <String, dynamic>{};
+    final jsId = (map['id'] as String?) ?? '';
+    final url = (map['url'] as String?) ?? '';
+    final opts = (map['opts'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final reqId = ++_hostCallSeq;
+    final completer = Completer<dynamic>();
+    _pendingHostCalls[reqId] = completer;
+    _toMain?.send({
+      'kind': 'hostRequest',
+      'reqId': reqId,
+      'pluginId': pluginId,
+      'method': 'request',
+      'args': {'url': url, 'opts': opts},
+    });
+    completer.future
+        .then((body) {
+          runtime.evaluate(
+            '__appReqResolve(${jsonEncode(jsId)}, ${jsonEncode(body ?? '')});',
+          );
+        })
+        .catchError((e) {
+          runtime.evaluate(
+            '__appReqReject(${jsonEncode(jsId)}, ${jsonEncode(e.toString())});',
+          );
+        });
+  });
+
+  // `app.parseHtml` runs locally — package:html is pure Dart.
+  runtime.onMessage('AppParseHtml', (args) {
+    final map = args is Map ? args : const <String, dynamic>{};
+    final action = map['action'] as String?;
+    if (action == 'parse') {
+      final html = (map['html'] as String?) ?? '';
+      final id = (map['id'] as String?) ?? '';
+      final handle = ++_docHandleSeq;
+      _docRegistry[handle] = html_parser.parse(html);
+      runtime.evaluate('__parseHtmlResolve(${jsonEncode(id)}, $handle);');
+      return;
+    }
+    // For DOM operations we route through a unified handler that
+    // matches the main-isolate `app_parse_html.dart` protocol.
+    final replyId = (map['id'] as String?) ?? '';
+    final handle = (map['handle'] as int?) ?? 0;
+    final node = _docRegistry[handle];
+    try {
+      final result = _runDomOp(map, node);
+      runtime.evaluate(
+        '__parseHtmlResolve(${jsonEncode(replyId)}, ${jsonEncode(result)});',
+      );
+    } catch (e) {
+      runtime.evaluate(
+        '__parseHtmlReject(${jsonEncode(replyId)}, ${jsonEncode(e.toString())});',
+      );
+    }
+  });
+
+  // `app.utils` is pure JS, no channel needed.
+
+  // `app.settings.set` proxies to main; `app.settings.get` reads from
+  // the snapshot we set on `globalThis.__appSettings`.
+  runtime.onMessage('AppSettingsSet', (args) {
+    final map = args is Map ? args : const <String, dynamic>{};
+    final jsId = (map['id'] as String?) ?? '';
+    final key = (map['key'] as String?) ?? '';
+    final value = (map['value'] as String?) ?? '';
+    final reqId = ++_hostCallSeq;
+    final completer = Completer<dynamic>();
+    _pendingHostCalls[reqId] = completer;
+    _toMain?.send({
+      'kind': 'hostRequest',
+      'reqId': reqId,
+      'pluginId': pluginId,
+      'method': 'settings.set',
+      'args': {'key': key, 'value': value},
+    });
+    completer.future
+        .then((_) {
+          // Reflect the write into the in-memory snapshot too.
+          runtime.evaluate(
+            'globalThis.__appSettings[${jsonEncode(key)}] = ${jsonEncode(value)};',
+          );
+          runtime.evaluate(
+            '__appSettingsResolve(${jsonEncode(jsId)}, true, null);',
+          );
+        })
+        .catchError((e) {
+          runtime.evaluate(
+            '__appSettingsResolve(${jsonEncode(jsId)}, false, ${jsonEncode(e.toString())});',
+          );
+        });
+  });
+
+  // ─── Evaluate host-API bootstrap JS + plugin code ───
+  // The bootstrap JS literals are duplicated from the main-isolate
+  // host_api/*.dart files. We keep them here in raw strings to avoid
+  // a dependency on those files from the worker isolate (they import
+  // dio/etc and we don't want main-isolate-only imports leaking in).
+  runtime.evaluate(_appRequestBootstrap);
+  runtime.evaluate(_appParseHtmlBootstrap);
+  runtime.evaluate(_appUtilsBootstrap);
+  runtime.evaluate(_appSettingsBootstrap);
+  runtime.evaluate(
+    'globalThis.__appSettings = ${jsonEncode(settings)};',
+  );
+  runtime.evaluate('globalThis.module = { exports: {} };');
+  final evalResult = runtime.evaluate(jsCode);
+  if (evalResult.isError) {
+    runtime.dispose();
+    throw Exception('Plugin source failed to load: ${evalResult.stringResult}');
+  }
+  runtime.evaluate(_invokerJs);
+
+  // Channel back from JS when an invocation completes.
+  runtime.onMessage('__PluginResult', (args) {
+    final map = args is Map ? args : const <String, dynamic>{};
+    final id = map['id'];
+    if (id is! int) return;
+    final entry = pooled.pending[id];
+    if (entry == null || entry.completer.isCompleted) return;
+    if (map.containsKey('ok')) {
+      try {
+        entry.completer.complete(jsonDecode(map['ok'] as String));
+      } on FormatException catch (e) {
+        entry.completer.completeError(
+          Exception('Plugin returned non-JSON: ${e.message}'),
+        );
+      }
+    } else {
+      entry.completer.completeError(
+        Exception(map['err']?.toString() ?? 'Unknown plugin error'),
+      );
+    }
+  });
+
+  pool[key] = pooled;
+  return pooled;
+}
+
+/// DOM operations — mirrors the main-isolate `app_parse_html.dart`
+/// case-based dispatch. Kept in the worker so DOM queries don't
+/// bounce back to main.
+dynamic _runDomOp(Map map, dynamic node) {
+  if (node == null) {
+    throw Exception('Unknown DOM handle');
+  }
+  final op = map['op'] as String?;
+  switch (op) {
+    case 'text':
+      // Optional `exclude` CSS selector — strip matching descendants
+      // BEFORE reading text. Done in-memory here (package:html), so
+      // even removing hundreds of nested junk <div>s is a single host
+      // round-trip, not one per node. This is the fix for the
+      // novel-detail freeze on pages where `.entry-content` wraps the
+      // whole body (synopsis + chapter list + ads).
+      final exclude = map['exclude'] as String?;
+      if (node is dom.Element && exclude != null && exclude.isNotEmpty) {
+        for (final el in node.querySelectorAll(exclude)) {
+          el.remove();
+        }
+        return node.text;
+      }
+      if (node is dom.Document) return node.body?.text ?? '';
+      if (node is dom.Element) return node.text;
+      return '';
+    case 'html':
+      if (node is dom.Document) return node.body?.innerHtml ?? '';
+      if (node is dom.Element) return node.innerHtml;
+      return '';
+    case 'attr':
+      final attr = (map['attr'] as String?) ?? '';
+      if (node is dom.Element) return node.attributes[attr];
+      return null;
+    case 'querySelector':
+      final sel = (map['selector'] as String?) ?? '';
+      final found = node is dom.Document
+          ? node.querySelector(sel)
+          : (node is dom.Element ? node.querySelector(sel) : null);
+      if (found == null) return null;
+      final handle = ++_docHandleSeq;
+      _docRegistry[handle] = found;
+      return handle;
+    case 'querySelectorAll':
+      final sel = (map['selector'] as String?) ?? '';
+      final list = node is dom.Document
+          ? node.querySelectorAll(sel)
+          : (node is dom.Element ? node.querySelectorAll(sel) : <dom.Element>[]);
+      final handles = <int>[];
+      for (final el in list) {
+        final h = ++_docHandleSeq;
+        _docRegistry[h] = el;
+        handles.add(h);
+      }
+      return handles;
+    case 'remove':
+      // Detach the element from its parent (cheerio `.remove()`
+      // parity). No-op on a Document or an already-detached node.
+      if (node is dom.Element) node.remove();
+      return null;
+    default:
+      throw Exception('Unknown DOM op: $op');
+  }
+}
+
+// ─── JS bootstraps (mirrored from main-isolate host_api/*.dart) ───
+//
+// These string constants are intentional duplicates of the bootstrap
+// JS in `app_request.dart`, `app_parse_html.dart`, `app_utils.dart`,
+// and `app_settings.dart`. The worker can't easily import those files
+// because they pull in dio/drift/Riverpod (main-isolate-only). Keep
+// the bootstraps in sync if you edit the originals.
+
+const String _appRequestBootstrap = r'''
+(function () {
+  var __reqId = 0;
+  var __reqCallbacks = {};
+  if (typeof globalThis.app === 'undefined') globalThis.app = {};
+  globalThis.app.request = function (url, opts) {
+    return new Promise(function (resolve, reject) {
+      __reqId += 1;
+      var id = '' + __reqId;
+      __reqCallbacks[id] = { resolve: resolve, reject: reject };
+      sendMessage('AppRequest', JSON.stringify({ id: id, url: url, opts: opts || {} }));
+    });
+  };
+  globalThis.__appReqResolve = function (id, body) {
+    var cb = __reqCallbacks[id];
+    if (cb) { delete __reqCallbacks[id]; cb.resolve(body); }
+  };
+  globalThis.__appReqReject = function (id, error) {
+    var cb = __reqCallbacks[id];
+    if (cb) { delete __reqCallbacks[id]; cb.reject(new Error(error)); }
+  };
+})();
+''';
+
+const String _appParseHtmlBootstrap = r'''
+(function () {
+  var __phId = 0;
+  var __phCallbacks = {};
+  if (typeof globalThis.app === 'undefined') globalThis.app = {};
+  function send(payload) {
+    return new Promise(function (resolve, reject) {
+      __phId += 1;
+      var id = '' + __phId;
+      __phCallbacks[id] = { resolve: resolve, reject: reject };
+      payload.id = id;
+      sendMessage('AppParseHtml', JSON.stringify(payload));
+    });
+  }
+  function makeNode(handle) {
+    return {
+      _handle: handle,
+      text: function (opts) { return send({ action: 'op', op: 'text', handle: handle, exclude: (opts && opts.exclude) || null }); },
+      html: function () { return send({ action: 'op', op: 'html', handle: handle }); },
+      attr: function (name) { return send({ action: 'op', op: 'attr', handle: handle, attr: name }); },
+      querySelector: function (sel) {
+        return send({ action: 'op', op: 'querySelector', handle: handle, selector: sel })
+          .then(function (h) { return h == null ? null : makeNode(h); });
+      },
+      querySelectorAll: function (sel) {
+        return send({ action: 'op', op: 'querySelectorAll', handle: handle, selector: sel })
+          .then(function (handles) { return handles.map(makeNode); });
+      },
+      remove: function () {
+        return send({ action: 'op', op: 'remove', handle: handle });
+      }
+    };
+  }
+  globalThis.app.parseHtml = function (html) {
+    return send({ action: 'parse', html: html }).then(makeNode);
+  };
+  globalThis.__parseHtmlResolve = function (id, value) {
+    var cb = __phCallbacks[id];
+    if (cb) { delete __phCallbacks[id]; cb.resolve(value); }
+  };
+  globalThis.__parseHtmlReject = function (id, error) {
+    var cb = __phCallbacks[id];
+    if (cb) { delete __phCallbacks[id]; cb.reject(new Error(error)); }
+  };
+})();
+''';
+
+const String _appUtilsBootstrap = r'''
+(function () {
+  if (typeof globalThis.app === 'undefined') globalThis.app = {};
+  if (typeof globalThis.app.utils === 'undefined') globalThis.app.utils = {};
+  globalThis.app.utils.cleanText = function (s) {
+    if (s == null) return '';
+    return String(s).trim().replace(/\s+/g, ' ');
+  };
+  globalThis.app.utils.absoluteUrl = function (base, rel) {
+    if (rel == null || rel === '') return base == null ? '' : String(base);
+    rel = String(rel);
+    if (base == null || base === '') return rel;
+    base = String(base);
+    if (/^https?:\/\//i.test(rel)) return rel;
+    if (/^\/\//.test(rel)) {
+      var pm = base.match(/^(https?:)/i);
+      return (pm ? pm[1] : 'https:') + rel;
+    }
+    if (rel.charAt(0) === '/') {
+      var om = base.match(/^(https?:\/\/[^\/]+)/i);
+      return (om ? om[1] : base.replace(/\/[^\/]*$/, '')) + rel;
+    }
+    var basePath = base.replace(/[?#].*$/, '').replace(/\/[^\/]*$/, '/');
+    var parts = (basePath + rel).split('/');
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i] === '..') {
+        if (out.length > 0 && out[out.length - 1] !== '' && !/^https?:$/i.test(out[out.length - 1])) {
+          out.pop();
+        }
+      } else if (parts[i] !== '.') {
+        out.push(parts[i]);
+      }
+    }
+    return out.join('/');
+  };
+  globalThis.app.utils.parseDate = function (input) {
+    if (input == null || input === '') return null;
+    var d;
+    if (typeof input === 'number') {
+      d = new Date(input < 1e13 ? input * 1000 : input);
+    } else {
+      d = new Date(String(input));
+    }
+    if (isNaN(d.getTime())) return null;
+    return d.toISOString();
+  };
+})();
+''';
+
+const String _appSettingsBootstrap = r'''
+(function () {
+  var __sId = 0;
+  var __sCallbacks = {};
+  if (typeof globalThis.app === 'undefined') globalThis.app = {};
+  if (typeof globalThis.app.settings === 'undefined') globalThis.app.settings = {};
+  if (typeof globalThis.__appSettings === 'undefined') globalThis.__appSettings = {};
+  globalThis.app.settings.get = function (key) {
+    if (Object.prototype.hasOwnProperty.call(globalThis.__appSettings, key)) {
+      return globalThis.__appSettings[key];
+    }
+    return null;
+  };
+  globalThis.app.settings.set = function (key, value) {
+    return new Promise(function (resolve, reject) {
+      __sId += 1;
+      var id = '' + __sId;
+      __sCallbacks[id] = { resolve: resolve, reject: reject };
+      sendMessage('AppSettingsSet', JSON.stringify({ id: id, key: key, value: String(value) }));
+    });
+  };
+  globalThis.__appSettingsResolve = function (id, ok, err) {
+    var cb = __sCallbacks[id];
+    if (cb) {
+      delete __sCallbacks[id];
+      if (ok) cb.resolve(); else cb.reject(new Error(err || 'settings.set failed'));
+    }
+  };
+})();
+''';
+
+/// Invoker JS — same as the main-isolate version. Drives plugin
+/// method calls + result reporting via the `__PluginResult` channel.
+const String _invokerJs = r'''
+globalThis.__pluginInvoke = function (method, args, reqId) {
+  var src = globalThis.module && globalThis.module.exports;
+  if (!src || (typeof src !== 'object' && typeof src !== 'function')) {
+    sendMessage('__PluginResult', JSON.stringify({ id: reqId, err: 'Plugin did not set module.exports' }));
+    return;
+  }
+  var fn = src[method];
+  if (typeof fn !== 'function') {
+    sendMessage('__PluginResult', JSON.stringify({ id: reqId, err: 'Plugin method not found: ' + method }));
+    return;
+  }
+  Promise.resolve()
+    .then(function () { return fn.apply(src, args); })
+    .then(function (result) {
+      sendMessage('__PluginResult', JSON.stringify({ id: reqId, ok: JSON.stringify(result) }));
+    }, function (err) {
+      var msg = (err && err.message) ? err.message : String(err);
+      sendMessage('__PluginResult', JSON.stringify({ id: reqId, err: msg }));
+    });
+};
+''';

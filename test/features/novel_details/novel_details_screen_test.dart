@@ -7,6 +7,8 @@
 //   - First-load failure → inline ErrorState with Retry (no cached data).
 //   - Tapping a chapter row shows the Phase 3 placeholder SnackBar.
 
+import 'dart:io';
+
 import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -17,15 +19,21 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/plugins/plugin_providers.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
+import 'package:novel/features/downloads/data/download_service.dart';
 import 'package:novel/features/novel_details/data/novel_details_notifier.dart';
 import 'package:novel/features/novel_details/ui/novel_details_screen.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
 class _FakePluginService implements PluginService {
-  _FakePluginService({this.details, this.throwError});
+  _FakePluginService({this.details, this.throwError, this.chapter});
 
   final Map<String, dynamic>? details;
   final Object? throwError;
+
+  /// Optional canned response for `getChapter` — used by tests that
+  /// touch the download worker. Default throws UnimplementedError so
+  /// unexpected calls still fail loudly.
+  final Map<String, dynamic>? chapter;
 
   @override
   Future<Map<String, dynamic>> getNovelDetails(
@@ -60,7 +68,19 @@ class _FakePluginService implements PluginService {
   Future<Map<String, dynamic>> getChapter(
     String pluginId,
     String chapterUrl,
-  ) async => throw UnimplementedError();
+  ) async {
+    if (chapter == null) throw UnimplementedError();
+    return chapter!;
+  }
+
+  @override
+  void disposePool() {}
+
+  @override
+  void dispose() {}
+
+  @override
+  Future<void> warmUp(String pluginId) async {}
 }
 
 /// Returns the smallest chapter id in the DB — used by swipe tests
@@ -95,12 +115,29 @@ Widget _wrap({
   required AppDatabase db,
   required PluginService service,
   required int novelId,
+  Directory? downloadDir,
 }) {
+  // Only the download test injects a real DownloadService with a temp
+  // directory — every other test leaves the provider in its default
+  // (FutureProvider that calls getApplicationDocumentsDirectory). That
+  // future never resolves in widget tests, but since most tests don't
+  // touch the download UI it just stays pending without side-effects.
+  // Overriding it for every test caused the worker's pending Future
+  // to bleed across tests and trip the framework's "!inTest" assertion.
+  final overrides = <Override>[
+    databaseProvider.overrideWithValue(db),
+    pluginServiceProvider.overrideWith((ref) async => service),
+    if (downloadDir != null)
+      downloadServiceProvider.overrideWith(
+        (ref) async => DownloadService(
+          db: db,
+          plugins: service,
+          directoryProvider: () async => downloadDir,
+        ),
+      ),
+  ];
   return ProviderScope(
-    overrides: [
-      databaseProvider.overrideWithValue(db),
-      pluginServiceProvider.overrideWith((ref) async => service),
-    ],
+    overrides: overrides,
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -567,11 +604,14 @@ void main() {
   );
 
   testWidgets(
-    'BottomAppBar download icon shows the Phase 6 placeholder SnackBar',
+    'BottomAppBar download icon enqueues a downloads row for the selection',
     (tester) async {
       final seeded = await _makeSeeded();
       addTearDown(seeded.db.close);
 
+      // PluginService.getChapter is invoked by the download worker
+      // immediately after enqueue. Return a small fake body so the
+      // worker reaches `done` instead of `failed`.
       final service = _FakePluginService(
         details: const {
           'title': 'Test',
@@ -586,18 +626,44 @@ void main() {
             },
           ],
         },
+        chapter: const {
+          'paragraphs': ['Hello world'],
+        },
       );
 
+      final tmp = Directory.systemTemp.createTempSync('novel_dl_test_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
       await tester.pumpWidget(
-        _wrap(db: seeded.db, service: service, novelId: seeded.novelId),
+        _wrap(
+          db: seeded.db,
+          service: service,
+          novelId: seeded.novelId,
+          downloadDir: tmp,
+        ),
       );
       await tester.pumpAndSettle();
 
+      // Open selection mode then tap the BottomAppBar download icon.
       await tester.longPress(find.text('Chapter 1'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.download_outlined));
-      await tester.pump(); // start the snackbar animation
-      expect(find.text('Downloads coming in Phase 6'), findsOneWidget);
+      // Two download icons exist (per-row + bottom bar). The BottomAppBar
+      // is the descendant we want — scope the lookup.
+      final bottomDownload = find.descendant(
+        of: find.byType(BottomAppBar),
+        matching: find.byIcon(Icons.download_outlined),
+      );
+      await tester.tap(bottomDownload);
+      await tester.pumpAndSettle();
+
+      // A `downloads` row exists for the selected chapter. Worker may
+      // already have flipped it to `done`; either `queued` /
+      // `downloading` / `done` is acceptable — we just want proof the
+      // enqueue happened.
+      final rows = await seeded.db.select(seeded.db.downloads).get();
+      expect(rows, hasLength(1));
+      expect(rows.first.status, anyOf('queued', 'downloading', 'done'));
     },
   );
 

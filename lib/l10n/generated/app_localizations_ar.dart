@@ -177,7 +177,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chapterActionDownload => 'تنزيل';
 
   @override
-  String get chapterActionDownloadComing => 'ميزة التنزيل قادمة في المرحلة 6';
+  String get chapterDownloadQueued => 'إلغاء التنزيل';
+
+  @override
+  String get chapterDownloadDownloading => 'إلغاء التنزيل';
+
+  @override
+  String get chapterDownloadRemove => 'حذف التنزيل';
+
+  @override
+  String get chapterDownloadRemoveConfirmTitle => 'حذف الفصل المُنزَّل؟';
+
+  @override
+  String get chapterDownloadRemoveConfirmBody =>
+      'سيتم حذف الملف المُنزَّل. يمكنك إعادة تنزيله لاحقًا إذا احتجت.';
+
+  @override
+  String get chapterDownloadRetry => 'إعادة محاولة التنزيل';
 
   @override
   String get chapterSwipeMarkRead => 'وضع علامة كمقروء';
@@ -622,4 +638,95 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get updatesLoadFailed => 'تعذر تحميل التحديثات.';
+
+  @override
+  String updatesRefreshedAgo(String ago) {
+    return 'آخر تحديث $ago';
+  }
+
+  @override
+  String get updatesRefreshedJustNow => 'للتو';
+
+  @override
+  String get updatesRefreshedNever =>
+      'اسحب للأسفل أو اضغط على تحديث للتحقق من المصادر';
+
+  @override
+  String get updatesNewBadge => 'جديد';
+
+  @override
+  String get moreDownloads => 'التنزيلات';
+
+  @override
+  String get moreDownloadsSubtitle => 'إدارة تنزيلات الفصول';
+
+  @override
+  String get downloadsQueueTitle => 'التنزيلات';
+
+  @override
+  String get downloadsLoadFailed => 'تعذر تحميل التنزيلات.';
+
+  @override
+  String get downloadsEmptyTitle => 'لا توجد تنزيلات بعد';
+
+  @override
+  String get downloadsEmptyBody =>
+      'ستظهر هنا الفصول التي تنزّلها للقراءة دون اتصال.';
+
+  @override
+  String get downloadsSectionDownloading => 'جارٍ التنزيل';
+
+  @override
+  String get downloadsSectionQueued => 'في الانتظار';
+
+  @override
+  String get downloadsSectionFailed => 'فشل';
+
+  @override
+  String get downloadsSectionCancelled => 'ملغاة';
+
+  @override
+  String get downloadsSectionDone => 'اكتملت';
+
+  @override
+  String get downloadsClearCompleted => 'مسح المكتمل';
+
+  @override
+  String get downloadsClearCompletedConfirmTitle => 'مسح التنزيلات المكتملة؟';
+
+  @override
+  String get downloadsClearCompletedConfirmBody =>
+      'ستُحذف جميع الملفات المُنزَّلة المكتملة. يمكنك إعادة التنزيل لاحقًا.';
+
+  @override
+  String downloadsChapterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فصل',
+      many: '$count فصلًا',
+      few: '$count فصول',
+      two: 'فصلان',
+      one: 'فصل واحد',
+      zero: 'لا فصول',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsBulkDeleteTooltip => 'حذف كل التنزيلات لهذه الرواية';
+
+  @override
+  String get downloadsBulkCancelTooltip => 'إلغاء الكل لهذه الرواية';
+
+  @override
+  String get downloadsBulkRetryTooltip => 'إعادة المحاولة للكل في هذه الرواية';
+
+  @override
+  String get downloadsBulkDeleteConfirmTitle => 'حذف كل التنزيلات؟';
+
+  @override
+  String downloadsBulkDeleteConfirmBody(String novelTitle) {
+    return 'ستُحذف جميع الفصول المُنزَّلة لـ\"$novelTitle\". يمكنك إعادة تنزيلها لاحقًا.';
+  }
 }

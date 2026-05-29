@@ -46,8 +46,11 @@ const String _bootstrap = r'''
 
   class _ParsedNode {
     constructor(handle) { this._handle = handle; }
-    text() {
-      return _send('text', { handle: this._handle });
+    text(opts) {
+      return _send('text', {
+        handle: this._handle,
+        exclude: (opts && opts.exclude) || null
+      });
     }
     html() {
       return _send('html', { handle: this._handle });
@@ -70,6 +73,9 @@ const String _bootstrap = r'''
       }).then(function (arr) {
         return arr.map(function (h) { return new _ParsedNode(h); });
       });
+    }
+    remove() {
+      return _send('remove', { handle: this._handle });
     }
   }
 
@@ -167,6 +173,16 @@ dynamic _executeOp(
 
     case 'text':
       final node = _resolveNode(registry, args['handle']);
+      // Optional `exclude` selector — strip matching descendants
+      // in-memory before reading text (one host call instead of N
+      // per-node removes). See the worker copy for the rationale.
+      final exclude = args['exclude'] as String?;
+      if (node is dom.Element && exclude != null && exclude.isNotEmpty) {
+        for (final el in node.querySelectorAll(exclude)) {
+          el.remove();
+        }
+        return node.text;
+      }
       if (node is dom.Document) return node.body?.text ?? '';
       if (node is dom.Element) return node.text;
       return '';
@@ -204,6 +220,13 @@ dynamic _executeOp(
         found = node.querySelectorAll(selector);
       }
       return found.map(registry.register).toList();
+
+    case 'remove':
+      // Detach the element from its parent (cheerio `.remove()`
+      // parity). No-op on a Document / already-detached node.
+      final node = _resolveNode(registry, args['handle']);
+      if (node is dom.Element) node.remove();
+      return null;
 
     default:
       throw ArgumentError('Unknown app.parseHtml op: $op');

@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/theme_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -60,10 +61,15 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final asyncRows = ref.watch(updatesProvider);
+    final lastRefreshed = ref.watch(lastRefreshedAtProvider).valueOrNull;
+    final previousRefreshed = ref
+        .watch(previousRefreshedAtProvider)
+        .valueOrNull;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.tabUpdates),
+        titleSpacing: NavigationToolbar.kMiddleSpacing,
+        title: _UpdatesAppBarTitle(lastRefreshed: lastRefreshed),
         actions: [
           IconButton(
             icon: _refreshing
@@ -95,7 +101,10 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
             child: ListView.builder(
               padding: const EdgeInsets.only(bottom: AppSpacing.lg),
               itemCount: rows.length,
-              itemBuilder: (ctx, i) => _UpdatesRowTile(row: rows[i]),
+              itemBuilder: (ctx, i) => _UpdatesRowTile(
+                row: rows[i],
+                isNew: isChapterNew(rows[i], previousRefreshed),
+              ),
             ),
           );
         },
@@ -104,10 +113,75 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
   }
 }
 
+/// A chapter is "NEW" when:
+///   - it has a `dateUpload` value (so we have something to compare),
+///   - AND a previous refresh has been recorded (so we have a baseline),
+///   - AND `dateUpload` is strictly after that baseline (the chapter
+///     appeared on the source after the user's prior sync).
+///
+/// Top-level + pure so we can unit-test the rule independently of the
+/// widget tree.
+bool isChapterNew(UpdatesRow row, DateTime? previousRefreshedAt) {
+  final upload = row.chapter.dateUpload;
+  if (upload == null || previousRefreshedAt == null) return false;
+  return upload.isAfter(previousRefreshedAt);
+}
+
+class _UpdatesAppBarTitle extends StatelessWidget {
+  const _UpdatesAppBarTitle({required this.lastRefreshed});
+
+  final DateTime? lastRefreshed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final subtitle = lastRefreshed == null
+        ? t.updatesRefreshedNever
+        : t.updatesRefreshedAgo(_formatAgo(context, lastRefreshed!));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(t.tabUpdates),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Relative-time formatter shared between the AppBar subtitle and the
+/// "NEW" pill computation. Localised "just now" via [AppLocalizations]
+/// (`updatesRefreshedJustNow`); units stay numeric so they collapse
+/// nicely across locales.
+String _formatAgo(BuildContext context, DateTime when) {
+  final t = AppLocalizations.of(context);
+  final diff = DateTime.now().difference(when);
+  if (diff.inSeconds < 60) return t.updatesRefreshedJustNow;
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+  if (diff.inHours < 24) return '${diff.inHours}h';
+  if (diff.inDays < 7) return '${diff.inDays}d';
+  final locale = Localizations.localeOf(context).toString();
+  try {
+    return DateFormat.MMMd(locale).format(when);
+  } catch (_) {
+    return DateFormat.MMMd().format(when);
+  }
+}
+
 class _UpdatesRowTile extends StatelessWidget {
-  const _UpdatesRowTile({required this.row});
+  const _UpdatesRowTile({required this.row, required this.isNew});
 
   final UpdatesRow row;
+  final bool isNew;
 
   @override
   Widget build(BuildContext context) {
@@ -127,11 +201,21 @@ class _UpdatesRowTile extends StatelessWidget {
           ),
         ),
       ),
-      title: Text(
-        row.novel.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.bodyLarge,
+      title: Row(
+        children: [
+          if (isNew) ...[
+            const _NewPill(),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          Expanded(
+            child: Text(
+              row.novel.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ),
+        ],
       ),
       subtitle: Text(
         row.chapter.name,
@@ -160,6 +244,31 @@ class _UpdatesRowTile extends StatelessWidget {
     } catch (_) {
       return DateFormat.MMMd().format(date);
     }
+  }
+}
+
+class _NewPill extends StatelessWidget {
+  const _NewPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        t.updatesNewBadge,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: scheme.onPrimary,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
   }
 }
 

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/browse/ui/browse_screen.dart';
 import '../../features/browse/ui/source_detail_screen.dart';
+import '../../features/downloads/ui/downloads_queue_screen.dart';
 import '../../features/history/ui/history_screen.dart';
 import '../../features/library/ui/library_screen.dart';
 import '../../features/library/ui/settings_categories_screen.dart';
@@ -58,56 +59,58 @@ GoRouter createAppRouter() {
               GoRoute(
                 path: '/browse',
                 builder: (_, _) => const BrowseScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'source/:pluginId',
-                    builder: (_, state) => SourceDetailScreen(
-                      pluginId: state.pathParameters['pluginId']!,
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/more',
-                builder: (_, _) => const MoreScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'settings',
-                    builder: (_, _) => const SettingsScreen(),
-                    routes: [
-                      GoRoute(
-                        path: 'appearance',
-                        builder: (_, _) => const SettingsAppearanceScreen(),
-                      ),
-                      GoRoute(
-                        path: 'content',
-                        builder: (_, _) => const SettingsContentScreen(),
-                      ),
-                      GoRoute(
-                        path: 'reader',
-                        builder: (_, _) => const SettingsReaderScreen(),
-                      ),
-                      GoRoute(
-                        path: 'categories',
-                        builder: (_, _) => const SettingsCategoriesScreen(),
-                      ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: 'about',
-                    builder: (_, _) => const AboutScreen(),
-                  ),
-                ],
-              ),
+              GoRoute(path: '/more', builder: (_, _) => const MoreScreen()),
             ],
           ),
         ],
       ),
       // Full-screen routes outside the shell (ARCHITECTURE.md §16.5).
+      // Settings + About + Downloads live here intentionally so the
+      // bottom nav is hidden while the user is configuring the app —
+      // the AppBar back arrow is the only exit. Matches the "focused
+      // configuration mode" pattern used by iOS Settings, Mihon, etc.
+      GoRoute(
+        path: '/more/settings',
+        builder: (_, _) => const SettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'appearance',
+            builder: (_, _) => const SettingsAppearanceScreen(),
+          ),
+          GoRoute(
+            path: 'content',
+            builder: (_, _) => const SettingsContentScreen(),
+          ),
+          GoRoute(
+            path: 'reader',
+            builder: (_, _) => const SettingsReaderScreen(),
+          ),
+          GoRoute(
+            path: 'categories',
+            builder: (_, _) => const SettingsCategoriesScreen(),
+          ),
+        ],
+      ),
+      GoRoute(path: '/more/about', builder: (_, _) => const AboutScreen()),
+      GoRoute(
+        path: '/more/downloads',
+        builder: (_, _) => const DownloadsQueueScreen(),
+      ),
+      // Source Detail (Extensions browse) lives outside the shell so
+      // the bottom nav is hidden while the user is browsing inside a
+      // source — focused experience with a back arrow exit. Same
+      // convention as Novel Details + Reader + Settings.
+      GoRoute(
+        path: '/browse/source/:pluginId',
+        builder: (_, state) => SourceDetailScreen(
+          pluginId: state.pathParameters['pluginId']!,
+        ),
+      ),
       GoRoute(
         path: '/novel/:novelId',
         builder: (_, state) => NovelDetailsScreen(

@@ -48,7 +48,7 @@ Future<T?> showResponsiveSheet<T>(
             padding: EdgeInsets.only(
               bottom: MediaQuery.viewInsetsOf(ctx).bottom,
             ),
-            child: SizedBox(height: h, child: body(ctx)),
+            child: SizedBox(height: h - (h * .4), child: body(ctx)),
           ),
         );
       },

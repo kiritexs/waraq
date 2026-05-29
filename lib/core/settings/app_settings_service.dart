@@ -240,6 +240,18 @@ class AppSettingKeys {
   /// Last-selected category id on Library (int as string, "-1" or
   /// empty → All).
   static const String libraryCategoryId = 'library_category_id';
+
+  /// Timestamp of the most recent library-wide refresh
+  /// (`LibraryRefreshService.refreshAll`). ISO-8601 string. Drives the
+  /// AppBar subtitle on the Updates tab ("Refreshed 3m ago").
+  static const String updatesLastRefreshedAt = 'updates_last_refreshed_at';
+
+  /// Timestamp of the refresh *before* the current one — captured by
+  /// shifting `updatesLastRefreshedAt` into this slot on each
+  /// `stampRefreshNow()`. Used to mark chapters as "NEW" when their
+  /// `dateUpload` is later than this watermark.
+  static const String updatesPreviousRefreshedAt =
+      'updates_previous_refreshed_at';
 }
 
 class AppSettingsService {
@@ -504,6 +516,44 @@ class AppSettingsService {
       return (parsed == null || parsed < 0) ? null : parsed;
     });
   }
+
+  // ─── Refresh timestamps ────────────────────────────────────────────
+
+  Future<DateTime?> getLastRefreshedAt() async {
+    return _parseIso(await get(AppSettingKeys.updatesLastRefreshedAt));
+  }
+
+  Future<DateTime?> getPreviousRefreshedAt() async {
+    return _parseIso(await get(AppSettingKeys.updatesPreviousRefreshedAt));
+  }
+
+  Stream<DateTime?> watchLastRefreshedAt() {
+    return watch(AppSettingKeys.updatesLastRefreshedAt).map(_parseIso);
+  }
+
+  Stream<DateTime?> watchPreviousRefreshedAt() {
+    return watch(AppSettingKeys.updatesPreviousRefreshedAt).map(_parseIso);
+  }
+
+  /// Shifts the current "last refreshed" timestamp into the "previous"
+  /// slot and writes [now] as the new current. Called by
+  /// [LibraryRefreshService] after a successful refresh sweep. The two
+  /// writes happen sequentially against the same `app_settings` table;
+  /// the underlying Drift stream emits twice but readers always see a
+  /// consistent pair within one frame.
+  Future<void> stampRefreshNow([DateTime? now]) async {
+    final stamp = now ?? DateTime.now();
+    final prior = await get(AppSettingKeys.updatesLastRefreshedAt);
+    if (prior != null && prior.isNotEmpty) {
+      await set(AppSettingKeys.updatesPreviousRefreshedAt, prior);
+    }
+    await set(AppSettingKeys.updatesLastRefreshedAt, stamp.toIso8601String());
+  }
+}
+
+DateTime? _parseIso(String? raw) {
+  if (raw == null || raw.isEmpty) return null;
+  return DateTime.tryParse(raw);
 }
 
 // ─── Internal clamps so service callers don't have to repeat them ──
@@ -608,6 +658,19 @@ final libraryPluginFilterProvider = StreamProvider<Set<String>>((ref) {
 
 final libraryCategoryIdProvider = StreamProvider<int?>((ref) {
   return ref.watch(appSettingsServiceProvider).watchLibraryCategoryId();
+});
+
+/// Reactive "last refreshed" timestamp — Updates AppBar reads this for
+/// the "Refreshed Xm ago" subtitle. `null` → never refreshed.
+final lastRefreshedAtProvider = StreamProvider<DateTime?>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLastRefreshedAt();
+});
+
+/// Reactive "previous refresh" timestamp — Updates rows compare each
+/// chapter's `dateUpload` against this to decide whether to render a
+/// "NEW" pill. `null` → no comparison (no badge shown).
+final previousRefreshedAtProvider = StreamProvider<DateTime?>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchPreviousRefreshedAt();
 });
 
 /// Resolves a [ReaderThemePreset] to the (background, text) colour

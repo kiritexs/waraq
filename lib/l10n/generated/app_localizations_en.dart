@@ -178,7 +178,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chapterActionDownload => 'Download';
 
   @override
-  String get chapterActionDownloadComing => 'Downloads coming in Phase 6';
+  String get chapterDownloadQueued => 'Cancel download';
+
+  @override
+  String get chapterDownloadDownloading => 'Cancel download';
+
+  @override
+  String get chapterDownloadRemove => 'Remove download';
+
+  @override
+  String get chapterDownloadRemoveConfirmTitle => 'Remove downloaded chapter?';
+
+  @override
+  String get chapterDownloadRemoveConfirmBody =>
+      'The downloaded file will be deleted. You can re-download it later if needed.';
+
+  @override
+  String get chapterDownloadRetry => 'Retry download';
 
   @override
   String get chapterSwipeMarkRead => 'Mark as read';
@@ -627,4 +643,93 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updatesLoadFailed => 'Couldn\'t load updates.';
+
+  @override
+  String updatesRefreshedAgo(String ago) {
+    return 'Refreshed $ago';
+  }
+
+  @override
+  String get updatesRefreshedJustNow => 'just now';
+
+  @override
+  String get updatesRefreshedNever =>
+      'Pull down or tap refresh to check for updates';
+
+  @override
+  String get updatesNewBadge => 'NEW';
+
+  @override
+  String get moreDownloads => 'Downloads';
+
+  @override
+  String get moreDownloadsSubtitle => 'Manage your chapter downloads';
+
+  @override
+  String get downloadsQueueTitle => 'Downloads';
+
+  @override
+  String get downloadsLoadFailed => 'Couldn\'t load downloads.';
+
+  @override
+  String get downloadsEmptyTitle => 'No downloads yet';
+
+  @override
+  String get downloadsEmptyBody =>
+      'Chapters you download for offline reading appear here.';
+
+  @override
+  String get downloadsSectionDownloading => 'Downloading';
+
+  @override
+  String get downloadsSectionQueued => 'Queued';
+
+  @override
+  String get downloadsSectionFailed => 'Failed';
+
+  @override
+  String get downloadsSectionCancelled => 'Cancelled';
+
+  @override
+  String get downloadsSectionDone => 'Completed';
+
+  @override
+  String get downloadsClearCompleted => 'Clear completed';
+
+  @override
+  String get downloadsClearCompletedConfirmTitle =>
+      'Clear completed downloads?';
+
+  @override
+  String get downloadsClearCompletedConfirmBody =>
+      'All completed download files will be deleted. You can re-download chapters later.';
+
+  @override
+  String downloadsChapterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chapters',
+      one: '$count chapter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsBulkDeleteTooltip =>
+      'Delete all downloads for this novel';
+
+  @override
+  String get downloadsBulkCancelTooltip => 'Cancel all for this novel';
+
+  @override
+  String get downloadsBulkRetryTooltip => 'Retry all for this novel';
+
+  @override
+  String get downloadsBulkDeleteConfirmTitle => 'Delete all downloads?';
+
+  @override
+  String downloadsBulkDeleteConfirmBody(String novelTitle) {
+    return 'Every downloaded chapter for \"$novelTitle\" will be removed. You can re-download them later.';
+  }
 }

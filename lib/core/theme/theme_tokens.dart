@@ -23,17 +23,26 @@ import 'package:flutter/material.dart';
 /// rest of the app sits in Dark, etc. Will be wired into the Reader
 /// theme preset picker (deferred 5.x slice).
 abstract final class AppReaderPalette {
-  static const Color lightBg = Color(0xFFFFFFFF);
-  static const Color lightText = Color(0xFF1C1B1F);
+  // Light — slightly off pure white to dial back screen glare without
+  // tipping into "yellowed paper". Reads as fresh book stock.
+  static const Color lightBg = Color(0xFFFAF8F2);
+  static const Color lightText = Color(0xFF1A1815);
 
+  // Sepia — classic warm cream + walnut ink. Unchanged.
   static const Color sepiaBg = Color(0xFFF4ECD8);
   static const Color sepiaText = Color(0xFF5C4B37);
 
-  static const Color darkBg = Color(0xFF1C1B1F);
-  static const Color darkText = Color(0xFFE6E1E5);
+  // Dark — neutral charcoal, no blue/purple tint. Previously `#1C1B1F`
+  // carried the Material 3 dark surface hue which read as "dim blue
+  // screen" rather than "ink on dark paper". `#121212` is the true
+  // OLED-safe neutral (also matches Material's recommended pure-dark
+  // surface).
+  static const Color darkBg = Color(0xFF121212);
+  static const Color darkText = Color(0xFFE8E6E1);
 
+  // AMOLED — pure black background for OLED power-saving.
   static const Color amoledBg = Color(0xFF000000);
-  static const Color amoledText = Color(0xFFE6E1E5);
+  static const Color amoledText = Color(0xFFEDE9E1);
 }
 
 abstract final class AppFonts {

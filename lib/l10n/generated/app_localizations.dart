@@ -404,11 +404,41 @@ abstract class AppLocalizations {
   /// **'Download'**
   String get chapterActionDownload;
 
-  /// Placeholder SnackBar shown when tapping the chapter Download action; replaced when Phase 6 ships
+  /// Tooltip on a chapter row whose download is waiting in the queue
   ///
   /// In en, this message translates to:
-  /// **'Downloads coming in Phase 6'**
-  String get chapterActionDownloadComing;
+  /// **'Cancel download'**
+  String get chapterDownloadQueued;
+
+  /// Tooltip on a chapter row that is actively being downloaded
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel download'**
+  String get chapterDownloadDownloading;
+
+  /// Tooltip on a chapter row whose download is complete; tap to delete the file
+  ///
+  /// In en, this message translates to:
+  /// **'Remove download'**
+  String get chapterDownloadRemove;
+
+  /// Title of the adaptive destructive dialog shown before deleting a downloaded chapter's file
+  ///
+  /// In en, this message translates to:
+  /// **'Remove downloaded chapter?'**
+  String get chapterDownloadRemoveConfirmTitle;
+
+  /// Body of the adaptive destructive dialog shown before deleting a downloaded chapter's file
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded file will be deleted. You can re-download it later if needed.'**
+  String get chapterDownloadRemoveConfirmBody;
+
+  /// Tooltip on a chapter row whose download failed or was cancelled
+  ///
+  /// In en, this message translates to:
+  /// **'Retry download'**
+  String get chapterDownloadRetry;
 
   /// Label rendered as the swipe-right reveal background on a chapter row
   ///
@@ -1237,6 +1267,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load updates.'**
   String get updatesLoadFailed;
+
+  /// AppBar subtitle on Updates showing when the last refresh happened. {ago} is a short relative-time chunk like '5m', '3h', '2d', or 'just now'.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshed {ago}'**
+  String updatesRefreshedAgo(String ago);
+
+  /// Inserted as {ago} in updatesRefreshedAgo when the last refresh was less than a minute ago.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get updatesRefreshedJustNow;
+
+  /// AppBar subtitle on Updates before the user has triggered any refresh
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down or tap refresh to check for updates'**
+  String get updatesRefreshedNever;
+
+  /// Tiny pill on an Updates row whose chapter dateUpload is newer than the previous refresh watermark
+  ///
+  /// In en, this message translates to:
+  /// **'NEW'**
+  String get updatesNewBadge;
+
+  /// Row label on the More screen that opens the Downloads Queue inspector
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get moreDownloads;
+
+  /// Secondary copy on the More → Downloads row
+  ///
+  /// In en, this message translates to:
+  /// **'Manage your chapter downloads'**
+  String get moreDownloadsSubtitle;
+
+  /// AppBar title on the Downloads Queue screen
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get downloadsQueueTitle;
+
+  /// Inline ErrorState headline when the downloads stream errors
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load downloads.'**
+  String get downloadsLoadFailed;
+
+  /// Empty state heading on the Downloads Queue screen
+  ///
+  /// In en, this message translates to:
+  /// **'No downloads yet'**
+  String get downloadsEmptyTitle;
+
+  /// Empty state subtitle on the Downloads Queue screen
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters you download for offline reading appear here.'**
+  String get downloadsEmptyBody;
+
+  /// Section header for chapters currently being downloaded
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading'**
+  String get downloadsSectionDownloading;
+
+  /// Section header for chapters waiting in the queue
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get downloadsSectionQueued;
+
+  /// Section header for chapters whose download failed
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get downloadsSectionFailed;
+
+  /// Section header for chapters whose download was cancelled by the user
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get downloadsSectionCancelled;
+
+  /// Section header for chapters whose download finished
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get downloadsSectionDone;
+
+  /// AppBar action on Downloads Queue that removes every `done` download in one batch
+  ///
+  /// In en, this message translates to:
+  /// **'Clear completed'**
+  String get downloadsClearCompleted;
+
+  /// Title of the destructive confirm dialog before clearing all completed downloads
+  ///
+  /// In en, this message translates to:
+  /// **'Clear completed downloads?'**
+  String get downloadsClearCompletedConfirmTitle;
+
+  /// Body of the destructive confirm dialog before clearing all completed downloads
+  ///
+  /// In en, this message translates to:
+  /// **'All completed download files will be deleted. You can re-download chapters later.'**
+  String get downloadsClearCompletedConfirmBody;
+
+  /// Pluralised chapter count shown under each novel header in the Downloads Queue (e.g. '3 chapters')
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} chapter} other{{count} chapters}}'**
+  String downloadsChapterCount(int count);
+
+  /// Tooltip on the trailing icon of a Completed-bucket novel row; deletes every downloaded chapter for that novel
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all downloads for this novel'**
+  String get downloadsBulkDeleteTooltip;
+
+  /// Tooltip on the trailing icon of a Queued/Downloading-bucket novel row; cancels every in-flight or queued chapter for that novel
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel all for this novel'**
+  String get downloadsBulkCancelTooltip;
+
+  /// Tooltip on the trailing icon of a Failed/Cancelled-bucket novel row; re-queues every chapter in that bucket
+  ///
+  /// In en, this message translates to:
+  /// **'Retry all for this novel'**
+  String get downloadsBulkRetryTooltip;
+
+  /// Title of the destructive confirm dialog before deleting every downloaded chapter of one novel
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all downloads?'**
+  String get downloadsBulkDeleteConfirmTitle;
+
+  /// Body of the destructive confirm dialog before bulk-deleting one novel's downloads; novelTitle is interpolated.
+  ///
+  /// In en, this message translates to:
+  /// **'Every downloaded chapter for \"{novelTitle}\" will be removed. You can re-download them later.'**
+  String downloadsBulkDeleteConfirmBody(String novelTitle);
 }
 
 class _AppLocalizationsDelegate

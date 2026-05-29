@@ -89,6 +89,21 @@ final continueReadingProvider = StreamProvider<ContinueReadingTarget?>((ref) {
   });
 });
 
+/// Stream of `url`s that are already in the user's library for the
+/// given `sourceId`. Used by Source Detail to mark browse-result cards
+/// with the in-library bookmark glyph. Set is cheap to membership-test
+/// per card in the grid builder.
+final inLibraryNovelUrlsProvider = StreamProvider.family<Set<String>, String>((
+  ref,
+  sourceId,
+) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.novels)
+        ..where((t) => t.sourceId.equals(sourceId) & t.inLibrary.equals(true)))
+      .watch()
+      .map((rows) => {for (final r in rows) r.url});
+});
+
 /// `novelId → downloaded chapter count`. Joined query: count
 /// `downloads` rows whose owning chapter belongs to each novel.
 final libraryDownloadedCountsProvider = StreamProvider<Map<int, int>>((ref) {
