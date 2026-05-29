@@ -48,22 +48,25 @@ const String _bootstrap = r'''
       var om = base.match(/^(https?:\/\/[^\/]+)/i);
       return (om ? om[1] : base.replace(/\/[^\/]*$/, '')) + rel;
     }
-    // Path-relative — strip query / hash, drop last segment of base,
-    // then collapse `.` and `..` segments.
-    var basePath = base.replace(/[?#].*$/, '').replace(/\/[^\/]*$/, '/');
-    var parts = (basePath + rel).split('/');
+    // Path-relative. Split base into origin + path FIRST so the
+    // authority can never be lost or popped (the old code split the
+    // whole URL on '/', which mangled a bare-origin base like
+    // "https://x.com" into "https:/a" and could pop the host on "..").
+    var m = base.match(/^(https?:\/\/[^\/]+)(\/[^?#]*)?/i);
+    var origin = m ? m[1] : '';
+    var path = (m && m[2]) ? m[2] : '/';
+    path = path.replace(/\/[^\/]*$/, '/'); // drop the last (file) segment
+    var parts = (path + rel).split('/');
     var out = [];
     for (var i = 0; i < parts.length; i++) {
       if (parts[i] === '..') {
-        // Pop unless we'd collapse the protocol's `//`
-        if (out.length > 0 && out[out.length - 1] !== '' && !/^https?:$/i.test(out[out.length - 1])) {
-          out.pop();
-        }
+        // Pop a real segment, never past the leading '' (root).
+        if (out.length > 1 && out[out.length - 1] !== '') out.pop();
       } else if (parts[i] !== '.') {
         out.push(parts[i]);
       }
     }
-    return out.join('/');
+    return origin + out.join('/');
   };
 
   // Date parser. Accepts:
@@ -82,8 +85,11 @@ const String _bootstrap = r'''
     if (input == null || input === '') return null;
     var d;
     if (typeof input === 'number') {
-      // Heuristic: treat values < 10 trillion as seconds, others as ms.
-      d = new Date(input < 1e13 ? input * 1000 : input);
+      // Distinguish seconds from milliseconds by magnitude. A 10-digit
+      // epoch-seconds value (~1.7e9 today) is < 1e11; a 13-digit ms
+      // value (~1.7e12) is >= 1e11. The old 1e13 cutoff mis-read every
+      // real ms timestamp (any date before year 2286) as seconds.
+      d = new Date(input < 1e11 ? input * 1000 : input);
     } else {
       d = new Date(String(input));
     }

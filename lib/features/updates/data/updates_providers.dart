@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/chapter_repository.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
@@ -37,10 +38,25 @@ final updatesProvider = StreamProvider<List<UpdatesRow>>((ref) {
       db.select(db.chapters).join([
           innerJoin(db.novels, db.novels.id.equalsExp(db.chapters.novelId)),
         ])
+        // Delta semantics: a library novel's UNREAD chapters that were
+        // first fetched (`dateFetch`) AFTER the novel was added to the
+        // library (`dateAddedToLibrary`). This excludes the backlog that
+        // existed at add-time and keeps the feed to genuinely-new
+        // chapters. `dateFetch` (not the source's `dateUpload`) is the
+        // boundary because many sources publish unparseable relative
+        // dates → null `dateUpload`.
         ..where(
-          db.novels.inLibrary.equals(true) & db.chapters.isRead.equals(false),
+          db.novels.inLibrary.equals(true) &
+              db.chapters.isRead.equals(false) &
+              db.chapters.dateFetch.isNotNull() &
+              db.chapters.dateFetch.isBiggerThan(db.novels.dateAddedToLibrary),
         )
         ..orderBy([
+          OrderingTerm(
+            expression: db.chapters.dateFetch,
+            mode: OrderingMode.desc,
+            nulls: NullsOrder.last,
+          ),
           OrderingTerm(
             expression: db.chapters.dateUpload,
             mode: OrderingMode.desc,
@@ -133,10 +149,9 @@ class LibraryRefreshService {
     return LibraryRefreshResult(succeeded: ok, failed: fail, errors: errors);
   }
 
-  /// Mirrors `NovelDetailsNotifier._persist` — same Companion semantics
-  /// so user-set reading state survives across refreshes. Kept inline
-  /// rather than extracted to a shared helper to limit blast radius;
-  /// extract once a third caller appears.
+  /// Updates the novel's metadata, then upserts + prunes its chapters
+  /// via the shared [upsertChapters] helper (same semantics as
+  /// NovelDetailsNotifier — user reading state survives a refresh).
   Future<void> _persist(NovelEntity novel, Map<String, dynamic> details) async {
     final author = details['author'] as String?;
     final description = details['description'] as String?;
@@ -160,43 +175,7 @@ class LibraryRefreshService {
     final chapters =
         (details['chapters'] as List?)?.cast<Map<String, dynamic>>() ??
         const [];
-    // Single-transaction batch upsert — see NovelDetailsNotifier._persist
-    // for why (one fsync instead of one-per-chapter).
-    await _db.batch((b) {
-      for (var i = 0; i < chapters.length; i++) {
-        final c = chapters[i];
-        final url = (c['url'] as String?) ?? '';
-        final name = (c['name'] as String?) ?? '';
-        final dateStr = c['dateUpload'] as String?;
-        final date = (dateStr != null && dateStr.isNotEmpty)
-            ? DateTime.tryParse(dateStr)
-            : null;
-        final number = c['chapterNumber'];
-        final numberValue = number is num
-            ? number.toDouble()
-            : (number is String ? double.tryParse(number) : null);
-        b.insert(
-          _db.chapters,
-          ChaptersCompanion.insert(
-            novelId: novel.id,
-            url: url,
-            name: name,
-            chapterNumber: Value(numberValue),
-            dateUpload: Value(date),
-            sourceOrder: Value(i),
-          ),
-          onConflict: DoUpdate(
-            (old) => ChaptersCompanion(
-              name: Value(name),
-              chapterNumber: Value(numberValue),
-              dateUpload: Value(date),
-              sourceOrder: Value(i),
-            ),
-            target: [_db.chapters.novelId, _db.chapters.url],
-          ),
-        );
-      }
-    });
+    await upsertChapters(_db, novel.id, chapters);
   }
 }
 

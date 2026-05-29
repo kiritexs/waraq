@@ -173,15 +173,18 @@ dynamic _executeOp(
 
     case 'text':
       final node = _resolveNode(registry, args['handle']);
-      // Optional `exclude` selector — strip matching descendants
-      // in-memory before reading text (one host call instead of N
-      // per-node removes). See the worker copy for the rationale.
+      // Optional `exclude` selector — strip matching descendants before
+      // reading text (one host call instead of N per-node removes). We
+      // operate on a CLONE so the read is non-destructive: a later
+      // `.html()` / `.text()` on the same handle still sees the original
+      // DOM (cheerio's `.text()` doesn't mutate either).
       final exclude = args['exclude'] as String?;
       if (node is dom.Element && exclude != null && exclude.isNotEmpty) {
-        for (final el in node.querySelectorAll(exclude)) {
+        final scratch = node.clone(true);
+        for (final el in scratch.querySelectorAll(exclude)) {
           el.remove();
         }
-        return node.text;
+        return scratch.text;
       }
       if (node is dom.Document) return node.body?.text ?? '';
       if (node is dom.Element) return node.text;

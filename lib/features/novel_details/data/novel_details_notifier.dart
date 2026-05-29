@@ -28,10 +28,10 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/chapter_repository.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
-import '../../../core/utils/logger.dart';
 
 /// Aggregate state — the novel row plus its chapters (sorted by
 /// `sourceOrder`). Records give value equality so Riverpod doesn't
@@ -41,44 +41,57 @@ typedef NovelDetailsState = ({NovelEntity novel, List<ChapterEntity> chapters});
 class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
   AppDatabase get _db => ref.read(databaseProvider);
 
+  // Set when the provider auto-disposes (route popped). Riverpod 2.6
+  // doesn't expose `ref.mounted` on this notifier ref, so we track it
+  // ourselves and bail before any post-`await` `state =` (which would
+  // otherwise throw on a disposed notifier). Safe because this notifier
+  // has no watched deps — it never recomputes, so onDispose firing means
+  // a real disposal.
+  bool _disposed = false;
+
   @override
   Future<NovelDetailsState> build(int novelId) async {
-    // TEMP instrumentation (remove once the freeze is diagnosed). Logs
-    // how long each phase of a novel-detail load takes so we can see
-    // whether the cost is the plugin fetch (worker), the persist (DB
-    // writes on main), or the final reads — independent of guesswork.
-    final sw = Stopwatch()..start();
+    ref.onDispose(() => _disposed = true);
     final novel = await _readNovel(novelId);
-    final tRead = sw.elapsedMilliseconds;
+    final chapters = await _readChapters(novelId);
+    // Cache-first (Mihon-style): on open, show the stored novel + chapters
+    // immediately and DON'T contact the source. We hit the source only on
+    // the FIRST-ever open (nothing cached yet — never fetched AND no
+    // chapters); after that it's queried only on an explicit
+    // pull-to-refresh ([refresh]) or a library-wide Updates sweep. Opening
+    // a library novel is therefore instant + works offline.
+    final everFetched = novel.lastUpdateCheck != null || chapters.isNotEmpty;
+    if (everFetched) {
+      return (novel: novel, chapters: chapters);
+    }
+    return _fetchAndPersist(novel);
+  }
+
+  /// Fetches details from the source, persists them, and returns the
+  /// freshly-read state. The ONLY path that touches the network — used by
+  /// the first-open branch in [build] and by [refresh] (which always
+  /// re-fetches regardless of cache).
+  Future<NovelDetailsState> _fetchAndPersist(NovelEntity novel) async {
     final service = await ref.read(pluginServiceProvider.future);
     final details = await service.getNovelDetails(novel.sourceId, novel.url);
-    final tFetch = sw.elapsedMilliseconds;
-    final chCount = (details['chapters'] as List?)?.length ?? 0;
-    final descLen = (details['description'] as String?)?.length ?? 0;
     await _persist(novel, details);
-    final tPersist = sw.elapsedMilliseconds;
-    final refreshed = await _readNovel(novelId);
-    final chapters = await _readChapters(novelId);
-    sw.stop();
-    log.d(
-      '[novel-detail timing] ${novel.url}\n'
-      '  readNovel:   ${tRead}ms\n'
-      '  getDetails:  ${tFetch - tRead}ms  (chapters=$chCount, descLen=$descLen)\n'
-      '  persist:     ${tPersist - tFetch}ms\n'
-      '  finalReads:  ${sw.elapsedMilliseconds - tPersist}ms\n'
-      '  TOTAL:       ${sw.elapsedMilliseconds}ms',
-    );
+    final refreshed = await _readNovel(novel.id);
+    final chapters = await _readChapters(novel.id);
     return (novel: refreshed, chapters: chapters);
   }
 
-  /// Pull-to-refresh / retry. Same flow as `build` but preserves the
-  /// previous state through the loading transition.
+  /// Pull-to-refresh / retry. Always re-fetches from the source (the
+  /// cache-first [build] does not), preserving the previous state through
+  /// the loading transition.
   Future<void> refresh() async {
     state = const AsyncLoading<NovelDetailsState>().copyWithPrevious(state);
     try {
-      final s = await build(arg);
+      final novel = await _readNovel(arg);
+      final s = await _fetchAndPersist(novel);
+      if (_disposed) return;
       state = AsyncData<NovelDetailsState>(s);
     } catch (e, st) {
+      if (_disposed) return;
       state = AsyncError<NovelDetailsState>(e, st).copyWithPrevious(state);
     }
   }
@@ -90,8 +103,19 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
     final current = state.valueOrNull;
     if (current == null) return;
     await (_db.update(_db.novels)..where((t) => t.id.equals(current.novel.id)))
-        .write(NovelsCompanion(inLibrary: Value(inLibrary)));
+        .write(
+          NovelsCompanion(
+            inLibrary: Value(inLibrary),
+            // Stamp the add time so the Updates feed only counts chapters
+            // fetched AFTER this. On remove we leave the old value (a
+            // re-add re-stamps it, so the feed restarts from the re-add).
+            dateAddedToLibrary: inLibrary
+                ? Value(DateTime.now())
+                : const Value.absent(),
+          ),
+        );
     final refreshed = await _readNovel(current.novel.id);
+    if (_disposed) return;
     state = AsyncData<NovelDetailsState>((
       novel: refreshed,
       chapters: current.chapters,
@@ -119,6 +143,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
       ),
     );
     final chapters = await _readChapters(current.novel.id);
+    if (_disposed) return;
     state = AsyncData<NovelDetailsState>((
       novel: current.novel,
       chapters: chapters,
@@ -142,6 +167,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
       ChaptersCompanion(isBookmarked: Value(isBookmarked)),
     );
     final chapters = await _readChapters(current.novel.id);
+    if (_disposed) return;
     state = AsyncData<NovelDetailsState>((
       novel: current.novel,
       chapters: chapters,
@@ -167,7 +193,8 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
       orElse: () => current.chapters.first,
     );
     final pivotOrder = pivot.sourceOrder;
-    if (pivotOrder == null || pivotOrder <= 0) return;
+    // sourceOrder is 0-based and non-negative; index 0 has no predecessors.
+    if (pivotOrder == null || pivotOrder == 0) return;
     final now = DateTime.now();
     await (_db.update(_db.chapters)..where(
           (t) =>
@@ -179,6 +206,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
           ChaptersCompanion(isRead: const Value(true), lastReadAt: Value(now)),
         );
     final chapters = await _readChapters(current.novel.id);
+    if (_disposed) return;
     state = AsyncData<NovelDetailsState>((
       novel: current.novel,
       chapters: chapters,
@@ -240,64 +268,22 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
       ),
     );
 
-    // Upsert chapters. The `chapters` table has an autoincrement `id`
-    // primary key AND a unique key on `(novel_id, url)`. Drift's
-    // `insertOnConflictUpdate` defaults to using the PK as the conflict
-    // target, which doesn't catch the (novel_id, url) conflict on a
-    // second visit — SQLite throws `UNIQUE constraint failed`. We use
-    // `insert(..., onConflict: DoUpdate(target: [novelId, url]))` to
-    // target the right key.
-    //
-    // The update Companion deliberately excludes `isRead`,
-    // `isBookmarked`, `scrollPosition`, and `lastReadAt` so user-set
-    // reading state is preserved for chapters that already exist.
+    // Upsert chapters by `(novelId, url)` (preserving user reading
+    // state) + prune vanished untouched chapters. Shared with
+    // LibraryRefreshService — see chapter_repository.dart.
     final chapters =
         (details['chapters'] as List?)?.cast<Map<String, dynamic>>() ??
         const [];
-    // Batch ALL chapter upserts into a single transaction. Previously
-    // this was a `for` loop of awaited `insert`s — each its own
-    // implicit transaction (= one disk fsync per chapter on the main
-    // isolate). For a novel with hundreds/thousands of chapters that's
-    // hundreds of fsyncs blocking the UI. `batch()` runs them in one
-    // transaction → one fsync → orders of magnitude faster.
-    await _db.batch((b) {
-      for (var i = 0; i < chapters.length; i++) {
-        final c = chapters[i];
-        final url = (c['url'] as String?) ?? '';
-        final name = (c['name'] as String?) ?? '';
-        final dateStr = c['dateUpload'] as String?;
-        final date = (dateStr != null && dateStr.isNotEmpty)
-            ? DateTime.tryParse(dateStr)
-            : null;
-        final number = c['chapterNumber'];
-        final numberValue = number is num
-            ? number.toDouble()
-            : (number is String ? double.tryParse(number) : null);
-        b.insert(
-          _db.chapters,
-          ChaptersCompanion.insert(
-            novelId: novel.id,
-            url: url,
-            name: name,
-            chapterNumber: Value(numberValue),
-            dateUpload: Value(date),
-            sourceOrder: Value(i),
-          ),
-          onConflict: DoUpdate(
-            (old) => ChaptersCompanion(
-              name: Value(name),
-              chapterNumber: Value(numberValue),
-              dateUpload: Value(date),
-              sourceOrder: Value(i),
-            ),
-            target: [_db.chapters.novelId, _db.chapters.url],
-          ),
-        );
-      }
-    });
+    await upsertChapters(_db, novel.id, chapters);
   }
 }
 
+/// NOT autoDispose — the fetched novel details (a network round-trip via
+/// the plugin) are cached in memory across navigation, so returning to a
+/// novel is instant instead of re-fetching every time (Tachiyomi/LNReader
+/// behaviour). The leaking part — the live chapter Drift subscription —
+/// is split into the autoDispose [novelChaptersProvider] below, so we get
+/// caching here without keeping a per-novel DB stream open forever.
 final novelDetailsProvider =
     AsyncNotifierProvider.family<NovelDetailsNotifier, NovelDetailsState, int>(
       NovelDetailsNotifier.new,
@@ -312,8 +298,12 @@ final novelDetailsProvider =
 /// fetch/persist; this provider just mirrors the `chapters` table so
 /// the list stays in sync with reading state. Ordered by `sourceOrder`
 /// to match the notifier's one-shot read.
-final novelChaptersProvider =
-    StreamProvider.family<List<ChapterEntity>, int>((ref, novelId) {
+/// autoDispose so the underlying Drift `watch()` subscription is CLOSED
+/// when the screen is gone — without it, every visited novel leaks an
+/// open per-novel stream subscription that re-runs on every chapters
+/// write for the rest of the session.
+final novelChaptersProvider = StreamProvider.autoDispose
+    .family<List<ChapterEntity>, int>((ref, novelId) {
       final db = ref.watch(databaseProvider);
       return (db.select(db.chapters)
             ..where((t) => t.novelId.equals(novelId))

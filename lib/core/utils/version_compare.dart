@@ -33,8 +33,15 @@ bool isNewerVersion(String candidate, String baseline) {
 }
 
 List<int> _parts(String raw) {
-  // Strip pre-release and build metadata — we don't compare them.
-  final core = raw.split(RegExp(r'[-+]')).first.trim();
+  // Strip a leading `v`/`V` (e.g. `v1.2.0`) so it doesn't parse to 0 and
+  // sort as the oldest possible version, then strip pre-release and build
+  // metadata — we don't compare them.
+  final core = raw
+      .trim()
+      .replaceFirst(RegExp(r'^[vV]'), '')
+      .split(RegExp(r'[-+]'))
+      .first
+      .trim();
   if (core.isEmpty) return const [];
   return core
       .split('.')

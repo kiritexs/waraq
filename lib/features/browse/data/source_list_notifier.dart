@@ -43,6 +43,10 @@ class SourceListNotifier
   bool _hasMore = true;
   bool _isLoadingMore = false;
 
+  // Set when the provider auto-disposes (tab/source left). Guards
+  // post-`await` `state =` (Riverpod 2.6 has no `ref.mounted` here).
+  bool _disposed = false;
+
   /// True while pagination is in flight. Screens read this to render a
   /// trailing spinner without triggering a second loadMore.
   bool get isLoadingMore => _isLoadingMore;
@@ -52,6 +56,7 @@ class SourceListNotifier
 
   @override
   Future<List<NovelCardItem>> build(SourceListKey arg) async {
+    ref.onDispose(() => _disposed = true);
     _nextPage = 1;
     _hasMore = true;
     _isLoadingMore = false;
@@ -68,6 +73,7 @@ class SourceListNotifier
     _isLoadingMore = true;
     try {
       final more = await _fetchPage(arg, _nextPage);
+      if (_disposed) return;
       _nextPage++;
       _hasMore = more.isNotEmpty;
       state = AsyncData<List<NovelCardItem>>([...current, ...more]);
@@ -82,10 +88,12 @@ class SourceListNotifier
     state = const AsyncLoading<List<NovelCardItem>>().copyWithPrevious(state);
     try {
       final items = await _fetchPage(arg, 1);
+      if (_disposed) return;
       _nextPage = 2;
       _hasMore = items.isNotEmpty;
       state = AsyncData<List<NovelCardItem>>(items);
     } catch (e, st) {
+      if (_disposed) return;
       state = AsyncError<List<NovelCardItem>>(e, st).copyWithPrevious(state);
     }
   }
@@ -113,6 +121,9 @@ class SourceListNotifier
   }
 }
 
+// NOT autoDispose — paginated browse results (and the pages already
+// scrolled) are cached so returning to a source doesn't refetch page 1
+// and lose scroll position.
 final sourceListProvider =
     AsyncNotifierProvider.family<
       SourceListNotifier,

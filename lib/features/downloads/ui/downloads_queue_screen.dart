@@ -170,7 +170,15 @@ class _StatusSection extends StatelessWidget {
         AppPanel(
           children: [
             for (final novelId in novelIds)
-              _NovelGroup(status: status, rows: byNovel[novelId]!),
+              // Key by novelId so the per-group expand state stays glued
+              // to its novel when the live stream re-emits and reorders
+              // (a completed download shifting buckets would otherwise
+              // make the wrong card appear expanded).
+              _NovelGroup(
+                key: ValueKey(novelId),
+                status: status,
+                rows: byNovel[novelId]!,
+              ),
           ],
         ),
       ],
@@ -191,7 +199,7 @@ class _StatusSection extends StatelessWidget {
 /// the chapter rows belonging to this novel in this status. Each
 /// chapter row still has its per-row action (cancel / retry / remove).
 class _NovelGroup extends ConsumerStatefulWidget {
-  const _NovelGroup({required this.status, required this.rows});
+  const _NovelGroup({super.key, required this.status, required this.rows});
 
   final DownloadStatus status;
   final List<DownloadQueueRow> rows;

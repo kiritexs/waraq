@@ -23,6 +23,7 @@ Future<int> _seedNovel(
   AppDatabase db, {
   required String title,
   required bool inLibrary,
+  DateTime? dateAddedToLibrary,
 }) {
   return db
       .into(db.novels)
@@ -35,6 +36,7 @@ Future<int> _seedNovel(
           ),
           title: title,
           inLibrary: Value(inLibrary),
+          dateAddedToLibrary: Value(dateAddedToLibrary),
         ),
       );
 }
@@ -45,6 +47,7 @@ Future<int> _seedChapter(
   required String name,
   required String url,
   DateTime? dateUpload,
+  DateTime? dateFetch,
   bool isRead = false,
 }) {
   return db
@@ -55,6 +58,7 @@ Future<int> _seedChapter(
           url: url,
           name: name,
           dateUpload: Value(dateUpload),
+          dateFetch: Value(dateFetch),
           isRead: Value(isRead),
         ),
       );
@@ -107,42 +111,57 @@ void main() {
   );
 
   testWidgets(
-    'lists unread chapters from library novels ordered by dateUpload desc',
+    'lists only chapters fetched after add-to-library, ordered by '
+    'dateFetch desc',
     (tester) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
 
+      // Library novel added at this instant — only chapters first fetched
+      // AFTER this count as updates.
+      final addedAt = DateTime(2024, 1, 1);
       final libNovel = await _seedNovel(
         db,
         title: 'Library Novel',
         inLibrary: true,
+        dateAddedToLibrary: addedAt,
       );
-      // Older chapter first to verify ordering swaps them in the UI.
+      // Backlog chapter — fetched BEFORE add → excluded (it's not new).
+      await _seedChapter(
+        db,
+        novelId: libNovel,
+        name: 'Backlog Chapter',
+        url: 'https://example.test/lib/ch-backlog',
+        dateFetch: DateTime(2023, 12, 1),
+      );
+      // Older "new" chapter — fetched after add (seeded first to verify
+      // the UI re-orders by dateFetch desc).
       await _seedChapter(
         db,
         novelId: libNovel,
         name: 'Older Chapter',
         url: 'https://example.test/lib/ch-old',
-        dateUpload: DateTime(2024, 1, 1),
+        dateFetch: DateTime(2024, 2, 1),
       );
+      // Newer "new" chapter — fetched latest → should sort first.
       await _seedChapter(
         db,
         novelId: libNovel,
         name: 'Newer Chapter',
         url: 'https://example.test/lib/ch-new',
-        dateUpload: DateTime(2024, 6, 1),
+        dateFetch: DateTime(2024, 6, 1),
       );
-      // Already-read chapter — should be excluded.
+      // Already-read chapter (fetched after add) — excluded by read state.
       await _seedChapter(
         db,
         novelId: libNovel,
         name: 'Already Read',
         url: 'https://example.test/lib/ch-read',
-        dateUpload: DateTime(2024, 3, 1),
+        dateFetch: DateTime(2024, 3, 1),
         isRead: true,
       );
 
-      // Non-library novel — should be excluded.
+      // Non-library novel — excluded.
       final otherNovel = await _seedNovel(
         db,
         title: 'Browsed Only',
@@ -153,20 +172,21 @@ void main() {
         novelId: otherNovel,
         name: 'Out Of Library',
         url: 'https://example.test/other/ch',
-        dateUpload: DateTime(2024, 7, 1),
+        dateFetch: DateTime(2024, 7, 1),
       );
 
       await tester.pumpWidget(_wrap(db: db));
       await tester.pumpAndSettle();
 
-      // Two unread library chapters, no others.
+      // Two new unread library chapters, no others.
       expect(find.text('Newer Chapter'), findsOneWidget);
       expect(find.text('Older Chapter'), findsOneWidget);
+      expect(find.text('Backlog Chapter'), findsNothing);
       expect(find.text('Already Read'), findsNothing);
       expect(find.text('Out Of Library'), findsNothing);
 
-      // Newer-Chapter row precedes Older-Chapter row in the list. The
-      // y-coordinate of "Newer" should be smaller than "Older".
+      // Newer-Chapter row precedes Older-Chapter row (dateFetch desc):
+      // its y-coordinate is smaller.
       final newerCenter = tester.getCenter(find.text('Newer Chapter'));
       final olderCenter = tester.getCenter(find.text('Older Chapter'));
       expect(newerCenter.dy, lessThan(olderCenter.dy));

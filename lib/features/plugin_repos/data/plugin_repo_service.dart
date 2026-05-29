@@ -156,6 +156,12 @@ class PluginRepoService {
   /// URL doesn't return a parseable manifest. URLs are unique — adding
   /// the same URL twice bumps `lastSyncedAt` on the existing row.
   Future<void> addRepo(String url) async {
+    if (!_isHttpUrl(url)) {
+      throw PluginRepoInvalidException(
+        url,
+        const FormatException('Repo URL must be http(s)'),
+      );
+    }
     final manifest = await _fetchManifest(url);
     await _db
         .into(_db.pluginRepos)
@@ -240,10 +246,21 @@ class PluginRepoService {
   /// checksum doesn't match.
   Future<void> installFromAvailable(AvailablePlugin plugin) async {
     final codeUrl = _resolveUrl(plugin.repoUrl, plugin.entry.codeUrl);
+    // Only fetch plugin code over http(s) — a manifest's `codeUrl` is
+    // attacker-influenced, so refuse file://, data:, etc.
+    if (!_isHttpUrl(codeUrl)) {
+      throw PluginRepoInvalidException(
+        codeUrl,
+        const FormatException('codeUrl must be an http(s) URL'),
+      );
+    }
     final iconUrl = plugin.entry.iconUrl == null
         ? null
         : _resolveUrl(plugin.repoUrl, plugin.entry.iconUrl!);
-    final response = await _dio.get<String>(codeUrl);
+    final response = await _dio.get<String>(
+      codeUrl,
+      options: Options(responseType: ResponseType.plain),
+    );
     final jsCode = response.data ?? '';
     final checksum = _stripChecksumPrefix(plugin.entry.checksum);
     await _installer.install(
@@ -290,6 +307,13 @@ class PluginRepoService {
       return relative;
     }
     return Uri.parse(base).resolve(relative).toString();
+  }
+
+  /// True for `http`/`https` URLs only — used to refuse `file:`, `data:`,
+  /// etc. for repo + plugin-code fetches.
+  static bool _isHttpUrl(String url) {
+    final scheme = Uri.tryParse(url.trim())?.scheme.toLowerCase();
+    return scheme == 'http' || scheme == 'https';
   }
 
   /// Strips a leading `"sha256:"` prefix so the value matches

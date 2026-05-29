@@ -148,6 +148,17 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
         type: DriftSqlType.dateTime,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _dateAddedToLibraryMeta =
+      const VerificationMeta('dateAddedToLibrary');
+  @override
+  late final GeneratedColumn<DateTime> dateAddedToLibrary =
+      GeneratedColumn<DateTime>(
+        'date_added_to_library',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _unreadCountMeta = const VerificationMeta(
     'unreadCount',
   );
@@ -201,6 +212,7 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
     inLibrary,
     dateAdded,
     lastUpdateCheck,
+    dateAddedToLibrary,
     unreadCount,
     lastReadChapterId,
     isManga,
@@ -304,6 +316,15 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
         ),
       );
     }
+    if (data.containsKey('date_added_to_library')) {
+      context.handle(
+        _dateAddedToLibraryMeta,
+        dateAddedToLibrary.isAcceptableOrUnknown(
+          data['date_added_to_library']!,
+          _dateAddedToLibraryMeta,
+        ),
+      );
+    }
     if (data.containsKey('unread_count')) {
       context.handle(
         _unreadCountMeta,
@@ -393,6 +414,10 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_update_check'],
       ),
+      dateAddedToLibrary: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date_added_to_library'],
+      ),
       unreadCount: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}unread_count'],
@@ -435,7 +460,16 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
   final DateTime? dateAdded;
   final DateTime? lastUpdateCheck;
 
-  /// Denormalised — keep updated when chapters change. See §4 / §11.
+  /// When the novel was added to the library (`inLibrary` → true). Drives
+  /// the Updates feed: only chapters first seen (`chapters.dateFetch`)
+  /// AFTER this timestamp count as updates — everything present at add
+  /// time is "backlog", not an update.
+  final DateTime? dateAddedToLibrary;
+
+  /// NOT currently maintained — the Library computes unread counts live
+  /// via `libraryUnreadCountsProvider` (a grouped query, now indexed).
+  /// These columns are kept for a future denormalisation pass; don't
+  /// read them as a source of truth until something writes them.
   final int unreadCount;
   final int? lastReadChapterId;
 
@@ -455,6 +489,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     required this.inLibrary,
     this.dateAdded,
     this.lastUpdateCheck,
+    this.dateAddedToLibrary,
     required this.unreadCount,
     this.lastReadChapterId,
     required this.isManga,
@@ -490,6 +525,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     }
     if (!nullToAbsent || lastUpdateCheck != null) {
       map['last_update_check'] = Variable<DateTime>(lastUpdateCheck);
+    }
+    if (!nullToAbsent || dateAddedToLibrary != null) {
+      map['date_added_to_library'] = Variable<DateTime>(dateAddedToLibrary);
     }
     map['unread_count'] = Variable<int>(unreadCount);
     if (!nullToAbsent || lastReadChapterId != null) {
@@ -530,6 +568,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       lastUpdateCheck: lastUpdateCheck == null && nullToAbsent
           ? const Value.absent()
           : Value(lastUpdateCheck),
+      dateAddedToLibrary: dateAddedToLibrary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dateAddedToLibrary),
       unreadCount: Value(unreadCount),
       lastReadChapterId: lastReadChapterId == null && nullToAbsent
           ? const Value.absent()
@@ -557,6 +598,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       inLibrary: serializer.fromJson<bool>(json['inLibrary']),
       dateAdded: serializer.fromJson<DateTime?>(json['dateAdded']),
       lastUpdateCheck: serializer.fromJson<DateTime?>(json['lastUpdateCheck']),
+      dateAddedToLibrary: serializer.fromJson<DateTime?>(
+        json['dateAddedToLibrary'],
+      ),
       unreadCount: serializer.fromJson<int>(json['unreadCount']),
       lastReadChapterId: serializer.fromJson<int?>(json['lastReadChapterId']),
       isManga: serializer.fromJson<bool>(json['isManga']),
@@ -579,6 +623,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       'inLibrary': serializer.toJson<bool>(inLibrary),
       'dateAdded': serializer.toJson<DateTime?>(dateAdded),
       'lastUpdateCheck': serializer.toJson<DateTime?>(lastUpdateCheck),
+      'dateAddedToLibrary': serializer.toJson<DateTime?>(dateAddedToLibrary),
       'unreadCount': serializer.toJson<int>(unreadCount),
       'lastReadChapterId': serializer.toJson<int?>(lastReadChapterId),
       'isManga': serializer.toJson<bool>(isManga),
@@ -599,6 +644,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     bool? inLibrary,
     Value<DateTime?> dateAdded = const Value.absent(),
     Value<DateTime?> lastUpdateCheck = const Value.absent(),
+    Value<DateTime?> dateAddedToLibrary = const Value.absent(),
     int? unreadCount,
     Value<int?> lastReadChapterId = const Value.absent(),
     bool? isManga,
@@ -618,6 +664,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     lastUpdateCheck: lastUpdateCheck.present
         ? lastUpdateCheck.value
         : this.lastUpdateCheck,
+    dateAddedToLibrary: dateAddedToLibrary.present
+        ? dateAddedToLibrary.value
+        : this.dateAddedToLibrary,
     unreadCount: unreadCount ?? this.unreadCount,
     lastReadChapterId: lastReadChapterId.present
         ? lastReadChapterId.value
@@ -643,6 +692,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       lastUpdateCheck: data.lastUpdateCheck.present
           ? data.lastUpdateCheck.value
           : this.lastUpdateCheck,
+      dateAddedToLibrary: data.dateAddedToLibrary.present
+          ? data.dateAddedToLibrary.value
+          : this.dateAddedToLibrary,
       unreadCount: data.unreadCount.present
           ? data.unreadCount.value
           : this.unreadCount,
@@ -669,6 +721,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           ..write('inLibrary: $inLibrary, ')
           ..write('dateAdded: $dateAdded, ')
           ..write('lastUpdateCheck: $lastUpdateCheck, ')
+          ..write('dateAddedToLibrary: $dateAddedToLibrary, ')
           ..write('unreadCount: $unreadCount, ')
           ..write('lastReadChapterId: $lastReadChapterId, ')
           ..write('isManga: $isManga')
@@ -691,6 +744,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     inLibrary,
     dateAdded,
     lastUpdateCheck,
+    dateAddedToLibrary,
     unreadCount,
     lastReadChapterId,
     isManga,
@@ -712,6 +766,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           other.inLibrary == this.inLibrary &&
           other.dateAdded == this.dateAdded &&
           other.lastUpdateCheck == this.lastUpdateCheck &&
+          other.dateAddedToLibrary == this.dateAddedToLibrary &&
           other.unreadCount == this.unreadCount &&
           other.lastReadChapterId == this.lastReadChapterId &&
           other.isManga == this.isManga);
@@ -731,6 +786,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
   final Value<bool> inLibrary;
   final Value<DateTime?> dateAdded;
   final Value<DateTime?> lastUpdateCheck;
+  final Value<DateTime?> dateAddedToLibrary;
   final Value<int> unreadCount;
   final Value<int?> lastReadChapterId;
   final Value<bool> isManga;
@@ -748,6 +804,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     this.inLibrary = const Value.absent(),
     this.dateAdded = const Value.absent(),
     this.lastUpdateCheck = const Value.absent(),
+    this.dateAddedToLibrary = const Value.absent(),
     this.unreadCount = const Value.absent(),
     this.lastReadChapterId = const Value.absent(),
     this.isManga = const Value.absent(),
@@ -766,6 +823,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     this.inLibrary = const Value.absent(),
     this.dateAdded = const Value.absent(),
     this.lastUpdateCheck = const Value.absent(),
+    this.dateAddedToLibrary = const Value.absent(),
     this.unreadCount = const Value.absent(),
     this.lastReadChapterId = const Value.absent(),
     this.isManga = const Value.absent(),
@@ -786,6 +844,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     Expression<bool>? inLibrary,
     Expression<DateTime>? dateAdded,
     Expression<DateTime>? lastUpdateCheck,
+    Expression<DateTime>? dateAddedToLibrary,
     Expression<int>? unreadCount,
     Expression<int>? lastReadChapterId,
     Expression<bool>? isManga,
@@ -804,6 +863,8 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
       if (inLibrary != null) 'in_library': inLibrary,
       if (dateAdded != null) 'date_added': dateAdded,
       if (lastUpdateCheck != null) 'last_update_check': lastUpdateCheck,
+      if (dateAddedToLibrary != null)
+        'date_added_to_library': dateAddedToLibrary,
       if (unreadCount != null) 'unread_count': unreadCount,
       if (lastReadChapterId != null) 'last_read_chapter_id': lastReadChapterId,
       if (isManga != null) 'is_manga': isManga,
@@ -824,6 +885,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     Value<bool>? inLibrary,
     Value<DateTime?>? dateAdded,
     Value<DateTime?>? lastUpdateCheck,
+    Value<DateTime?>? dateAddedToLibrary,
     Value<int>? unreadCount,
     Value<int?>? lastReadChapterId,
     Value<bool>? isManga,
@@ -842,6 +904,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
       inLibrary: inLibrary ?? this.inLibrary,
       dateAdded: dateAdded ?? this.dateAdded,
       lastUpdateCheck: lastUpdateCheck ?? this.lastUpdateCheck,
+      dateAddedToLibrary: dateAddedToLibrary ?? this.dateAddedToLibrary,
       unreadCount: unreadCount ?? this.unreadCount,
       lastReadChapterId: lastReadChapterId ?? this.lastReadChapterId,
       isManga: isManga ?? this.isManga,
@@ -890,6 +953,11 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     if (lastUpdateCheck.present) {
       map['last_update_check'] = Variable<DateTime>(lastUpdateCheck.value);
     }
+    if (dateAddedToLibrary.present) {
+      map['date_added_to_library'] = Variable<DateTime>(
+        dateAddedToLibrary.value,
+      );
+    }
     if (unreadCount.present) {
       map['unread_count'] = Variable<int>(unreadCount.value);
     }
@@ -918,6 +986,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
           ..write('inLibrary: $inLibrary, ')
           ..write('dateAdded: $dateAdded, ')
           ..write('lastUpdateCheck: $lastUpdateCheck, ')
+          ..write('dateAddedToLibrary: $dateAddedToLibrary, ')
           ..write('unreadCount: $unreadCount, ')
           ..write('lastReadChapterId: $lastReadChapterId, ')
           ..write('isManga: $isManga')
@@ -1061,6 +1130,17 @@ class $ChaptersTable extends Chapters
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _dateFetchMeta = const VerificationMeta(
+    'dateFetch',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dateFetch = GeneratedColumn<DateTime>(
+    'date_fetch',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1074,6 +1154,7 @@ class $ChaptersTable extends Chapters
     scrollPosition,
     lastReadAt,
     sourceOrder,
+    dateFetch,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1171,6 +1252,12 @@ class $ChaptersTable extends Chapters
         ),
       );
     }
+    if (data.containsKey('date_fetch')) {
+      context.handle(
+        _dateFetchMeta,
+        dateFetch.isAcceptableOrUnknown(data['date_fetch']!, _dateFetchMeta),
+      );
+    }
     return context;
   }
 
@@ -1228,6 +1315,10 @@ class $ChaptersTable extends Chapters
         DriftSqlType.int,
         data['${effectivePrefix}source_order'],
       ),
+      dateFetch: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date_fetch'],
+      ),
     );
   }
 
@@ -1255,6 +1346,13 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
   /// Order returned by the source — preserve so chapter list doesn't
   /// re-sort after a refresh fetches more.
   final int? sourceOrder;
+
+  /// When this chapter row was FIRST inserted (set on insert, preserved
+  /// across re-fetch upserts). The Updates feed uses this — not the
+  /// source-provided `dateUpload`, which is frequently null for sources
+  /// that publish relative dates (e.g. Arabic "منذ يومين") — to tell a
+  /// freshly-appeared chapter from the backlog.
+  final DateTime? dateFetch;
   const ChapterEntity({
     required this.id,
     required this.novelId,
@@ -1267,6 +1365,7 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
     required this.scrollPosition,
     this.lastReadAt,
     this.sourceOrder,
+    this.dateFetch,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1289,6 +1388,9 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
     }
     if (!nullToAbsent || sourceOrder != null) {
       map['source_order'] = Variable<int>(sourceOrder);
+    }
+    if (!nullToAbsent || dateFetch != null) {
+      map['date_fetch'] = Variable<DateTime>(dateFetch);
     }
     return map;
   }
@@ -1314,6 +1416,9 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
       sourceOrder: sourceOrder == null && nullToAbsent
           ? const Value.absent()
           : Value(sourceOrder),
+      dateFetch: dateFetch == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dateFetch),
     );
   }
 
@@ -1334,6 +1439,7 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
       scrollPosition: serializer.fromJson<double>(json['scrollPosition']),
       lastReadAt: serializer.fromJson<DateTime?>(json['lastReadAt']),
       sourceOrder: serializer.fromJson<int?>(json['sourceOrder']),
+      dateFetch: serializer.fromJson<DateTime?>(json['dateFetch']),
     );
   }
   @override
@@ -1351,6 +1457,7 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
       'scrollPosition': serializer.toJson<double>(scrollPosition),
       'lastReadAt': serializer.toJson<DateTime?>(lastReadAt),
       'sourceOrder': serializer.toJson<int?>(sourceOrder),
+      'dateFetch': serializer.toJson<DateTime?>(dateFetch),
     };
   }
 
@@ -1366,6 +1473,7 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
     double? scrollPosition,
     Value<DateTime?> lastReadAt = const Value.absent(),
     Value<int?> sourceOrder = const Value.absent(),
+    Value<DateTime?> dateFetch = const Value.absent(),
   }) => ChapterEntity(
     id: id ?? this.id,
     novelId: novelId ?? this.novelId,
@@ -1380,6 +1488,7 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
     scrollPosition: scrollPosition ?? this.scrollPosition,
     lastReadAt: lastReadAt.present ? lastReadAt.value : this.lastReadAt,
     sourceOrder: sourceOrder.present ? sourceOrder.value : this.sourceOrder,
+    dateFetch: dateFetch.present ? dateFetch.value : this.dateFetch,
   );
   ChapterEntity copyWithCompanion(ChaptersCompanion data) {
     return ChapterEntity(
@@ -1406,6 +1515,7 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
       sourceOrder: data.sourceOrder.present
           ? data.sourceOrder.value
           : this.sourceOrder,
+      dateFetch: data.dateFetch.present ? data.dateFetch.value : this.dateFetch,
     );
   }
 
@@ -1422,7 +1532,8 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
           ..write('isBookmarked: $isBookmarked, ')
           ..write('scrollPosition: $scrollPosition, ')
           ..write('lastReadAt: $lastReadAt, ')
-          ..write('sourceOrder: $sourceOrder')
+          ..write('sourceOrder: $sourceOrder, ')
+          ..write('dateFetch: $dateFetch')
           ..write(')'))
         .toString();
   }
@@ -1440,6 +1551,7 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
     scrollPosition,
     lastReadAt,
     sourceOrder,
+    dateFetch,
   );
   @override
   bool operator ==(Object other) =>
@@ -1455,7 +1567,8 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
           other.isBookmarked == this.isBookmarked &&
           other.scrollPosition == this.scrollPosition &&
           other.lastReadAt == this.lastReadAt &&
-          other.sourceOrder == this.sourceOrder);
+          other.sourceOrder == this.sourceOrder &&
+          other.dateFetch == this.dateFetch);
 }
 
 class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
@@ -1470,6 +1583,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
   final Value<double> scrollPosition;
   final Value<DateTime?> lastReadAt;
   final Value<int?> sourceOrder;
+  final Value<DateTime?> dateFetch;
   const ChaptersCompanion({
     this.id = const Value.absent(),
     this.novelId = const Value.absent(),
@@ -1482,6 +1596,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
     this.scrollPosition = const Value.absent(),
     this.lastReadAt = const Value.absent(),
     this.sourceOrder = const Value.absent(),
+    this.dateFetch = const Value.absent(),
   });
   ChaptersCompanion.insert({
     this.id = const Value.absent(),
@@ -1495,6 +1610,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
     this.scrollPosition = const Value.absent(),
     this.lastReadAt = const Value.absent(),
     this.sourceOrder = const Value.absent(),
+    this.dateFetch = const Value.absent(),
   }) : novelId = Value(novelId),
        url = Value(url),
        name = Value(name);
@@ -1510,6 +1626,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
     Expression<double>? scrollPosition,
     Expression<DateTime>? lastReadAt,
     Expression<int>? sourceOrder,
+    Expression<DateTime>? dateFetch,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1523,6 +1640,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
       if (scrollPosition != null) 'scroll_position': scrollPosition,
       if (lastReadAt != null) 'last_read_at': lastReadAt,
       if (sourceOrder != null) 'source_order': sourceOrder,
+      if (dateFetch != null) 'date_fetch': dateFetch,
     });
   }
 
@@ -1538,6 +1656,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
     Value<double>? scrollPosition,
     Value<DateTime?>? lastReadAt,
     Value<int?>? sourceOrder,
+    Value<DateTime?>? dateFetch,
   }) {
     return ChaptersCompanion(
       id: id ?? this.id,
@@ -1551,6 +1670,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
       scrollPosition: scrollPosition ?? this.scrollPosition,
       lastReadAt: lastReadAt ?? this.lastReadAt,
       sourceOrder: sourceOrder ?? this.sourceOrder,
+      dateFetch: dateFetch ?? this.dateFetch,
     );
   }
 
@@ -1590,6 +1710,9 @@ class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
     if (sourceOrder.present) {
       map['source_order'] = Variable<int>(sourceOrder.value);
     }
+    if (dateFetch.present) {
+      map['date_fetch'] = Variable<DateTime>(dateFetch.value);
+    }
     return map;
   }
 
@@ -1606,7 +1729,8 @@ class ChaptersCompanion extends UpdateCompanion<ChapterEntity> {
           ..write('isBookmarked: $isBookmarked, ')
           ..write('scrollPosition: $scrollPosition, ')
           ..write('lastReadAt: $lastReadAt, ')
-          ..write('sourceOrder: $sourceOrder')
+          ..write('sourceOrder: $sourceOrder, ')
+          ..write('dateFetch: $dateFetch')
           ..write(')'))
         .toString();
   }
@@ -4452,6 +4576,7 @@ typedef $$NovelsTableCreateCompanionBuilder =
       Value<bool> inLibrary,
       Value<DateTime?> dateAdded,
       Value<DateTime?> lastUpdateCheck,
+      Value<DateTime?> dateAddedToLibrary,
       Value<int> unreadCount,
       Value<int?> lastReadChapterId,
       Value<bool> isManga,
@@ -4471,6 +4596,7 @@ typedef $$NovelsTableUpdateCompanionBuilder =
       Value<bool> inLibrary,
       Value<DateTime?> dateAdded,
       Value<DateTime?> lastUpdateCheck,
+      Value<DateTime?> dateAddedToLibrary,
       Value<int> unreadCount,
       Value<int?> lastReadChapterId,
       Value<bool> isManga,
@@ -4590,6 +4716,11 @@ class $$NovelsTableFilterComposer
 
   ColumnFilters<DateTime> get lastUpdateCheck => $composableBuilder(
     column: $table.lastUpdateCheck,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dateAddedToLibrary => $composableBuilder(
+    column: $table.dateAddedToLibrary,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4733,6 +4864,11 @@ class $$NovelsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get dateAddedToLibrary => $composableBuilder(
+    column: $table.dateAddedToLibrary,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get unreadCount => $composableBuilder(
     column: $table.unreadCount,
     builder: (column) => ColumnOrderings(column),
@@ -4798,6 +4934,11 @@ class $$NovelsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get lastUpdateCheck => $composableBuilder(
     column: $table.lastUpdateCheck,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get dateAddedToLibrary => $composableBuilder(
+    column: $table.dateAddedToLibrary,
     builder: (column) => column,
   );
 
@@ -4906,6 +5047,7 @@ class $$NovelsTableTableManager
                 Value<bool> inLibrary = const Value.absent(),
                 Value<DateTime?> dateAdded = const Value.absent(),
                 Value<DateTime?> lastUpdateCheck = const Value.absent(),
+                Value<DateTime?> dateAddedToLibrary = const Value.absent(),
                 Value<int> unreadCount = const Value.absent(),
                 Value<int?> lastReadChapterId = const Value.absent(),
                 Value<bool> isManga = const Value.absent(),
@@ -4923,6 +5065,7 @@ class $$NovelsTableTableManager
                 inLibrary: inLibrary,
                 dateAdded: dateAdded,
                 lastUpdateCheck: lastUpdateCheck,
+                dateAddedToLibrary: dateAddedToLibrary,
                 unreadCount: unreadCount,
                 lastReadChapterId: lastReadChapterId,
                 isManga: isManga,
@@ -4942,6 +5085,7 @@ class $$NovelsTableTableManager
                 Value<bool> inLibrary = const Value.absent(),
                 Value<DateTime?> dateAdded = const Value.absent(),
                 Value<DateTime?> lastUpdateCheck = const Value.absent(),
+                Value<DateTime?> dateAddedToLibrary = const Value.absent(),
                 Value<int> unreadCount = const Value.absent(),
                 Value<int?> lastReadChapterId = const Value.absent(),
                 Value<bool> isManga = const Value.absent(),
@@ -4959,6 +5103,7 @@ class $$NovelsTableTableManager
                 inLibrary: inLibrary,
                 dateAdded: dateAdded,
                 lastUpdateCheck: lastUpdateCheck,
+                dateAddedToLibrary: dateAddedToLibrary,
                 unreadCount: unreadCount,
                 lastReadChapterId: lastReadChapterId,
                 isManga: isManga,
@@ -5057,6 +5202,7 @@ typedef $$ChaptersTableCreateCompanionBuilder =
       Value<double> scrollPosition,
       Value<DateTime?> lastReadAt,
       Value<int?> sourceOrder,
+      Value<DateTime?> dateFetch,
     });
 typedef $$ChaptersTableUpdateCompanionBuilder =
     ChaptersCompanion Function({
@@ -5071,6 +5217,7 @@ typedef $$ChaptersTableUpdateCompanionBuilder =
       Value<double> scrollPosition,
       Value<DateTime?> lastReadAt,
       Value<int?> sourceOrder,
+      Value<DateTime?> dateFetch,
     });
 
 final class $$ChaptersTableReferences
@@ -5191,6 +5338,11 @@ class $$ChaptersTableFilterComposer
 
   ColumnFilters<int> get sourceOrder => $composableBuilder(
     column: $table.sourceOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dateFetch => $composableBuilder(
+    column: $table.dateFetch,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5327,6 +5479,11 @@ class $$ChaptersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get dateFetch => $composableBuilder(
+    column: $table.dateFetch,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$NovelsTableOrderingComposer get novelId {
     final $$NovelsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -5401,6 +5558,9 @@ class $$ChaptersTableAnnotationComposer
     column: $table.sourceOrder,
     builder: (column) => column,
   );
+
+  GeneratedColumn<DateTime> get dateFetch =>
+      $composableBuilder(column: $table.dateFetch, builder: (column) => column);
 
   $$NovelsTableAnnotationComposer get novelId {
     final $$NovelsTableAnnotationComposer composer = $composerBuilder(
@@ -5519,6 +5679,7 @@ class $$ChaptersTableTableManager
                 Value<double> scrollPosition = const Value.absent(),
                 Value<DateTime?> lastReadAt = const Value.absent(),
                 Value<int?> sourceOrder = const Value.absent(),
+                Value<DateTime?> dateFetch = const Value.absent(),
               }) => ChaptersCompanion(
                 id: id,
                 novelId: novelId,
@@ -5531,6 +5692,7 @@ class $$ChaptersTableTableManager
                 scrollPosition: scrollPosition,
                 lastReadAt: lastReadAt,
                 sourceOrder: sourceOrder,
+                dateFetch: dateFetch,
               ),
           createCompanionCallback:
               ({
@@ -5545,6 +5707,7 @@ class $$ChaptersTableTableManager
                 Value<double> scrollPosition = const Value.absent(),
                 Value<DateTime?> lastReadAt = const Value.absent(),
                 Value<int?> sourceOrder = const Value.absent(),
+                Value<DateTime?> dateFetch = const Value.absent(),
               }) => ChaptersCompanion.insert(
                 id: id,
                 novelId: novelId,
@@ -5557,6 +5720,7 @@ class $$ChaptersTableTableManager
                 scrollPosition: scrollPosition,
                 lastReadAt: lastReadAt,
                 sourceOrder: sourceOrder,
+                dateFetch: dateFetch,
               ),
           withReferenceMapper: (p0) => p0
               .map(

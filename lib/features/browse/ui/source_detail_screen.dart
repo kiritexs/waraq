@@ -78,9 +78,7 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
     // surface them.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final pluginService = await ref.read(
-        pluginServiceProvider.future,
-      );
+      final pluginService = await ref.read(pluginServiceProvider.future);
       if (!mounted) return;
       unawaited(pluginService.warmUp(widget.pluginId));
     });
@@ -198,9 +196,8 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
               builder: (innerCtx) => IconButton(
                 icon: const Icon(Icons.refresh),
                 tooltip: t.updatesRefreshing,
-                onPressed: () => _refreshActiveTab(
-                  DefaultTabController.of(innerCtx).index,
-                ),
+                onPressed: () =>
+                    _refreshActiveTab(DefaultTabController.of(innerCtx).index),
               ),
             ),
           ],
@@ -324,6 +321,9 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
   }
 
   Future<void> _maybeLoadMore() async {
+    // May fire from a SnackBar "Retry" action that outlives this view
+    // (the messenger persists across route changes) — guard ref/setState.
+    if (!mounted) return;
     final notifier = ref.read(sourceListProvider(widget.keyArg).notifier);
     if (_loadMoreInFlight || notifier.isLoadingMore || !notifier.hasMore) {
       return;
@@ -349,6 +349,7 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
   }
 
   Future<void> _refresh() async {
+    if (!mounted) return; // may fire from a persisted SnackBar action
     await ref.read(sourceListProvider(widget.keyArg).notifier).refresh();
   }
 

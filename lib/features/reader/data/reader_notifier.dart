@@ -51,8 +51,14 @@ typedef ReaderState = ({
 class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   AppDatabase get _db => ref.read(databaseProvider);
 
+  // Set when the provider auto-disposes (reader popped / replaced).
+  // Guards post-`await` `state =` (Riverpod 2.6 has no `ref.mounted` on
+  // this notifier ref). No watched deps → onDispose means real disposal.
+  bool _disposed = false;
+
   @override
   Future<ReaderState> build(int chapterId) async {
+    ref.onDispose(() => _disposed = true);
     final chapter = await _readChapter(chapterId);
     final novel = await _readNovel(chapter.novelId);
     final siblings = await _readSiblings(novel.id);
@@ -72,8 +78,12 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   Future<void> refresh() async {
     state = const AsyncLoading<ReaderState>().copyWithPrevious(state);
     try {
-      state = AsyncData<ReaderState>(await build(arg));
+      final s = await build(arg);
+      // Provider auto-disposes — bail if the reader popped mid-await.
+      if (_disposed) return;
+      state = AsyncData<ReaderState>(s);
     } catch (e, st) {
+      if (_disposed) return;
       state = AsyncError<ReaderState>(e, st).copyWithPrevious(state);
     }
   }
@@ -96,18 +106,16 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
     final now = DateTime.now();
 
     await _db.transaction(() async {
-      // Collect all chapter ids for this novel so we can scope the
-      // history-entry delete by novel without needing a subquery
-      // expression in Drift's delete builder.
-      final novelChapters = await (_db.select(
-        _db.chapters,
-      )..where((c) => c.novelId.equals(novelId))).get();
-      final novelChapterIds = novelChapters.map((c) => c.id).toList();
-      if (novelChapterIds.isNotEmpty) {
-        await (_db.delete(
-          _db.historyEntries,
-        )..where((h) => h.chapterId.isIn(novelChapterIds))).go();
-      }
+      // Scope the delete by novel with a set-based subquery instead of
+      // loading every chapter row just to collect ids (a real N+1 on
+      // thousand-chapter novels). `customUpdate` with the `updates` set
+      // keeps the history stream reactive.
+      await _db.customUpdate(
+        'DELETE FROM history_entries WHERE chapter_id IN '
+        '(SELECT id FROM chapters WHERE novel_id = ?)',
+        variables: [Variable.withInt(novelId)],
+        updates: {_db.historyEntries},
+      );
       await _db
           .into(_db.historyEntries)
           .insert(
@@ -134,6 +142,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
     // Update local state so the UI reflects the new flag without
     // requiring a re-fetch from the plugin.
     final refreshed = await _readChapter(current.chapter.id);
+    if (_disposed) return;
     state = AsyncData<ReaderState>((
       novel: current.novel,
       chapter: refreshed,
@@ -212,6 +221,10 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   }
 }
 
+/// NOT autoDispose — a chapter's fetched text is cached in memory so
+/// reopening it (or going prev/next and back) doesn't re-download from
+/// the source every time. The reader route is keyed by chapterId so
+/// prev/next still remounts the screen; only the cached fetch is reused.
 final readerProvider =
     AsyncNotifierProvider.family<ReaderNotifier, ReaderState, int>(
       ReaderNotifier.new,

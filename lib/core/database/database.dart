@@ -36,7 +36,16 @@ class Novels extends Table {
   DateTimeColumn get dateAdded => dateTime().nullable()();
   DateTimeColumn get lastUpdateCheck => dateTime().nullable()();
 
-  /// Denormalised — keep updated when chapters change. See §4 / §11.
+  /// When the novel was added to the library (`inLibrary` → true). Drives
+  /// the Updates feed: only chapters first seen (`chapters.dateFetch`)
+  /// AFTER this timestamp count as updates — everything present at add
+  /// time is "backlog", not an update.
+  DateTimeColumn get dateAddedToLibrary => dateTime().nullable()();
+
+  /// NOT currently maintained — the Library computes unread counts live
+  /// via `libraryUnreadCountsProvider` (a grouped query, now indexed).
+  /// These columns are kept for a future denormalisation pass; don't
+  /// read them as a source of truth until something writes them.
   IntColumn get unreadCount => integer().withDefault(const Constant(0))();
   IntColumn get lastReadChapterId => integer().nullable()();
 
@@ -71,6 +80,13 @@ class Chapters extends Table {
   /// Order returned by the source — preserve so chapter list doesn't
   /// re-sort after a refresh fetches more.
   IntColumn get sourceOrder => integer().nullable()();
+
+  /// When this chapter row was FIRST inserted (set on insert, preserved
+  /// across re-fetch upserts). The Updates feed uses this — not the
+  /// source-provided `dateUpload`, which is frequently null for sources
+  /// that publish relative dates (e.g. Arabic "منذ يومين") — to tell a
+  /// freshly-appeared chapter from the backlog.
+  DateTimeColumn get dateFetch => dateTime().nullable()();
 
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -220,25 +236,80 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   /// `schemaVersion = 2` introduced the `plugin_settings` table in
-  /// Phase 5b (2026-05-07). When changing the schema, bump this number
+  /// Phase 5b (2026-05-07). `schemaVersion = 3` added performance indexes
+  /// on the hot query paths. `schemaVersion = 4` added
+  /// `novels.dateAddedToLibrary` + `chapters.dateFetch` for the
+  /// delta-based Updates feed. When changing the schema, bump this number
   /// AND add an `onUpgrade` step — real users' on-disk DBs need the
   /// migration path.
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+      await _createIndexes();
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.createTable(pluginSettings);
       }
+      if (from < 3) {
+        await _createIndexes();
+      }
+      if (from < 4) {
+        await m.addColumn(novels, novels.dateAddedToLibrary);
+        await m.addColumn(chapters, chapters.dateFetch);
+        // Backfill: existing library novels start tracking updates from
+        // now. Existing chapters keep `dateFetch` NULL → treated as
+        // backlog (never shown as updates), so the feed doesn't flood
+        // with the whole pre-existing library on first launch.
+        await (update(novels)..where((t) => t.inLibrary.equals(true))).write(
+          NovelsCompanion(dateAddedToLibrary: Value(DateTime.now())),
+        );
+      }
     },
     beforeOpen: (details) async {
       // Enforce foreign keys (off by default in SQLite).
       await customStatement('PRAGMA foreign_keys = ON');
+      // Recover downloads orphaned by an app kill mid-fetch: a row stuck
+      // at `downloading` would otherwise show a permanent spinner (the
+      // worker only ever picks up `queued` rows). Reset them to `failed`
+      // so the user sees the interruption and can retry.
+      await customStatement(
+        "UPDATE downloads SET status = 'failed', "
+        "error = 'Interrupted (app closed during download)' "
+        "WHERE status = 'downloading'",
+      );
     },
   );
+
+  /// Performance indexes for the hot query paths. SQLite already creates
+  /// implicit indexes for the unique keys (`{sourceId,url}`,
+  /// `{novelId,url}`, `downloads.chapterId`); these cover the foreign-key
+  /// and ORDER BY / WHERE columns the live streams scan on every write.
+  /// `IF NOT EXISTS` makes this idempotent + safe to call from both
+  /// `onCreate` and `onUpgrade`.
+  Future<void> _createIndexes() async {
+    const statements = [
+      'CREATE INDEX IF NOT EXISTS idx_chapters_novel_order '
+          'ON chapters (novel_id, source_order)',
+      'CREATE INDEX IF NOT EXISTS idx_chapters_novel_read '
+          'ON chapters (novel_id, is_read)',
+      'CREATE INDEX IF NOT EXISTS idx_chapters_date_upload '
+          'ON chapters (date_upload)',
+      'CREATE INDEX IF NOT EXISTS idx_history_chapter '
+          'ON history_entries (chapter_id)',
+      'CREATE INDEX IF NOT EXISTS idx_history_read_at '
+          'ON history_entries (read_at)',
+      'CREATE INDEX IF NOT EXISTS idx_downloads_status '
+          'ON downloads (status)',
+      'CREATE INDEX IF NOT EXISTS idx_novels_in_library '
+          'ON novels (in_library)',
+    ];
+    for (final sql in statements) {
+      await customStatement(sql);
+    }
+  }
 }

@@ -12,7 +12,6 @@
 // stateful caches.
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
@@ -63,14 +62,16 @@ class PluginService {
   void dispose() => _worker.dispose();
 
   /// In-memory cache of the static settings schema per plugin. Filled
-  /// on the first `_invoke` that needs it; subsequent invocations
-  /// reuse the cached list. Keyed by `"<pluginId>:<jsCode.hashCode>"`
-  /// so re-installing a plugin with new code automatically misses the
-  /// cache and re-extracts.
+  /// on the first `_invoke` that needs it; subsequent invocations reuse
+  /// it. Keyed by pluginId and tagged with the exact `jsCode` it was
+  /// extracted from — re-installing with new code misses the cache and
+  /// re-extracts. (We compare the full source rather than a `hashCode`
+  /// to avoid a collision silently returning a stale schema.)
   ///
   /// Schema extraction still runs on the main isolate (it spawns a
   /// throwaway runtime), but only once per plugin per session.
-  final Map<String, List<SettingSchema>> _schemaCache = {};
+  final Map<String, ({String jsCode, List<SettingSchema> schema})>
+  _schemaCache = {};
 
   /// Tears down the worker isolate. Compatibility shim for callers
   /// expecting the pre-worker API.
@@ -184,15 +185,17 @@ class PluginService {
 
     // Per-plugin settings — schema parse cached per session (still
     // runs on main; cheap after the first time).
-    final cacheKey = '$pluginId:${plugin.jsCode.hashCode}';
-    var schema = _schemaCache[cacheKey];
-    if (schema == null) {
+    final cached = _schemaCache[pluginId];
+    List<SettingSchema> schema;
+    if (cached != null && cached.jsCode == plugin.jsCode) {
+      schema = cached.schema;
+    } else {
       if (!plugin.jsCode.contains('settings')) {
         schema = const [];
       } else {
         schema = await extractSettingsSchema(plugin.jsCode);
       }
-      _schemaCache[cacheKey] = schema;
+      _schemaCache[pluginId] = (jsCode: plugin.jsCode, schema: schema);
     }
     final persisted = await _settingsService.getMany(pluginId);
     final merged = <String, String>{
@@ -245,7 +248,4 @@ class PluginService {
         )
         .toList();
   }
-
-  String _truncate(String s, [int max = 200]) =>
-      s.length <= max ? s : '${s.substring(0, max)}…';
 }

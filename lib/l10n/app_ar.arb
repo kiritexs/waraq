@@ -269,5 +269,7 @@
     "downloadsBulkCancelTooltip": "إلغاء الكل لهذه الرواية",
     "downloadsBulkRetryTooltip": "إعادة المحاولة للكل في هذه الرواية",
     "downloadsBulkDeleteConfirmTitle": "حذف كل التنزيلات؟",
-    "downloadsBulkDeleteConfirmBody": "ستُحذف جميع الفصول المُنزَّلة لـ\"{novelTitle}\". يمكنك إعادة تنزيلها لاحقًا."
+    "downloadsBulkDeleteConfirmBody": "ستُحذف جميع الفصول المُنزَّلة لـ\"{novelTitle}\". يمكنك إعادة تنزيلها لاحقًا.",
+    "routeNotFound": "الصفحة غير موجودة",
+    "routeNotFoundGoHome": "الذهاب إلى المكتبة"
 }

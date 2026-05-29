@@ -34,14 +34,13 @@ class NovelLookupService {
     required String title,
     String? coverUrl,
   }) async {
-    final existing =
-        await (_db.select(_db.novels)
-              ..where((t) => t.sourceId.equals(sourceId) & t.url.equals(url))
-              ..limit(1))
-            .getSingleOrNull();
-    if (existing != null) return existing.id;
-
-    return _db
+    // insertOrIgnore is atomic — a concurrent double-tap (or a refresh
+    // racing a manual open) can't both see "no row" and both insert,
+    // which used to throw on the {sourceId,url} unique constraint. On a
+    // conflict the insert is a no-op (we keep the existing row's data,
+    // matching the old find-first behaviour); the SELECT then always
+    // resolves the id.
+    await _db
         .into(_db.novels)
         .insert(
           NovelsCompanion.insert(
@@ -51,7 +50,14 @@ class NovelLookupService {
             coverUrl: Value(coverUrl),
             dateAdded: Value(DateTime.now()),
           ),
+          mode: InsertMode.insertOrIgnore,
         );
+    final row =
+        await (_db.select(_db.novels)
+              ..where((t) => t.sourceId.equals(sourceId) & t.url.equals(url))
+              ..limit(1))
+            .getSingle();
+    return row.id;
   }
 }
 

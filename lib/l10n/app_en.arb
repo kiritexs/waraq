@@ -1219,5 +1219,15 @@
                 "type": "String"
             }
         }
+    },
+
+    "routeNotFound": "Page not found",
+    "@routeNotFound": {
+        "description": "Fallback screen title for an unmatched route or malformed deep link"
+    },
+
+    "routeNotFoundGoHome": "Go to Library",
+    "@routeNotFoundGoHome": {
+        "description": "Button on the route-not-found screen that returns to the Library tab"
     }
 }

@@ -3,6 +3,7 @@
 // on narrow widths, NavigationRail on wider ones) lives in
 // `widgets/adaptive_shell_scaffold.dart`.
 
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/browse/ui/browse_screen.dart';
@@ -21,10 +22,13 @@ import '../../features/settings/ui/settings_reader_screen.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import '../../features/updates/ui/updates_screen.dart';
 import '../../widgets/adaptive_shell_scaffold.dart';
+import '../../widgets/route_error_screen.dart';
 
 GoRouter createAppRouter() {
   return GoRouter(
     initialLocation: '/library',
+    // Graceful fallback for genuinely-unmatched paths.
+    errorBuilder: (_, state) => RouteErrorScreen(message: state.uri.toString()),
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
@@ -56,10 +60,7 @@ GoRouter createAppRouter() {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/browse',
-                builder: (_, _) => const BrowseScreen(),
-              ),
+              GoRoute(path: '/browse', builder: (_, _) => const BrowseScreen()),
             ],
           ),
           StatefulShellBranch(
@@ -107,21 +108,34 @@ GoRouter createAppRouter() {
       // convention as Novel Details + Reader + Settings.
       GoRoute(
         path: '/browse/source/:pluginId',
-        builder: (_, state) => SourceDetailScreen(
-          pluginId: state.pathParameters['pluginId']!,
-        ),
+        builder: (_, state) =>
+            SourceDetailScreen(pluginId: state.pathParameters['pluginId']!),
       ),
       GoRoute(
         path: '/novel/:novelId',
-        builder: (_, state) => NovelDetailsScreen(
-          novelId: int.parse(state.pathParameters['novelId']!),
-        ),
+        builder: (_, state) {
+          final id = int.tryParse(state.pathParameters['novelId'] ?? '');
+          if (id == null) {
+            return RouteErrorScreen(message: state.uri.toString());
+          }
+          return NovelDetailsScreen(novelId: id);
+        },
       ),
       GoRoute(
         path: '/reader/:chapterId',
-        builder: (_, state) => ReaderScreen(
-          chapterId: int.parse(state.pathParameters['chapterId']!),
-        ),
+        builder: (_, state) {
+          final id = int.tryParse(state.pathParameters['chapterId'] ?? '');
+          if (id == null) {
+            return RouteErrorScreen(message: state.uri.toString());
+          }
+          // Key by chapter id so prev/next navigation (which uses
+          // pushReplacement to the same route pattern) REMOUNTS the
+          // ReaderScreen State. Without it the element is reused and the
+          // once-per-mount latches (markedAsRead / scroll-restored /
+          // history-recorded) leak across chapters — wrong scroll restore,
+          // no read/history for the new chapter.
+          return ReaderScreen(key: ValueKey(id), chapterId: id);
+        },
       ),
     ],
   );

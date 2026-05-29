@@ -89,10 +89,7 @@ class _SpikeScreenState extends State<_SpikeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FilledButton(
-              onPressed: _runProbe,
-              child: const Text('Run probe'),
-            ),
+            FilledButton(onPressed: _runProbe, child: const Text('Run probe')),
             const SizedBox(height: 24),
             Text(_status, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 16),

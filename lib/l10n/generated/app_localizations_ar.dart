@@ -785,4 +785,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String downloadsBulkDeleteConfirmBody(String novelTitle) {
     return 'ستُحذف جميع الفصول المُنزَّلة لـ\"$novelTitle\". يمكنك إعادة تنزيلها لاحقًا.';
   }
+
+  @override
+  String get routeNotFound => 'الصفحة غير موجودة';
+
+  @override
+  String get routeNotFoundGoHome => 'الذهاب إلى المكتبة';
 }

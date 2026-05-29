@@ -31,10 +31,13 @@
 
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/database/database.dart';
+import '../../../core/database/database_provider.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -57,6 +60,13 @@ class ReaderScreen extends ConsumerStatefulWidget {
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   final _scrollController = ScrollController();
   Timer? _saveDebounce;
+
+  /// Captured DB handle (a keepAlive singleton). Scroll-position writes
+  /// go through this directly rather than `ref.read(...notifier)` — the
+  /// debounce can fire (and dispose flushes) after the auto-disposing
+  /// reader notifier is torn down, where reading `ref` would throw.
+  AppDatabase? _db;
+
   bool _markedAsRead = false;
   bool _initialScrollRestored = false;
   bool _historyRecorded = false;
@@ -133,17 +143,19 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     if (pos.maxScrollExtent <= 0) return;
 
     final fraction = pos.pixels / pos.maxScrollExtent;
-    _saveDebounce?.cancel();
-    _saveDebounce = Timer(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      ref
-          .read(readerProvider(widget.chapterId).notifier)
-          .saveScrollFraction(fraction);
-    });
 
     if (!_markedAsRead && fraction >= 0.95) {
       _markedAsRead = true;
+      // Cancel any pending scroll-position save — a fully-read chapter
+      // doesn't need a resume fraction, and this avoids a late write
+      // racing the mark-as-read.
+      _saveDebounce?.cancel();
       ref.read(readerProvider(widget.chapterId).notifier).markAsRead();
+    } else {
+      _saveDebounce?.cancel();
+      _saveDebounce = Timer(const Duration(seconds: 2), () {
+        _persistFraction(fraction);
+      });
     }
 
     // Auto-hide chrome on direction-aware scroll.
@@ -162,30 +174,77 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _flushScrollSave() {
+    if (_markedAsRead) return; // read chapters don't need a resume point
     if (!_scrollController.hasClients) return;
     final pos = _scrollController.position;
     if (pos.maxScrollExtent <= 0) return;
-    final fraction = pos.pixels / pos.maxScrollExtent;
-    // Don't await — dispose can't be async, and Drift accepts the
-    // pending write.
+    _persistFraction(pos.pixels / pos.maxScrollExtent);
+  }
+
+  /// Writes the scroll fraction straight to the `chapters` row via the
+  /// captured DB handle. Safe to call from the debounce or `dispose`
+  /// (doesn't touch the auto-disposing notifier's `ref`). Fire-and-forget
+  /// — Drift queues the write.
+  void _persistFraction(double fraction) {
+    final db = _db;
+    if (db == null) return;
+    final clamped = fraction.isFinite ? fraction.clamp(0.0, 1.0) : 0.0;
     unawaited(
-      ref
-          .read(readerProvider(widget.chapterId).notifier)
-          .saveScrollFraction(fraction),
+      (db.update(db.chapters)..where((t) => t.id.equals(widget.chapterId)))
+          .write(ChaptersCompanion(scrollPosition: Value(clamped))),
     );
   }
 
-  /// On first build with data, jump to the saved scroll fraction. We
-  /// schedule via post-frame so the ScrollController is attached.
-  void _restoreScrollIfNeeded(double fraction) {
-    if (_initialScrollRestored || fraction <= 0) return;
+  /// On first build with data, jump to the saved scroll fraction. Reads
+  /// the fraction FRESH from the DB rather than the cached reader state:
+  /// scroll saves write straight to the `chapters` row (see
+  /// [_persistFraction]) and bypass the cached notifier, so
+  /// `state.chapter.scrollPosition` can still be the pre-scroll value (0)
+  /// when resuming a chapter that was opened earlier this session — which
+  /// made "Continue" open from the top. The fresh read fixes that.
+  void _restoreScrollIfNeeded() {
+    if (_initialScrollRestored) return;
     _initialScrollRestored = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final pos = _scrollController.position;
-      if (pos.maxScrollExtent <= 0) return;
-      _scrollController.jumpTo(fraction * pos.maxScrollExtent);
-    });
+    final db = _db;
+    if (db == null) return;
+    unawaited(() async {
+      final row =
+          await (db.select(db.chapters)
+                ..where((t) => t.id.equals(widget.chapterId))
+                ..limit(1))
+              .getSingleOrNull();
+      final fraction = row?.scrollPosition ?? 0.0;
+      if (!mounted || fraction <= 0) return;
+      // A lazy ListView reports a maxScrollExtent that grows as more items
+      // lay out, so the first post-frame value can be 0 / far too small.
+      // Retry a few frames until it stabilises, then seed _lastScrollOffset
+      // so the first real _onScroll delta isn't a huge jump that instantly
+      // hides the chrome.
+      var attempts = 0;
+      double lastMax = -1;
+      void tryRestore() {
+        if (!mounted || !_scrollController.hasClients) return;
+        final pos = _scrollController.position;
+        final max = pos.maxScrollExtent;
+        if (max <= 0 && attempts < 8) {
+          attempts++;
+          WidgetsBinding.instance.addPostFrameCallback((_) => tryRestore());
+          return;
+        }
+        final target = (fraction * max).clamp(0.0, max);
+        _scrollController.jumpTo(target);
+        _lastScrollOffset = target;
+        // If the extent is still growing, jump again next frame so we land
+        // on the intended fraction of the FINAL extent (bounded retries).
+        if (max != lastMax && attempts < 8) {
+          lastMax = max;
+          attempts++;
+          WidgetsBinding.instance.addPostFrameCallback((_) => tryRestore());
+        }
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) => tryRestore());
+    }());
   }
 
   /// Inserts a `history_entries` row exactly once per mount — runs once
@@ -205,6 +264,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Capture the keepAlive DB singleton for scroll-save writes that may
+    // outlive the auto-disposing reader notifier (debounce / dispose).
+    _db ??= ref.read(databaseProvider);
     final t = AppLocalizations.of(context);
     final asyncState = ref.watch(readerProvider(widget.chapterId));
 
@@ -244,7 +306,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       );
     }
 
-    _restoreScrollIfNeeded(cached.chapter.scrollPosition);
+    _restoreScrollIfNeeded();
     _recordHistoryIfNeeded();
 
     final direction = textDirectionForLanguage(cached.novel.language);

@@ -20,6 +20,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../utils/logger.dart';
 import 'test_fixture_interceptor.dart';
+import 'url_guard.dart';
 
 /// Default User-Agent. Plugins may override per-request via
 /// `Options.extra['userAgent']` once the bridge is wired (Phase 2.2).
@@ -52,7 +53,10 @@ Dio buildAppDio({required CookieJar cookieJar}) {
       headers: {
         'User-Agent': defaultUserAgent,
         'Accept': '*/*',
-        'Accept-Language': 'en,*;q=0.5',
+        // Neutral — don't bias content negotiation toward English. An
+        // Arabic-first source serves Arabic by default; a hardcoded
+        // `en,*` made some sites return English titles/dates.
+        'Accept-Language': '*',
       },
       followRedirects: true,
       maxRedirects: 5,
@@ -62,6 +66,7 @@ Dio buildAppDio({required CookieJar cookieJar}) {
   // Order matters: cookies first so logging sees cookie-bearing requests.
   dio.interceptors
     ..add(CookieManager(cookieJar))
+    ..add(_ResponseSizeInterceptor())
     ..add(_LoggingInterceptor());
 
   // Debug-only: serve bundled fixture HTML to the test plugin's fake
@@ -73,6 +78,32 @@ Dio buildAppDio({required CookieJar cookieJar}) {
   }
 
   return dio;
+}
+
+/// Rejects responses whose body exceeds [kMaxPluginResponseBytes] so a
+/// hostile / runaway endpoint can't push an unbounded body downstream
+/// (where it would be re-encoded into the JS runtime). Best-effort: Dio
+/// has already buffered the body by `onResponse`, but rejecting here
+/// stops it propagating to the plugin / JSON encode.
+class _ResponseSizeInterceptor extends Interceptor {
+  @override
+  void onResponse(
+    Response<dynamic> response,
+    ResponseInterceptorHandler handler,
+  ) {
+    final data = response.data;
+    final len = data is String ? data.length : (data is List ? data.length : 0);
+    if (len > kMaxPluginResponseBytes) {
+      handler.reject(
+        DioException(
+          requestOptions: response.requestOptions,
+          message: 'Response too large ($len bytes > $kMaxPluginResponseBytes)',
+        ),
+      );
+      return;
+    }
+    handler.next(response);
+  }
 }
 
 class _LoggingInterceptor extends Interceptor {

@@ -17,6 +17,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import '../../network/url_guard.dart';
 import '../js_runtime.dart';
 
 /// JS bootstrap injected before plugin code. Defines `app.request`
@@ -77,10 +78,20 @@ Future<void> setupAppRequest(
         const <String, dynamic>{};
 
     final method = (opts['method'] as String?)?.toUpperCase() ?? 'GET';
-    final headers = (opts['headers'] as Map?)?.cast<String, dynamic>();
+    final headers = sanitizePluginHeaders(
+      (opts['headers'] as Map?)?.cast<String, dynamic>(),
+    );
     final body = opts['body'];
 
     try {
+      // SSRF guard — reject file://, localhost, private/link-local hosts.
+      final rejection = pluginUrlRejectionReason(url);
+      if (rejection != null) {
+        runtime.evaluate(
+          '__appReqReject(${jsonEncode(id)}, ${jsonEncode(rejection)});',
+        );
+        return;
+      }
       final response = await dio.request<String>(
         url,
         data: body,
@@ -89,12 +100,21 @@ Future<void> setupAppRequest(
           headers: headers,
           extra: {'pluginId': pluginId},
           // Plugins routinely care about non-2xx responses (e.g. 404
-          // for "novel not found"). Let everything < 600 through.
+          // for "novel not found"). Let everything < 600 through; the
+          // status is surfaced to JS as `.status` / `.ok`.
           validateStatus: (status) => status != null && status < 600,
         ),
       );
+      final data = response.data ?? '';
+      if (data.length > kMaxPluginResponseBytes) {
+        runtime.evaluate(
+          '__appReqReject(${jsonEncode(id)}, '
+          '${jsonEncode('Response too large (${data.length} bytes)')});',
+        );
+        return;
+      }
       final encodedId = jsonEncode(id);
-      final encodedBody = jsonEncode(response.data ?? '');
+      final encodedBody = jsonEncode(data);
       runtime.evaluate('__appReqResolve($encodedId, $encodedBody);');
     } catch (e) {
       final encodedId = jsonEncode(id);

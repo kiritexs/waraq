@@ -45,6 +45,8 @@ import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
+import '../network/url_guard.dart';
+import '../utils/logger.dart';
 import 'plugin_service.dart' show PluginException;
 import 'plugin_settings_service.dart';
 
@@ -157,6 +159,11 @@ class PluginWorker {
         // when done. The worker's JS pump waits for the response.
         unawaited(_handleHostRequest(raw));
         break;
+      case 'workerWarning':
+        log.w('[plugin-worker] ${raw['message']}');
+        break;
+      default:
+        log.w('[plugin-worker] unknown message kind from worker: $kind');
     }
   }
 
@@ -203,12 +210,23 @@ class PluginWorker {
       switch (method) {
         case 'request':
           final url = (args['url'] as String?) ?? '';
+          // SSRF guard — untrusted plugin code must not reach file://,
+          // localhost, the LAN, or cloud-metadata endpoints.
+          final rejection = pluginUrlRejectionReason(url);
+          if (rejection != null) {
+            _toWorker?.send({
+              'kind': 'hostResponse',
+              'reqId': reqId,
+              'error': rejection,
+            });
+            break;
+          }
           final opts =
               (args['opts'] as Map?)?.cast<String, dynamic>() ?? const {};
-          final reqMethod =
-              (opts['method'] as String?)?.toUpperCase() ?? 'GET';
-          final headers =
-              (opts['headers'] as Map?)?.cast<String, dynamic>();
+          final reqMethod = (opts['method'] as String?)?.toUpperCase() ?? 'GET';
+          final headers = sanitizePluginHeaders(
+            (opts['headers'] as Map?)?.cast<String, dynamic>(),
+          );
           final body = opts['body'];
           final response = await _dio.request<String>(
             url,
@@ -220,10 +238,27 @@ class PluginWorker {
               validateStatus: (s) => s != null && s < 600,
             ),
           );
+          final data = response.data ?? '';
+          if (data.length > kMaxPluginResponseBytes) {
+            _toWorker?.send({
+              'kind': 'hostResponse',
+              'reqId': reqId,
+              'error':
+                  'Response too large (${data.length} bytes > '
+                  '$kMaxPluginResponseBytes)',
+            });
+            break;
+          }
+          // Return the body as a primitive string. (We previously wrapped
+          // it in a boxed `String` to expose `.status`, but that broke
+          // large-page parsing: `JSON.stringify` of a boxed String in
+          // QuickJS truncated the HTML passed to app.parseHtml, so deep
+          // content like the chapter list was lost. Plugins detect
+          // failures via the body, so the status isn't needed.)
           _toWorker?.send({
             'kind': 'hostResponse',
             'reqId': reqId,
-            'result': response.data ?? '',
+            'result': data,
           });
           break;
         case 'settings.set':
@@ -258,10 +293,30 @@ class PluginWorker {
 /// Per-plugin pooled runtime — same model as the old main-isolate
 /// pool, just lives in the worker now.
 class _PooledRuntime {
-  _PooledRuntime({required this.runtime, required this.pluginId});
+  _PooledRuntime({
+    required this.runtime,
+    required this.pluginId,
+    required this.jsCode,
+  });
 
   final JavascriptRuntime runtime;
   final String pluginId;
+
+  /// The exact plugin source this runtime was built from. The pool keys
+  /// on `pluginId` and compares this on a hit — a non-cryptographic
+  /// `hashCode` could collide and silently reuse the wrong plugin's
+  /// compiled runtime, so we compare the full source.
+  final String jsCode;
+
+  /// DOM handle registry, scoped to THIS runtime and cleared at the end
+  /// of every invocation (see `_handleInvoke`'s finally). Previously a
+  /// worker-global map that was never pruned — every parseHtml /
+  /// querySelector(All) leaked a full DOM tree (200-500 KB) for the
+  /// worker's entire lifetime. Per-invocation clearing is safe because
+  /// invocations on one runtime are serialized via [run].
+  final Map<int, dynamic> docRegistry = {};
+  int _docSeq = 0;
+  int nextDocHandle() => ++_docSeq;
 
   // Per-invocation completers keyed by request id (JS-side).
   final Map<int, ({Completer<dynamic> completer, String method})> pending = {};
@@ -288,13 +343,9 @@ class _PooledRuntime {
   }
 }
 
-// HTML document handle registry (worker-local). Mirrors what
-// `app_parse_html.dart` does on main.
-final Map<int, dynamic> _docRegistry = {};
-int _docHandleSeq = 0;
-
 // Pending host-API call completers (worker-side). Keyed by the
-// request id we send to main.
+// request id we send to main. (The DOM handle registry is now
+// per-runtime — see `_PooledRuntime.docRegistry`.)
 final Map<int, Completer<dynamic>> _pendingHostCalls = {};
 int _hostCallSeq = 0;
 
@@ -321,7 +372,8 @@ void _pluginWorkerEntryPoint(SendPort mainPort) async {
         unawaited(_handleInvoke(raw, pool, mainPort));
         break;
       case 'hostResponse':
-        final reqId = raw['reqId'] as int;
+        final reqId = raw['reqId'] as int?;
+        if (reqId == null) break;
         final completer = _pendingHostCalls.remove(reqId);
         if (completer == null || completer.isCompleted) break;
         if (raw['error'] != null) {
@@ -339,6 +391,14 @@ void _pluginWorkerEntryPoint(SendPort mainPort) async {
         pool.clear();
         receive.close();
         Isolate.exit();
+      default:
+        // Unknown message kind — ignore rather than silently falling
+        // through. Surfacing it to main as an error keeps protocol drift
+        // visible instead of hanging a completer somewhere.
+        _toMain?.send({
+          'kind': 'workerWarning',
+          'message': 'Unknown worker message kind: ${raw['kind']}',
+        });
     }
   }
 }
@@ -401,6 +461,10 @@ Future<void> _handleInvoke(
         return await completer.future;
       } finally {
         pooled.pending.remove(jsReqId);
+        // Free this invocation's parsed DOM trees. Safe here (inside the
+        // serialized `run` body) — the next invocation on this runtime
+        // can't have started yet, and the result is already serialized.
+        pooled.docRegistry.clear();
       }
     });
 
@@ -426,21 +490,24 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
   required String jsCode,
   required Map<String, String> settings,
 }) async {
-  final key = '$pluginId:${jsCode.hashCode}';
-  final cached = pool[key];
-  if (cached != null) return cached;
-
-  // Stale entry for the same plugin id but different code? Dispose it.
-  for (final oldKey in pool.keys.toList()) {
-    if (oldKey.startsWith('$pluginId:')) {
-      try {
-        pool.remove(oldKey)?.runtime.dispose();
-      } catch (_) {}
-    }
+  // Key on pluginId alone and compare the FULL source on a hit — a
+  // `jsCode.hashCode` key could collide and silently reuse the wrong
+  // compiled runtime. On a version/code change the source differs, so
+  // we dispose the stale runtime and rebuild.
+  final cached = pool[pluginId];
+  if (cached != null) {
+    if (cached.jsCode == jsCode) return cached;
+    try {
+      pool.remove(pluginId)?.runtime.dispose();
+    } catch (_) {}
   }
 
   final runtime = getJavascriptRuntime();
-  final pooled = _PooledRuntime(runtime: runtime, pluginId: pluginId);
+  final pooled = _PooledRuntime(
+    runtime: runtime,
+    pluginId: pluginId,
+    jsCode: jsCode,
+  );
 
   // ─── Wire up host API ───
   // `app.request` proxies to main via SendPort.
@@ -472,15 +539,16 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
         });
   });
 
-  // `app.parseHtml` runs locally — package:html is pure Dart.
+  // `app.parseHtml` runs locally — package:html is pure Dart. Handles
+  // live in THIS runtime's `docRegistry` (cleared each invocation).
   runtime.onMessage('AppParseHtml', (args) {
     final map = args is Map ? args : const <String, dynamic>{};
     final action = map['action'] as String?;
     if (action == 'parse') {
       final html = (map['html'] as String?) ?? '';
       final id = (map['id'] as String?) ?? '';
-      final handle = ++_docHandleSeq;
-      _docRegistry[handle] = html_parser.parse(html);
+      final handle = pooled.nextDocHandle();
+      pooled.docRegistry[handle] = html_parser.parse(html);
       runtime.evaluate('__parseHtmlResolve(${jsonEncode(id)}, $handle);');
       return;
     }
@@ -488,9 +556,9 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
     // matches the main-isolate `app_parse_html.dart` protocol.
     final replyId = (map['id'] as String?) ?? '';
     final handle = (map['handle'] as int?) ?? 0;
-    final node = _docRegistry[handle];
+    final node = pooled.docRegistry[handle];
     try {
-      final result = _runDomOp(map, node);
+      final result = _runDomOp(map, node, pooled);
       runtime.evaluate(
         '__parseHtmlResolve(${jsonEncode(replyId)}, ${jsonEncode(result)});',
       );
@@ -546,9 +614,7 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
   runtime.evaluate(_appParseHtmlBootstrap);
   runtime.evaluate(_appUtilsBootstrap);
   runtime.evaluate(_appSettingsBootstrap);
-  runtime.evaluate(
-    'globalThis.__appSettings = ${jsonEncode(settings)};',
-  );
+  runtime.evaluate('globalThis.__appSettings = ${jsonEncode(settings)};');
   runtime.evaluate('globalThis.module = { exports: {} };');
   final evalResult = runtime.evaluate(jsCode);
   if (evalResult.isError) {
@@ -579,14 +645,14 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
     }
   });
 
-  pool[key] = pooled;
+  pool[pluginId] = pooled;
   return pooled;
 }
 
 /// DOM operations — mirrors the main-isolate `app_parse_html.dart`
 /// case-based dispatch. Kept in the worker so DOM queries don't
 /// bounce back to main.
-dynamic _runDomOp(Map map, dynamic node) {
+dynamic _runDomOp(Map map, dynamic node, _PooledRuntime pooled) {
   if (node == null) {
     throw Exception('Unknown DOM handle');
   }
@@ -594,17 +660,18 @@ dynamic _runDomOp(Map map, dynamic node) {
   switch (op) {
     case 'text':
       // Optional `exclude` CSS selector — strip matching descendants
-      // BEFORE reading text. Done in-memory here (package:html), so
-      // even removing hundreds of nested junk <div>s is a single host
-      // round-trip, not one per node. This is the fix for the
-      // novel-detail freeze on pages where `.entry-content` wraps the
-      // whole body (synopsis + chapter list + ads).
+      // BEFORE reading text. We clone the node first so the removal is
+      // NOT destructive: a plugin can call `.text({exclude})` and then
+      // still read `.html()` / `.text()` on the same handle and see the
+      // original DOM. (One host round-trip regardless of how many nodes
+      // are excluded — the fix for the chapter-list-in-synopsis freeze.)
       final exclude = map['exclude'] as String?;
       if (node is dom.Element && exclude != null && exclude.isNotEmpty) {
-        for (final el in node.querySelectorAll(exclude)) {
+        final scratch = node.clone(true);
+        for (final el in scratch.querySelectorAll(exclude)) {
           el.remove();
         }
-        return node.text;
+        return scratch.text;
       }
       if (node is dom.Document) return node.body?.text ?? '';
       if (node is dom.Element) return node.text;
@@ -623,18 +690,20 @@ dynamic _runDomOp(Map map, dynamic node) {
           ? node.querySelector(sel)
           : (node is dom.Element ? node.querySelector(sel) : null);
       if (found == null) return null;
-      final handle = ++_docHandleSeq;
-      _docRegistry[handle] = found;
+      final handle = pooled.nextDocHandle();
+      pooled.docRegistry[handle] = found;
       return handle;
     case 'querySelectorAll':
       final sel = (map['selector'] as String?) ?? '';
       final list = node is dom.Document
           ? node.querySelectorAll(sel)
-          : (node is dom.Element ? node.querySelectorAll(sel) : <dom.Element>[]);
+          : (node is dom.Element
+                ? node.querySelectorAll(sel)
+                : <dom.Element>[]);
       final handles = <int>[];
       for (final el in list) {
-        final h = ++_docHandleSeq;
-        _docRegistry[h] = el;
+        final h = pooled.nextDocHandle();
+        pooled.docRegistry[h] = el;
         handles.add(h);
       }
       return handles;
@@ -749,25 +818,27 @@ const String _appUtilsBootstrap = r'''
       var om = base.match(/^(https?:\/\/[^\/]+)/i);
       return (om ? om[1] : base.replace(/\/[^\/]*$/, '')) + rel;
     }
-    var basePath = base.replace(/[?#].*$/, '').replace(/\/[^\/]*$/, '/');
-    var parts = (basePath + rel).split('/');
+    // Path-relative — split origin + path first (see app_utils.dart).
+    var m = base.match(/^(https?:\/\/[^\/]+)(\/[^?#]*)?/i);
+    var origin = m ? m[1] : '';
+    var path = (m && m[2]) ? m[2] : '/';
+    path = path.replace(/\/[^\/]*$/, '/');
+    var parts = (path + rel).split('/');
     var out = [];
     for (var i = 0; i < parts.length; i++) {
       if (parts[i] === '..') {
-        if (out.length > 0 && out[out.length - 1] !== '' && !/^https?:$/i.test(out[out.length - 1])) {
-          out.pop();
-        }
+        if (out.length > 1 && out[out.length - 1] !== '') out.pop();
       } else if (parts[i] !== '.') {
         out.push(parts[i]);
       }
     }
-    return out.join('/');
+    return origin + out.join('/');
   };
   globalThis.app.utils.parseDate = function (input) {
     if (input == null || input === '') return null;
     var d;
     if (typeof input === 'number') {
-      d = new Date(input < 1e13 ? input * 1000 : input);
+      d = new Date(input < 1e11 ? input * 1000 : input);
     } else {
       d = new Date(String(input));
     }

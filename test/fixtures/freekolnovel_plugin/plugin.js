@@ -236,18 +236,38 @@ const Source = {
             }
         }
 
-        // Chapters — extract the .eplister wrapper as raw HTML and
-        // parse with JS regex. A long novel has 500+ chapters; doing
-        // 5-8 host calls per row freezes the UI for many seconds. The
-        // single `.html()` call here is ~1000× faster.
-        const eplisterEl =
-            (await doc.querySelector('.eplister')) ||
-            (await doc.querySelector('#chapterlist')) ||
-            (await doc.querySelector('.bxcl'));
-        const chapters = this._parseChapters(
-            eplisterEl ? await eplisterEl.html() : '',
+        // Chapters — parse from the RAW page HTML, NOT app.parseHtml's
+        // DOM. app.parseHtml is backed by Dart's `package:html`, whose
+        // strict tree construction mis-nests very long chapter lists and
+        // silently drops most <li> — capping the count far below the real
+        // total (e.g. 368 of 2000+). LNReader streams the raw HTML; we do
+        // the equivalent with a scoped regex over the eplister region.
+        // (The full page is already in `html`, intact — title/cover above
+        // prove the response wasn't truncated.) Fall back to the DOM path
+        // only if the raw parse somehow finds nothing.
+        let chapters = this._parseChapters(
+            this._extractChapterListHtml(html),
             title,
         );
+        if (chapters.length === 0) {
+            const eplisterEl =
+                (await doc.querySelector('.eplister')) ||
+                (await doc.querySelector('#chapterlist')) ||
+                (await doc.querySelector('.bxcl'));
+            chapters = this._parseChapters(
+                eplisterEl ? await eplisterEl.html() : '',
+                title,
+            );
+        }
+        // Dedup by URL — defensive against a volume wrapper that nests or
+        // repeats the `eplister` class. Keeps the first occurrence so
+        // page order is preserved.
+        const seenUrls = {};
+        chapters = chapters.filter(function (c) {
+            if (!c.url || seenUrls[c.url]) return false;
+            seenUrls[c.url] = true;
+            return true;
+        });
         // kolnovel lists chapters newest-first — reverse so the reader
         // gets them in reading order (chapter 1 at index 0).
         chapters.reverse();
@@ -413,6 +433,45 @@ const Source = {
             });
         }
         return items;
+    },
+
+    // Internal — pull the chapter-list markup out of the RAW page HTML.
+    // Locates the `.eplister` (or `#chapterlist` / `.bxcl`) container,
+    // then returns the inner content of its first <ul> (chapter lists
+    // don't nest <ul>, so a lazy match is correct). This sidesteps
+    // package:html dropping <li> on huge lists. Falls back to the whole
+    // page if the container isn't found (then _parseChapters' per-row
+    // href/structure checks filter out non-chapter <li>).
+    _extractChapterListHtml(html) {
+        if (!html) return '';
+        // kolnovel splits long novels into MULTIPLE volume sections, each
+        // in its OWN `.eplister` block. LNReader re-arms its chapter
+        // parser on every element whose class includes `eplister`, so it
+        // reads EVERY volume; reading only the first gave just one
+        // volume's chapters. So collect ALL `.eplister` (/`.bxcl`)
+        // blocks. For each, take from just after its open tag up to the
+        // first </ul> — the span holding that volume's <li> (mirrors
+        // LNReader resetting its flag on </ul>). Concatenate them all.
+        const parts = [];
+        const containerRe =
+            /<(?:div|section|ul)\b[^>]*\bclass\s*=\s*["'][^"']*\b(?:eplister|bxcl)\b[^"']*["'][^>]*>/gi;
+        let m;
+        while ((m = containerRe.exec(html)) !== null) {
+            const region = html.slice(m.index + m[0].length);
+            const end = region.search(/<\/ul>/i);
+            parts.push(end === -1 ? region : region.slice(0, end));
+        }
+        if (parts.length === 0) {
+            const idm = html.match(
+                /<div\b[^>]*\bid\s*=\s*["']chapterlist["'][^>]*>/i,
+            );
+            if (idm) {
+                const region = html.slice(idm.index + idm[0].length);
+                const end = region.search(/<\/ul>/i);
+                parts.push(end === -1 ? region : region.slice(0, end));
+            }
+        }
+        return parts.join('\n');
     },
 
     // Internal — chapter-list parser. Operates on the innerHTML of

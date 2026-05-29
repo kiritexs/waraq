@@ -1519,6 +1519,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Every downloaded chapter for \"{novelTitle}\" will be removed. You can re-download them later.'**
   String downloadsBulkDeleteConfirmBody(String novelTitle);
+
+  /// Fallback screen title for an unmatched route or malformed deep link
+  ///
+  /// In en, this message translates to:
+  /// **'Page not found'**
+  String get routeNotFound;
+
+  /// Button on the route-not-found screen that returns to the Library tab
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Library'**
+  String get routeNotFoundGoHome;
 }
 
 class _AppLocalizationsDelegate

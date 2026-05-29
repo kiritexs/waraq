@@ -25,13 +25,19 @@ typedef HistoryRow = ({
 
 final historyEntriesProvider = StreamProvider<List<HistoryRow>>((ref) {
   final db = ref.watch(databaseProvider);
-  final query = db.select(db.historyEntries).join([
-    innerJoin(
-      db.chapters,
-      db.chapters.id.equalsExp(db.historyEntries.chapterId),
-    ),
-    innerJoin(db.novels, db.novels.id.equalsExp(db.chapters.novelId)),
-  ])..orderBy([OrderingTerm.desc(db.historyEntries.readAt)]);
+  final query =
+      db.select(db.historyEntries).join([
+        innerJoin(
+          db.chapters,
+          db.chapters.id.equalsExp(db.historyEntries.chapterId),
+        ),
+        innerJoin(db.novels, db.novels.id.equalsExp(db.chapters.novelId)),
+      ])..orderBy([
+        OrderingTerm.desc(db.historyEntries.readAt),
+        // Stable tiebreak: two entries in the same instant keep a fixed
+        // order across stream re-emissions instead of swapping.
+        OrderingTerm.desc(db.historyEntries.id),
+      ]);
 
   return query.watch().map(
     (rows) => rows.map((row) {

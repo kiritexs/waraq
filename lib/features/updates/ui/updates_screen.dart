@@ -1,18 +1,19 @@
-// Updates tab — Phase 4.6 MVP.
+// Updates tab — delta feed of newly-fetched chapters.
 //
-// Lists unread chapters from library novels, ordered by `date_upload`
-// desc. Pull-to-refresh kicks off a library-wide
-// `PluginService.getNovelDetails` sweep via `LibraryRefreshService`;
-// new chapters from any source appear in the feed automatically (the
-// Drift stream picks up the upserts).
+// Shows UNREAD chapters of library novels that were first fetched
+// (`chapters.dateFetch`) AFTER the novel was added to the library
+// (`novels.dateAddedToLibrary`) — i.e. genuinely-new chapters, not the
+// backlog that already existed when you added the novel. See
+// `updatesProvider`.
 //
-// Polish deferred:
-//   - Background refresh scheduler (WorkManager / iOS background tasks
-//     in Phase 6 / 7)
-//   - Delta-based "since last check" semantics with `lastUpdateCheck`
-//     watermark + per-novel "X new chapters" badges
-//   - Mark-all-read / per-row bookmark / download actions
-//   - Filter by source
+// Laid out like the History tab: a `CustomScrollView` with one pinned
+// `SliverPersistentHeader` per date bucket (Today / Yesterday / Earlier
+// this week / Earlier) grouped by when the chapter was fetched, so the
+// bucket label stays glued to the top as its rows scroll past.
+//
+// Pull-to-refresh / the AppBar refresh button kick off a library-wide
+// `LibraryRefreshService` sweep; new chapters land in the feed via the
+// Drift stream.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,9 +63,6 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
     final t = AppLocalizations.of(context);
     final asyncRows = ref.watch(updatesProvider);
     final lastRefreshed = ref.watch(lastRefreshedAtProvider).valueOrNull;
-    final previousRefreshed = ref
-        .watch(previousRefreshedAtProvider)
-        .valueOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -98,14 +96,7 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
           }
           return RefreshIndicator(
             onRefresh: _refreshAll,
-            child: ListView.builder(
-              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-              itemCount: rows.length,
-              itemBuilder: (ctx, i) => _UpdatesRowTile(
-                row: rows[i],
-                isNew: isChapterNew(rows[i], previousRefreshed),
-              ),
-            ),
+            child: _UpdatesSlivers(rows: rows),
           );
         },
       ),
@@ -113,14 +104,165 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
   }
 }
 
-/// A chapter is "NEW" when:
-///   - it has a `dateUpload` value (so we have something to compare),
-///   - AND a previous refresh has been recorded (so we have a baseline),
-///   - AND `dateUpload` is strictly after that baseline (the chapter
-///     appeared on the source after the user's prior sync).
-///
-/// Top-level + pure so we can unit-test the rule independently of the
-/// widget tree.
+// ─── Slivers + date grouping (mirrors the History tab) ──────────────
+
+class _UpdatesSlivers extends StatelessWidget {
+  const _UpdatesSlivers({required this.rows});
+
+  final List<UpdatesRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = _groupByBucket(rows);
+    return CustomScrollView(
+      slivers: [
+        for (final entry in groups.entries) ...[
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _BucketHeaderDelegate(bucket: entry.key),
+          ),
+          SliverList.builder(
+            itemCount: entry.value.length,
+            itemBuilder: (ctx, i) => _UpdatesRowTile(row: entry.value[i]),
+          ),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+      ],
+    );
+  }
+
+  /// Buckets rows by `chapter.dateFetch` (when the chapter first appeared
+  /// in the feed). Insertion order Today → Yesterday → ThisWeek → Earlier
+  /// matches the desc-by-dateFetch sort of the underlying query.
+  Map<_Bucket, List<UpdatesRow>> _groupByBucket(List<UpdatesRow> rows) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final weekAgo = today.subtract(const Duration(days: 7));
+
+    final groups = <_Bucket, List<UpdatesRow>>{};
+    for (final row in rows) {
+      // `dateFetch` is guaranteed non-null by the query filter; fall back
+      // defensively just in case.
+      final when = row.chapter.dateFetch ?? now;
+      final date = DateTime(when.year, when.month, when.day);
+      final bucket = !date.isBefore(today)
+          ? _Bucket.today
+          : !date.isBefore(yesterday)
+          ? _Bucket.yesterday
+          : !date.isBefore(weekAgo)
+          ? _Bucket.thisWeek
+          : _Bucket.earlier;
+      groups.putIfAbsent(bucket, () => []).add(row);
+    }
+    return groups;
+  }
+}
+
+enum _Bucket { today, yesterday, thisWeek, earlier }
+
+/// Pinned sliver header with the bucket label. Fixed extent keeps layout
+/// cheap. Reuses the History group labels (identical text).
+class _BucketHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _BucketHeaderDelegate({required this.bucket});
+
+  final _Bucket bucket;
+  static const double _extent = 36;
+
+  @override
+  double get minExtent => _extent;
+  @override
+  double get maxExtent => _extent;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final label = switch (bucket) {
+      _Bucket.today => t.historyGroupToday,
+      _Bucket.yesterday => t.historyGroupYesterday,
+      _Bucket.thisWeek => t.historyGroupThisWeek,
+      _Bucket.earlier => t.historyGroupEarlier,
+    };
+    return Container(
+      width: double.infinity,
+      color: scheme.surfaceContainerHighest,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+          letterSpacing: 0.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _BucketHeaderDelegate oldDelegate) =>
+      oldDelegate.bucket != bucket;
+}
+
+class _UpdatesRowTile extends StatelessWidget {
+  const _UpdatesRowTile({required this.row});
+
+  final UpdatesRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final when = row.chapter.dateFetch;
+    return ListTile(
+      leading: SizedBox(
+        width: 44,
+        child: AspectRatio(
+          aspectRatio: 3 / 4,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.card / 2),
+            child: NovelCover(
+              coverUrl: row.novel.coverUrl,
+              title: row.novel.title,
+              memCacheWidth: 120,
+            ),
+          ),
+        ),
+      ),
+      title: Text(
+        row.novel.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+      subtitle: Text(
+        row.chapter.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+      trailing: when == null
+          ? null
+          : Text(
+              _formatAgo(context, when),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.outline),
+            ),
+      onTap: () => context.push('/reader/${row.chapter.id}'),
+    );
+  }
+}
+
+/// A chapter is "NEW" when it has a `dateUpload`, a previous refresh was
+/// recorded, and `dateUpload` is strictly after that baseline. Retained
+/// (and unit-tested) as a pure helper; the delta feed now shows only
+/// post-add chapters so a per-row pill is no longer rendered.
 bool isChapterNew(UpdatesRow row, DateTime? previousRefreshedAt) {
   final upload = row.chapter.dateUpload;
   if (upload == null || previousRefreshedAt == null) return false;
@@ -158,10 +300,8 @@ class _UpdatesAppBarTitle extends StatelessWidget {
   }
 }
 
-/// Relative-time formatter shared between the AppBar subtitle and the
-/// "NEW" pill computation. Localised "just now" via [AppLocalizations]
-/// (`updatesRefreshedJustNow`); units stay numeric so they collapse
-/// nicely across locales.
+/// Relative-time formatter shared by the AppBar subtitle and the row
+/// trailing. Localised "just now"; units stay numeric.
 String _formatAgo(BuildContext context, DateTime when) {
   final t = AppLocalizations.of(context);
   final diff = DateTime.now().difference(when);
@@ -177,101 +317,6 @@ String _formatAgo(BuildContext context, DateTime when) {
   }
 }
 
-class _UpdatesRowTile extends StatelessWidget {
-  const _UpdatesRowTile({required this.row, required this.isNew});
-
-  final UpdatesRow row;
-  final bool isNew;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      leading: SizedBox(
-        width: 44,
-        child: AspectRatio(
-          aspectRatio: 3 / 4,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.card / 2),
-            child: NovelCover(
-              coverUrl: row.novel.coverUrl,
-              title: row.novel.title,
-              memCacheWidth: 120,
-            ),
-          ),
-        ),
-      ),
-      title: Row(
-        children: [
-          if (isNew) ...[
-            const _NewPill(),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-          Expanded(
-            child: Text(
-              row.novel.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-          ),
-        ],
-      ),
-      subtitle: Text(
-        row.chapter.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      trailing: row.chapter.dateUpload != null
-          ? Text(
-              _formatDate(context, row.chapter.dateUpload!),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.outline),
-            )
-          : null,
-      onTap: () => context.push('/reader/${row.chapter.id}'),
-    );
-  }
-
-  static String _formatDate(BuildContext context, DateTime date) {
-    final locale = Localizations.localeOf(context).toString();
-    try {
-      return DateFormat.MMMd(locale).format(date);
-    } catch (_) {
-      return DateFormat.MMMd().format(date);
-    }
-  }
-}
-
-class _NewPill extends StatelessWidget {
-  const _NewPill();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: scheme.primary,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        t.updatesNewBadge,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: scheme.onPrimary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-}
-
 class _UpdatesEmptyState extends StatelessWidget {
   const _UpdatesEmptyState({required this.onRefresh});
 
@@ -281,8 +326,6 @@ class _UpdatesEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    // Wrap the empty state in a refreshable scrollable so pull-to-
-    // refresh works even when there's nothing to scroll.
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(

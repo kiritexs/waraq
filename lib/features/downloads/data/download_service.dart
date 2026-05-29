@@ -91,8 +91,13 @@ class DownloadService {
   // ─── Public API ────────────────────────────────────────────────────
 
   /// Upserts a `queued` row for [chapterId] and starts the worker if
-  /// it's not already running.
+  /// it's not already running. No-op when the chapter is already
+  /// `queued` / `downloading` / `done` — so re-tapping (or `retry` on a
+  /// completed download) doesn't redundantly re-fetch. Re-downloading a
+  /// completed chapter is done via `remove` then `enqueue`.
   Future<void> enqueue(int chapterId) async {
+    final row = await _row(chapterId);
+    if (row != null && !_isRequeueable(row.status)) return;
     await _upsertStatus(
       chapterId,
       DownloadStatus.queued,
@@ -103,12 +108,24 @@ class DownloadService {
   }
 
   /// Enqueues every chapter in [chapterIds] in a single transaction.
-  /// Used by the Novel Details multi-select Download action.
+  /// Used by the Novel Details multi-select Download action. Chapters
+  /// already `queued` / `downloading` / `done` are skipped (only absent
+  /// or `failed` / `cancelled` rows get (re)queued) so a bulk Download
+  /// over a mixed selection never double-fetches in-flight items.
   Future<void> enqueueMany(Iterable<int> chapterIds) async {
     if (chapterIds.isEmpty) return;
+    final ids = chapterIds.toList(growable: false);
+    final existing = await (_db.select(
+      _db.downloads,
+    )..where((t) => t.chapterId.isIn(ids))).get();
+    final statusById = {for (final r in existing) r.chapterId: r.status};
+    final toQueue = ids
+        .where((id) => _isRequeueable(statusById[id]))
+        .toList(growable: false);
+    if (toQueue.isEmpty) return;
     final now = DateTime.now();
     await _db.batch((b) {
-      for (final id in chapterIds) {
+      for (final id in toQueue) {
         b.insert(
           _db.downloads,
           DownloadsCompanion.insert(
@@ -131,9 +148,24 @@ class DownloadService {
     unawaited(_kick());
   }
 
-  /// Flips the row to `cancelled`. If the chapter is currently being
-  /// downloaded, the worker checks the status field after each await
-  /// and bails out before the file write happens.
+  /// A row is (re)queueable only if it's absent, `failed`, or
+  /// `cancelled`. `queued` / `downloading` / `done` are left alone.
+  static bool _isRequeueable(String? status) {
+    final s = DownloadStatus.fromKey(status);
+    if (status == null) return true; // no row yet
+    return s == DownloadStatus.failed || s == DownloadStatus.cancelled;
+  }
+
+  /// Flips the row to `cancelled` and deletes any partial file.
+  ///
+  /// In-flight cancellation is best-effort on OUTCOME, not on work: the
+  /// plugin fetch runs in a worker isolate, so we can't abort the live
+  /// network request across that boundary (a CancelToken can't cross
+  /// isolates). Instead the worker re-checks the status after the fetch
+  /// and its commit is a conditional update — so a cancelled download
+  /// never writes a file and never flips to `done`/`failed`, even though
+  /// the bytes may already be on the wire. True mid-flight abort is a
+  /// future enhancement (thread a CancelToken main→worker→Dio).
   Future<void> cancel(int chapterId) async {
     final row = await _row(chapterId);
     if (row == null) return;
@@ -203,7 +235,18 @@ class DownloadService {
   }
 
   Future<void> _process(DownloadEntity row) async {
-    await _upsertStatus(row.chapterId, DownloadStatus.downloading);
+    // Atomically CLAIM the row: flip queued→downloading only if it's
+    // still queued. If 0 rows change, another worker loop (e.g. after a
+    // service rebuild) already took it — skip to avoid double-fetching
+    // the same chapter.
+    final claimed =
+        await (_db.update(_db.downloads)..where(
+              (t) =>
+                  t.chapterId.equals(row.chapterId) &
+                  t.status.equals(DownloadStatus.queued.key),
+            ))
+            .write(const DownloadsCompanion(status: Value('downloading')));
+    if (claimed == 0) return;
     try {
       final chapter = await (_db.select(
         _db.chapters,
@@ -225,28 +268,45 @@ class DownloadService {
       if (live == null || live.status == DownloadStatus.cancelled.key) return;
 
       final body = await _plugins.getChapter(novel.sourceId, chapter.url);
-      final dir = await _directoryProvider();
-      final file = File('${dir.path}/${row.chapterId}.txt');
-      await file.writeAsString(jsonEncode(body));
 
-      // Re-check cancellation after the await chain.
+      // Re-check cancellation after the (slow) fetch.
       final stillLive = await _row(row.chapterId);
-      if (stillLive?.status == DownloadStatus.cancelled.key) {
-        await _safeDelete(file.path);
+      if (stillLive == null ||
+          stillLive.status == DownloadStatus.cancelled.key) {
         return;
       }
 
-      await (_db.update(
-        _db.downloads,
-      )..where((t) => t.chapterId.equals(row.chapterId))).write(
-        DownloadsCompanion(
-          status: const Value('done'),
-          localPath: Value(file.path),
-          completedAt: Value(DateTime.now()),
-          attempts: Value(row.attempts + 1),
-          error: const Value(null),
-        ),
-      );
+      // Atomic write: write a temp file then rename it into place, so a
+      // crash mid-write can never leave a truncated `.txt` that later
+      // reads as a valid (but corrupt) download.
+      final dir = await _directoryProvider();
+      final file = File('${dir.path}/${row.chapterId}.txt');
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(jsonEncode(body));
+      await tmp.rename(file.path);
+
+      // Commit `done` with a CONDITIONAL update — only if the row is
+      // still `downloading`. If the user cancelled in the gap (status
+      // already `cancelled`), 0 rows change and we delete the file we
+      // just wrote rather than leaving it orphaned + reviving the cancel.
+      final updated =
+          await (_db.update(_db.downloads)..where(
+                (t) =>
+                    t.chapterId.equals(row.chapterId) &
+                    t.status.equals(DownloadStatus.downloading.key),
+              ))
+              .write(
+                DownloadsCompanion(
+                  status: const Value('done'),
+                  localPath: Value(file.path),
+                  completedAt: Value(DateTime.now()),
+                  attempts: Value(row.attempts + 1),
+                  error: const Value(null),
+                ),
+              );
+      if (updated == 0) {
+        await _safeDelete(file.path);
+      }
     } catch (e, st) {
       if (kDebugMode) {
         debugPrint('Download failed for chapter ${row.chapterId}: $e\n$st');
@@ -293,6 +353,15 @@ class DownloadService {
 
   Future<void> _markFailed(int chapterId, String error) async {
     final row = await _row(chapterId);
+    // Don't overwrite a user cancellation (or an already-complete
+    // download) with `failed`: when the user cancels mid-flight the
+    // in-flight fetch still runs to completion and may throw on the way
+    // out — that exception must not revive the row to `failed`.
+    if (row != null &&
+        (row.status == DownloadStatus.cancelled.key ||
+            row.status == DownloadStatus.done.key)) {
+      return;
+    }
     await _db
         .into(_db.downloads)
         .insert(

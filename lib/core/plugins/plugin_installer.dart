@@ -50,7 +50,11 @@ class PluginInstaller {
   }) async {
     if (expectedSha256 != null) {
       final actual = sha256.convert(utf8.encode(jsCode)).toString();
-      if (actual != expectedSha256) {
+      // Compare case-insensitively: our digest is lowercase hex, but a
+      // hand-written manifest checksum may be uppercase (sha256sum,
+      // certutil, many CI tools emit uppercase). A case-sensitive compare
+      // would reject a legitimate, untampered plugin.
+      if (actual.toLowerCase() != expectedSha256.toLowerCase()) {
         throw PluginChecksumException(expected: expectedSha256, actual: actual);
       }
     }

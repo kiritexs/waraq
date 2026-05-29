@@ -14,6 +14,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/material.dart' show Color, Locale, ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../database/database.dart';
 import '../database/database_provider.dart';
 import '../theme/theme_tokens.dart';
@@ -326,9 +327,7 @@ class AppSettingsService {
   /// region/script qualifiers because `AppLocalizations` doesn't
   /// vary by region.
   Future<Locale?> getLocale() async {
-    final raw = await get(AppSettingKeys.locale);
-    if (raw == null || raw.isEmpty) return null;
-    return Locale(raw);
+    return _parseLocale(await get(AppSettingKeys.locale));
   }
 
   /// Pass `null` to fall back to the system locale (deletes the row
@@ -338,10 +337,21 @@ class AppSettingsService {
       set(AppSettingKeys.locale, locale?.languageCode ?? '');
 
   Stream<Locale?> watchLocale() {
-    return watch(AppSettingKeys.locale).map((v) {
-      if (v == null || v.isEmpty) return null;
-      return Locale(v);
-    });
+    return watch(AppSettingKeys.locale).map(_parseLocale);
+  }
+
+  /// Parses a stored language tag into a SUPPORTED [Locale], or `null`
+  /// (follow system) for empty/unrecognized values. Defensive against a
+  /// junk or region-qualified tag the app can't actually render — every
+  /// other typed accessor funnels bad input to a safe default, and this
+  /// one now does too.
+  static Locale? _parseLocale(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    final code = raw.split(RegExp('[-_]')).first.toLowerCase();
+    final supported = AppLocalizations.supportedLocales.any(
+      (l) => l.languageCode == code,
+    );
+    return supported ? Locale(code) : null;
   }
 
   Future<ReaderThemePreset> getReaderThemePreset() async {
@@ -469,7 +479,7 @@ class AppSettingsService {
     ).map(LibraryReadFilter.fromKey);
   }
 
-  /// CSV → Set<String> for filter accessors. Empty string → empty set
+  /// CSV → `Set<String>` for filter accessors. Empty string → empty set
   /// (= "no filter, show everything").
   static Set<String> _csvToSet(String? raw) {
     if (raw == null || raw.trim().isEmpty) return const <String>{};

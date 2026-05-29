@@ -788,4 +788,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String downloadsBulkDeleteConfirmBody(String novelTitle) {
     return 'Every downloaded chapter for \"$novelTitle\" will be removed. You can re-download them later.';
   }
+
+  @override
+  String get routeNotFound => 'Page not found';
+
+  @override
+  String get routeNotFoundGoHome => 'Go to Library';
 }

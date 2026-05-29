@@ -313,6 +313,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
       destructiveLabel: t.chapterDownloadRemove,
     );
     if (confirmed != true) return;
+    if (!mounted) return; // dialog await — screen may have popped
     _exitSelection();
     final svc = await ref.read(downloadServiceProvider.future);
     for (final id in ids) {
@@ -344,6 +345,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
       destructiveLabel: t.chapterDownloadRemove,
     );
     if (confirmed != true) return;
+    if (!mounted) return; // dialog await — screen may have popped
     final svc = await ref.read(downloadServiceProvider.future);
     await svc.remove(chapterId);
   }
@@ -438,9 +440,20 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
 
     // Stale selection entries (chapter ids no longer present, e.g.
     // after a refresh that removed a chapter) — drop them so the
-    // selection AppBar's count stays honest.
+    // selection AppBar's count stays honest. Pruning mutates state, so
+    // it must NOT happen inline in build (that desyncs the AppBar vs the
+    // bottom bar within a frame). Detect here, mutate post-frame with
+    // setState. The stale id is harmless for this frame — it's already
+    // filtered out of `displayChapters`.
     final liveIds = liveChapters.map((c) => c.id).toSet();
-    _selectedChapterIds.removeWhere((id) => !liveIds.contains(id));
+    if (_selectedChapterIds.any((id) => !liveIds.contains(id))) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(
+          () => _selectedChapterIds.removeWhere((id) => !liveIds.contains(id)),
+        );
+      });
+    }
 
     // Back-button while in selection mode exits selection instead of
     // popping the route.
@@ -1270,7 +1283,7 @@ class _ChapterRow extends StatelessWidget {
           bookmark,
           if (download != null) const SizedBox(width: 4),
         ],
-        if (download != null) download,
+        ?download,
       ],
     );
   }

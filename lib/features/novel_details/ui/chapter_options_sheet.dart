@@ -200,9 +200,8 @@ class _ChapterOptionsSheetState extends State<_ChapterOptionsSheet> {
         _RadioRow(
           label: t.chapterDisplaySourceTitle,
           selected: _prefs.display == ChapterDisplayMode.sourceTitle,
-          onTap: () => _update(
-            _prefs.copyWith(display: ChapterDisplayMode.sourceTitle),
-          ),
+          onTap: () =>
+              _update(_prefs.copyWith(display: ChapterDisplayMode.sourceTitle)),
         ),
         _RadioRow(
           label: t.chapterDisplayChapterNumber,

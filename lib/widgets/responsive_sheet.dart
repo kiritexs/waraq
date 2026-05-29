@@ -17,7 +17,10 @@ import '../core/theme/theme_tokens.dart';
 
 const double _sidePanelBreakpoint = 600;
 const double _sidePanelWidth = 400;
-const double _bottomSheetHeightFactor = 0.75;
+// Max height of the bottom-sheet body as a fraction of screen height.
+// The body is content-sized (a Column / fixed-height TabBarView), so this
+// is an upper bound, not a forced height.
+const double _bottomSheetHeightFactor = 0.45;
 
 /// Shows a modal sheet whose presentation adapts to viewport width.
 ///
