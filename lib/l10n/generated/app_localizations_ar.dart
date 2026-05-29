@@ -104,6 +104,62 @@ class AppLocalizationsAr extends AppLocalizations {
   String get novelDetailsChapters => 'الفصول';
 
   @override
+  String get novelDetailsContinue => 'متابعة';
+
+  @override
+  String get novelDetailsStartReading => 'ابدأ القراءة';
+
+  @override
+  String get chapterOptionsTitle => 'الفصول';
+
+  @override
+  String get chapterOptionsTooltip => 'تصفية وترتيب وعرض';
+
+  @override
+  String get chapterOptionsFilter => 'تصفية';
+
+  @override
+  String get chapterOptionsSort => 'ترتيب';
+
+  @override
+  String get chapterOptionsDisplay => 'عرض';
+
+  @override
+  String get chapterFilterUnread => 'غير مقروء';
+
+  @override
+  String get chapterFilterDownloaded => 'مُنزَّل';
+
+  @override
+  String get chapterFilterBookmarked => 'مُعلَّم';
+
+  @override
+  String get chapterSortBySource => 'حسب المصدر';
+
+  @override
+  String get chapterSortByNumber => 'حسب رقم الفصل';
+
+  @override
+  String get chapterDisplaySourceTitle => 'عنوان المصدر';
+
+  @override
+  String get chapterDisplayChapterNumber => 'رقم الفصل';
+
+  @override
+  String chapterNumberLabel(String number) {
+    return 'الفصل $number';
+  }
+
+  @override
+  String get chapterSearchTooltip => 'بحث في الفصول';
+
+  @override
+  String get chapterSearchHint => 'ابحث بالاسم أو الرقم';
+
+  @override
+  String get chapterSearchNoResults => 'لا توجد فصول مطابقة لبحثك';
+
+  @override
   String get novelDetailsExpand => 'اقرأ المزيد';
 
   @override

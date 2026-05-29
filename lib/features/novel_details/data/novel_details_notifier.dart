@@ -112,6 +112,10 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
       ChaptersCompanion(
         isRead: Value(isRead),
         lastReadAt: isRead ? Value(DateTime.now()) : const Value(null),
+        // Marking UNREAD also wipes reading progress — the partial
+        // progress bar clears and a re-read starts from the top.
+        // Marking read leaves scrollPosition untouched (absent).
+        scrollPosition: isRead ? const Value.absent() : const Value(0),
       ),
     );
     final chapters = await _readChapters(current.novel.id);
@@ -298,3 +302,21 @@ final novelDetailsProvider =
     AsyncNotifierProvider.family<NovelDetailsNotifier, NovelDetailsState, int>(
       NovelDetailsNotifier.new,
     );
+
+/// Live chapter list for a novel — a Drift **stream**, so read /
+/// bookmark / scroll-position changes made anywhere (notably the
+/// Reader marking a chapter read at 95 % scroll) reflect on the Novel
+/// Details list immediately, with NO manual refresh.
+///
+/// The [NovelDetailsNotifier] still owns the header + the plugin
+/// fetch/persist; this provider just mirrors the `chapters` table so
+/// the list stays in sync with reading state. Ordered by `sourceOrder`
+/// to match the notifier's one-shot read.
+final novelChaptersProvider =
+    StreamProvider.family<List<ChapterEntity>, int>((ref, novelId) {
+      final db = ref.watch(databaseProvider);
+      return (db.select(db.chapters)
+            ..where((t) => t.novelId.equals(novelId))
+            ..orderBy([(t) => OrderingTerm.asc(t.sourceOrder)]))
+          .watch();
+    });

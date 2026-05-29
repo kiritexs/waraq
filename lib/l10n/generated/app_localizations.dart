@@ -284,6 +284,114 @@ abstract class AppLocalizations {
   /// **'Chapters'**
   String get novelDetailsChapters;
 
+  /// Novel Details FAB label when the user has started reading — resumes the in-progress / next-unread chapter
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get novelDetailsContinue;
+
+  /// Novel Details FAB label when nothing has been read yet — opens the first chapter
+  ///
+  /// In en, this message translates to:
+  /// **'Start reading'**
+  String get novelDetailsStartReading;
+
+  /// Title of the chapter Filter/Sort/Display sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get chapterOptionsTitle;
+
+  /// Tooltip on the chapter-list options button that opens the Filter/Sort/Display sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Filter, sort & display'**
+  String get chapterOptionsTooltip;
+
+  /// Tab label — filter chapters
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get chapterOptionsFilter;
+
+  /// Tab label — sort chapters
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get chapterOptionsSort;
+
+  /// Tab label — chapter display mode
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get chapterOptionsDisplay;
+
+  /// Tri-state chapter filter — unread chapters
+  ///
+  /// In en, this message translates to:
+  /// **'Unread'**
+  String get chapterFilterUnread;
+
+  /// Tri-state chapter filter — downloaded chapters
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get chapterFilterDownloaded;
+
+  /// Tri-state chapter filter — bookmarked chapters
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarked'**
+  String get chapterFilterBookmarked;
+
+  /// Sort chapters by the order the source lists them
+  ///
+  /// In en, this message translates to:
+  /// **'By source'**
+  String get chapterSortBySource;
+
+  /// Sort chapters by chapter number
+  ///
+  /// In en, this message translates to:
+  /// **'By chapter number'**
+  String get chapterSortByNumber;
+
+  /// Display chapters using the title scraped from the source
+  ///
+  /// In en, this message translates to:
+  /// **'Source title'**
+  String get chapterDisplaySourceTitle;
+
+  /// Display chapters as 'Chapter N'
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter number'**
+  String get chapterDisplayChapterNumber;
+
+  /// Chapter row label in 'Chapter number' display mode
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {number}'**
+  String chapterNumberLabel(String number);
+
+  /// Tooltip on the chapter-list search toggle button
+  ///
+  /// In en, this message translates to:
+  /// **'Search chapters'**
+  String get chapterSearchTooltip;
+
+  /// Placeholder in the chapter search field
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or number'**
+  String get chapterSearchHint;
+
+  /// Shown when the chapter search / filter hides every chapter
+  ///
+  /// In en, this message translates to:
+  /// **'No chapters match your search'**
+  String get chapterSearchNoResults;
+
   /// Expand-truncated-description affordance
   ///
   /// In en, this message translates to:

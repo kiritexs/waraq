@@ -105,6 +105,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelDetailsChapters => 'Chapters';
 
   @override
+  String get novelDetailsContinue => 'Continue';
+
+  @override
+  String get novelDetailsStartReading => 'Start reading';
+
+  @override
+  String get chapterOptionsTitle => 'Chapters';
+
+  @override
+  String get chapterOptionsTooltip => 'Filter, sort & display';
+
+  @override
+  String get chapterOptionsFilter => 'Filter';
+
+  @override
+  String get chapterOptionsSort => 'Sort';
+
+  @override
+  String get chapterOptionsDisplay => 'Display';
+
+  @override
+  String get chapterFilterUnread => 'Unread';
+
+  @override
+  String get chapterFilterDownloaded => 'Downloaded';
+
+  @override
+  String get chapterFilterBookmarked => 'Bookmarked';
+
+  @override
+  String get chapterSortBySource => 'By source';
+
+  @override
+  String get chapterSortByNumber => 'By chapter number';
+
+  @override
+  String get chapterDisplaySourceTitle => 'Source title';
+
+  @override
+  String get chapterDisplayChapterNumber => 'Chapter number';
+
+  @override
+  String chapterNumberLabel(String number) {
+    return 'Chapter $number';
+  }
+
+  @override
+  String get chapterSearchTooltip => 'Search chapters';
+
+  @override
+  String get chapterSearchHint => 'Search by name or number';
+
+  @override
+  String get chapterSearchNoResults => 'No chapters match your search';
+
+  @override
   String get novelDetailsExpand => 'Read more';
 
   @override

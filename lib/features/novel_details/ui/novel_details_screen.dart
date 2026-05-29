@@ -35,6 +35,7 @@ import '../../../widgets/novel_cover.dart';
 import '../../downloads/data/download_service.dart';
 import '../../reader/data/reader_notifier.dart' show textDirectionForLanguage;
 import '../data/novel_details_notifier.dart';
+import 'chapter_options_sheet.dart';
 
 class NovelDetailsScreen extends ConsumerStatefulWidget {
   const NovelDetailsScreen({super.key, required this.novelId});
@@ -48,12 +49,173 @@ class NovelDetailsScreen extends ConsumerStatefulWidget {
 class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
   bool _descriptionExpanded = false;
 
+  /// Per-screen chapter Filter / Sort / Display preferences (edited via
+  /// the [showChapterOptionsSheet]). Reading order (source ascending)
+  /// is always preserved separately for the Continue FAB. Local UI
+  /// state — not persisted across sessions.
+  ChapterPrefs _chapterPrefs = const ChapterPrefs();
+
+  /// Chapter search — toggled by the header search icon. Matches the
+  /// chapter name (case-insensitive contains) OR the chapter number.
+  bool _chapterSearchExpanded = false;
+  String _chapterQuery = '';
+  final _chapterSearchController = TextEditingController();
+  final _chapterSearchFocus = FocusNode();
+
+  void _toggleChapterSearch() {
+    setState(() {
+      _chapterSearchExpanded = !_chapterSearchExpanded;
+      if (!_chapterSearchExpanded) {
+        _chapterSearchController.clear();
+        _chapterQuery = '';
+      }
+    });
+    if (_chapterSearchExpanded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _chapterSearchFocus.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _chapterSearchController.dispose();
+    _chapterSearchFocus.dispose();
+    super.dispose();
+  }
+
   /// Set of currently-selected chapter ids. Empty == normal mode; any
   /// member == selection mode (chip / AppBar swaps to the selection
   /// variant). Lives in screen state because it's purely UI — different
   /// users with the same novel data would have different selections.
   final Set<int> _selectedChapterIds = <int>{};
   bool get _isSelectionMode => _selectedChapterIds.isNotEmpty;
+
+  /// Applies the user's filter + sort to [readingOrder] (which arrives
+  /// sourceOrder-ascending from the Drift stream). [downloaded] maps
+  /// chapterId → whether that chapter's file is downloaded, needed for
+  /// the Downloaded filter.
+  List<ChapterEntity> _applyPrefs(
+    List<ChapterEntity> readingOrder,
+    Set<int> downloadedIds,
+    String query,
+  ) {
+    Iterable<ChapterEntity> out = readingOrder;
+
+    // ── Search (name or chapter number) ──
+    final q = query.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      out = out.where((c) {
+        if (c.name.toLowerCase().contains(q)) return true;
+        final n = c.chapterNumber;
+        if (n != null) {
+          final numStr = n == n.roundToDouble()
+              ? n.toInt().toString()
+              : n.toString();
+          if (numStr.contains(q)) return true;
+        }
+        return false;
+      });
+    }
+
+    // ── Filter ──
+    switch (_chapterPrefs.unread) {
+      case ChapterFilterTri.include:
+        out = out.where((c) => !c.isRead);
+      case ChapterFilterTri.exclude:
+        out = out.where((c) => c.isRead);
+      case ChapterFilterTri.off:
+        break;
+    }
+    switch (_chapterPrefs.bookmarked) {
+      case ChapterFilterTri.include:
+        out = out.where((c) => c.isBookmarked);
+      case ChapterFilterTri.exclude:
+        out = out.where((c) => !c.isBookmarked);
+      case ChapterFilterTri.off:
+        break;
+    }
+    switch (_chapterPrefs.downloaded) {
+      case ChapterFilterTri.include:
+        out = out.where((c) => downloadedIds.contains(c.id));
+      case ChapterFilterTri.exclude:
+        out = out.where((c) => !downloadedIds.contains(c.id));
+      case ChapterFilterTri.off:
+        break;
+    }
+
+    final list = out.toList();
+
+    // ── Sort ──
+    // Direction is always baked into an explicit comparator rather than a
+    // post-sort `.reversed`. Reversing looks correct only when the input
+    // is a clean total order; the moment the source order has gaps,
+    // duplicates, or nulls (or we add a secondary key), a blind reverse
+    // mis-places exactly the ambiguous rows — which is what "some
+    // chapters not in their place" was. Comparator-based sort with a
+    // deterministic tiebreak is what LNReader does in SQL (`ORDER BY
+    // position ASC|DESC`); we do the equivalent in Dart so we keep the
+    // live Drift stream without re-querying on every sort flip.
+    final asc = _chapterPrefs.sortAscending;
+    int srcOrder(ChapterEntity c) => c.sourceOrder ?? 1 << 30;
+    switch (_chapterPrefs.sortKey) {
+      case ChapterSortKey.source:
+        list.sort((a, b) {
+          final cmp = srcOrder(a).compareTo(srcOrder(b));
+          // Tiebreak on insertion id so equal/absent source orders keep
+          // a stable, repeatable position instead of shuffling.
+          if (cmp != 0) return asc ? cmp : -cmp;
+          return asc ? a.id.compareTo(b.id) : b.id.compareTo(a.id);
+        });
+        return list;
+      case ChapterSortKey.number:
+        // Chapters with NO number always sort LAST, in both directions
+        // (a reverse would have flung them to the top in descending).
+        // Equal numbers tiebreak on source order, then on id — id is the
+        // only column guaranteed unique, so the comparator is always a
+        // strict total order. That matters because sourceOrder can
+        // collide (a chapter dropped from the source lingers in the DB
+        // with a stale order that a newer chapter now reuses); without
+        // the id fallback those rows would sort non-deterministically.
+        list.sort((a, b) {
+          final an = a.chapterNumber;
+          final bn = b.chapterNumber;
+          if (an != null && bn != null) {
+            final cmp = an.compareTo(bn);
+            if (cmp != 0) return asc ? cmp : -cmp;
+          } else if (an == null && bn != null) {
+            return 1;
+          } else if (an != null && bn == null) {
+            return -1;
+          }
+          final cmpSrc = srcOrder(a).compareTo(srcOrder(b));
+          if (cmpSrc != 0) return cmpSrc;
+          return a.id.compareTo(b.id);
+        });
+        return list;
+    }
+  }
+
+  /// The chapter to resume — computed from READING order (not the
+  /// display sort): an in-progress chapter if any, else the first
+  /// unread, else the last (all read → re-read). Null when empty.
+  ChapterEntity? _continueTarget(List<ChapterEntity> readingOrder) {
+    if (readingOrder.isEmpty) return null;
+    ChapterEntity? inProgress;
+    for (final c in readingOrder) {
+      if (!c.isRead && c.scrollPosition > 0 && c.scrollPosition < 0.95) {
+        final cur = c.lastReadAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final best =
+            inProgress?.lastReadAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        if (inProgress == null || cur.isAfter(best)) inProgress = c;
+      }
+    }
+    if (inProgress != null) return inProgress;
+    for (final c in readingOrder) {
+      if (!c.isRead) return c;
+    }
+    return readingOrder.last;
+  }
 
   Future<void> _refresh() async {
     await ref.read(novelDetailsProvider(widget.novelId).notifier).refresh();
@@ -230,10 +392,54 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
       );
     }
 
-    // Stale selection entries (chapter ids no longer in `cached.chapters`,
-    // e.g. after a refresh that removed a chapter) — drop them so the
+    // Chapter list comes from the live Drift stream (not the notifier's
+    // one-shot snapshot) so read / bookmark / progress indicators
+    // update the instant the Reader writes them — no manual refresh.
+    // Falls back to the notifier's chapters for the very first frame
+    // before the stream's initial emission lands.
+    final liveChapters =
+        ref.watch(novelChaptersProvider(widget.novelId)).valueOrNull ??
+        cached.chapters;
+    // Download status map — watched ONCE here (not per-row inside the
+    // SliverList builder, which is an anti-pattern that re-subscribes
+    // during layout and was a real source of scroll jank). The per-row
+    // builder reads from this captured map instead.
+    final dlMap =
+        ref.watch(downloadStatusesProvider).valueOrNull ??
+        const <int, DownloadStatus>{};
+    final downloadedIds = <int>{
+      for (final e in dlMap.entries)
+        if (e.value == DownloadStatus.done) e.key,
+    };
+    // `liveChapters` is reading order (sourceOrder asc) — used for the
+    // Continue target. `displayChapters` applies the user's search +
+    // filter + sort and drives the rendered list.
+    final displayChapters = _applyPrefs(
+      liveChapters,
+      downloadedIds,
+      _chapterQuery,
+    );
+    // chapter-id → row index, for the SliverList's findChildIndexCallback.
+    // The chapter rows are keyed by `chapter.id`; without this map Flutter
+    // can't locate a keyed child's NEW slot after a sort flip, so it
+    // reuses element slots by position. The nested Dismissible (a
+    // StatefulWidget holding drag/animation state) then stays glued to a
+    // slot instead of following its chapter — which is exactly why a
+    // handful of on-screen rows appeared "out of place" when sorting
+    // source-descending. With stable keys + this lookup, Flutter MOVES
+    // the existing elements to their reversed slots instead.
+    final chapterRowIndexById = <int, int>{
+      for (var i = 0; i < displayChapters.length; i++) displayChapters[i].id: i,
+    };
+    final continueTarget = _continueTarget(liveChapters);
+    final anyProgress = liveChapters.any(
+      (c) => c.isRead || c.scrollPosition > 0,
+    );
+
+    // Stale selection entries (chapter ids no longer present, e.g.
+    // after a refresh that removed a chapter) — drop them so the
     // selection AppBar's count stays honest.
-    final liveIds = cached.chapters.map((c) => c.id).toSet();
+    final liveIds = liveChapters.map((c) => c.id).toSet();
     _selectedChapterIds.removeWhere((id) => !liveIds.contains(id));
 
     // Back-button while in selection mode exits selection instead of
@@ -245,7 +451,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
       },
       child: Scaffold(
         appBar: _isSelectionMode
-            ? _buildSelectionAppBar(context, cached.chapters)
+            ? _buildSelectionAppBar(context, displayChapters)
             : AppBar(
                 title: Text(cached.novel.title),
                 actions: [
@@ -259,8 +465,24 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
                 ],
               ),
         bottomNavigationBar: _isSelectionMode
-            ? _buildSelectionBottomBar(context, cached.chapters)
+            ? _buildSelectionBottomBar(context, displayChapters)
             : null,
+        // Continue / Start-reading FAB — resumes the in-progress or
+        // next-unread chapter. Hidden in selection mode + when the
+        // novel has no chapters.
+        floatingActionButton: (_isSelectionMode || continueTarget == null)
+            ? null
+            : FloatingActionButton.extended(
+                onPressed: () => context.push('/reader/${continueTarget.id}'),
+                icon: Icon(
+                  anyProgress ? Icons.play_arrow : Icons.menu_book_outlined,
+                ),
+                label: Text(
+                  anyProgress
+                      ? t.novelDetailsContinue
+                      : t.novelDetailsStartReading,
+                ),
+              ),
         body: RefreshIndicator(
           onRefresh: _refresh,
           child: CustomScrollView(
@@ -282,16 +504,61 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
                 ),
               ),
               SliverToBoxAdapter(
-                child: _ChaptersHeader(count: cached.chapters.length),
+                child: _ChaptersHeader(
+                  count: liveChapters.length,
+                  hasActiveFilter: _chapterPrefs.hasActiveFilter,
+                  searchExpanded: _chapterSearchExpanded,
+                  onToggleSearch: _toggleChapterSearch,
+                  onOpenOptions: () => showChapterOptionsSheet(
+                    context,
+                    prefs: _chapterPrefs,
+                    onChanged: (p) => setState(() => _chapterPrefs = p),
+                  ),
+                ),
               ),
-              if (cached.chapters.isEmpty)
+              if (_chapterSearchExpanded)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                    ),
+                    child: TextField(
+                      controller: _chapterSearchController,
+                      focusNode: _chapterSearchFocus,
+                      onChanged: (v) => setState(() => _chapterQuery = v),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: t.chapterSearchHint,
+                        prefixIcon: const Icon(Icons.search, size: 20),
+                        suffixIcon: _chapterQuery.isEmpty
+                            ? null
+                            : IconButton(
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: () {
+                                  _chapterSearchController.clear();
+                                  setState(() => _chapterQuery = '');
+                                },
+                              ),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ),
+              if (displayChapters.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Center(
                       child: Text(
-                        t.novelDetailsNoChapters,
+                        // Distinguish "novel has no chapters" from
+                        // "search / filter hid them all".
+                        liveChapters.isEmpty
+                            ? t.novelDetailsNoChapters
+                            : t.chapterSearchNoResults,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -301,55 +568,70 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
                 )
               else
                 SliverList(
-                  delegate: SliverChildBuilderDelegate((ctx, i) {
-                    final chapter = cached.chapters[i];
-                    final selected = _selectedChapterIds.contains(chapter.id);
-                    // Swipe gestures are disabled while in selection
-                    // mode so they don't fight the tap-to-toggle path.
-                    final notifier = ref.read(
-                      novelDetailsProvider(widget.novelId).notifier,
-                    );
-                    final downloadStatus = ref
-                        .watch(downloadStatusesProvider)
-                        .valueOrNull?[chapter.id];
-                    return _ChapterRow(
-                      chapter: chapter,
-                      isSelected: selected,
-                      downloadStatus: downloadStatus,
-                      onTap: () {
-                        if (_isSelectionMode) {
-                          _toggleChapterSelection(chapter.id);
-                        } else {
-                          context.push('/reader/${chapter.id}');
-                        }
-                      },
-                      onLongPress: () => _toggleChapterSelection(chapter.id),
-                      onDownload: _isSelectionMode
-                          ? null
-                          : () => _downloadOne(chapter.id),
-                      onCancelDownload: _isSelectionMode
-                          ? null
-                          : () => _cancelDownload(chapter.id),
-                      onRetryDownload: _isSelectionMode
-                          ? null
-                          : () => _retryDownload(chapter.id),
-                      onRemoveDownload: _isSelectionMode
-                          ? null
-                          : () => _removeDownload(chapter.id),
-                      onSwipeMarkRead: _isSelectionMode
-                          ? null
-                          : () => notifier.setChapterRead(
-                              chapter.id,
-                              !chapter.isRead,
-                            ),
-                      onSwipeBookmark: _isSelectionMode
-                          ? null
-                          : () => notifier.setChapterBookmark(
-                              chapter.id,
-                              !chapter.isBookmarked,
-                            ),
-                    );
-                  }, childCount: cached.chapters.length),
+                  delegate: SliverChildBuilderDelegate(
+                    (ctx, i) {
+                      final chapter = displayChapters[i];
+                      final selected = _selectedChapterIds.contains(chapter.id);
+                      // Swipe gestures are disabled while in selection
+                      // mode so they don't fight the tap-to-toggle path.
+                      final notifier = ref.read(
+                        novelDetailsProvider(widget.novelId).notifier,
+                      );
+                      final downloadStatus = dlMap[chapter.id];
+                      return _ChapterRow(
+                        // Stable identity key so a sort/reverse MOVES this
+                        // row's element (and its Dismissible state) to the
+                        // new slot rather than rebinding a recycled slot to
+                        // a different chapter.
+                        key: ValueKey<int>(chapter.id),
+                        chapter: chapter,
+                        isSelected: selected,
+                        downloadStatus: downloadStatus,
+                        displayMode: _chapterPrefs.display,
+                        onTap: () {
+                          if (_isSelectionMode) {
+                            _toggleChapterSelection(chapter.id);
+                          } else {
+                            context.push('/reader/${chapter.id}');
+                          }
+                        },
+                        onLongPress: () => _toggleChapterSelection(chapter.id),
+                        onDownload: _isSelectionMode
+                            ? null
+                            : () => _downloadOne(chapter.id),
+                        onCancelDownload: _isSelectionMode
+                            ? null
+                            : () => _cancelDownload(chapter.id),
+                        onRetryDownload: _isSelectionMode
+                            ? null
+                            : () => _retryDownload(chapter.id),
+                        onRemoveDownload: _isSelectionMode
+                            ? null
+                            : () => _removeDownload(chapter.id),
+                        onSwipeMarkRead: _isSelectionMode
+                            ? null
+                            : () => notifier.setChapterRead(
+                                chapter.id,
+                                !chapter.isRead,
+                              ),
+                        onSwipeBookmark: _isSelectionMode
+                            ? null
+                            : () => notifier.setChapterBookmark(
+                                chapter.id,
+                                !chapter.isBookmarked,
+                              ),
+                      );
+                    },
+                    childCount: displayChapters.length,
+                    // Locate a keyed row's new index after the list
+                    // reorders (sort flip / filter). O(1) via the map
+                    // built each rebuild. Returning null lets Flutter
+                    // treat the key as newly-appeared.
+                    findChildIndexCallback: (key) {
+                      if (key is! ValueKey<int>) return null;
+                      return chapterRowIndexById[key.value];
+                    },
+                  ),
                 ),
             ],
           ),
@@ -724,9 +1006,22 @@ class _DescriptionSection extends StatelessWidget {
 // ─── Chapters section ────────────────────────────────────────────────
 
 class _ChaptersHeader extends StatelessWidget {
-  const _ChaptersHeader({required this.count});
+  const _ChaptersHeader({
+    required this.count,
+    required this.hasActiveFilter,
+    required this.searchExpanded,
+    required this.onToggleSearch,
+    required this.onOpenOptions,
+  });
 
   final int count;
+
+  /// Whether any chapter filter is active — tints the options button
+  /// so the user can tell at a glance the list is filtered.
+  final bool hasActiveFilter;
+  final bool searchExpanded;
+  final VoidCallback onToggleSearch;
+  final VoidCallback onOpenOptions;
 
   @override
   Widget build(BuildContext context) {
@@ -736,7 +1031,7 @@ class _ChaptersHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.sm,
-        AppSpacing.lg,
+        AppSpacing.sm,
         AppSpacing.sm,
       ),
       child: Row(
@@ -753,6 +1048,22 @@ class _ChaptersHeader extends StatelessWidget {
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.outline),
             ),
+          const Spacer(),
+          if (count > 0) ...[
+            IconButton(
+              icon: Icon(searchExpanded ? Icons.search_off : Icons.search),
+              tooltip: t.chapterSearchTooltip,
+              onPressed: onToggleSearch,
+            ),
+            IconButton(
+              icon: Icon(
+                Icons.tune,
+                color: hasActiveFilter ? scheme.primary : null,
+              ),
+              tooltip: t.chapterOptionsTooltip,
+              onPressed: onOpenOptions,
+            ),
+          ],
         ],
       ),
     );
@@ -778,10 +1089,12 @@ class _ChaptersHeader extends StatelessWidget {
 /// mode so the swipe gestures don't fight the tap-to-toggle path.
 class _ChapterRow extends StatelessWidget {
   const _ChapterRow({
+    super.key,
     required this.chapter,
     required this.isSelected,
     required this.onTap,
     required this.onLongPress,
+    this.displayMode = ChapterDisplayMode.sourceTitle,
     this.downloadStatus,
     this.onDownload,
     this.onCancelDownload,
@@ -795,6 +1108,10 @@ class _ChapterRow extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+
+  /// How to render the chapter's title — the source's scraped name, or
+  /// a normalised "Chapter N".
+  final ChapterDisplayMode displayMode;
 
   /// Download status of this chapter (null = not in the queue at all).
   final DownloadStatus? downloadStatus;
@@ -818,6 +1135,7 @@ class _ChapterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final dimmed = chapter.isRead;
     final partial =
@@ -830,13 +1148,26 @@ class _ChapterRow extends StatelessWidget {
       subtitleParts.add(_formatDate(context, chapter.dateUpload!));
     }
 
+    // Title per display mode. "Chapter number" mode normalises the row
+    // to "Chapter N" (trimming trailing `.0`), falling back to the
+    // source name when the source didn't expose a number.
+    String title = chapter.name;
+    if (displayMode == ChapterDisplayMode.chapterNumber &&
+        chapter.chapterNumber != null) {
+      final n = chapter.chapterNumber!;
+      final numStr = n == n.roundToDouble()
+          ? n.toInt().toString()
+          : n.toString();
+      title = t.chapterNumberLabel(numStr);
+    }
+
     final trailing = _buildTrailing(context, scheme);
 
     Widget tile = ListTile(
       selected: isSelected,
       selectedTileColor: scheme.primaryContainer.withValues(alpha: 0.4),
       title: Text(
-        chapter.name,
+        title,
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
           color: dimmed ? scheme.outline : null,
           decoration: dimmed ? TextDecoration.lineThrough : null,
@@ -1016,13 +1347,25 @@ class _ChapterRow extends StatelessWidget {
 
   static String _formatDate(BuildContext context, DateTime date) {
     final locale = Localizations.localeOf(context).toString();
+    return _chapterDateFormat(locale).format(date);
+  }
+}
+
+/// Per-locale `DateFormat` cache. Constructing a `DateFormat` parses the
+/// locale's date pattern — cheap once, but ruinous when done per row
+/// during a fast scrollbar drag through a thousand-chapter list. We
+/// build each locale's formatter once and reuse it.
+final Map<String, DateFormat> _chapterDateFormatCache = {};
+
+DateFormat _chapterDateFormat(String locale) {
+  return _chapterDateFormatCache.putIfAbsent(locale, () {
     try {
-      return DateFormat.yMMMd(locale).format(date);
+      return DateFormat.yMMMd(locale);
     } catch (_) {
       // intl may not have the locale's date pattern bundled; fall back.
-      return DateFormat.yMMMd().format(date);
+      return DateFormat.yMMMd();
     }
-  }
+  });
 }
 
 /// Reveal painted behind a `Dismissible` chapter row during a swipe.

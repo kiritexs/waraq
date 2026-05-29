@@ -156,6 +156,101 @@
         "description": "Section header on Novel Details introducing the chapter list"
     },
 
+    "novelDetailsContinue": "Continue",
+    "@novelDetailsContinue": {
+        "description": "Novel Details FAB label when the user has started reading — resumes the in-progress / next-unread chapter"
+    },
+
+    "novelDetailsStartReading": "Start reading",
+    "@novelDetailsStartReading": {
+        "description": "Novel Details FAB label when nothing has been read yet — opens the first chapter"
+    },
+
+    "chapterOptionsTitle": "Chapters",
+    "@chapterOptionsTitle": {
+        "description": "Title of the chapter Filter/Sort/Display sheet"
+    },
+
+    "chapterOptionsTooltip": "Filter, sort & display",
+    "@chapterOptionsTooltip": {
+        "description": "Tooltip on the chapter-list options button that opens the Filter/Sort/Display sheet"
+    },
+
+    "chapterOptionsFilter": "Filter",
+    "@chapterOptionsFilter": {
+        "description": "Tab label — filter chapters"
+    },
+
+    "chapterOptionsSort": "Sort",
+    "@chapterOptionsSort": {
+        "description": "Tab label — sort chapters"
+    },
+
+    "chapterOptionsDisplay": "Display",
+    "@chapterOptionsDisplay": {
+        "description": "Tab label — chapter display mode"
+    },
+
+    "chapterFilterUnread": "Unread",
+    "@chapterFilterUnread": {
+        "description": "Tri-state chapter filter — unread chapters"
+    },
+
+    "chapterFilterDownloaded": "Downloaded",
+    "@chapterFilterDownloaded": {
+        "description": "Tri-state chapter filter — downloaded chapters"
+    },
+
+    "chapterFilterBookmarked": "Bookmarked",
+    "@chapterFilterBookmarked": {
+        "description": "Tri-state chapter filter — bookmarked chapters"
+    },
+
+    "chapterSortBySource": "By source",
+    "@chapterSortBySource": {
+        "description": "Sort chapters by the order the source lists them"
+    },
+
+    "chapterSortByNumber": "By chapter number",
+    "@chapterSortByNumber": {
+        "description": "Sort chapters by chapter number"
+    },
+
+    "chapterDisplaySourceTitle": "Source title",
+    "@chapterDisplaySourceTitle": {
+        "description": "Display chapters using the title scraped from the source"
+    },
+
+    "chapterDisplayChapterNumber": "Chapter number",
+    "@chapterDisplayChapterNumber": {
+        "description": "Display chapters as 'Chapter N'"
+    },
+
+    "chapterNumberLabel": "Chapter {number}",
+    "@chapterNumberLabel": {
+        "description": "Chapter row label in 'Chapter number' display mode",
+        "placeholders": {
+            "number": {
+                "type": "String"
+            }
+        }
+    },
+
+    "chapterSearchTooltip": "Search chapters",
+    "@chapterSearchTooltip": {
+        "description": "Tooltip on the chapter-list search toggle button"
+    },
+
+    "chapterSearchHint": "Search by name or number",
+    "@chapterSearchHint": {
+        "description": "Placeholder in the chapter search field"
+    },
+
+    "chapterSearchNoResults": "No chapters match your search",
+    "@chapterSearchNoResults": {
+        "description": "Shown when the chapter search / filter hides every chapter"
+    },
+
     "novelDetailsExpand": "Read more",
     "@novelDetailsExpand": {
         "description": "Expand-truncated-description affordance"
