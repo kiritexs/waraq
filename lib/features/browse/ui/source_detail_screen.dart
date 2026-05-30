@@ -32,9 +32,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/error_messages.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/error_state.dart';
+import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/novel_card.dart';
 import '../../library/data/library_providers.dart';
 import '../../novel_details/data/novel_lookup_service.dart';
@@ -302,7 +304,7 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
       if (state.isLoading && state.valueOrNull == null) {
         _slowNoticeShown = true;
         final t = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showOnlySnackBar(
           SnackBar(
             content: Text(t.sourceDetailSlowSource),
             duration: const Duration(seconds: 5),
@@ -334,9 +336,11 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
     } catch (e) {
       if (!mounted) return;
       final t = AppLocalizations.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context).showOnlySnackBar(
         SnackBar(
-          content: Text(t.sourceDetailLoadMoreFailed),
+          content: Text(
+            connectionErrorMessage(context, e) ?? t.sourceDetailLoadMoreFailed,
+          ),
           action: SnackBarAction(
             label: t.sourceDetailRetry,
             onPressed: _maybeLoadMore,
@@ -359,15 +363,26 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
     final t = AppLocalizations.of(context);
     final asyncList = ref.watch(sourceListProvider(widget.keyArg));
 
-    // Cache-aware degradation: when refresh fails AND we have prior data,
-    // surface a snackbar (one-shot per error) and let the data render.
+    // Cache-aware degradation: when refresh fails AND we have prior
+    // data, surface a snackbar and let the data render. Connection
+    // errors take priority over the generic refresh message so the
+    // user sees what actually went wrong.
+    //
+    // `!next.isLoading` is load-bearing — see novel_details for the
+    // full rationale (Riverpod's loading-from-error state still
+    // reports `hasError`, so without this guard tapping Retry fires
+    // TWO snackbars). `showOnlySnackBar` replaces queued bars so
+    // rapid retries don't pile a string of identical toasts.
     ref.listen<AsyncValue<List<NovelCardItem>>>(
       sourceListProvider(widget.keyArg),
       (prev, next) {
-        if (next.hasError && next.valueOrNull != null) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        if (next.hasError && next.valueOrNull != null && !next.isLoading) {
+          ScaffoldMessenger.maybeOf(context)?.showOnlySnackBar(
             SnackBar(
-              content: Text(t.sourceDetailRefreshFailed),
+              content: Text(
+                connectionErrorMessage(context, next.error) ??
+                    t.sourceDetailRefreshFailed,
+              ),
               action: SnackBarAction(
                 label: t.sourceDetailRetry,
                 onPressed: _refresh,
@@ -380,19 +395,27 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
 
     final cached = asyncList.valueOrNull;
 
-    // First-load error path — no cached data → inline ErrorState.
-    if (asyncList.hasError && cached == null) {
-      return ErrorState(
-        message: t.sourceDetailLoadFailed,
-        details: asyncList.error.toString(),
-        retryLabel: t.sourceDetailRetry,
-        onRetry: _refresh,
-      );
-    }
-
-    // Initial load with no data yet → spinner.
+    // No cached data → LOADING wins over error so tapping the inline
+    // ErrorState's Retry visibly switches to the NetworkAwareLoader
+    // (+ "Retrying…" caption) instead of the user staring at the same
+    // error screen while the retry runs silently — see novel_details
+    // for the full rationale (`AsyncLoading.copyWithPrevious(AsyncError)`
+    // preserves `hasError == true`, so this ordering is load-bearing).
     if (cached == null) {
-      return const Center(child: AdaptiveProgressIndicator());
+      if (asyncList.isLoading) {
+        return const NetworkAwareLoader();
+      }
+      if (asyncList.hasError) {
+        return ErrorState(
+          message:
+              connectionErrorMessage(context, asyncList.error) ??
+              t.sourceDetailLoadFailed,
+          details: asyncList.error.toString(),
+          retryLabel: t.sourceDetailRetry,
+          onRetry: _refresh,
+        );
+      }
+      return const NetworkAwareLoader();
     }
 
     // Have data (possibly stale, possibly fresh) → render grid.
@@ -459,7 +482,7 @@ class _NovelGrid extends ConsumerWidget {
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                child: Center(child: AdaptiveProgressIndicator()),
+                child: NetworkAwareLoader(),
               ),
             ),
         ],

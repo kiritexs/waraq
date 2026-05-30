@@ -19,6 +19,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../utils/logger.dart';
+import 'retry_status.dart';
 import 'test_fixture_interceptor.dart';
 import 'url_guard.dart';
 
@@ -64,10 +65,12 @@ Dio buildAppDio({required CookieJar cookieJar}) {
   );
 
   // Order matters: cookies first so logging sees cookie-bearing requests.
+  // The retry interceptor is last so it sees the final error after logging.
   dio.interceptors
     ..add(CookieManager(cookieJar))
     ..add(_ResponseSizeInterceptor())
-    ..add(_LoggingInterceptor());
+    ..add(_LoggingInterceptor())
+    ..add(_RetryInterceptor(dio));
 
   // Debug-only: serve bundled fixture HTML to the test plugin's fake
   // host so the dev-install button produces visible novel cards instead
@@ -103,6 +106,102 @@ class _ResponseSizeInterceptor extends Interceptor {
       return;
     }
     handler.next(response);
+  }
+}
+
+/// Retries a transient network failure (connection error / timeout) ONCE,
+/// after a short delay, and ONLY for idempotent (GET/HEAD) requests. These
+/// are usually recoverable — a stale keep-alive socket, a momentary drop,
+/// or (common on Windows) the network stack not being ready for the very
+/// first request right after the app launches, which surfaces as a
+/// `connectionError` ("socket is not connected"). One retry turns that
+/// into a success instead of an error, without delaying or spamming when
+/// the connection is genuinely down (that surfaces immediately after the
+/// single retry). Best-practice scope: idempotent methods + transient
+/// types only — never a POST (could double-submit) and never a 4xx/5xx.
+class _RetryInterceptor extends Interceptor {
+  _RetryInterceptor(this._dio);
+
+  final Dio _dio;
+
+  // One quick retry only — recovers a genuine single-blip transient (e.g.
+  // the network stack not being ready for the first request after launch)
+  // without spamming the log or noticeably delaying the error when the
+  // connection is really down.
+  static const int _maxRetries = 1;
+  static const Duration _baseDelay = Duration(milliseconds: 300);
+
+  static bool _isTransient(DioException err) {
+    switch (err.type) {
+      case DioExceptionType.connectionError:
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return true;
+      case DioExceptionType.unknown:
+        // Some platforms wrap a transient socket failure as `unknown`.
+        return err.error is SocketException;
+      default:
+        return false; // 4xx/5xx, cancellations, bad-cert → don't retry
+    }
+  }
+
+  /// Only idempotent methods are safe to auto-retry — re-sending a POST
+  /// could double-submit (a login, a search form). All our scraping is
+  /// GET, so this is the common case anyway.
+  static bool _isIdempotent(String method) {
+    final m = method.toUpperCase();
+    return m == 'GET' || m == 'HEAD';
+  }
+
+  @override
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    final attempt = (err.requestOptions.extra['__retry'] as int?) ?? 0;
+    if (!_isIdempotent(err.requestOptions.method) ||
+        !_isTransient(err) ||
+        attempt >= _maxRetries) {
+      handler.next(err);
+      return;
+    }
+    // Signal the UI we're inside a retry window — covers the backoff
+    // delay AND the second attempt's network time so users see a clear
+    // "Retrying…" caption under any spinner rather than an unexplained
+    // stuck-looking indicator. Always paired with end() in the finally.
+    NetworkRetryStatus.instance.begin();
+    try {
+      await Future<void>.delayed(_baseDelay);
+      final options = err.requestOptions
+        ..extra = {...err.requestOptions.extra, '__retry': attempt + 1};
+      try {
+        handler.resolve(await _dio.fetch<dynamic>(options));
+      } catch (e, st) {
+        // Catch every error type (not just DioException). On Windows the
+        // retried fetch can surface as a bare SocketException through an
+        // interceptor-chain edge case; a bare `on DioException catch` would
+        // miss it and the throw would escape onError, leaving Dio's
+        // interceptor queue dangling — observed in the wild as the
+        // `[ERROR:flutter/runtime/dart_isolate.cc] Unhandled exception:
+        // SocketException: ...` that hit the user on a blocked-connection
+        // test. Wrapping any non-DioException as a DioException keeps the
+        // handler chain consistent and ensures the awaiting caller (host
+        // bridge in plugin_worker) always sees a typed Dio rejection it
+        // can format into the connection-error message.
+        final wrapped = e is DioException
+            ? e
+            : DioException(
+                requestOptions: err.requestOptions,
+                error: e,
+                stackTrace: st,
+                type: DioExceptionType.unknown,
+              );
+        handler.next(wrapped);
+      }
+    } finally {
+      NetworkRetryStatus.instance.end();
+    }
   }
 }
 

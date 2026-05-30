@@ -12,6 +12,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/app_snack_bar.dart';
 
 /// Source-of-truth for what About shows. Keep in lock-step with
 /// pubspec.yaml's `version:` line and the repo `LICENSE` file.
@@ -88,7 +89,7 @@ class AboutScreen extends StatelessWidget {
                       const ClipboardData(text: _AboutFacts.repoUrl),
                     );
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(context).showOnlySnackBar(
                       SnackBar(content: Text(t.aboutCopiedToClipboard)),
                     );
                   },

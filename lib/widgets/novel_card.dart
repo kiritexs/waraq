@@ -60,8 +60,13 @@ class NovelCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AspectRatio(
-              aspectRatio: 3 / 4,
+            // Cover takes the remaining cell height (Expanded) rather than
+            // a rigid 3:4 AspectRatio. A grid cell whose height is a hair
+            // short of cover(3:4) + 2-line title overflowed by sub-pixel
+            // amounts; letting the cover shrink to fit removes that. The
+            // cover image is BoxFit.cover so a slightly-off ratio still
+            // fills cleanly.
+            Expanded(
               child: Stack(
                 fit: StackFit.expand,
                 children: [

@@ -110,90 +110,87 @@ void main() {
     },
   );
 
-  testWidgets(
-    'lists only chapters fetched after add-to-library, ordered by '
-    'dateFetch desc',
-    (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(db.close);
+  testWidgets('lists only chapters fetched after add-to-library, ordered by '
+      'dateFetch desc', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
 
-      // Library novel added at this instant — only chapters first fetched
-      // AFTER this count as updates.
-      final addedAt = DateTime(2024, 1, 1);
-      final libNovel = await _seedNovel(
-        db,
-        title: 'Library Novel',
-        inLibrary: true,
-        dateAddedToLibrary: addedAt,
-      );
-      // Backlog chapter — fetched BEFORE add → excluded (it's not new).
-      await _seedChapter(
-        db,
-        novelId: libNovel,
-        name: 'Backlog Chapter',
-        url: 'https://example.test/lib/ch-backlog',
-        dateFetch: DateTime(2023, 12, 1),
-      );
-      // Older "new" chapter — fetched after add (seeded first to verify
-      // the UI re-orders by dateFetch desc).
-      await _seedChapter(
-        db,
-        novelId: libNovel,
-        name: 'Older Chapter',
-        url: 'https://example.test/lib/ch-old',
-        dateFetch: DateTime(2024, 2, 1),
-      );
-      // Newer "new" chapter — fetched latest → should sort first.
-      await _seedChapter(
-        db,
-        novelId: libNovel,
-        name: 'Newer Chapter',
-        url: 'https://example.test/lib/ch-new',
-        dateFetch: DateTime(2024, 6, 1),
-      );
-      // Already-read chapter (fetched after add) — excluded by read state.
-      await _seedChapter(
-        db,
-        novelId: libNovel,
-        name: 'Already Read',
-        url: 'https://example.test/lib/ch-read',
-        dateFetch: DateTime(2024, 3, 1),
-        isRead: true,
-      );
+    // Library novel added at this instant — only chapters first fetched
+    // AFTER this count as updates.
+    final addedAt = DateTime(2024, 1, 1);
+    final libNovel = await _seedNovel(
+      db,
+      title: 'Library Novel',
+      inLibrary: true,
+      dateAddedToLibrary: addedAt,
+    );
+    // Backlog chapter — fetched BEFORE add → excluded (it's not new).
+    await _seedChapter(
+      db,
+      novelId: libNovel,
+      name: 'Backlog Chapter',
+      url: 'https://example.test/lib/ch-backlog',
+      dateFetch: DateTime(2023, 12, 1),
+    );
+    // Older "new" chapter — fetched after add (seeded first to verify
+    // the UI re-orders by dateFetch desc).
+    await _seedChapter(
+      db,
+      novelId: libNovel,
+      name: 'Older Chapter',
+      url: 'https://example.test/lib/ch-old',
+      dateFetch: DateTime(2024, 2, 1),
+    );
+    // Newer "new" chapter — fetched latest → should sort first.
+    await _seedChapter(
+      db,
+      novelId: libNovel,
+      name: 'Newer Chapter',
+      url: 'https://example.test/lib/ch-new',
+      dateFetch: DateTime(2024, 6, 1),
+    );
+    // Already-read chapter (fetched after add) — excluded by read state.
+    await _seedChapter(
+      db,
+      novelId: libNovel,
+      name: 'Already Read',
+      url: 'https://example.test/lib/ch-read',
+      dateFetch: DateTime(2024, 3, 1),
+      isRead: true,
+    );
 
-      // Non-library novel — excluded.
-      final otherNovel = await _seedNovel(
-        db,
-        title: 'Browsed Only',
-        inLibrary: false,
-      );
-      await _seedChapter(
-        db,
-        novelId: otherNovel,
-        name: 'Out Of Library',
-        url: 'https://example.test/other/ch',
-        dateFetch: DateTime(2024, 7, 1),
-      );
+    // Non-library novel — excluded.
+    final otherNovel = await _seedNovel(
+      db,
+      title: 'Browsed Only',
+      inLibrary: false,
+    );
+    await _seedChapter(
+      db,
+      novelId: otherNovel,
+      name: 'Out Of Library',
+      url: 'https://example.test/other/ch',
+      dateFetch: DateTime(2024, 7, 1),
+    );
 
-      await tester.pumpWidget(_wrap(db: db));
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(_wrap(db: db));
+    await tester.pumpAndSettle();
 
-      // Two new unread library chapters, no others.
-      expect(find.text('Newer Chapter'), findsOneWidget);
-      expect(find.text('Older Chapter'), findsOneWidget);
-      expect(find.text('Backlog Chapter'), findsNothing);
-      expect(find.text('Already Read'), findsNothing);
-      expect(find.text('Out Of Library'), findsNothing);
+    // Two new unread library chapters, no others.
+    expect(find.text('Newer Chapter'), findsOneWidget);
+    expect(find.text('Older Chapter'), findsOneWidget);
+    expect(find.text('Backlog Chapter'), findsNothing);
+    expect(find.text('Already Read'), findsNothing);
+    expect(find.text('Out Of Library'), findsNothing);
 
-      // Newer-Chapter row precedes Older-Chapter row (dateFetch desc):
-      // its y-coordinate is smaller.
-      final newerCenter = tester.getCenter(find.text('Newer Chapter'));
-      final olderCenter = tester.getCenter(find.text('Older Chapter'));
-      expect(newerCenter.dy, lessThan(olderCenter.dy));
+    // Newer-Chapter row precedes Older-Chapter row (dateFetch desc):
+    // its y-coordinate is smaller.
+    final newerCenter = tester.getCenter(find.text('Newer Chapter'));
+    final olderCenter = tester.getCenter(find.text('Older Chapter'));
+    expect(newerCenter.dy, lessThan(olderCenter.dy));
 
-      await _settle(tester);
-    },
-  );
+    await _settle(tester);
+  });
 
   testWidgets(
     'AppBar subtitle defaults to never-refreshed copy on a fresh DB',

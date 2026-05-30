@@ -23,10 +23,12 @@ import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/version_compare.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
+import '../../../widgets/app_snack_bar.dart';
 import '../data/plugin_repo_providers.dart';
 import '../data/plugin_repo_service.dart';
 
@@ -80,7 +82,13 @@ class AvailablePluginsSection extends ConsumerWidget {
           ),
           error: (e, _) => Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Text('Failed to load available plugins: $e'),
+            child: Text(
+              // Show the localized "no internet" line when the repo
+              // sync failed for connection reasons — far more useful
+              // than a raw stack-trace-ish string.
+              connectionErrorMessage(context, e) ??
+                  'Failed to load available plugins: $e',
+            ),
           ),
           data: (plugins) {
             final visible = showNsfw
@@ -134,9 +142,18 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
     try {
       final service = await ref.read(pluginRepoServiceProvider.future);
       await service.installFromAvailable(widget.plugin);
-    } catch (_) {
-      messenger?.showSnackBar(
-        SnackBar(content: Text(t.availablePluginsInstallFailed)),
+    } catch (e) {
+      // Surface a connection-aware message — a generic
+      // "install failed" snackbar in the middle of a network outage
+      // sends the user hunting for a plugin bug that isn't there.
+      if (!mounted) return;
+      messenger?.showOnlySnackBar(
+        SnackBar(
+          content: Text(
+            connectionErrorMessage(context, e) ??
+                t.availablePluginsInstallFailed,
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _installing = false);

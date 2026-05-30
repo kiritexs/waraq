@@ -1531,6 +1531,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go to Library'**
   String get routeNotFoundGoHome;
+
+  /// Shown when a request fails because of a network/connection problem (offline, timeout, host unreachable).
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection. Check your connection and try again.'**
+  String get errorNoConnection;
+
+  /// Discreet caption shown under a loading spinner while a transient network request is being retried.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying…'**
+  String get networkRetrying;
 }
 
 class _AppLocalizationsDelegate

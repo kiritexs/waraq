@@ -12,8 +12,10 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/error_messages.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_snack_bar.dart';
 import '../data/plugin_repo_providers.dart';
 
 class PluginReposSection extends ConsumerWidget {
@@ -116,8 +118,17 @@ class _PluginRepoRowState extends ConsumerState<_PluginRepoRow> {
     try {
       final service = await ref.read(pluginRepoServiceProvider.future);
       await service.syncRepo(widget.repo.id);
-    } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(t.pluginReposSyncFailed)));
+    } catch (e) {
+      // Connection-aware copy — a "sync failed" snackbar during a real
+      // outage misleads the user into blaming the repo, not the network.
+      if (!mounted) return;
+      messenger?.showOnlySnackBar(
+        SnackBar(
+          content: Text(
+            connectionErrorMessage(context, e) ?? t.pluginReposSyncFailed,
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
@@ -265,11 +276,15 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
       await service.addRepo(url);
       if (!mounted) return;
       Navigator.of(context).pop();
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
+      // Show the connection-aware message in the dialog's inline error
+      // slot when the add failed because the manifest couldn't be
+      // fetched — distinguishes "bad URL / malformed JSON" from "no net."
+      final t = AppLocalizations.of(context);
       setState(() {
         _adding = false;
-        _error = AppLocalizations.of(context).pluginReposAddFailed;
+        _error = connectionErrorMessage(context, e) ?? t.pluginReposAddFailed;
       });
     }
   }

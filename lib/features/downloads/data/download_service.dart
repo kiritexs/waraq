@@ -33,6 +33,7 @@ import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_service.dart';
+import '../../reader/data/reader_notifier.dart';
 
 /// Persisted enum-as-string for `downloads.status`.
 ///
@@ -73,18 +74,47 @@ Future<Directory> _defaultChaptersDir() async {
   return dir;
 }
 
+/// Synchronously fetches a previously-loaded chapter body for
+/// [chapterId] from in-memory state if present, or returns `null` to
+/// signal "not cached; fetch over the network." Wired in
+/// [downloadServiceProvider] to the reader notifier's cached state via
+/// `Ref.exists` + `Ref.read`, so the lookup never triggers a fresh
+/// reader build just to probe the cache.
+typedef ChapterBodyCacheLookup = Map<String, dynamic>? Function(int chapterId);
+
+/// Drops any in-memory chapter body for [chapterId] (e.g. the reader's
+/// cached `ReaderState`) so the next open re-fetches. Wired in
+/// [downloadServiceProvider] to `Ref.invalidate(readerProvider(id))`.
+typedef ChapterCacheInvalidator = void Function(int chapterId);
+
 class DownloadService {
   DownloadService({
     required AppDatabase db,
     required PluginService plugins,
     DownloadsDirectoryProvider? directoryProvider,
+    ChapterBodyCacheLookup? cachedChapterBody,
+    ChapterCacheInvalidator? invalidateChapterCache,
   }) : _db = db,
        _plugins = plugins,
-       _directoryProvider = directoryProvider ?? _defaultChaptersDir;
+       _directoryProvider = directoryProvider ?? _defaultChaptersDir,
+       _cachedChapterBody = cachedChapterBody,
+       _invalidateChapterCache = invalidateChapterCache;
 
   final AppDatabase _db;
   final PluginService _plugins;
   final DownloadsDirectoryProvider _directoryProvider;
+
+  /// Returns the chapter body if it's already sitting in memory (e.g.
+  /// the user just read it) so a download triggered right after doesn't
+  /// re-fetch over the network. Returns `null` when nothing is cached
+  /// → fall through to `PluginService.getChapter`.
+  final ChapterBodyCacheLookup? _cachedChapterBody;
+
+  /// Called from [remove] (and [cancel] when a file existed) so the
+  /// reader's in-memory `ReaderState` is dropped — otherwise a chapter
+  /// the user opened while it was still on disk would keep rendering
+  /// from the cached state even after the download was removed.
+  final ChapterCacheInvalidator? _invalidateChapterCache;
 
   bool _workerRunning = false;
 
@@ -169,9 +199,15 @@ class DownloadService {
   Future<void> cancel(int chapterId) async {
     final row = await _row(chapterId);
     if (row == null) return;
+    final hadFile = row.localPath != null;
     await _upsertStatus(chapterId, DownloadStatus.cancelled, clearError: true);
-    if (row.localPath != null) {
+    if (hadFile) {
       await _safeDelete(row.localPath!);
+      // The reader may have read this chapter's body from the file
+      // we just deleted — drop its in-memory cache so reopening the
+      // chapter rebuilds against the now-missing file (fall-through to
+      // a network fetch). No-op when no file ever existed.
+      _invalidateChapterCache?.call(chapterId);
     }
   }
 
@@ -181,6 +217,13 @@ class DownloadService {
 
   /// Deletes the row + on-disk file. Used by the "Remove download"
   /// affordance to free space.
+  ///
+  /// Also drops the reader's in-memory `ReaderState` for this chapter
+  /// via [_invalidateChapterCache] so a chapter the user is currently
+  /// reading (whose body was loaded from the file we're about to delete)
+  /// doesn't keep rendering from a stale cache. Without this, "remove
+  /// download" looked like it had worked in the UI list but the reader
+  /// kept serving the same body until app restart.
   Future<void> remove(int chapterId) async {
     final row = await _row(chapterId);
     if (row == null) return;
@@ -188,6 +231,7 @@ class DownloadService {
     await (_db.delete(
       _db.downloads,
     )..where((t) => t.chapterId.equals(chapterId))).go();
+    _invalidateChapterCache?.call(chapterId);
   }
 
   /// Stream of every download row — drives a future Downloads tab /
@@ -267,7 +311,13 @@ class DownloadService {
       final live = await _row(row.chapterId);
       if (live == null || live.status == DownloadStatus.cancelled.key) return;
 
-      final body = await _plugins.getChapter(novel.sourceId, chapter.url);
+      // Reuse the reader's in-memory body if the user just read this
+      // chapter — saves a network round-trip (which is the whole point
+      // of having it cached). When nothing is cached the lookup returns
+      // null and we fall back to the normal plugin fetch path.
+      final cached = _cachedChapterBody?.call(row.chapterId);
+      final body =
+          cached ?? await _plugins.getChapter(novel.sourceId, chapter.url);
 
       // Re-check cancellation after the (slow) fetch.
       final stillLive = await _row(row.chapterId);
@@ -395,7 +445,33 @@ class DownloadService {
 final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
   final db = ref.watch(databaseProvider);
   final plugins = await ref.watch(pluginServiceProvider.future);
-  return DownloadService(db: db, plugins: plugins);
+  return DownloadService(
+    db: db,
+    plugins: plugins,
+    // Probe the reader's cached body via `Ref.exists` so we DON'T
+    // accidentally trigger a fresh reader build (which would call
+    // PluginService.getChapter via the network) just to check the
+    // cache. Only when the reader has already loaded the chapter does
+    // `exists` return true — then we hand the paragraphs back wrapped
+    // in the same `{paragraphs: [...]}` shape that
+    // PluginService.getChapter would have returned. Result: read a
+    // chapter → tap Download → it writes to disk with zero extra
+    // network traffic.
+    cachedChapterBody: (chapterId) {
+      final p = readerProvider(chapterId);
+      if (!ref.exists(p)) return null;
+      final paragraphs = ref.read(p).valueOrNull?.paragraphs;
+      if (paragraphs == null) return null;
+      return {'paragraphs': paragraphs};
+    },
+    // Drop the reader's `ReaderState` cache for [chapterId] so a
+    // re-open after a remove/cancel rebuilds the notifier and falls
+    // through to a fresh fetch instead of serving the stale in-memory
+    // body that used to be read from the deleted file. `invalidate`
+    // is safe on a never-mounted provider — it just marks it dirty.
+    invalidateChapterCache: (chapterId) =>
+        ref.invalidate(readerProvider(chapterId)),
+  );
 });
 
 /// `chapterId → status` stream for chapter rows. Provider keeps it

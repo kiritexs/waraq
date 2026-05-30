@@ -355,52 +355,82 @@ SendPort? _toMain;
 /// Worker isolate entry. Receives a SendPort to main, sets up its
 /// own ReceivePort, sends the port back, then loops on incoming
 /// messages.
-void _pluginWorkerEntryPoint(SendPort mainPort) async {
-  _toMain = mainPort;
-  final receive = ReceivePort();
-  mainPort.send({'kind': 'ready', 'port': receive.sendPort});
+///
+/// The whole body runs inside a [runZonedGuarded] so any uncaught
+/// async error (a runtime.evaluate inside a stale completer's
+/// then/catchError chain, a JSON encode that throws on a circular
+/// value, etc.) surfaces back to main as a `workerWarning` instead of
+/// going straight to the Flutter engine's stderr as a noisy
+/// `[ERROR:flutter/runtime/dart_isolate.cc] Unhandled exception`.
+/// Without this guard the worker's misbehaving futures looked exactly
+/// like the app silently crashing on a flaky connection.
+void _pluginWorkerEntryPoint(SendPort mainPort) {
+  runZonedGuarded(
+    () async {
+      _toMain = mainPort;
+      final receive = ReceivePort();
+      mainPort.send({'kind': 'ready', 'port': receive.sendPort});
 
-  final pool = <String, _PooledRuntime>{};
+      final pool = <String, _PooledRuntime>{};
 
-  await for (final raw in receive) {
-    if (raw is! Map) continue;
-    switch (raw['kind']) {
-      case 'invoke':
-        // Don't await — let multiple plugins run in parallel
-        // (different runtimes). The per-runtime serializer inside
-        // `_PooledRuntime.run` prevents same-runtime concurrency.
-        unawaited(_handleInvoke(raw, pool, mainPort));
-        break;
-      case 'hostResponse':
-        final reqId = raw['reqId'] as int?;
-        if (reqId == null) break;
-        final completer = _pendingHostCalls.remove(reqId);
-        if (completer == null || completer.isCompleted) break;
-        if (raw['error'] != null) {
-          completer.completeError(Exception(raw['error'].toString()));
-        } else {
-          completer.complete(raw['result']);
+      await for (final raw in receive) {
+        if (raw is! Map) continue;
+        switch (raw['kind']) {
+          case 'invoke':
+            // Don't await — let multiple plugins run in parallel
+            // (different runtimes). The per-runtime serializer inside
+            // `_PooledRuntime.run` prevents same-runtime concurrency.
+            unawaited(_handleInvoke(raw, pool, mainPort));
+            break;
+          case 'hostResponse':
+            final reqId = raw['reqId'] as int?;
+            if (reqId == null) break;
+            final completer = _pendingHostCalls.remove(reqId);
+            if (completer == null || completer.isCompleted) break;
+            if (raw['error'] != null) {
+              completer.completeError(Exception(raw['error'].toString()));
+            } else {
+              completer.complete(raw['result']);
+            }
+            break;
+          case 'shutdown':
+            for (final p in pool.values) {
+              try {
+                p.runtime.dispose();
+              } catch (_) {}
+            }
+            pool.clear();
+            receive.close();
+            Isolate.exit();
+          default:
+            // Unknown message kind — ignore rather than silently falling
+            // through. Surfacing it to main as an error keeps protocol drift
+            // visible instead of hanging a completer somewhere.
+            _toMain?.send({
+              'kind': 'workerWarning',
+              'message': 'Unknown worker message kind: ${raw['kind']}',
+            });
         }
-        break;
-      case 'shutdown':
-        for (final p in pool.values) {
-          try {
-            p.runtime.dispose();
-          } catch (_) {}
-        }
-        pool.clear();
-        receive.close();
-        Isolate.exit();
-      default:
-        // Unknown message kind — ignore rather than silently falling
-        // through. Surfacing it to main as an error keeps protocol drift
-        // visible instead of hanging a completer somewhere.
-        _toMain?.send({
+      }
+    },
+    (error, stack) {
+      // Any uncaught async error in the worker zone — usually a stale
+      // completer's continuation throwing after the originating
+      // invocation already finished — gets reported back to main so it
+      // surfaces in our usual log surface instead of stderr.
+      try {
+        mainPort.send({
           'kind': 'workerWarning',
-          'message': 'Unknown worker message kind: ${raw['kind']}',
+          'message': 'Unhandled in worker: $error',
         });
-    }
-  }
+      } catch (_) {
+        // Main port may already be closed at this point — swallow rather
+        // than re-throw from the zone's own error handler (which would
+        // just print to stderr the same noisy unhandled-exception line
+        // we set this guard up to suppress).
+      }
+    },
+  );
 }
 
 Future<void> _handleInvoke(
@@ -528,14 +558,27 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
     });
     completer.future
         .then((body) {
-          runtime.evaluate(
-            '__appReqResolve(${jsonEncode(jsId)}, ${jsonEncode(body ?? '')});',
-          );
+          // Wrap in try/catch: if the runtime was disposed mid-flight
+          // (pool eviction on a plugin code change), `evaluate` throws.
+          // Letting that escape would propagate to the worker's zone
+          // guard and surface as a generic "unhandled in worker" warning
+          // when the actual situation is benign.
+          try {
+            runtime.evaluate(
+              '__appReqResolve(${jsonEncode(jsId)}, ${jsonEncode(body ?? '')});',
+            );
+          } catch (_) {
+            /* runtime disposed mid-flight */
+          }
         })
         .catchError((e) {
-          runtime.evaluate(
-            '__appReqReject(${jsonEncode(jsId)}, ${jsonEncode(e.toString())});',
-          );
+          try {
+            runtime.evaluate(
+              '__appReqReject(${jsonEncode(jsId)}, ${jsonEncode(e.toString())});',
+            );
+          } catch (_) {
+            /* runtime disposed mid-flight */
+          }
         });
   });
 
@@ -590,18 +633,27 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
     });
     completer.future
         .then((_) {
-          // Reflect the write into the in-memory snapshot too.
-          runtime.evaluate(
-            'globalThis.__appSettings[${jsonEncode(key)}] = ${jsonEncode(value)};',
-          );
-          runtime.evaluate(
-            '__appSettingsResolve(${jsonEncode(jsId)}, true, null);',
-          );
+          // Same disposed-runtime guard as the AppRequest path above.
+          try {
+            // Reflect the write into the in-memory snapshot too.
+            runtime.evaluate(
+              'globalThis.__appSettings[${jsonEncode(key)}] = ${jsonEncode(value)};',
+            );
+            runtime.evaluate(
+              '__appSettingsResolve(${jsonEncode(jsId)}, true, null);',
+            );
+          } catch (_) {
+            /* runtime disposed mid-flight */
+          }
         })
         .catchError((e) {
-          runtime.evaluate(
-            '__appSettingsResolve(${jsonEncode(jsId)}, false, ${jsonEncode(e.toString())});',
-          );
+          try {
+            runtime.evaluate(
+              '__appSettingsResolve(${jsonEncode(jsId)}, false, ${jsonEncode(e.toString())});',
+            );
+          } catch (_) {
+            /* runtime disposed mid-flight */
+          }
         });
   });
 

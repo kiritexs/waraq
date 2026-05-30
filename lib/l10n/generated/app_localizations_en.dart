@@ -794,4 +794,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeNotFoundGoHome => 'Go to Library';
+
+  @override
+  String get errorNoConnection =>
+      'No internet connection. Check your connection and try again.';
+
+  @override
+  String get networkRetrying => 'Retrying…';
 }

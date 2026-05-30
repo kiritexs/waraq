@@ -279,8 +279,11 @@ class _FloatingNavTile extends StatelessWidget {
               child: Container(
                 padding: EdgeInsets.symmetric(
                   // Horizontal padding grows with selection so the pill
-                  // visibly inflates as the label slides in.
-                  horizontal: 12 + 4 * t,
+                  // visibly inflates as the label slides in. Base kept at
+                  // 10 (was 12) so the five tiles + the active label fit
+                  // the pill without a sub-pixel right overflow on locales
+                  // with longer tab names (e.g. Arabic).
+                  horizontal: 10 + 4 * t,
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(

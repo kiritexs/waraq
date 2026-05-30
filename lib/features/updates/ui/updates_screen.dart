@@ -23,8 +23,10 @@ import 'package:intl/intl.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/theme_tokens.dart';
+import '../../../core/utils/error_messages.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_cover.dart';
 import '../data/updates_providers.dart';
@@ -49,8 +51,20 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
       final result = await service.refreshAll();
       if (!mounted) return;
       if (result.hasFailures) {
-        messenger?.showSnackBar(
-          SnackBar(content: Text(t.updatesRefreshFailed)),
+        // When EVERY per-novel failure looks like a connection error,
+        // surface the localized "no internet" line — that's clearly the
+        // single root cause and is more actionable than "some sources
+        // didn't respond." Mixed/non-network failures keep the original
+        // copy so a single flaky source still reads correctly.
+        final allConnection =
+            result.errors.values.isNotEmpty &&
+            result.errors.values.every(isConnectionError);
+        messenger?.showOnlySnackBar(
+          SnackBar(
+            content: Text(
+              allConnection ? t.errorNoConnection : t.updatesRefreshFailed,
+            ),
+          ),
         );
       }
     } finally {

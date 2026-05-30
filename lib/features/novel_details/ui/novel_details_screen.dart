@@ -28,9 +28,12 @@ import 'package:intl/intl.dart';
 import '../../../core/database/database.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/theme_tokens.dart';
+import '../../../core/utils/error_messages.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/error_state.dart';
+import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/novel_cover.dart';
 import '../../downloads/data/download_service.dart';
 import '../../reader/data/reader_notifier.dart' show textDirectionForLanguage;
@@ -356,13 +359,26 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
     final asyncState = ref.watch(novelDetailsProvider(widget.novelId));
 
     // Cache-aware: when refresh fails AND prior data exists, snackbar.
+    // Prefer the localized "no internet" line when the error looks like
+    // a network failure so the user can tell a transient disconnect
+    // apart from a real source problem.
+    //
+    // `!next.isLoading` is load-bearing: `AsyncLoading.copyWithPrevious(AsyncError)`
+    // preserves `hasError == true`, so without this guard tapping Retry
+    // while already in error fires the snackbar TWICE — once on the
+    // loading-from-error transition and once on the final error.
+    // `showOnlySnackBar` clears any in-flight / queued bars first so
+    // repeated retries replace rather than stack.
     ref.listen<AsyncValue<NovelDetailsState>>(
       novelDetailsProvider(widget.novelId),
       (prev, next) {
-        if (next.hasError && next.valueOrNull != null) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        if (next.hasError && next.valueOrNull != null && !next.isLoading) {
+          ScaffoldMessenger.maybeOf(context)?.showOnlySnackBar(
             SnackBar(
-              content: Text(t.novelDetailsRefreshFailed),
+              content: Text(
+                connectionErrorMessage(context, next.error) ??
+                    t.novelDetailsRefreshFailed,
+              ),
               action: SnackBarAction(
                 label: t.sourceDetailRetry,
                 onPressed: _refresh,
@@ -375,23 +391,36 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
 
     final cached = asyncState.valueOrNull;
 
-    if (asyncState.hasError && cached == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: ErrorState(
-          message: t.novelDetailsLoadFailed,
-          details: asyncState.error.toString(),
-          retryLabel: t.sourceDetailRetry,
-          onRetry: _refresh,
-        ),
-      );
-    }
-
+    // When there's no cached data, LOADING must win over error —
+    // otherwise tapping the inline ErrorState's Retry keeps the same
+    // error screen on for the whole network attempt, because
+    // `notifier.refresh` sets `AsyncLoading.copyWithPrevious(AsyncError)`
+    // which still reports `hasError == true`. Reordering so the loading
+    // branch short-circuits first lets `NetworkAwareLoader` (with its
+    // "Retrying…" caption) take over the second Retry is tapped, then
+    // settle back to either content or — if the second attempt also
+    // fails — the ErrorState.
     if (cached == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: AdaptiveProgressIndicator()),
-      );
+      if (asyncState.isLoading) {
+        return Scaffold(appBar: AppBar(), body: const NetworkAwareLoader());
+      }
+      if (asyncState.hasError) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: ErrorState(
+            message:
+                connectionErrorMessage(context, asyncState.error) ??
+                t.novelDetailsLoadFailed,
+            details: asyncState.error.toString(),
+            retryLabel: t.sourceDetailRetry,
+            onRetry: _refresh,
+          ),
+        );
+      }
+      // Defensive fallback: any "no value, no error, not loading"
+      // shape Riverpod's AsyncValue can theoretically expose lands
+      // on the loader rather than an empty body.
+      return Scaffold(appBar: AppBar(), body: const NetworkAwareLoader());
     }
 
     // Chapter list comes from the live Drift stream (not the notifier's
@@ -469,11 +498,23 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
                 title: Text(cached.novel.title),
                 actions: [
                   // Refresh — same handler as pull-to-refresh, but
-                  // always present as a click target for desktop.
+                  // always present as a click target for desktop. While
+                  // a refresh is in flight (`asyncState.isLoading` from
+                  // a Retry tap on the cached-refresh snackbar, or a
+                  // pull-to-refresh), swap the glyph for a spinner so
+                  // the user knows their action took. Without this the
+                  // snackbar-Retry path felt as silent as the inline
+                  // one did before the build-branch reorder above.
                   IconButton(
-                    icon: const Icon(Icons.refresh),
+                    icon: asyncState.isLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: AdaptiveProgressIndicator(),
+                          )
+                        : const Icon(Icons.refresh),
                     tooltip: AppLocalizations.of(context).updatesRefreshing,
-                    onPressed: _refresh,
+                    onPressed: asyncState.isLoading ? null : _refresh,
                   ),
                 ],
               ),
@@ -580,7 +621,17 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
                   ),
                 )
               else
-                SliverList(
+                // Fixed-extent list (every row sized to one measured
+                // prototype) so scrollbar-drag is O(1). With variable-
+                // height rows Flutter must lay out every intervening row
+                // to resolve a jumpTo, freezing the UI on long novels
+                // (flutter #52207 / #97087). `prototypeItem` (vs a
+                // hardcoded itemExtent) keeps it correct under text
+                // scaling. Rows are kept uniform: 1-line title + date,
+                // and partial-read progress is a bottom OVERLAY (below)
+                // rather than an extra column child.
+                SliverPrototypeExtentList(
+                  prototypeItem: const _ChapterRowPrototype(),
                   delegate: SliverChildBuilderDelegate(
                     (ctx, i) {
                       final chapter = displayChapters[i];
@@ -1185,7 +1236,9 @@ class _ChapterRow extends StatelessWidget {
           color: dimmed ? scheme.outline : null,
           decoration: dimmed ? TextDecoration.lineThrough : null,
         ),
-        maxLines: 2,
+        // 1 line keeps every row the same height (the prototype-extent
+        // list requires uniform rows). Long chapter names ellipsize.
+        maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: subtitleParts.isEmpty
@@ -1238,24 +1291,25 @@ class _ChapterRow extends StatelessWidget {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // Partial-read progress is a bottom-edge OVERLAY, not an extra column
+    // child, so every row stays the same height for the prototype-extent
+    // list. `StackFit.expand` makes `tile` fill the fixed-height slot.
+    if (!partial) return tile;
+    return Stack(
+      fit: StackFit.expand,
       children: [
         tile,
-        if (partial)
-          Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpacing.lg,
-              right: AppSpacing.lg,
-              bottom: AppSpacing.xs,
-            ),
-            child: LinearProgressIndicator(
-              value: chapter.scrollPosition,
-              minHeight: 2,
-              backgroundColor: scheme.surfaceContainerHighest,
-              color: scheme.primary,
-            ),
+        PositionedDirectional(
+          start: AppSpacing.lg,
+          end: AppSpacing.lg,
+          bottom: 0,
+          child: LinearProgressIndicator(
+            value: chapter.scrollPosition,
+            minHeight: 2,
+            backgroundColor: scheme.surfaceContainerHighest,
+            color: scheme.primary,
           ),
+        ),
       ],
     );
   }
@@ -1361,6 +1415,29 @@ class _ChapterRow extends StatelessWidget {
   static String _formatDate(BuildContext context, DateTime date) {
     final locale = Localizations.localeOf(context).toString();
     return _chapterDateFormat(locale).format(date);
+  }
+}
+
+/// Sizing prototype for [SliverPrototypeExtentList] — gives every chapter
+/// row one uniform, measured height. Mirrors the height-determining parts
+/// of [_ChapterRow] (a 1-line title + a 1-line subtitle); leading/trailing
+/// widgets are shorter than the two-line text so they don't affect a
+/// ListTile's height. Using a prototype (rather than a hardcoded
+/// `itemExtent`) keeps the row height correct as the user's text scale
+/// changes.
+class _ChapterRowPrototype extends StatelessWidget {
+  const _ChapterRowPrototype();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      title: Text(
+        'Chapter',
+        maxLines: 1,
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
+      subtitle: Text('date', style: Theme.of(context).textTheme.bodySmall),
+    );
   }
 }
 

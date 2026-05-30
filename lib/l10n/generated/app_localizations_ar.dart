@@ -791,4 +791,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routeNotFoundGoHome => 'الذهاب إلى المكتبة';
+
+  @override
+  String get errorNoConnection =>
+      'لا يوجد اتصال بالإنترنت. تحقّق من اتصالك وحاول مرة أخرى.';
+
+  @override
+  String get networkRetrying => 'إعادة المحاولة…';
 }

@@ -271,5 +271,7 @@
     "downloadsBulkDeleteConfirmTitle": "حذف كل التنزيلات؟",
     "downloadsBulkDeleteConfirmBody": "ستُحذف جميع الفصول المُنزَّلة لـ\"{novelTitle}\". يمكنك إعادة تنزيلها لاحقًا.",
     "routeNotFound": "الصفحة غير موجودة",
-    "routeNotFoundGoHome": "الذهاب إلى المكتبة"
+    "routeNotFoundGoHome": "الذهاب إلى المكتبة",
+    "errorNoConnection": "لا يوجد اتصال بالإنترنت. تحقّق من اتصالك وحاول مرة أخرى.",
+    "networkRetrying": "إعادة المحاولة…"
 }

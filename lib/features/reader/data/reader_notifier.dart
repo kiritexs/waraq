@@ -26,6 +26,9 @@
 //     scroll position. (Pixel-based v1; paragraph-index+offset
 //     refinement specced in §19.2 deferred to a Reader polish pass.)
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart' show TextDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,8 +65,17 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
     final chapter = await _readChapter(chapterId);
     final novel = await _readNovel(chapter.novelId);
     final siblings = await _readSiblings(novel.id);
-    final service = await ref.read(pluginServiceProvider.future);
-    final raw = await service.getChapter(novel.sourceId, chapter.url);
+    // Offline-first: if this chapter is DOWNLOADED, read its saved body
+    // from disk instead of hitting the source. Falls through to a network
+    // fetch only when it isn't downloaded (or the file is missing/corrupt).
+    final downloaded = await _readDownloadedBody(chapterId);
+    final Map<String, dynamic> raw;
+    if (downloaded != null) {
+      raw = downloaded;
+    } else {
+      final service = await ref.read(pluginServiceProvider.future);
+      raw = await service.getChapter(novel.sourceId, chapter.url);
+    }
     final paragraphs = _paragraphsFromResult(raw);
     return (
       novel: novel,
@@ -190,6 +202,30 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
         (t) => OrderingTerm.asc(t.id),
       ]);
     return query.get();
+  }
+
+  /// Returns the saved body of a DOWNLOADED chapter, or null when it
+  /// isn't downloaded (no `done` row, no `localPath`, or the file is
+  /// missing/corrupt — in which case we fall back to the source). The
+  /// download service writes `jsonEncode(getChapter result)` to
+  /// `downloads.localPath`, so decoding it yields the same shape the
+  /// plugin returns (`{paragraphs: [...]}` / `{text: '...'}`).
+  Future<Map<String, dynamic>?> _readDownloadedBody(int chapterId) async {
+    final dl =
+        await (_db.select(_db.downloads)
+              ..where((t) => t.chapterId.equals(chapterId))
+              ..limit(1))
+            .getSingleOrNull();
+    // 'done' == DownloadStatus.done.key (persisted as a plain string).
+    if (dl == null || dl.status != 'done' || dl.localPath == null) return null;
+    try {
+      final file = File(dl.localPath!);
+      if (!await file.exists()) return null;
+      final decoded = jsonDecode(await file.readAsString());
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null; // unreadable / corrupt → fall back to the source
+    }
   }
 
   /// Normalizes the plugin's getChapter result into a list of paragraph

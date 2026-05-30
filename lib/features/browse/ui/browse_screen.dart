@@ -25,6 +25,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
+import '../../../widgets/app_snack_bar.dart';
 import '../../plugin_repos/ui/available_plugins_section.dart';
 import '../../plugin_repos/ui/plugin_repos_section.dart';
 import '../../plugin_repos/ui/plugin_settings_sheet.dart';
@@ -449,12 +450,12 @@ class _DevInstallCard extends ConsumerWidget {
         repoUrl: 'https://example-novels.test/repo',
         jsCode: pluginJs,
       );
-      messenger.showSnackBar(
+      messenger.showOnlySnackBar(
         const SnackBar(content: Text('Test source installed')),
       );
       controller.animateTo(_kSourcesIndex);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Install failed: $e')));
+      messenger.showOnlySnackBar(SnackBar(content: Text('Install failed: $e')));
     }
   }
 
@@ -477,12 +478,12 @@ class _DevInstallCard extends ConsumerWidget {
         repoUrl: 'https://kolnovel.com/repo',
         jsCode: pluginJs,
       );
-      messenger.showSnackBar(
+      messenger.showOnlySnackBar(
         const SnackBar(content: Text('KolNovel installed')),
       );
       controller.animateTo(_kSourcesIndex);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Install failed: $e')));
+      messenger.showOnlySnackBar(SnackBar(content: Text('Install failed: $e')));
     }
   }
 
@@ -505,12 +506,12 @@ class _DevInstallCard extends ConsumerWidget {
         repoUrl: 'https://free.kolnovel.com/repo',
         jsCode: pluginJs,
       );
-      messenger.showSnackBar(
+      messenger.showOnlySnackBar(
         const SnackBar(content: Text('Free KolNovel installed')),
       );
       controller.animateTo(_kSourcesIndex);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Install failed: $e')));
+      messenger.showOnlySnackBar(SnackBar(content: Text('Install failed: $e')));
     }
   }
 }
@@ -614,7 +615,7 @@ class _ExtensionRowMenu extends ConsumerWidget {
         await showPluginSettingsSheet(context, plugin: plugin);
       case _ExtensionAction.toggleEnabled:
         await installer.setEnabled(plugin.id, enabled: !plugin.enabled);
-        messenger.showSnackBar(
+        messenger.showOnlySnackBar(
           SnackBar(
             content: Text(
               plugin.enabled
@@ -635,7 +636,7 @@ class _ExtensionRowMenu extends ConsumerWidget {
         );
         if (confirmed == true) {
           await installer.uninstall(plugin.id);
-          messenger.showSnackBar(
+          messenger.showOnlySnackBar(
             SnackBar(content: Text('${plugin.name} uninstalled')),
           );
         }

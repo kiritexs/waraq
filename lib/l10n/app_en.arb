@@ -1229,5 +1229,15 @@
     "routeNotFoundGoHome": "Go to Library",
     "@routeNotFoundGoHome": {
         "description": "Button on the route-not-found screen that returns to the Library tab"
+    },
+
+    "errorNoConnection": "No internet connection. Check your connection and try again.",
+    "@errorNoConnection": {
+        "description": "Shown when a request fails because of a network/connection problem (offline, timeout, host unreachable)."
+    },
+
+    "networkRetrying": "Retrying…",
+    "@networkRetrying": {
+        "description": "Discreet caption shown under a loading spinner while a transient network request is being retried."
     }
 }

@@ -40,9 +40,11 @@ import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/error_messages.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/error_state.dart';
+import '../../../widgets/network_aware_loader.dart';
 import '../data/reader_notifier.dart';
 import 'reader_bottom_bar.dart';
 import 'reader_chapters_sheet.dart';
@@ -271,14 +273,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final asyncState = ref.watch(readerProvider(widget.chapterId));
 
     // Cache-aware: when refresh fails AND prior text exists, snackbar.
+    // `!next.isLoading` is load-bearing — see novel_details for the
+    // same rationale (Riverpod's loading-from-error state still reports
+    // hasError, so without this guard Retry fires TWO bars).
+    // `showOnlySnackBar` clears any queued bars so rapid retries
+    // replace instead of stacking.
     ref.listen<AsyncValue<ReaderState>>(readerProvider(widget.chapterId), (
       prev,
       next,
     ) {
-      if (next.hasError && next.valueOrNull != null) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      if (next.hasError && next.valueOrNull != null && !next.isLoading) {
+        ScaffoldMessenger.maybeOf(context)?.showOnlySnackBar(
           SnackBar(
-            content: Text(t.readerRefreshFailed),
+            content: Text(
+              connectionErrorMessage(context, next.error) ??
+                  t.readerRefreshFailed,
+            ),
             action: SnackBarAction(label: t.readerRetry, onPressed: _refresh),
           ),
         );
@@ -287,23 +297,29 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
     final cached = asyncState.valueOrNull;
 
-    if (asyncState.hasError && cached == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: ErrorState(
-          message: t.readerLoadFailed,
-          details: asyncState.error.toString(),
-          retryLabel: t.readerRetry,
-          onRetry: _refresh,
-        ),
-      );
-    }
-
+    // LOADING wins over error when nothing is cached — same reason as
+    // novel_details: tapping the inline ErrorState's Retry sets
+    // `AsyncLoading.copyWithPrevious(AsyncError)` which still has
+    // `hasError == true`, so the old order kept the error screen up
+    // for the entire retry attempt and the user got no signal at all.
     if (cached == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: AdaptiveProgressIndicator()),
-      );
+      if (asyncState.isLoading) {
+        return Scaffold(appBar: AppBar(), body: const NetworkAwareLoader());
+      }
+      if (asyncState.hasError) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: ErrorState(
+            message:
+                connectionErrorMessage(context, asyncState.error) ??
+                t.readerLoadFailed,
+            details: asyncState.error.toString(),
+            retryLabel: t.readerRetry,
+            onRetry: _refresh,
+          ),
+        );
+      }
+      return Scaffold(appBar: AppBar(), body: const NetworkAwareLoader());
     }
 
     _restoreScrollIfNeeded();

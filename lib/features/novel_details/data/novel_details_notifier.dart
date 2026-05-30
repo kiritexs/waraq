@@ -102,18 +102,19 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
   Future<void> setInLibrary(bool inLibrary) async {
     final current = state.valueOrNull;
     if (current == null) return;
-    await (_db.update(_db.novels)..where((t) => t.id.equals(current.novel.id)))
-        .write(
-          NovelsCompanion(
-            inLibrary: Value(inLibrary),
-            // Stamp the add time so the Updates feed only counts chapters
-            // fetched AFTER this. On remove we leave the old value (a
-            // re-add re-stamps it, so the feed restarts from the re-add).
-            dateAddedToLibrary: inLibrary
-                ? Value(DateTime.now())
-                : const Value.absent(),
-          ),
-        );
+    await (_db.update(
+      _db.novels,
+    )..where((t) => t.id.equals(current.novel.id))).write(
+      NovelsCompanion(
+        inLibrary: Value(inLibrary),
+        // Stamp the add time so the Updates feed only counts chapters
+        // fetched AFTER this. On remove we leave the old value (a
+        // re-add re-stamps it, so the feed restarts from the re-add).
+        dateAddedToLibrary: inLibrary
+            ? Value(DateTime.now())
+            : const Value.absent(),
+      ),
+    );
     final refreshed = await _readNovel(current.novel.id);
     if (_disposed) return;
     state = AsyncData<NovelDetailsState>((
