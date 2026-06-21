@@ -53,23 +53,85 @@ bool _isBlockedHost(String host) {
         lower.startsWith('feb')) {
       return true; // link-local fe80::/10
     }
+    // IPv4-mapped / embedded IPv4 (e.g. ::ffff:127.0.0.1, ::ffff:169.254…)
+    // — the dangerous octets live in the trailing dotted segment.
+    final lastColon = lower.lastIndexOf(':');
+    final tail = lastColon >= 0 ? lower.substring(lastColon + 1) : lower;
+    if (tail.contains('.')) {
+      final o = _parseDottedIpv4(tail);
+      if (o != null) return _isBlockedIpv4(o);
+    }
     return false;
   }
 
-  // IPv4 literal.
-  final parts = host.split('.');
-  if (parts.length == 4 && parts.every((p) => int.tryParse(p) != null)) {
-    final o = parts.map(int.parse).toList();
-    if (o.any((n) => n < 0 || n > 255)) return true; // malformed → reject
-    if (o[0] == 127) return true; // loopback 127.0.0.0/8
-    if (o[0] == 10) return true; // 10.0.0.0/8
-    if (o[0] == 192 && o[1] == 168) return true; // 192.168.0.0/16
-    if (o[0] == 172 && o[1] >= 16 && o[1] <= 31) return true; // 172.16/12
-    if (o[0] == 169 && o[1] == 254) return true; // link-local + metadata
-    if (o[0] == 0) return true; // 0.0.0.0/8
-    return false;
+  // Whole-host integer / hex IPv4 (e.g. 2130706433, 0x7f000001) — these
+  // bypass a naive dotted-decimal check but the OS resolver expands them
+  // to loopback/private addresses.
+  final whole = _parseWholeHostIp(host);
+  if (whole != null) return _isBlockedIpv4(whole);
+
+  // Dotted IPv4 — parse each octet in its radix (a leading `0x` part is
+  // hex, a leading `0` part is octal) so `0177.0.0.1` / `0x7f.0.0.1`
+  // can't sneak past as "not 127". Non-numeric dotted hosts (real
+  // hostnames, incl. all-hex ones like `dead.beef`) return null here and
+  // fall through as allowed.
+  if (host.contains('.')) {
+    final o = _parseDottedIpv4(host);
+    if (o != null) return _isBlockedIpv4(o);
   }
   return false;
+}
+
+/// Range check over 4 octets (0..255 each).
+bool _isBlockedIpv4(List<int> o) {
+  if (o.length != 4 || o.any((n) => n < 0 || n > 255)) return true;
+  if (o[0] == 127) return true; // loopback 127.0.0.0/8
+  if (o[0] == 10) return true; // 10.0.0.0/8
+  if (o[0] == 192 && o[1] == 168) return true; // 192.168.0.0/16
+  if (o[0] == 172 && o[1] >= 16 && o[1] <= 31) return true; // 172.16/12
+  if (o[0] == 169 && o[1] == 254) return true; // link-local + metadata
+  if (o[0] == 0) return true; // 0.0.0.0/8
+  return false;
+}
+
+/// Parses a single integer in its prefix radix: `0x..` hex, `0..` octal,
+/// else decimal. Returns null on any non-numeric content.
+int? _parseRadix(String s) {
+  if (s.isEmpty) return null;
+  if (s.startsWith('0x') || s.startsWith('0X')) {
+    return int.tryParse(s.substring(2), radix: 16);
+  }
+  if (s.length > 1 && s.startsWith('0')) {
+    return int.tryParse(s.substring(1), radix: 8);
+  }
+  return int.tryParse(s);
+}
+
+/// Parses a dotted IPv4 (exactly 4 octets, each in its own radix) to
+/// `[o0,o1,o2,o3]`, or null if it isn't a clean 4-octet numeric address.
+List<int>? _parseDottedIpv4(String host) {
+  final parts = host.split('.');
+  if (parts.length != 4) return null;
+  final o = <int>[];
+  for (final p in parts) {
+    final n = _parseRadix(p);
+    if (n == null || n < 0 || n > 255) return null;
+    o.add(n);
+  }
+  return o;
+}
+
+/// Parses a whole-host 32-bit IPv4 written as a single decimal or hex
+/// integer (no dots) into octets, or null when [host] isn't that form.
+List<int>? _parseWholeHostIp(String host) {
+  final isHex = host.startsWith('0x') || host.startsWith('0X');
+  final isDec = RegExp(r'^\d+$').hasMatch(host);
+  if (!isHex && !isDec) return null;
+  final n = isHex
+      ? int.tryParse(host.substring(2), radix: 16)
+      : int.tryParse(host);
+  if (n == null || n < 0 || n > 0xFFFFFFFF) return null;
+  return [(n >> 24) & 0xFF, (n >> 16) & 0xFF, (n >> 8) & 0xFF, n & 0xFF];
 }
 
 /// Strips dangerous plugin-supplied request headers:

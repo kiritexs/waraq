@@ -19,14 +19,15 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../utils/logger.dart';
+import 'cloudflare/cloudflare_interceptor.dart';
 import 'retry_status.dart';
 import 'test_fixture_interceptor.dart';
 import 'url_guard.dart';
+import 'user_agent.dart';
 
-/// Default User-Agent. Plugins may override per-request via
-/// `Options.extra['userAgent']` once the bridge is wired (Phase 2.2).
-const String defaultUserAgent =
-    'Novel/0.0.1 (+https://github.com/kiritexs/novel)';
+// `defaultUserAgent` + the live `UserAgentStore` / `UserAgentInterceptor`
+// now live in `user_agent.dart` (the UA is user-configurable via
+// Settings → Advanced; the store keeps the running Dio in sync).
 
 /// Builds the persistent cookie jar. Cookies live under
 /// `<appDocs>/cookies/` so they survive app restarts (Cloudflare
@@ -64,10 +65,18 @@ Dio buildAppDio({required CookieJar cookieJar}) {
     ),
   );
 
-  // Order matters: cookies first so logging sees cookie-bearing requests.
-  // The retry interceptor is last so it sees the final error after logging.
+  // Order matters: cookies first so logging sees cookie-bearing
+  // requests. UserAgentInterceptor next — it stamps the user-configurable
+  // default UA onto every request. CloudflareInterceptor sits right after
+  // so, on request, its per-host solved-UA pin OVERRIDES that default (the
+  // cf_clearance cookie is bound to the solving UA); on response it
+  // converts a challenge into a typed CloudflareException before the body
+  // reaches the plugin. The retry interceptor is last so it sees the final
+  // error after logging (and correctly ignores the CF challenge).
   dio.interceptors
     ..add(CookieManager(cookieJar))
+    ..add(UserAgentInterceptor())
+    ..add(CloudflareInterceptor())
     ..add(_ResponseSizeInterceptor())
     ..add(_LoggingInterceptor())
     ..add(_RetryInterceptor(dio));
@@ -210,7 +219,13 @@ class _LoggingInterceptor extends Interceptor {
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     final pluginId = options.extra['pluginId'] as String?;
     final tag = pluginId == null ? '[net]' : '[net:$pluginId]';
-    log.d('$tag → ${options.method} ${options.uri}');
+    // Distinguish retried attempts with ↻ instead of →. The retry
+    // interceptor calls _dio.fetch(options), which re-enters this chain;
+    // without this marker the log just shows two identical → lines per
+    // failure and looks like a duplicate-fire bug.
+    final isRetry = (options.extra['__retry'] as int?) != null;
+    final arrow = isRetry ? '↻' : '→';
+    log.d('$tag $arrow ${options.method} ${options.uri}');
     handler.next(options);
   }
 
