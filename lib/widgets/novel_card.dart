@@ -16,6 +16,7 @@ class NovelCard extends StatelessWidget {
     super.key,
     required this.title,
     this.coverUrl,
+    this.novelId,
     this.onTap,
     this.onLongPress,
     this.unreadCount = 0,
@@ -26,6 +27,12 @@ class NovelCard extends StatelessWidget {
 
   final String title;
   final String? coverUrl;
+
+  /// Optional `novels.id` — forwarded to [NovelCover] so library cards
+  /// render the locally-saved cover (offline-proof) when one exists.
+  /// Browse-result cards have no novels row yet and leave this null.
+  final int? novelId;
+
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -70,7 +77,11 @@ class NovelCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  NovelCover(coverUrl: coverUrl, title: title),
+                  NovelCover(
+                    coverUrl: coverUrl,
+                    title: title,
+                    novelId: novelId,
+                  ),
                   if (unreadCount > 0)
                     PositionedDirectional(
                       top: 6,

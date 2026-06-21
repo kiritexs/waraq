@@ -2,24 +2,31 @@
 // `NovelDetailsScreen` header, History/Updates row thumbnails, and the
 // Migrate match preview later.
 //
-// Three states:
-//   - `coverUrl` is null/empty → refined initials placeholder
-//   - `coverUrl` is loading    → bare neutral placeholder (no brand tint)
-//   - `coverUrl` errored       → refined initials placeholder
+// Source priority:
+//   1. Saved local file (library novels persist covers to app storage
+//      via `CoverStorageService` — offline-proof, gallery-invisible)
+//   2. `coverUrl` over the network via `cached_network_image`
+//   3. Refined initials placeholder (null URL / load error)
 //
 // `memCacheWidth` caps the decoded image size so a large novel-details
 // cover doesn't allocate megabytes for a small grid tile. Pick roughly
 // 2× the maximum display width to handle hi-DPI screens.
 
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class NovelCover extends StatelessWidget {
+import '../core/covers/cover_storage_service.dart';
+
+class NovelCover extends ConsumerWidget {
   const NovelCover({
     super.key,
     this.coverUrl,
     this.title,
+    this.novelId,
     this.memCacheWidth = 280,
   });
 
@@ -31,13 +38,52 @@ class NovelCover extends StatelessWidget {
   /// thumbnail; matches the Apple Books / Goodreads aesthetic.
   final String? title;
 
+  /// Optional `novels.id`. When supplied and a locally-saved cover
+  /// exists for it (library novels persist covers on add-to-library),
+  /// the local file renders instead of fetching [coverUrl] — instant
+  /// and fully offline. Browse-result cards (no novels row yet) leave
+  /// this null and go straight to the network path.
+  final int? novelId;
+
   /// Maximum decoded width in physical pixels. Defaults to 280 — fine
   /// for grid tiles. Override to ~480 for a Novel Details header cover
   /// on hi-DPI screens.
   final int memCacheWidth;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (novelId != null) {
+      // `valueOrNull` keeps this null until the service finishes init
+      // (or forever in widget tests where path_provider is absent) —
+      // both degrade to the network path below.
+      final covers = ref.watch(coverStorageProvider).valueOrNull;
+      if (covers != null) {
+        // Rebuild on the service's `revision` so a cover saved DURING
+        // this session (add-to-library / refresh / backfill) flips the
+        // card from network → local without an app restart. The
+        // `_saved` mutation alone is invisible to Riverpod.
+        return ValueListenableBuilder<int>(
+          valueListenable: covers.revision,
+          builder: (context, _, _) {
+            final localPath = covers.localPathFor(novelId!);
+            if (localPath == null) return _network();
+            return Image.file(
+              File(localPath),
+              fit: BoxFit.cover,
+              cacheWidth: memCacheWidth,
+              // Corrupt/partial file (e.g. the source served an HTML
+              // error page that got saved) → fall through to the network
+              // image rather than a broken-image glyph.
+              errorBuilder: (_, _, _) => _network(),
+            );
+          },
+        );
+      }
+    }
+    return _network();
+  }
+
+  Widget _network() {
     if (coverUrl == null || coverUrl!.isEmpty) {
       return _Placeholder(title: title);
     }
