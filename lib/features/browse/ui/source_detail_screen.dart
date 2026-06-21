@@ -24,12 +24,14 @@
 //   - Slow source (> 10 s on first load) → "still waiting…" snackbar
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/plugins/plugin_filters_schema.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/utils/error_messages.dart';
@@ -38,6 +40,8 @@ import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/novel_card.dart';
+import '../../../widgets/plugin_error_banner.dart';
+import '../../cloudflare/ui/cloudflare_error_state.dart';
 import '../../library/data/library_providers.dart';
 import '../../novel_details/data/novel_lookup_service.dart';
 import '../data/source_list_notifier.dart';
@@ -106,14 +110,17 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
         pluginId: pluginId,
         kind: SourceListKind.search,
         query: _committedQuery,
+        filtersJson: null,
       );
     } else {
-      // Tab order matches the TabBar above: 0=Popular, 1=Latest,
-      // 2=Filter (placeholder — no provider).
+      // Tab order: 0=Popular, 1=Latest, 2=Filter. The Filter tab owns its
+      // own refresh (its results key carries the live filter values), so
+      // the AppBar refresh is a no-op there.
+      if (tabIndex == 2) return;
       final kind = tabIndex == 1
           ? SourceListKind.latest
           : SourceListKind.popular;
-      key = (pluginId: pluginId, kind: kind, query: null);
+      key = (pluginId: pluginId, kind: kind, query: null, filtersJson: null);
     }
     await ref.read(sourceListProvider(key).notifier).refresh();
   }
@@ -172,6 +179,7 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
                 pluginId: widget.pluginId,
                 kind: SourceListKind.search,
                 query: _committedQuery,
+                filtersJson: null,
               ),
             ),
     );
@@ -218,6 +226,7 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
                 pluginId: widget.pluginId,
                 kind: SourceListKind.popular,
                 query: null,
+                filtersJson: null,
               ),
             ),
             _SourceListView(
@@ -225,9 +234,10 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
                 pluginId: widget.pluginId,
                 kind: SourceListKind.latest,
                 query: null,
+                filtersJson: null,
               ),
             ),
-            const _FilterTab(),
+            _FilterTab(pluginId: widget.pluginId),
           ],
         ),
       ),
@@ -262,7 +272,9 @@ class _SourceListView extends ConsumerStatefulWidget {
 }
 
 class _SourceListViewState extends ConsumerState<_SourceListView>
-    with AutomaticKeepAliveClientMixin {
+    with
+        AutomaticKeepAliveClientMixin,
+        PluginErrorBannerMixin<_SourceListView> {
   final _scrollController = ScrollController();
   Timer? _slowSourceTimer;
   bool _slowNoticeShown = false;
@@ -304,7 +316,11 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
       if (state.isLoading && state.valueOrNull == null) {
         _slowNoticeShown = true;
         final t = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showOnlySnackBar(
+        // Plain `showSnackBar` (NOT `showErrorSnackBar`) — this is an
+        // informational hint, not an error. Using the error variant
+        // would clear any in-flight load-more error bar with its Retry
+        // action before the user could tap it.
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(t.sourceDetailSlowSource),
             duration: const Duration(seconds: 5),
@@ -336,7 +352,7 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
     } catch (e) {
       if (!mounted) return;
       final t = AppLocalizations.of(context);
-      ScaffoldMessenger.of(context).showOnlySnackBar(
+      ScaffoldMessenger.of(context).showErrorSnackBar(
         SnackBar(
           content: Text(
             connectionErrorMessage(context, e) ?? t.sourceDetailLoadMoreFailed,
@@ -363,21 +379,29 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
     final t = AppLocalizations.of(context);
     final asyncList = ref.watch(sourceListProvider(widget.keyArg));
 
+    // Broken plugin (threw / bad shape) → persistent Disable-source
+    // banner, regardless of cache. Excludes network + Cloudflare.
+    maybeShowPluginErrorBanner(asyncList);
+
     // Cache-aware degradation: when refresh fails AND we have prior
     // data, surface a snackbar and let the data render. Connection
     // errors take priority over the generic refresh message so the
-    // user sees what actually went wrong.
+    // user sees what actually went wrong. Plugin failures are skipped
+    // here — the banner above owns that case.
     //
     // `!next.isLoading` is load-bearing — see novel_details for the
     // full rationale (Riverpod's loading-from-error state still
     // reports `hasError`, so without this guard tapping Retry fires
-    // TWO snackbars). `showOnlySnackBar` replaces queued bars so
+    // TWO snackbars). `showErrorSnackBar` replaces queued bars so
     // rapid retries don't pile a string of identical toasts.
     ref.listen<AsyncValue<List<NovelCardItem>>>(
       sourceListProvider(widget.keyArg),
       (prev, next) {
-        if (next.hasError && next.valueOrNull != null && !next.isLoading) {
-          ScaffoldMessenger.maybeOf(context)?.showOnlySnackBar(
+        if (next.hasError &&
+            next.valueOrNull != null &&
+            !next.isLoading &&
+            !isDisableablePluginError(next.error)) {
+          ScaffoldMessenger.maybeOf(context)?.showErrorSnackBar(
             SnackBar(
               content: Text(
                 connectionErrorMessage(context, next.error) ??
@@ -406,6 +430,12 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
         return const NetworkAwareLoader();
       }
       if (asyncList.hasError) {
+        // Cloudflare gets a dedicated solve affordance, not a plain
+        // Retry (retrying without clearance just re-challenges).
+        final cfUrl = cloudflareUrlFromError(asyncList.error);
+        if (cfUrl != null) {
+          return CloudflareErrorState(url: cfUrl, onSolved: _refresh);
+        }
         return ErrorState(
           message:
               connectionErrorMessage(context, asyncList.error) ??
@@ -510,11 +540,120 @@ class _NovelGrid extends ConsumerWidget {
   }
 }
 
-// ─── Filter tab (Phase 5 placeholder) ─────────────────────────────────
+// ─── Filter tab (source search filters, ARCHITECTURE §20.7) ───────────
 
-class _FilterTab extends StatelessWidget {
-  const _FilterTab();
+class _FilterTab extends ConsumerStatefulWidget {
+  const _FilterTab({required this.pluginId});
 
+  final String pluginId;
+
+  @override
+  ConsumerState<_FilterTab> createState() => _FilterTabState();
+}
+
+class _FilterTabState extends ConsumerState<_FilterTab> {
+  // Applied filter values + their canonical JSON. `null` = nothing applied
+  // yet, so the results match the plain Popular tab (no filters argument).
+  // Editing happens in a modal sheet on a copy; only "Apply" commits here,
+  // which re-keys the results `_SourceListView` and triggers a fresh fetch.
+  Map<String, dynamic>? _values;
+  String? _filtersJson;
+
+  Map<String, dynamic> _defaultsFor(List<FilterSchema> schema) => {
+    for (final s in schema) s.key: s.initialValue(),
+  };
+
+  Future<void> _openSheet(List<FilterSchema> schema) async {
+    final current = _values ?? _defaultsFor(schema);
+    final result = await showModalBottomSheet<_FilterResult>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _FilterSheetBody(schema: schema, initial: current),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.reset) {
+        _values = null;
+        _filtersJson = null;
+      } else {
+        _values = result.values;
+        _filtersJson = _encodeFilters(result.values);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final filtersAsync = ref.watch(pluginFiltersProvider(widget.pluginId));
+    return filtersAsync.when(
+      loading: () => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.xl),
+          child: CircularProgressIndicator(),
+        ),
+      ),
+      error: (_, _) => _FilterEmpty(),
+      data: (schema) {
+        if (schema.isEmpty) return _FilterEmpty();
+        final active = _filtersJson != null;
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.tune),
+                      label: Text(t.sourceDetailFilterButton),
+                      style: active
+                          ? OutlinedButton.styleFrom(
+                              foregroundColor: scheme.primary,
+                              side: BorderSide(color: scheme.primary),
+                            )
+                          : null,
+                      onPressed: () => _openSheet(schema),
+                    ),
+                  ),
+                  if (active) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    IconButton(
+                      tooltip: t.libraryFilterReset,
+                      icon: const Icon(Icons.clear),
+                      onPressed: () => setState(() {
+                        _values = null;
+                        _filtersJson = null;
+                      }),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
+              // Re-key on the applied filters so the list rebuilds + the
+              // notifier (keyed by filtersJson) fetches page 1 afresh.
+              child: _SourceListView(
+                key: ValueKey('filter:${_filtersJson ?? ''}'),
+                keyArg: (
+                  pluginId: widget.pluginId,
+                  kind: SourceListKind.popular,
+                  query: null,
+                  filtersJson: _filtersJson,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Shown when a source declares no filters (or the schema fails to load).
+class _FilterEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -545,4 +684,165 @@ class _FilterTab extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Result of the filter sheet — either applied [values] or a [reset].
+class _FilterResult {
+  const _FilterResult({required this.values, this.reset = false});
+  final Map<String, dynamic> values;
+  final bool reset;
+}
+
+/// Modal body that edits a COPY of the filter values and returns them on
+/// Apply. One control per [FilterSchema] type.
+class _FilterSheetBody extends StatefulWidget {
+  const _FilterSheetBody({required this.schema, required this.initial});
+
+  final List<FilterSchema> schema;
+  final Map<String, dynamic> initial;
+
+  @override
+  State<_FilterSheetBody> createState() => _FilterSheetBodyState();
+}
+
+class _FilterSheetBodyState extends State<_FilterSheetBody> {
+  late Map<String, dynamic> _v;
+
+  @override
+  void initState() {
+    super.initState();
+    // Copy; clone list values so chip edits don't mutate the parent's map.
+    _v = {
+      for (final e in widget.initial.entries)
+        e.key: e.value is List ? List<String>.from(e.value as List) : e.value,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: AppSpacing.lg,
+          right: AppSpacing.lg,
+          top: AppSpacing.sm,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: widget.schema.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.md),
+                itemBuilder: (_, i) => _control(widget.schema[i]),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pop(const _FilterResult(values: {}, reset: true)),
+                  child: Text(t.libraryFilterReset),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop(_FilterResult(values: _v)),
+                  child: Text(t.sourceDetailFilterApply),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _control(FilterSchema f) {
+    final textStyle = Theme.of(context).textTheme.labelLarge;
+    switch (f.type) {
+      case FilterType.boolean:
+        return SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(f.label),
+          value: _v[f.key] == true,
+          onChanged: (on) => setState(() => _v[f.key] = on),
+        );
+      case FilterType.select:
+        final opts = f.options ?? const <FilterOption>[];
+        final value = opts.any((o) => o.value == _v[f.key])
+            ? _v[f.key] as String
+            : (opts.isNotEmpty ? opts.first.value : null);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(f.label, style: textStyle),
+            DropdownButton<String>(
+              isExpanded: true,
+              value: value,
+              items: [
+                for (final o in opts)
+                  DropdownMenuItem(value: o.value, child: Text(o.label)),
+              ],
+              onChanged: (val) => setState(() => _v[f.key] = val),
+            ),
+          ],
+        );
+      case FilterType.multiselect:
+        final opts = f.options ?? const <FilterOption>[];
+        final sel = (_v[f.key] as List?)?.cast<String>() ?? const <String>[];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(f.label, style: textStyle),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final o in opts)
+                  FilterChip(
+                    label: Text(o.label),
+                    selected: sel.contains(o.value),
+                    onSelected: (on) => setState(() {
+                      final next = List<String>.from(sel);
+                      if (on) {
+                        next.add(o.value);
+                      } else {
+                        next.remove(o.value);
+                      }
+                      _v[f.key] = next;
+                    }),
+                  ),
+              ],
+            ),
+          ],
+        );
+      case FilterType.text:
+        return TextFormField(
+          initialValue: (_v[f.key] as String?) ?? '',
+          decoration: InputDecoration(
+            labelText: f.label,
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (val) => _v[f.key] = val,
+        );
+    }
+  }
+}
+
+/// Canonical (sorted-key) JSON of the filter values, so identical filter
+/// selections produce the same `SourceListKey` (value equality) and the
+/// notifier dedups / caches correctly.
+String _encodeFilters(Map<String, dynamic> values) {
+  final keys = values.keys.toList()..sort();
+  return jsonEncode({for (final k in keys) k: values[k]});
 }

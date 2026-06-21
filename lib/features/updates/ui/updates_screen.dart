@@ -59,7 +59,7 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
         final allConnection =
             result.errors.values.isNotEmpty &&
             result.errors.values.every(isConnectionError);
-        messenger?.showOnlySnackBar(
+        messenger?.showErrorSnackBar(
           SnackBar(
             content: Text(
               allConnection ? t.errorNoConnection : t.updatesRefreshFailed,
@@ -241,6 +241,7 @@ class _UpdatesRowTile extends StatelessWidget {
             child: NovelCover(
               coverUrl: row.novel.coverUrl,
               title: row.novel.title,
+              novelId: row.novel.id,
               memCacheWidth: 120,
             ),
           ),

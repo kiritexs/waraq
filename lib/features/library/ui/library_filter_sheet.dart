@@ -45,6 +45,8 @@ class _LibraryFilterSheet extends ConsumerWidget {
         const <String>{};
     final selectedPlugins =
         ref.watch(libraryPluginFilterProvider).valueOrNull ?? const <String>{};
+    final selectedStatuses =
+        ref.watch(libraryStatusFilterProvider).valueOrNull ?? const <String>{};
     final novels = ref.watch(libraryNovelsProvider).valueOrNull ?? const [];
     final plugins =
         ref.watch(installedPluginsProvider).valueOrNull ??
@@ -57,6 +59,13 @@ class _LibraryFilterSheet extends ConsumerWidget {
       for (final n in novels)
         if (n.language != null && n.language!.isNotEmpty) n.language!,
     }..addAll(selectedLangs); // keep selected ones visible even if 0 novels
+
+    // Novel-status filter options — only statuses actually present in the
+    // library (lowercased to match the badge's normalisation).
+    final availableStatuses = <String>{
+      for (final n in novels)
+        if (n.status != null && n.status!.isNotEmpty) n.status!.toLowerCase(),
+    }..addAll(selectedStatuses);
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -82,6 +91,15 @@ class _LibraryFilterSheet extends ConsumerWidget {
               ),
           ],
         ),
+        if (availableStatuses.isNotEmpty) ...[
+          AppSectionHeader(t.libraryFilterStatus),
+          _ChipWrap(
+            options: availableStatuses.toList()..sort(),
+            selected: selectedStatuses,
+            labelOf: (raw) => _statusLabel(context, raw),
+            onChanged: svc.setLibraryStatusFilter,
+          ),
+        ],
         if (availableLangs.isNotEmpty) ...[
           AppSectionHeader(t.libraryFilterLanguage),
           _ChipWrap(
@@ -104,6 +122,7 @@ class _LibraryFilterSheet extends ConsumerWidget {
         OutlinedButton.icon(
           onPressed: () async {
             await svc.setLibraryReadFilter(LibraryReadFilter.all);
+            await svc.setLibraryStatusFilter(const {});
             await svc.setLibraryLanguageFilter(const {});
             await svc.setLibraryPluginFilter(const {});
           },
@@ -186,5 +205,23 @@ String _languageLabel(String tag) {
     'vi' => 'Tiếng Việt',
     'th' => 'ไทย',
     _ => tag.toUpperCase(),
+  };
+}
+
+/// Lowercased novel-status string → user-facing label, reusing the
+/// novel-status l10n keys so the chip text matches the badge on the
+/// novel screen.
+String _statusLabel(BuildContext context, String raw) {
+  final t = AppLocalizations.of(context);
+  return switch (raw.toLowerCase()) {
+    'ongoing' => t.novelStatusOngoing,
+    'completed' => t.novelStatusCompleted,
+    'hiatus' => t.novelStatusHiatus,
+    'licensed' => t.novelStatusLicensed,
+    'cancelled' || 'canceled' => t.novelStatusCancelled,
+    'publishing finished' ||
+    'publishing_finished' ||
+    'publishingfinished' => t.novelStatusPublishingFinished,
+    _ => t.novelStatusUnknown,
   };
 }

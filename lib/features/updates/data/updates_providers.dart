@@ -13,11 +13,13 @@
 // — so existing `isRead` / `isBookmarked` / `scrollPosition` are
 // preserved while new chapters appear in the feed automatically.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/covers/cover_storage_service.dart';
 import '../../../core/database/chapter_repository.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
@@ -105,13 +107,20 @@ class LibraryRefreshService {
     required AppDatabase db,
     required PluginService service,
     required AppSettingsService settings,
+    CoverStorageService? covers,
   }) : _db = db,
        _service = service,
-       _settings = settings;
+       _settings = settings,
+       _covers = covers;
 
   final AppDatabase _db;
   final PluginService _service;
   final AppSettingsService _settings;
+
+  /// Optional — null when cover persistence is unavailable (tests).
+  /// When present, a refresh that changes a library novel's cover URL
+  /// re-downloads the locally-saved copy.
+  final CoverStorageService? _covers;
 
   Future<LibraryRefreshResult> refreshAll() async {
     final libraryNovels = await (_db.select(
@@ -172,6 +181,22 @@ class LibraryRefreshService {
       ),
     );
 
+    // Sync the locally-saved cover — overwrite on URL change, no-op
+    // when the file already exists and the URL is unchanged.
+    // Fire-and-forget so the sweep's wall-clock isn't extended by
+    // cover image downloads.
+    final covers = _covers;
+    if (covers != null && coverUrl != null && coverUrl.isNotEmpty) {
+      unawaited(
+        covers.saveCover(
+          novelId: novel.id,
+          coverUrl: coverUrl,
+          sourceId: novel.sourceId,
+          overwrite: coverUrl != novel.coverUrl,
+        ),
+      );
+    }
+
     final chapters =
         (details['chapters'] as List?)?.cast<Map<String, dynamic>>() ??
         const [];
@@ -185,5 +210,19 @@ final libraryRefreshServiceProvider = FutureProvider<LibraryRefreshService>((
   final db = ref.watch(databaseProvider);
   final service = await ref.watch(pluginServiceProvider.future);
   final settings = ref.watch(appSettingsServiceProvider);
-  return LibraryRefreshService(db: db, service: service, settings: settings);
+  // Best-effort: the cover service errors in environments without
+  // path_provider (widget tests) — refresh must still work, just
+  // without cover persistence.
+  CoverStorageService? covers;
+  try {
+    covers = await ref.watch(coverStorageProvider.future);
+  } catch (_) {
+    covers = null;
+  }
+  return LibraryRefreshService(
+    db: db,
+    service: service,
+    settings: settings,
+    covers: covers,
+  );
 });

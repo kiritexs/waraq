@@ -123,6 +123,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         const <String>{};
     final pluginFilter =
         ref.watch(libraryPluginFilterProvider).valueOrNull ?? const <String>{};
+    final statusFilter =
+        ref.watch(libraryStatusFilterProvider).valueOrNull ?? const <String>{};
     final selectedCategoryId = ref.watch(libraryCategoryIdProvider).valueOrNull;
     final unreadCounts =
         ref.watch(libraryUnreadCountsProvider).valueOrNull ?? const {};
@@ -176,6 +178,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     readFilter: readFilter,
                     langFilter: langFilter,
                     pluginFilter: pluginFilter,
+                    statusFilter: statusFilter,
                     unreadCounts: unreadCounts,
                     downloadedCounts: downloadedCounts,
                     categoryFilter: null,
@@ -191,6 +194,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       readFilter: readFilter,
                       langFilter: langFilter,
                       pluginFilter: pluginFilter,
+                      statusFilter: statusFilter,
                       unreadCounts: unreadCounts,
                       downloadedCounts: downloadedCounts,
                       categoryFilter: c.id,
@@ -208,6 +212,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               readFilter: readFilter,
               langFilter: langFilter,
               pluginFilter: pluginFilter,
+              statusFilter: statusFilter,
               unreadCounts: unreadCounts,
               downloadedCounts: downloadedCounts,
               categoryFilter: null,
@@ -241,6 +246,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     required LibraryReadFilter readFilter,
     required Set<String> langFilter,
     required Set<String> pluginFilter,
+    required Set<String> statusFilter,
     required Map<int, int> unreadCounts,
     required Map<int, int> downloadedCounts,
     required int? categoryFilter,
@@ -254,6 +260,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       readFilter: readFilter,
       langFilter: langFilter,
       pluginFilter: pluginFilter,
+      statusFilter: statusFilter,
       unreadCounts: unreadCounts,
       categoryFilter: categoryFilter,
       novelCategories: novelCategories,
@@ -413,6 +420,7 @@ List<NovelEntity> _applyFilterAndSort({
   required LibraryReadFilter readFilter,
   required Set<String> langFilter,
   required Set<String> pluginFilter,
+  required Set<String> statusFilter,
   required Map<int, int> unreadCounts,
   required int? categoryFilter,
   required Map<int, Set<int>> novelCategories,
@@ -434,6 +442,11 @@ List<NovelEntity> _applyFilterAndSort({
   }
   if (pluginFilter.isNotEmpty) {
     result = result.where((n) => pluginFilter.contains(n.sourceId));
+  }
+  if (statusFilter.isNotEmpty) {
+    result = result.where(
+      (n) => n.status != null && statusFilter.contains(n.status!.toLowerCase()),
+    );
   }
   if (categoryFilter != null) {
     result = result.where(
@@ -537,6 +550,7 @@ class _LibraryGrid extends StatelessWidget {
         return NovelCard(
           title: novel.title,
           coverUrl: novel.coverUrl,
+          novelId: novel.id,
           unreadCount: unreadCounts[novel.id] ?? 0,
           downloadedCount: downloadedCounts[novel.id] ?? 0,
           selected: selectedIds.contains(novel.id),
@@ -606,6 +620,7 @@ class _LibraryList extends StatelessWidget {
                       child: NovelCover(
                         coverUrl: novel.coverUrl,
                         title: novel.title,
+                        novelId: novel.id,
                         memCacheWidth: 120,
                       ),
                     ),

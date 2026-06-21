@@ -45,6 +45,8 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/network_aware_loader.dart';
+import '../../../widgets/plugin_error_banner.dart';
+import '../../cloudflare/ui/cloudflare_error_state.dart';
 import '../data/reader_notifier.dart';
 import 'reader_bottom_bar.dart';
 import 'reader_chapters_sheet.dart';
@@ -59,7 +61,8 @@ class ReaderScreen extends ConsumerStatefulWidget {
   ConsumerState<ReaderScreen> createState() => _ReaderScreenState();
 }
 
-class _ReaderScreenState extends ConsumerState<ReaderScreen> {
+class _ReaderScreenState extends ConsumerState<ReaderScreen>
+    with PluginErrorBannerMixin<ReaderScreen> {
   final _scrollController = ScrollController();
   Timer? _saveDebounce;
 
@@ -272,18 +275,35 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final t = AppLocalizations.of(context);
     final asyncState = ref.watch(readerProvider(widget.chapterId));
 
+    // Broken plugin → persistent Disable-source banner (excludes
+    // network + Cloudflare).
+    maybeShowPluginErrorBanner(asyncState);
+
     // Cache-aware: when refresh fails AND prior text exists, snackbar.
-    // `!next.isLoading` is load-bearing — see novel_details for the
-    // same rationale (Riverpod's loading-from-error state still reports
-    // hasError, so without this guard Retry fires TWO bars).
-    // `showOnlySnackBar` clears any queued bars so rapid retries
-    // replace instead of stacking.
+    // Two responsibilities folded into one listener:
+    //
+    //   1. Surface error → snackbar (with the `!next.isLoading` guard
+    //      so the loading-from-error intermediate state doesn't double-
+    //      fire).
+    //   2. Reset `_initialScrollRestored` when a FRESH ReaderState
+    //      arrives after the provider was invalidated mid-read (e.g.
+    //      the user removed the download from another surface, which
+    //      fires `ref.invalidate(readerProvider(id))` → Riverpod rebuilds
+    //      the family member → ReaderScreen's State object survives but
+    //      with stale latches). Without this reset, the scroll-restore
+    //      runs only on the FIRST `_restoreScrollIfNeeded()` call, so
+    //      after invalidation the chapter re-renders at offset 0 and
+    //      the user's position is silently lost. Detected as the
+    //      "no-value → has-value" transition (the new build completed).
     ref.listen<AsyncValue<ReaderState>>(readerProvider(widget.chapterId), (
       prev,
       next,
     ) {
-      if (next.hasError && next.valueOrNull != null && !next.isLoading) {
-        ScaffoldMessenger.maybeOf(context)?.showOnlySnackBar(
+      if (next.hasError &&
+          next.valueOrNull != null &&
+          !next.isLoading &&
+          !isDisableablePluginError(next.error)) {
+        ScaffoldMessenger.maybeOf(context)?.showErrorSnackBar(
           SnackBar(
             content: Text(
               connectionErrorMessage(context, next.error) ??
@@ -292,6 +312,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             action: SnackBarAction(label: t.readerRetry, onPressed: _refresh),
           ),
         );
+      }
+      if (prev != null &&
+          prev.valueOrNull == null &&
+          next.valueOrNull != null) {
+        _initialScrollRestored = false;
       }
     });
 
@@ -307,6 +332,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         return Scaffold(appBar: AppBar(), body: const NetworkAwareLoader());
       }
       if (asyncState.hasError) {
+        final cfUrl = cloudflareUrlFromError(asyncState.error);
+        if (cfUrl != null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: CloudflareErrorState(url: cfUrl, onSolved: _refresh),
+          );
+        }
         return Scaffold(
           appBar: AppBar(),
           body: ErrorState(

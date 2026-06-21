@@ -13,6 +13,7 @@
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/covers/cover_storage_service.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 
@@ -27,6 +28,8 @@ final libraryNovelsProvider = StreamProvider<List<NovelEntity>>((ref) {
 /// Batch removes novels from the library. Toggles `inLibrary = false`
 /// but does NOT delete the rows — preserves reading state in case the
 /// user re-adds. Used by the Library multi-select Remove action.
+/// Also drops the locally-saved cover files (a re-add re-downloads
+/// them) — best-effort, the flag write never fails on cover IO.
 final removeFromLibraryProvider = Provider<Future<void> Function(Set<int>)>((
   ref,
 ) {
@@ -36,6 +39,14 @@ final removeFromLibraryProvider = Provider<Future<void> Function(Set<int>)>((
     await (db.update(db.novels)..where((t) => t.id.isIn(ids))).write(
       const NovelsCompanion(inLibrary: Value(false)),
     );
+    try {
+      final covers = await ref.read(coverStorageProvider.future);
+      for (final id in ids) {
+        await covers.removeCover(id);
+      }
+    } catch (_) {
+      // Cover persistence unavailable (tests) — nothing to clean up.
+    }
   };
 });
 

@@ -222,6 +222,7 @@ class _HistoryRowTile extends StatelessWidget {
             child: NovelCover(
               coverUrl: row.novel.coverUrl,
               title: row.novel.title,
+              novelId: row.novel.id,
               memCacheWidth: 120,
             ),
           ),

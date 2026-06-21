@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import 'package:novel/core/plugins/plugin_filters_schema.dart';
 import 'package:novel/core/plugins/plugin_providers.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
 import 'package:novel/features/reader/data/reader_notifier.dart';
@@ -41,21 +42,24 @@ class _FakePluginService implements PluginService {
   @override
   Future<List<Map<String, dynamic>>> getPopular(
     String pluginId,
-    int page,
-  ) async => throw UnimplementedError();
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
   Future<List<Map<String, dynamic>>> getLatest(
     String pluginId,
-    int page,
-  ) async => throw UnimplementedError();
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
   Future<List<Map<String, dynamic>>> search(
     String pluginId,
     String query,
-    int page,
-  ) async => throw UnimplementedError();
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
   Future<Map<String, dynamic>> getNovelDetails(
@@ -68,6 +72,9 @@ class _FakePluginService implements PluginService {
 
   @override
   void dispose() {}
+
+  @override
+  Future<List<FilterSchema>> getFilters(String pluginId) async => const [];
 
   @override
   Future<void> warmUp(String pluginId) async {}

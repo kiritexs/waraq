@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
+import 'package:novel/core/plugins/plugin_filters_schema.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/plugins/plugin_providers.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
@@ -37,8 +38,9 @@ class _FakePluginService implements PluginService {
   @override
   Future<List<Map<String, dynamic>>> getPopular(
     String pluginId,
-    int page,
-  ) async {
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async {
     if (throwError != null) throw throwError!;
     return popular;
   }
@@ -46,8 +48,9 @@ class _FakePluginService implements PluginService {
   @override
   Future<List<Map<String, dynamic>>> getLatest(
     String pluginId,
-    int page,
-  ) async {
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async {
     if (throwError != null) throw throwError!;
     return const [];
   }
@@ -56,8 +59,9 @@ class _FakePluginService implements PluginService {
   Future<List<Map<String, dynamic>>> search(
     String pluginId,
     String query,
-    int page,
-  ) async {
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async {
     if (throwError != null) throw throwError!;
     return const [];
   }
@@ -79,6 +83,9 @@ class _FakePluginService implements PluginService {
 
   @override
   void dispose() {}
+
+  @override
+  Future<List<FilterSchema>> getFilters(String pluginId) async => const [];
 
   @override
   Future<void> warmUp(String pluginId) async {}
@@ -200,10 +207,13 @@ void main() {
     },
   );
 
-  testWidgets('Filter tab shows the Phase 5 placeholder', (tester) async {
+  testWidgets('Filter tab shows the empty state when the source declares '
+      'no filters', (tester) async {
     final db = await _makeSeededDb();
     addTearDown(db.close);
 
+    // _FakePluginService.getFilters returns [] → the Filter tab renders
+    // the "no filters" empty state rather than the filter sheet button.
     final service = _FakePluginService();
 
     await tester.pumpWidget(_wrap(db: db, service: service));
@@ -212,6 +222,6 @@ void main() {
     await tester.tap(find.text('Filter'));
     await tester.pumpAndSettle();
 
-    expect(find.text('This source has no filters yet.'), findsOneWidget);
+    expect(find.text('This source has no filters.'), findsOneWidget);
   });
 }

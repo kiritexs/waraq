@@ -23,11 +23,13 @@
 // flag and re-reads the row, so toggling never re-fetches from the
 // plugin or rewrites chapters.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/covers/cover_storage_service.dart';
 import '../../../core/database/chapter_repository.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
@@ -48,6 +50,15 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
   // has no watched deps — it never recomputes, so onDispose firing means
   // a real disposal.
   bool _disposed = false;
+
+  /// In-flight guard for [refresh]. The snackbar's Retry action, the
+  /// AppBar refresh icon, and pull-to-refresh can all fire `refresh()`
+  /// — without this they'd race two `_fetchAndPersist` round-trips plus
+  /// two parallel `upsertChapters` transactions whose results clobber
+  /// each other. The AppBar icon is already gated via
+  /// `asyncState.isLoading`, but the other two entry points aren't, so
+  /// the guard belongs in the notifier.
+  bool _refreshing = false;
 
   @override
   Future<NovelDetailsState> build(int novelId) async {
@@ -83,7 +94,12 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
   /// Pull-to-refresh / retry. Always re-fetches from the source (the
   /// cache-first [build] does not), preserving the previous state through
   /// the loading transition.
+  ///
+  /// Guarded by [_refreshing] — a second call while one is in flight is
+  /// a no-op (avoiding the race described on the field).
   Future<void> refresh() async {
+    if (_refreshing) return;
+    _refreshing = true;
     state = const AsyncLoading<NovelDetailsState>().copyWithPrevious(state);
     try {
       final novel = await _readNovel(arg);
@@ -93,6 +109,8 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
     } catch (e, st) {
       if (_disposed) return;
       state = AsyncError<NovelDetailsState>(e, st).copyWithPrevious(state);
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -116,11 +134,45 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
       ),
     );
     final refreshed = await _readNovel(current.novel.id);
+    // Persist / drop the locally-saved cover with library membership
+    // (fire-and-forget — cover IO never blocks or fails the toggle).
+    if (inLibrary) {
+      final url = refreshed.coverUrl;
+      if (url != null && url.isNotEmpty) {
+        unawaited(
+          _withCoverService(
+            (covers) => covers.saveCover(
+              novelId: refreshed.id,
+              coverUrl: url,
+              sourceId: refreshed.sourceId,
+            ),
+          ),
+        );
+      }
+    } else {
+      unawaited(
+        _withCoverService((covers) => covers.removeCover(refreshed.id)),
+      );
+    }
     if (_disposed) return;
     state = AsyncData<NovelDetailsState>((
       novel: refreshed,
       chapters: current.chapters,
     ));
+  }
+
+  /// Resolves the cover service and runs [body] — best-effort, since
+  /// the provider can be in error state (e.g. widget tests with no
+  /// path_provider). Cover persistence must never break library flows.
+  Future<void> _withCoverService(
+    Future<void> Function(CoverStorageService covers) body,
+  ) async {
+    try {
+      final covers = await ref.read(coverStorageProvider.future);
+      await body(covers);
+    } catch (_) {
+      // Cover persistence unavailable — UI falls back to network image.
+    }
   }
 
   /// Bulk-flip `chapters.isRead` across a set of chapter ids. Stamps
@@ -235,6 +287,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
     // between the source listing (thumbnail) and the detail page
     // (full-size cover) — prefer the detail-page version when present.
     final author = details['author'] as String?;
+    final artist = details['artist'] as String?;
     final description = details['description'] as String?;
     final status = details['status'] as String?;
     final coverUrl = (details['coverUrl'] as String?)?.isNotEmpty == true
@@ -260,6 +313,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
     await (_db.update(_db.novels)..where((t) => t.id.equals(novel.id))).write(
       NovelsCompanion(
         author: Value(author),
+        artist: Value(artist),
         description: Value(description),
         status: Value(status),
         coverUrl: Value(coverUrl),
@@ -268,6 +322,24 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
         lastUpdateCheck: Value(DateTime.now()),
       ),
     );
+
+    // Keep the locally-saved cover in sync for library novels —
+    // overwrite when the URL changed (listing thumbnail → full detail
+    // cover, source swapped art), and self-heal a missing file when it
+    // didn't (saveCover without overwrite no-ops on an existing file).
+    // Fire-and-forget.
+    if (novel.inLibrary && coverUrl != null && coverUrl.isNotEmpty) {
+      unawaited(
+        _withCoverService(
+          (covers) => covers.saveCover(
+            novelId: novel.id,
+            coverUrl: coverUrl,
+            sourceId: novel.sourceId,
+            overwrite: coverUrl != novel.coverUrl,
+          ),
+        ),
+      );
+    }
 
     // Upsert chapters by `(novelId, url)` (preserving user reading
     // state) + prune vanished untouched chapters. Shared with

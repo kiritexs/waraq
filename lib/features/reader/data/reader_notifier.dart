@@ -4,11 +4,14 @@
 //   1. Read the chapter row from DB by id.
 //   2. Read the owning novel row (need its `sourceId` for the plugin
 //      invocation and `language` for `TextDirection` resolution).
-//   3. Call `PluginService.getChapter(sourceId, chapter.url)`.
-//   4. Normalize the result — the plugin contract (§20.4) returns
-//      EITHER `{paragraphs: [...]}` OR `{text: '...'}`. We split `text`
-//      on blank-line boundaries to produce paragraphs.
-//   5. Emit the ReaderState.
+//   3. Cheap check: is this chapter in the `downloadStatusesProvider`
+//      map as `done`? If yes, decode the saved JSON file. If no (or
+//      decode fails), call `PluginService.getChapter(...)`.
+//   4. Normalize the result for rendering — the plugin contract (§20.4)
+//      returns EITHER `{paragraphs: [...]}` OR `{text: '...'}`. We split
+//      `text` on blank-line boundaries to produce paragraphs.
+//   5. Emit the ReaderState carrying BOTH the raw plugin map and the
+//      normalized paragraphs.
 //
 // Side effects exposed:
 //   - `recordOpen()` upserts the History feed: deletes any prior
@@ -25,11 +28,16 @@
 //     as a 0.0..1.0 fraction so reopening the chapter restores the
 //     scroll position. (Pixel-based v1; paragraph-index+offset
 //     refinement specced in §19.2 deferred to a Reader polish pass.)
+//   - `refresh()` ALWAYS fetches from the source, bypassing the
+//     downloaded file. That's the only way for the user to pull an
+//     updated translation when they have the chapter saved.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart' show TextDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,19 +45,34 @@ import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 
-/// Aggregate state. `paragraphs` is the text body split for rendering;
-/// keeping `chapter` + `novel` separate lets the screen read scroll
-/// position, language, and chapter name without re-querying the DB.
+/// Aggregate state.
 ///
-/// `siblings` is every chapter in the novel ordered by `sourceOrder`
-/// (then `id` as a stable tie-breaker) — used by the reader bottom
-/// bar to compute prev/next + render the chapter-list sheet.
+/// - `paragraphs` — the text body split for rendering.
+/// - `rawBody` — the original Map returned by `PluginService.getChapter`
+///   (or read back from the on-disk download). Kept around so the
+///   download service can reuse it when the user taps Download for a
+///   chapter they just read, instead of re-fetching over the network.
+///   Without this the cache path used to lose any non-paragraphs fields
+///   the plugin produced (illustrations, footnotes, the original
+///   `text` form, etc.).
+/// - `chapter` / `novel` — kept separate so the screen can read scroll
+///   position, language, and chapter name without re-querying the DB.
+/// - `siblings` — every chapter in the novel ordered by `sourceOrder`
+///   (then `id` as a stable tie-breaker), used by the reader bottom bar
+///   to compute prev/next + render the chapter-list sheet.
 typedef ReaderState = ({
   NovelEntity novel,
   ChapterEntity chapter,
+  Map<String, dynamic> rawBody,
   List<String> paragraphs,
   List<ChapterEntity> siblings,
 });
+
+/// Bodies larger than this threshold are jsonDecoded off-thread via
+/// `compute()`. For small bodies the isolate-spawn overhead dwarfs the
+/// decode cost, so we inline the decode. 256 KB matches what a typical
+/// long web-novel chapter weighs.
+const int _kJsonDecodeOffThreadThreshold = 256 * 1024;
 
 class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   AppDatabase get _db => ref.read(databaseProvider);
@@ -59,15 +82,22 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   // this notifier ref). No watched deps → onDispose means real disposal.
   bool _disposed = false;
 
+  /// In-flight guard for [refresh] — the cache-aware snackbar's Retry
+  /// action, pull-to-refresh, and any future explicit-refresh affordance
+  /// can otherwise race, firing two concurrent network fetches whose
+  /// results clobber each other's state. Set true at the top of refresh,
+  /// cleared in the finally.
+  bool _refreshing = false;
+
   @override
   Future<ReaderState> build(int chapterId) async {
     ref.onDispose(() => _disposed = true);
     final chapter = await _readChapter(chapterId);
     final novel = await _readNovel(chapter.novelId);
     final siblings = await _readSiblings(novel.id);
-    // Offline-first: if this chapter is DOWNLOADED, read its saved body
-    // from disk instead of hitting the source. Falls through to a network
-    // fetch only when it isn't downloaded (or the file is missing/corrupt).
+
+    // Offline-first: if this chapter is downloaded AND the file decodes
+    // cleanly, render from disk. Otherwise fall through to the plugin.
     final downloaded = await _readDownloadedBody(chapterId);
     final Map<String, dynamic> raw;
     if (downloaded != null) {
@@ -80,6 +110,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
     return (
       novel: novel,
       chapter: chapter,
+      rawBody: raw,
       paragraphs: paragraphs,
       siblings: siblings,
     );
@@ -87,16 +118,39 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
 
   /// Pull-to-refresh / retry. Preserves previous text through the
   /// loading transition so the reader stays populated.
+  ///
+  /// Unlike [build], this ALWAYS fetches from the plugin — the offline
+  /// shortcut is intentionally skipped so a user pulling-to-refresh on
+  /// an already-downloaded chapter can grab an updated translation from
+  /// the source. Without this, downloaded chapters are read-locked to
+  /// their saved snapshot until the user removes the download.
+  ///
+  /// Guarded by [_refreshing] so two concurrent calls don't race two
+  /// `getChapter` round-trips against each other.
   Future<void> refresh() async {
+    if (_refreshing) return;
+    _refreshing = true;
     state = const AsyncLoading<ReaderState>().copyWithPrevious(state);
     try {
-      final s = await build(arg);
-      // Provider auto-disposes — bail if the reader popped mid-await.
+      final chapter = await _readChapter(arg);
+      final novel = await _readNovel(chapter.novelId);
+      final siblings = await _readSiblings(novel.id);
+      final service = await ref.read(pluginServiceProvider.future);
+      final raw = await service.getChapter(novel.sourceId, chapter.url);
+      final paragraphs = _paragraphsFromResult(raw);
       if (_disposed) return;
-      state = AsyncData<ReaderState>(s);
+      state = AsyncData<ReaderState>((
+        novel: novel,
+        chapter: chapter,
+        rawBody: raw,
+        paragraphs: paragraphs,
+        siblings: siblings,
+      ));
     } catch (e, st) {
       if (_disposed) return;
       state = AsyncError<ReaderState>(e, st).copyWithPrevious(state);
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -158,6 +212,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
     state = AsyncData<ReaderState>((
       novel: current.novel,
       chapter: refreshed,
+      rawBody: current.rawBody,
       paragraphs: current.paragraphs,
       siblings: current.siblings,
     ));
@@ -206,22 +261,38 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
 
   /// Returns the saved body of a DOWNLOADED chapter, or null when it
   /// isn't downloaded (no `done` row, no `localPath`, or the file is
-  /// missing/corrupt — in which case we fall back to the source). The
-  /// download service writes `jsonEncode(getChapter result)` to
-  /// `downloads.localPath`, so decoding it yields the same shape the
-  /// plugin returns (`{paragraphs: [...]}` / `{text: '...'}`).
+  /// missing/corrupt — in which case we fall back to the source).
+  ///
+  /// The downloads table is indexed on `chapter_id` (schema v3 +) so the
+  /// SELECT is sub-ms even for users with zero downloads. We previously
+  /// short-circuited via `downloadStatusesProvider` to avoid the DB
+  /// hit entirely, but that pulled the DownloadService streaming chain
+  /// into the reader-notifier dependency tree and hung widget tests
+  /// where the reader provider was being settled.
+  ///
+  /// The file is jsonDecoded inline for typical-size bodies; bodies
+  /// over [_kJsonDecodeOffThreadThreshold] are decoded via `compute()`
+  /// so a 5 MB chapter won't block the UI thread during open.
   Future<Map<String, dynamic>?> _readDownloadedBody(int chapterId) async {
     final dl =
         await (_db.select(_db.downloads)
               ..where((t) => t.chapterId.equals(chapterId))
               ..limit(1))
             .getSingleOrNull();
-    // 'done' == DownloadStatus.done.key (persisted as a plain string).
+    // 'done' literal must match `DownloadStatus.done.key`. We don't
+    // import the enum here to keep the reader → downloads dep direction
+    // one-way (downloads depends on reader for cache reuse, not the
+    // reverse). A maintenance-time rename of the enum key needs to
+    // update this string too — guarded by the download_service tests
+    // round-tripping the same constant.
     if (dl == null || dl.status != 'done' || dl.localPath == null) return null;
     try {
       final file = File(dl.localPath!);
       if (!await file.exists()) return null;
-      final decoded = jsonDecode(await file.readAsString());
+      final content = await file.readAsString();
+      final decoded = content.length > _kJsonDecodeOffThreadThreshold
+          ? await compute(jsonDecode, content)
+          : jsonDecode(content);
       return decoded is Map<String, dynamic> ? decoded : null;
     } catch (_) {
       return null; // unreadable / corrupt → fall back to the source

@@ -35,6 +35,8 @@ import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/novel_cover.dart';
+import '../../../widgets/plugin_error_banner.dart';
+import '../../cloudflare/ui/cloudflare_error_state.dart';
 import '../../downloads/data/download_service.dart';
 import '../../reader/data/reader_notifier.dart' show textDirectionForLanguage;
 import '../data/novel_details_notifier.dart';
@@ -49,7 +51,8 @@ class NovelDetailsScreen extends ConsumerStatefulWidget {
   ConsumerState<NovelDetailsScreen> createState() => _NovelDetailsScreenState();
 }
 
-class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
+class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
+    with PluginErrorBannerMixin<NovelDetailsScreen> {
   bool _descriptionExpanded = false;
 
   /// Per-screen chapter Filter / Sort / Display preferences (edited via
@@ -358,22 +361,30 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
     final t = AppLocalizations.of(context);
     final asyncState = ref.watch(novelDetailsProvider(widget.novelId));
 
+    // Broken plugin → persistent Disable-source banner (excludes
+    // network + Cloudflare, which have their own surfaces).
+    maybeShowPluginErrorBanner(asyncState);
+
     // Cache-aware: when refresh fails AND prior data exists, snackbar.
     // Prefer the localized "no internet" line when the error looks like
     // a network failure so the user can tell a transient disconnect
-    // apart from a real source problem.
+    // apart from a real source problem. Plugin failures are skipped —
+    // the banner above owns that case.
     //
     // `!next.isLoading` is load-bearing: `AsyncLoading.copyWithPrevious(AsyncError)`
     // preserves `hasError == true`, so without this guard tapping Retry
     // while already in error fires the snackbar TWICE — once on the
     // loading-from-error transition and once on the final error.
-    // `showOnlySnackBar` clears any in-flight / queued bars first so
+    // `showErrorSnackBar` clears any in-flight / queued bars first so
     // repeated retries replace rather than stack.
     ref.listen<AsyncValue<NovelDetailsState>>(
       novelDetailsProvider(widget.novelId),
       (prev, next) {
-        if (next.hasError && next.valueOrNull != null && !next.isLoading) {
-          ScaffoldMessenger.maybeOf(context)?.showOnlySnackBar(
+        if (next.hasError &&
+            next.valueOrNull != null &&
+            !next.isLoading &&
+            !isDisableablePluginError(next.error)) {
+          ScaffoldMessenger.maybeOf(context)?.showErrorSnackBar(
             SnackBar(
               content: Text(
                 connectionErrorMessage(context, next.error) ??
@@ -405,6 +416,13 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen> {
         return Scaffold(appBar: AppBar(), body: const NetworkAwareLoader());
       }
       if (asyncState.hasError) {
+        final cfUrl = cloudflareUrlFromError(asyncState.error);
+        if (cfUrl != null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: CloudflareErrorState(url: cfUrl, onSolved: _refresh),
+          );
+        }
         return Scaffold(
           appBar: AppBar(),
           body: ErrorState(
@@ -855,6 +873,7 @@ class _Header extends StatelessWidget {
                     child: NovelCover(
                       coverUrl: novel.coverUrl,
                       title: novel.title,
+                      novelId: novel.id,
                       memCacheWidth: 480,
                     ),
                   ),
@@ -879,6 +898,22 @@ class _Header extends StatelessWidget {
                           color: scheme.onSurfaceVariant,
                         ),
                         maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    // Artist (illustrator) — only when present AND distinct
+                    // from the author, so we don't print the same name twice.
+                    if (novel.artist != null &&
+                        novel.artist!.isNotEmpty &&
+                        novel.artist != novel.author) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        novel.artist!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -944,6 +979,11 @@ class _StatusBadge extends StatelessWidget {
       'ongoing' => t.novelStatusOngoing,
       'completed' => t.novelStatusCompleted,
       'hiatus' => t.novelStatusHiatus,
+      'licensed' => t.novelStatusLicensed,
+      'cancelled' || 'canceled' => t.novelStatusCancelled,
+      'publishing finished' ||
+      'publishing_finished' ||
+      'publishingfinished' => t.novelStatusPublishingFinished,
       _ => t.novelStatusUnknown,
     };
     return Container(
@@ -1241,14 +1281,21 @@ class _ChapterRow extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: subtitleParts.isEmpty
-          ? null
-          : Text(
-              subtitleParts.join(' · '),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
+      // Always render the subtitle slot so every row has the SAME
+      // height as `_ChapterRowPrototype` — a prototype-extent list
+      // pins the slot height from the prototype, so a row with no
+      // subtitle (chapter has no `dateUpload` AND no progress) used to
+      // be shorter than the slot, producing visible dead space below
+      // every row and stretching partial-read rows via
+      // `Stack(StackFit.expand)` so the progress bar floated detached
+      // from the tile content. Empty string still reserves the
+      // bodySmall line-height.
+      subtitle: Text(
+        subtitleParts.join(' · '),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
       trailing: trailing,
       onTap: onTap,
       onLongPress: onLongPress,

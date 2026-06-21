@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import 'package:novel/core/plugins/plugin_filters_schema.dart';
 import 'package:novel/core/plugins/plugin_providers.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
 import 'package:novel/features/downloads/data/download_service.dart';
@@ -48,21 +49,24 @@ class _FakePluginService implements PluginService {
   @override
   Future<List<Map<String, dynamic>>> getPopular(
     String pluginId,
-    int page,
-  ) async => throw UnimplementedError();
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
   Future<List<Map<String, dynamic>>> getLatest(
     String pluginId,
-    int page,
-  ) async => throw UnimplementedError();
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
   Future<List<Map<String, dynamic>>> search(
     String pluginId,
     String query,
-    int page,
-  ) async => throw UnimplementedError();
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
   Future<Map<String, dynamic>> getChapter(
@@ -78,6 +82,9 @@ class _FakePluginService implements PluginService {
 
   @override
   void dispose() {}
+
+  @override
+  Future<List<FilterSchema>> getFilters(String pluginId) async => const [];
 
   @override
   Future<void> warmUp(String pluginId) async {}
@@ -633,7 +640,15 @@ void main() {
 
       final tmp = Directory.systemTemp.createTempSync('novel_dl_test_');
       addTearDown(() {
-        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+        // Best-effort cleanup. The assertion below doesn't wait for the
+        // download worker to finish, so on Windows it may still hold the
+        // just-written `<id>.txt` handle when this runs — a recursive
+        // delete then throws PathAccessException (errno 32, file in use).
+        // A leaked temp dir under systemTemp is harmless (the OS reclaims
+        // it), so swallow the lock error rather than fail the test on it.
+        try {
+          if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+        } catch (_) {}
       });
       await tester.pumpWidget(
         _wrap(
@@ -655,7 +670,13 @@ void main() {
         matching: find.byIcon(Icons.download_outlined),
       );
       await tester.tap(bottomDownload);
-      await tester.pumpAndSettle();
+      // NOT pumpAndSettle: the worker flips the row to `downloading`, which
+      // renders an indeterminate CircularProgressIndicator — an animation
+      // that never lets pumpAndSettle settle (it times out). We only need
+      // the enqueue's DB write to commit; bounded pumps process the tap,
+      // land the `downloads` row, and give the worker a moment to start.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       // A `downloads` row exists for the selected chapter. Worker may
       // already have flipped it to `done`; either `queued` /

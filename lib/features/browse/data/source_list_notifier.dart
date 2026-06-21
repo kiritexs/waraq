@@ -21,6 +21,8 @@
 //   - LoadMore failure → state stays as AsyncData(previousList), the
 //     exception bubbles out of loadMore() → caller fires a snackbar.
 
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/plugins/plugin_providers.dart';
@@ -33,9 +35,17 @@ typedef NovelCardItem = ({String url, String title, String? coverUrl});
 enum SourceListKind { popular, latest, search }
 
 /// Family arg. `query` is required for [SourceListKind.search] and
-/// must be `null` for popular / latest. Records give value equality
-/// so two requests with identical args dedup automatically.
-typedef SourceListKey = ({String pluginId, SourceListKind kind, String? query});
+/// must be `null` for popular / latest. `filtersJson` is a canonical
+/// JSON string of the user's source-filter values (null = no filters);
+/// it's part of the key so changing filters spins up a fresh, re-fetching
+/// notifier. Records give value equality so identical args dedup — using
+/// a JSON STRING (not a Map, which lacks value `==`) keeps that working.
+typedef SourceListKey = ({
+  String pluginId,
+  SourceListKind kind,
+  String? query,
+  String? filtersJson,
+});
 
 class SourceListNotifier
     extends FamilyAsyncNotifier<List<NovelCardItem>, SourceListKey> {
@@ -46,6 +56,11 @@ class SourceListNotifier
   // Set when the provider auto-disposes (tab/source left). Guards
   // post-`await` `state =` (Riverpod 2.6 has no `ref.mounted` here).
   bool _disposed = false;
+
+  /// In-flight guard for [refresh]. The cache-aware snackbar's Retry +
+  /// the AppBar refresh icon + pull-to-refresh would otherwise race two
+  /// page-1 fetches whose results overwrite each other.
+  bool _refreshing = false;
 
   /// True while pagination is in flight. Screens read this to render a
   /// trailing spinner without triggering a second loadMore.
@@ -83,8 +98,11 @@ class SourceListNotifier
   }
 
   /// Pull-to-refresh / explicit retry. Preserves previous data through
-  /// the loading transition so the UI stays populated.
+  /// the loading transition so the UI stays populated. Guarded by
+  /// [_refreshing] — a second call while one is in flight is a no-op.
   Future<void> refresh() async {
+    if (_refreshing) return;
+    _refreshing = true;
     state = const AsyncLoading<List<NovelCardItem>>().copyWithPrevious(state);
     try {
       final items = await _fetchPage(arg, 1);
@@ -95,18 +113,30 @@ class SourceListNotifier
     } catch (e, st) {
       if (_disposed) return;
       state = AsyncError<List<NovelCardItem>>(e, st).copyWithPrevious(state);
+    } finally {
+      _refreshing = false;
     }
   }
 
   Future<List<NovelCardItem>> _fetchPage(SourceListKey key, int page) async {
     final service = await ref.read(pluginServiceProvider.future);
+    final filters = _decodeFilters(key.filtersJson);
     final List<Map<String, dynamic>> raw = switch (key.kind) {
-      SourceListKind.popular => await service.getPopular(key.pluginId, page),
-      SourceListKind.latest => await service.getLatest(key.pluginId, page),
+      SourceListKind.popular => await service.getPopular(
+        key.pluginId,
+        page,
+        filters: filters,
+      ),
+      SourceListKind.latest => await service.getLatest(
+        key.pluginId,
+        page,
+        filters: filters,
+      ),
       SourceListKind.search => await service.search(
         key.pluginId,
         key.query ?? '',
         page,
+        filters: filters,
       ),
     };
     return raw
@@ -130,3 +160,17 @@ final sourceListProvider =
       List<NovelCardItem>,
       SourceListKey
     >(SourceListNotifier.new);
+
+/// Decodes the canonical filters JSON (built by the Filter tab) back into
+/// the `{ key: value }` map the plugin receives. Null / empty / malformed
+/// → null (no filters).
+Map<String, dynamic>? _decodeFilters(String? json) {
+  if (json == null || json.isEmpty) return null;
+  try {
+    final decoded = jsonDecode(json);
+    if (decoded is Map) return Map<String, dynamic>.from(decoded);
+  } catch (_) {
+    // Malformed key → behave as no-filter rather than crashing the fetch.
+  }
+  return null;
+}
