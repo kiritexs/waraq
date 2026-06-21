@@ -11,6 +11,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
+import 'package:novel/core/plugins/plugin_filters_schema.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
 import 'package:novel/features/downloads/data/download_service.dart';
 
@@ -37,22 +38,35 @@ class _FakePlugins implements PluginService {
       throw UnimplementedError();
 
   @override
-  Future<List<Map<String, dynamic>>> getPopular(String a, int b) async =>
-      throw UnimplementedError();
+  Future<List<Map<String, dynamic>>> getPopular(
+    String a,
+    int b, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
-  Future<List<Map<String, dynamic>>> getLatest(String a, int b) async =>
-      throw UnimplementedError();
+  Future<List<Map<String, dynamic>>> getLatest(
+    String a,
+    int b, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
-  Future<List<Map<String, dynamic>>> search(String a, String b, int c) async =>
-      throw UnimplementedError();
+  Future<List<Map<String, dynamic>>> search(
+    String a,
+    String b,
+    int c, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
   void disposePool() {}
 
   @override
   void dispose() {}
+
+  @override
+  Future<List<FilterSchema>> getFilters(String pluginId) async => const [];
 
   @override
   Future<void> warmUp(String pluginId) async {}
@@ -304,22 +318,35 @@ class _FlakyPlugins implements PluginService {
       throw UnimplementedError();
 
   @override
-  Future<List<Map<String, dynamic>>> getPopular(String a, int b) async =>
-      throw UnimplementedError();
+  Future<List<Map<String, dynamic>>> getPopular(
+    String a,
+    int b, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
-  Future<List<Map<String, dynamic>>> getLatest(String a, int b) async =>
-      throw UnimplementedError();
+  Future<List<Map<String, dynamic>>> getLatest(
+    String a,
+    int b, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
-  Future<List<Map<String, dynamic>>> search(String a, String b, int c) async =>
-      throw UnimplementedError();
+  Future<List<Map<String, dynamic>>> search(
+    String a,
+    String b,
+    int c, {
+    Map<String, dynamic>? filters,
+  }) async => throw UnimplementedError();
 
   @override
   void disposePool() {}
 
   @override
   void dispose() {}
+
+  @override
+  Future<List<FilterSchema>> getFilters(String pluginId) async => const [];
 
   @override
   Future<void> warmUp(String pluginId) async {}

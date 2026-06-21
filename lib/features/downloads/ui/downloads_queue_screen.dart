@@ -241,6 +241,7 @@ class _NovelGroupState extends ConsumerState<_NovelGroup>
                       child: NovelCover(
                         coverUrl: novel.coverUrl,
                         title: novel.title,
+                        novelId: novel.id,
                         memCacheWidth: 96,
                       ),
                     ),

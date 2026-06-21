@@ -199,16 +199,18 @@ class DownloadService {
   Future<void> cancel(int chapterId) async {
     final row = await _row(chapterId);
     if (row == null) return;
-    final hadFile = row.localPath != null;
     await _upsertStatus(chapterId, DownloadStatus.cancelled, clearError: true);
-    if (hadFile) {
+    if (row.localPath != null) {
       await _safeDelete(row.localPath!);
-      // The reader may have read this chapter's body from the file
-      // we just deleted — drop its in-memory cache so reopening the
-      // chapter rebuilds against the now-missing file (fall-through to
-      // a network fetch). No-op when no file ever existed.
-      _invalidateChapterCache?.call(chapterId);
     }
+    // Always drop the reader's cached body — the user has expressed
+    // intent that this chapter's download should not exist. The reader
+    // cache can have been populated EITHER from a previous downloaded
+    // file (the obvious case) OR from a recent network read of the same
+    // chapter (we don't want to keep serving the in-memory copy after
+    // the user cancels). Previously this was gated on `hadFile == true`,
+    // which missed the network-read-then-cancel case.
+    _invalidateChapterCache?.call(chapterId);
   }
 
   /// Resets a `failed` (or `cancelled`) row to `queued` and re-kicks
@@ -218,19 +220,21 @@ class DownloadService {
   /// Deletes the row + on-disk file. Used by the "Remove download"
   /// affordance to free space.
   ///
-  /// Also drops the reader's in-memory `ReaderState` for this chapter
-  /// via [_invalidateChapterCache] so a chapter the user is currently
-  /// reading (whose body was loaded from the file we're about to delete)
-  /// doesn't keep rendering from a stale cache. Without this, "remove
-  /// download" looked like it had worked in the UI list but the reader
-  /// kept serving the same body until app restart.
+  /// Always drops the reader's in-memory `ReaderState` via
+  /// [_invalidateChapterCache] so a chapter the user is currently
+  /// reading (whose body was loaded from the file we're about to
+  /// delete, OR from an earlier network read) doesn't keep rendering
+  /// from a stale cache. Fires even when no row exists in the table —
+  /// the user's intent was "this chapter's saved data should not be
+  /// served," and that includes any in-memory body.
   Future<void> remove(int chapterId) async {
     final row = await _row(chapterId);
-    if (row == null) return;
-    if (row.localPath != null) await _safeDelete(row.localPath!);
-    await (_db.delete(
-      _db.downloads,
-    )..where((t) => t.chapterId.equals(chapterId))).go();
+    if (row != null) {
+      if (row.localPath != null) await _safeDelete(row.localPath!);
+      await (_db.delete(
+        _db.downloads,
+      )..where((t) => t.chapterId.equals(chapterId))).go();
+    }
     _invalidateChapterCache?.call(chapterId);
   }
 
@@ -448,21 +452,24 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
   return DownloadService(
     db: db,
     plugins: plugins,
-    // Probe the reader's cached body via `Ref.exists` so we DON'T
+    // Probe the reader's cached body via `Ref.exists` so we don't
     // accidentally trigger a fresh reader build (which would call
     // PluginService.getChapter via the network) just to check the
     // cache. Only when the reader has already loaded the chapter does
-    // `exists` return true — then we hand the paragraphs back wrapped
-    // in the same `{paragraphs: [...]}` shape that
-    // PluginService.getChapter would have returned. Result: read a
-    // chapter → tap Download → it writes to disk with zero extra
-    // network traffic.
+    // `exists` return true — then we hand back the EXACT raw plugin
+    // response the reader stored, preserving the original envelope
+    // shape (`{text: ...}` / `{paragraphs: ...}` / any extra
+    // plugin-specific fields like illustrations or next_url). The
+    // previous version wrapped only the normalized `state.paragraphs`
+    // list, which silently dropped non-paragraphs fields and lost
+    // original whitespace — meaning the same chapter saved before vs.
+    // after reading produced different on-disk JSON. Result: tap
+    // Download on a chapter you just read → file is byte-compatible
+    // with one downloaded fresh from the source.
     cachedChapterBody: (chapterId) {
       final p = readerProvider(chapterId);
       if (!ref.exists(p)) return null;
-      final paragraphs = ref.read(p).valueOrNull?.paragraphs;
-      if (paragraphs == null) return null;
-      return {'paragraphs': paragraphs};
+      return ref.read(p).valueOrNull?.rawBody;
     },
     // Drop the reader's `ReaderState` cache for [chapterId] so a
     // re-open after a remove/cancel rebuilds the notifier and falls
