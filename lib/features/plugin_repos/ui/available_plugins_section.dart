@@ -147,7 +147,7 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
       // "install failed" snackbar in the middle of a network outage
       // sends the user hunting for a plugin bug that isn't there.
       if (!mounted) return;
-      messenger?.showOnlySnackBar(
+      messenger?.showErrorSnackBar(
         SnackBar(
           content: Text(
             connectionErrorMessage(context, e) ??

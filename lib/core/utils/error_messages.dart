@@ -1,59 +1,128 @@
 // Maps low-level errors to user-facing messages.
 //
 // Plugin failures bubble up to the UI as a `PluginException` whose
-// message is whatever the host call threw — for network problems that's a
-// `DioException` / `SocketException` string (e.g. "connectionError",
-// "Failed host lookup", "socket is not connected"). Those are useless to
-// a user, so the screens swap in a clear, localized "no connection"
-// message when the error looks network-related.
+// message is whatever the host call threw — for network problems
+// that's a `DioException` / `SocketException` string (e.g.
+// "connectionError", "Failed host lookup", "socket is not connected").
+// Those strings are useless to a user, so the screens swap in a clear,
+// localized "no connection" message when the error looks
+// network-related.
+//
+// Both [isConnectionError] and [connectionErrorMessage] read from a
+// single shared needle list — previously they had diverging lists
+// (e.g. 'connection closed' / 'connection reset' / 'xmlhttprequest'
+// appeared in the message helper but not the bool), so Updates'
+// `result.errors.values.every(isConnectionError)` could disagree with
+// each per-screen snackbar over the same error.
 
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../network/cloudflare/cloudflare_exception.dart';
 
-/// Returns a localized "no internet connection" message when [error] looks
-/// like a network/connection failure, or `null` otherwise (so the caller
-/// falls back to its own feature-specific message). Matches on the error's
-/// string form since it has usually been wrapped in a `PluginException` by
-/// the time it reaches the UI.
-String? connectionErrorMessage(BuildContext context, Object? error) {
-  if (error == null) return null;
-  final s = error.toString().toLowerCase();
-  const needles = [
-    'socketexception',
-    'connectionerror',
-    'connection error',
-    'connection timed out',
-    'connection timeout',
-    'connection refused',
-    'connection closed',
-    'connection reset',
-    'connection abort',
-    'failed host lookup',
-    'network is unreachable',
-    'no address',
-    'socket is not connected',
-    'timeoutexception',
-    'xmlhttprequest', // web
-  ];
-  for (final n in needles) {
-    if (s.contains(n)) return AppLocalizations.of(context).errorNoConnection;
-  }
-  return null;
-}
+/// Substrings (lowercased) that mark an error string as
+/// network/connection-related. Ordered by approximate hit-rate to make
+/// `Iterable.any(contains)` short-circuit on the common cases first.
+///
+/// Note: `'timeoutexception'` will also match a `TimeoutException`
+/// thrown from non-network code (e.g. a plugin wrapping
+/// `Future.timeout` on a parse step) — accepted trade-off, the
+/// false-positive rate is far lower than the false-negative cost of
+/// dropping it. `'no address associated with'` is intentionally
+/// narrower than the previous `'no address'`, which collided with
+/// plugin error messages like 'no address element found'.
+const List<String> _connectionErrorNeedles = [
+  'socketexception',
+  'connectionerror',
+  'connection error',
+  'connection timed out',
+  'connection timeout',
+  'connection refused',
+  'connection closed',
+  'connection reset',
+  'connection abort',
+  'failed host lookup',
+  'network is unreachable',
+  'no address associated with',
+  'socket is not connected',
+  'timeoutexception',
+  'xmlhttprequest', // web
+];
 
 /// True when [error] looks like a network/connection failure.
+/// Single source of truth: also drives [connectionErrorMessage].
 bool isConnectionError(Object? error) {
   if (error == null) return false;
   final s = error.toString().toLowerCase();
-  return s.contains('socketexception') ||
-      s.contains('connectionerror') ||
-      s.contains('connection error') ||
-      s.contains('connection timed out') ||
-      s.contains('connection refused') ||
-      s.contains('failed host lookup') ||
-      s.contains('network is unreachable') ||
-      s.contains('no address') ||
-      s.contains('socket is not connected') ||
-      s.contains('timeoutexception');
+  for (final n in _connectionErrorNeedles) {
+    if (s.contains(n)) return true;
+  }
+  return false;
 }
+
+/// Returns a localized "no internet connection" message when [error]
+/// looks like a network/connection failure, or `null` otherwise (so
+/// the caller falls back to its own feature-specific message).
+String? connectionErrorMessage(BuildContext context, Object? error) {
+  return isConnectionError(error)
+      ? AppLocalizations.of(context).errorNoConnection
+      : null;
+}
+
+/// Recovers the challenged URL from a Cloudflare error, or null when
+/// [error] isn't a Cloudflare challenge. The interceptor wraps the
+/// failure in a [CloudflareException] whose `toString()` embeds a stable
+/// marker + the URL; by the time it reaches the UI it's usually been
+/// re-wrapped in a PluginException string, so we parse the marker out of
+/// the string form. Screens use this to swap the generic error for a
+/// "Solve Cloudflare" affordance.
+Uri? cloudflareUrlFromError(Object? error) {
+  if (error == null) return null;
+  if (error is CloudflareException) return error.url;
+  final s = error.toString();
+  final idx = s.indexOf(CloudflareException.marker);
+  if (idx < 0) return null;
+  // Marker is followed by a space then the URL; take the next token.
+  final rest = s.substring(idx + CloudflareException.marker.length).trim();
+  final token = rest
+      .split(RegExp(r'\s'))
+      .firstWhere((t) => t.isNotEmpty, orElse: () => '');
+  return Uri.tryParse(token);
+}
+
+/// True when [error] is a Cloudflare challenge.
+bool isCloudflareError(Object? error) => cloudflareUrlFromError(error) != null;
+
+/// True when [error] signals a genuinely BROKEN plugin — it threw, or
+/// returned a malformed shape — as opposed to a network/Cloudflare
+/// problem (which aren't the plugin's fault). Plugin failures surface as
+/// a `PluginException` (reconstructed on the main isolate from the
+/// worker's error), whose `toString()` starts with `PluginException(`.
+/// We exclude connection + Cloudflare so a transient outage during a
+/// scrape isn't mistaken for a broken plugin.
+bool isPluginError(Object? error) {
+  if (error == null) return false;
+  if (isConnectionError(error)) return false;
+  if (cloudflareUrlFromError(error) != null) return false;
+  return error.toString().contains('PluginException');
+}
+
+/// Recovers the plugin id embedded in a `PluginException(<id>): …`
+/// string, or null. Lets the broken-plugin banner offer "Disable" with
+/// the right target without the screen having to thread its sourceId
+/// through every error path.
+String? pluginIdFromError(Object? error) {
+  if (error == null) return null;
+  final m = RegExp(r'PluginException\(([^)]+)\)').firstMatch(error.toString());
+  final id = m?.group(1);
+  return (id == null || id == '?' || id.isEmpty) ? null : id;
+}
+
+/// True when a plugin error will actually surface the Disable-source
+/// banner — i.e. it's a plugin error AND we can recover an id to target.
+/// Screens gate the cache-aware snackbar on `!isDisableablePluginError`
+/// so a plugin error with NO recoverable id (e.g. the `?` sentinel from
+/// a disposed-worker failure) still gets the snackbar instead of falling
+/// between the two surfaces and showing nothing at all.
+bool isDisableablePluginError(Object? error) =>
+    isPluginError(error) && pluginIdFromError(error) != null;

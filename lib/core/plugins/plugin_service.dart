@@ -16,6 +16,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 
 import '../database/database.dart';
+import 'plugin_filters_schema.dart';
 import 'plugin_settings_schema.dart';
 import 'plugin_settings_service.dart';
 import 'plugin_worker.dart';
@@ -73,27 +74,38 @@ class PluginService {
   final Map<String, ({String jsCode, List<SettingSchema> schema})>
   _schemaCache = {};
 
+  /// Same caching scheme as [_schemaCache] but for the source's search
+  /// filter schema. See [getFilters].
+  final Map<String, ({String jsCode, List<FilterSchema> filters})>
+  _filtersCache = {};
+
   /// Tears down the worker isolate. Compatibility shim for callers
   /// expecting the pre-worker API.
   void disposePool() => _worker.dispose();
 
   // ─── Public method shims (per ARCHITECTURE.md §20.4) ───────────────
 
-  /// Returns: `[{url, title, coverUrl}, ...]`
+  /// Returns: `[{url, title, coverUrl}, ...]`. [filters] (from the
+  /// source's declared filter schema) is passed as a trailing argument
+  /// when present; plugins without filters ignore it.
   Future<List<Map<String, dynamic>>> getPopular(
     String pluginId,
-    int page,
-  ) async {
-    final result = await _invoke(pluginId, 'getPopular', [page]);
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async {
+    final List<dynamic> args = filters == null ? [page] : [page, filters];
+    final result = await _invoke(pluginId, 'getPopular', args);
     return _asListOfMaps(pluginId, 'getPopular', result);
   }
 
   /// Returns: `[{url, title, coverUrl}, ...]`
   Future<List<Map<String, dynamic>>> getLatest(
     String pluginId,
-    int page,
-  ) async {
-    final result = await _invoke(pluginId, 'getLatest', [page]);
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async {
+    final List<dynamic> args = filters == null ? [page] : [page, filters];
+    final result = await _invoke(pluginId, 'getLatest', args);
     return _asListOfMaps(pluginId, 'getLatest', result);
   }
 
@@ -101,10 +113,34 @@ class PluginService {
   Future<List<Map<String, dynamic>>> search(
     String pluginId,
     String query,
-    int page,
-  ) async {
-    final result = await _invoke(pluginId, 'search', [query, page]);
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async {
+    final List<dynamic> args = filters == null
+        ? [query, page]
+        : [query, page, filters];
+    final result = await _invoke(pluginId, 'search', args);
     return _asListOfMaps(pluginId, 'search', result);
+  }
+
+  /// The source's declared search-filter schema (`module.exports.filters`),
+  /// extracted once per plugin per session (cached, keyed by jsCode).
+  /// Empty when the plugin declares none. Drives the Source Detail
+  /// "Filter" tab.
+  Future<List<FilterSchema>> getFilters(String pluginId) async {
+    final plugin =
+        await (_db.select(_db.plugins)
+              ..where((t) => t.id.equals(pluginId))
+              ..limit(1))
+            .getSingleOrNull();
+    if (plugin == null) return const [];
+    final cached = _filtersCache[pluginId];
+    if (cached != null && cached.jsCode == plugin.jsCode) return cached.filters;
+    final filters = plugin.jsCode.contains('filters')
+        ? await extractFiltersSchema(plugin.jsCode)
+        : const <FilterSchema>[];
+    _filtersCache[pluginId] = (jsCode: plugin.jsCode, filters: filters);
+    return filters;
   }
 
   /// Returns: `{title, author, description, coverUrl, status, genres,

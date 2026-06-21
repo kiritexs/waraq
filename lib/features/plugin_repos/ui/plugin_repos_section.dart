@@ -122,7 +122,7 @@ class _PluginRepoRowState extends ConsumerState<_PluginRepoRow> {
       // Connection-aware copy — a "sync failed" snackbar during a real
       // outage misleads the user into blaming the repo, not the network.
       if (!mounted) return;
-      messenger?.showOnlySnackBar(
+      messenger?.showErrorSnackBar(
         SnackBar(
           content: Text(
             connectionErrorMessage(context, e) ?? t.pluginReposSyncFailed,
@@ -263,6 +263,12 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
   }
 
   Future<void> _onAdd() async {
+    // Re-entry guard: the FilledButton is disabled while `_adding` is
+    // true, but the TextField's `onSubmitted: (_) => _onAdd()` bypasses
+    // that, so a slow URL + an Enter keypress could fire two concurrent
+    // addRepo() calls AND two Navigator.pop()s (the second popping the
+    // underlying Browse screen).
+    if (_adding) return;
     final url = _controller.text.trim();
     if (url.isEmpty) return;
     setState(() {

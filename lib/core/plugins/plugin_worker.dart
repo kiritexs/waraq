@@ -323,6 +323,15 @@ class _PooledRuntime {
   int _reqSeq = 0;
   int nextRequestId() => ++_reqSeq;
 
+  /// Flipped to `true` by the host-bridge callback chains when
+  /// `runtime.evaluate(...)` throws (the runtime was disposed mid-flight,
+  /// typically because the pool evicted it for a fresher source). The
+  /// `_handleInvoke` pump loop checks this and throws fast instead of
+  /// busy-waiting until the 60s timeout — without this flag a disposed
+  /// runtime would hang every in-flight invocation for the full minute,
+  /// then surface a misleading "timed out" error to the user.
+  bool disposedMidFlight = false;
+
   Future<void> _previousCall = Future.value();
 
   /// Serializer — only one JS invocation in flight per plugin runtime.
@@ -348,6 +357,12 @@ class _PooledRuntime {
 // per-runtime — see `_PooledRuntime.docRegistry`.)
 final Map<int, Completer<dynamic>> _pendingHostCalls = {};
 int _hostCallSeq = 0;
+
+/// Auto-fail a worker→main host call if no response arrives within this
+/// window (prevents leaked completers). Set above the worst-case legit
+/// Dio request (connect 15s + receive 30s + one ~300ms retry ≈ 45s) so
+/// it never races a slow-but-successful fetch.
+const Duration _hostCallLivenessTimeout = Duration(seconds: 75);
 
 // The worker's SendPort back to main, set on startup.
 SendPort? _toMain;
@@ -469,6 +484,15 @@ Future<void> _handleInvoke(
         const timeout = Duration(seconds: 60);
         final deadline = DateTime.now().add(timeout);
         while (!completer.isCompleted) {
+          // Fail fast if the runtime got disposed mid-flight (the
+          // host-bridge callback chain caught a `runtime.evaluate`
+          // failure and flipped this flag). Without this check, the
+          // pump loop would spin until the 60s deadline and surface a
+          // misleading "Plugin invocation timed out" — masking what is
+          // actually an immediate disposal.
+          if (pooled.disposedMidFlight) {
+            throw Exception('Plugin runtime was disposed mid-invocation');
+          }
           if (DateTime.now().isAfter(deadline)) {
             throw Exception(
               'Plugin invocation timed out after ${timeout.inSeconds}s',
@@ -549,6 +573,23 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
     final reqId = ++_hostCallSeq;
     final completer = Completer<dynamic>();
     _pendingHostCalls[reqId] = completer;
+    // Liveness timeout: if main never delivers a `hostResponse` (e.g.
+    // it crashed mid-fetch, or `dispose()` killed the bridge), this
+    // completer would stay alive in `_pendingHostCalls` forever and
+    // accumulate over long sessions. Auto-fail after
+    // [_hostCallLivenessTimeout] — set comfortably ABOVE the worst-case
+    // legit Dio request (connect 15s + receive 30s + one 300ms retry) so
+    // a genuinely-slow-but-successful fetch resolves through the normal
+    // path and never races the timer (the previous 30s EQUALLED Dio's
+    // receiveTimeout, so a ~30s success could lose the race). Cancelled
+    // when the hostResponse arrives.
+    final livenessTimer = Timer(_hostCallLivenessTimeout, () {
+      if (_pendingHostCalls.remove(reqId) != null && !completer.isCompleted) {
+        completer.completeError(
+          Exception('Host call $reqId (app.request) timed out'),
+        );
+      }
+    });
     _toMain?.send({
       'kind': 'hostRequest',
       'reqId': reqId,
@@ -558,26 +599,29 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
     });
     completer.future
         .then((body) {
-          // Wrap in try/catch: if the runtime was disposed mid-flight
-          // (pool eviction on a plugin code change), `evaluate` throws.
-          // Letting that escape would propagate to the worker's zone
-          // guard and surface as a generic "unhandled in worker" warning
-          // when the actual situation is benign.
+          livenessTimer.cancel();
+          // If the runtime got disposed mid-flight (pool eviction on a
+          // plugin code change), `evaluate` throws. Catch it AND flip the
+          // pooled `disposedMidFlight` flag so `_handleInvoke`'s pump
+          // loop fails the parent invocation fast — otherwise the JS
+          // Promise we were bridging just never settles and the pump
+          // busy-waits until the 60s timeout.
           try {
             runtime.evaluate(
               '__appReqResolve(${jsonEncode(jsId)}, ${jsonEncode(body ?? '')});',
             );
           } catch (_) {
-            /* runtime disposed mid-flight */
+            pooled.disposedMidFlight = true;
           }
         })
         .catchError((e) {
+          livenessTimer.cancel();
           try {
             runtime.evaluate(
               '__appReqReject(${jsonEncode(jsId)}, ${jsonEncode(e.toString())});',
             );
           } catch (_) {
-            /* runtime disposed mid-flight */
+            pooled.disposedMidFlight = true;
           }
         });
   });
@@ -624,6 +668,15 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
     final reqId = ++_hostCallSeq;
     final completer = Completer<dynamic>();
     _pendingHostCalls[reqId] = completer;
+    // Same liveness timeout as AppRequest — see that block for the
+    // rationale (avoids leaked completers in long sessions).
+    final livenessTimer = Timer(_hostCallLivenessTimeout, () {
+      if (_pendingHostCalls.remove(reqId) != null && !completer.isCompleted) {
+        completer.completeError(
+          Exception('Host call $reqId (app.settings.set) timed out'),
+        );
+      }
+    });
     _toMain?.send({
       'kind': 'hostRequest',
       'reqId': reqId,
@@ -633,7 +686,9 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
     });
     completer.future
         .then((_) {
-          // Same disposed-runtime guard as the AppRequest path above.
+          livenessTimer.cancel();
+          // Same disposed-runtime guard as the AppRequest path above —
+          // flip the pooled flag so the pump loop fails fast.
           try {
             // Reflect the write into the in-memory snapshot too.
             runtime.evaluate(
@@ -643,16 +698,17 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
               '__appSettingsResolve(${jsonEncode(jsId)}, true, null);',
             );
           } catch (_) {
-            /* runtime disposed mid-flight */
+            pooled.disposedMidFlight = true;
           }
         })
         .catchError((e) {
+          livenessTimer.cancel();
           try {
             runtime.evaluate(
               '__appSettingsResolve(${jsonEncode(jsId)}, false, ${jsonEncode(e.toString())});',
             );
           } catch (_) {
-            /* runtime disposed mid-flight */
+            pooled.disposedMidFlight = true;
           }
         });
   });

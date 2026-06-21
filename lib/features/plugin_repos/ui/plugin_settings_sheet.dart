@@ -108,7 +108,7 @@ class _PluginSettingsSheetState extends ConsumerState<_PluginSettingsSheet> {
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (_) {
-      messenger?.showOnlySnackBar(
+      messenger?.showErrorSnackBar(
         SnackBar(content: Text(t.pluginSettingsSaveFailed)),
       );
       if (mounted) setState(() => _saving = false);
