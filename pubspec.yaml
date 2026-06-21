@@ -29,6 +29,9 @@ dependencies:
   dio: ^5.7.0
   dio_cookie_manager: ^3.1.1
   cookie_jar: ^4.0.8
+  # Opens the failing URL in the user's system browser for the desktop
+  # (+ universal v1) Cloudflare cookie-paste solve flow.
+  url_launcher: ^6.3.0
 
   # ─── Filesystem ──────────────────────────────────────────────────
   path_provider: ^2.1.5
@@ -92,8 +95,12 @@ dependencies:
       url: https://github.com/tachibana-shin/flutter_qjs.git
       ref: master
 
-  # ─── Phase 6 (mobile only — gate calls with Platform.isAndroid/iOS)
-  # flutter_inappwebview: ^6.1.5  # Cloudflare bypass via WebView
+  # ─── Phase 6 — Cloudflare bypass via WebView ─────────────────────
+  # Used ONLY on mobile (Android/iOS) — the auto-solve WebView screen is
+  # gated with `Platform.isAndroid || Platform.isIOS`; desktop keeps the
+  # cookie-paste flow. The package itself declares Android/iOS/macOS/web
+  # (+ experimental Windows) support, so it doesn't break desktop builds.
+  flutter_inappwebview: ^6.1.5
 
 dev_dependencies:
   flutter_test:

@@ -66,5 +66,21 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!--
+		Community plugins fetch from arbitrary URLs the user adds (Tachiyomi
+		model). iOS App Transport Security defaults to HTTPS-only + valid
+		TLS, which would silently fail for any HTTP or self-signed-cert
+		novel source. NSAllowsArbitraryLoads=true is the price of letting
+		users add unvetted plugin sources — same trade-off Mihon/Tachiyomi
+		make. App Store review will require a justification string here
+		when we eventually submit; "Required for user-installed community
+		plugins that fetch novel content from arbitrary URLs the user
+		explicitly added" matches what other reader apps say.
+	-->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

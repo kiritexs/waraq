@@ -4,5 +4,22 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
+	<!--
+		`flutter_qjs` JIT-compiles plugin JS at runtime — the QuickJS
+		runtime needs an executable JIT page even in release builds. The
+		debug entitlements already declared this; release was missing it,
+		which would crash plugin invocation on macOS release.
+	-->
+	<key>com.apple.security.cs.allow-jit</key>
+	<true/>
+	<!--
+		REQUIRED for every Dio fetch. macOS sandbox refuses outbound HTTP
+		without this entitlement — a release build without it would ship
+		an app that silently fails every plugin scrape, the
+		mac equivalent of the Android-missing-INTERNET bug. Network.server
+		is intentionally NOT included in release (no hot reload listener).
+	-->
+	<key>com.apple.security.network.client</key>
+	<true/>
 </dict>
 </plist>

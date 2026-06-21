@@ -4,9 +4,29 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
+	<!--
+		`flutter_qjs` JIT-compiles plugin JS at runtime. macOS sandbox
+		requires this entitlement OR it kills the JIT page with SIGKILL.
+		Already present in debug because hot reload needs it; preserved
+		here for the QuickJS runtime that plugins live in.
+	-->
 	<key>com.apple.security.cs.allow-jit</key>
 	<true/>
+	<!--
+		Required by `flutter run` to listen for hot reload / observatory
+		connections from the host. Without this the debugger can't attach
+		to a sandboxed mac build.
+	-->
 	<key>com.apple.security.network.server</key>
+	<true/>
+	<!--
+		REQUIRED for any plugin scrape / cookie-jar persistence over the
+		network. macOS sandbox blocks outbound HTTP without this — the
+		existing entitlements only declared `network.server` (for hot
+		reload's incoming connections), so Dio fetches would have been
+		silently refused at the kernel sandbox level.
+	-->
+	<key>com.apple.security.network.client</key>
 	<true/>
 </dict>
 </plist>

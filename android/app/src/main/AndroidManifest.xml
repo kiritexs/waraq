@@ -1,8 +1,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Plugins fetch novel pages over HTTPS (Cloudflare-fronted Arabic/EN
+         novel sources). INTERNET is required by every Dio call. Flutter's
+         debug/profile manifests auto-inject it for hot reload, but release
+         builds DO NOT inherit that. Without this line a release APK would
+         silently fail every fetch with `Failed host lookup`. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Optional but recommended: lets us proactively detect "you're
+         offline" via `connectivity_plus` (P1 follow-up in the error-UX
+         plan) instead of waiting for a fetch to time out. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:label="novel"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
