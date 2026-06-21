@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../database/database.dart';
 import '../database/database_provider.dart';
+import '../network/user_agent.dart';
 import '../theme/theme_tokens.dart';
 
 /// User-selectable app theme mode. Maps to a `ThemeMode` + a choice of
@@ -237,6 +238,7 @@ class AppSettingKeys {
 
   /// CSV of plugin ids the user wants to see (empty → all).
   static const String libraryPluginFilter = 'library_plugin_filter';
+  static const String libraryStatusFilter = 'library_status_filter';
 
   /// Last-selected category id on Library (int as string, "-1" or
   /// empty → All).
@@ -253,6 +255,11 @@ class AppSettingKeys {
   /// `dateUpload` is later than this watermark.
   static const String updatesPreviousRefreshedAt =
       'updates_previous_refreshed_at';
+
+  /// Custom HTTP User-Agent for all source/plugin traffic. Empty/absent →
+  /// the built-in [defaultUserAgent]. Mihon-style "Advanced" knob: lets a
+  /// user paste their real browser's UA when a source's anti-bot is picky.
+  static const String userAgent = 'network_user_agent';
 }
 
 class AppSettingsService {
@@ -510,6 +517,19 @@ class AppSettingsService {
     return watch(AppSettingKeys.libraryPluginFilter).map(_csvToSet);
   }
 
+  /// Library "filter by novel status" — a multi-select set of lowercased
+  /// status values (`ongoing` / `completed` / `hiatus` / …). Empty = no
+  /// filter. Mirrors the language/plugin filter accessors.
+  Future<Set<String>> getLibraryStatusFilter() async =>
+      _csvToSet(await get(AppSettingKeys.libraryStatusFilter));
+
+  Future<void> setLibraryStatusFilter(Set<String> statuses) =>
+      set(AppSettingKeys.libraryStatusFilter, statuses.join(','));
+
+  Stream<Set<String>> watchLibraryStatusFilter() {
+    return watch(AppSettingKeys.libraryStatusFilter).map(_csvToSet);
+  }
+
   /// `null` (or invalid) → All categories.
   Future<int?> getLibraryCategoryId() async {
     final raw = await get(AppSettingKeys.libraryCategoryId);
@@ -524,6 +544,37 @@ class AppSettingsService {
     return watch(AppSettingKeys.libraryCategoryId).map((v) {
       final parsed = int.tryParse(v ?? '');
       return (parsed == null || parsed < 0) ? null : parsed;
+    });
+  }
+
+  // ─── Network ───────────────────────────────────────────────────────
+
+  /// Effective UA — the user's stored override if non-empty, else the
+  /// built-in [defaultUserAgent].
+  Future<String> getUserAgent() async {
+    final raw = (await get(AppSettingKeys.userAgent))?.trim();
+    return (raw == null || raw.isEmpty) ? defaultUserAgent : raw;
+  }
+
+  /// The raw stored override — `null` when the user hasn't customized it,
+  /// so the UI can distinguish "using the default" from a custom value.
+  Future<String?> getUserAgentOverride() async {
+    final raw = (await get(AppSettingKeys.userAgent))?.trim();
+    return (raw == null || raw.isEmpty) ? null : raw;
+  }
+
+  /// Stores [ua] as the override. A null/blank value — or one exactly
+  /// equal to [defaultUserAgent] — clears it (resets to the default).
+  Future<void> setUserAgent(String? ua) {
+    final v = stripSurroundingQuotes(ua ?? '');
+    return set(AppSettingKeys.userAgent, v == defaultUserAgent ? '' : v);
+  }
+
+  /// Effective UA stream — emits [defaultUserAgent] whenever cleared.
+  Stream<String> watchUserAgent() {
+    return watch(AppSettingKeys.userAgent).map((raw) {
+      final v = raw?.trim();
+      return (v == null || v.isEmpty) ? defaultUserAgent : v;
     });
   }
 
@@ -666,6 +717,10 @@ final libraryPluginFilterProvider = StreamProvider<Set<String>>((ref) {
   return ref.watch(appSettingsServiceProvider).watchLibraryPluginFilter();
 });
 
+final libraryStatusFilterProvider = StreamProvider<Set<String>>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryStatusFilter();
+});
+
 final libraryCategoryIdProvider = StreamProvider<int?>((ref) {
   return ref.watch(appSettingsServiceProvider).watchLibraryCategoryId();
 });
@@ -681,6 +736,13 @@ final lastRefreshedAtProvider = StreamProvider<DateTime?>((ref) {
 /// "NEW" pill. `null` → no comparison (no badge shown).
 final previousRefreshedAtProvider = StreamProvider<DateTime?>((ref) {
   return ref.watch(appSettingsServiceProvider).watchPreviousRefreshedAt();
+});
+
+/// Reactive effective User-Agent. The settings UI watches this to show
+/// the current value; `dioProvider` bridges it into [UserAgentStore] so
+/// the running Dio's [UserAgentInterceptor] picks up edits live.
+final userAgentProvider = StreamProvider<String>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchUserAgent();
 });
 
 /// Resolves a [ReaderThemePreset] to the (background, text) colour

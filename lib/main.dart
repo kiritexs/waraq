@@ -12,8 +12,8 @@
 // connection-error fallback wired up.
 
 import 'dart:async';
+import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -24,25 +24,37 @@ void main() {
   runZonedGuarded<void>(
     () {
       WidgetsFlutterBinding.ensureInitialized();
-      // Route Flutter framework errors through our logger so they aren't
-      // lost in release mode. In debug we still want the framework's
-      // default red-screen handler to fire afterwards.
-      final priorOnError = FlutterError.onError;
+      // Framework errors → log AND keep the default console dump (which
+      // is what Flutter's default `FlutterError.onError` does via
+      // `presentError`). We previously gated `priorOnError` on
+      // `kDebugMode`, but the prior handler IS `presentError` → that's
+      // the stdout dump (RenderFlex overflows, etc.) — losing it in
+      // release/profile silenced exactly the diagnostics QA needs.
+      // (The red-screen widget comes from `ErrorWidget.builder`, not
+      // here, so it's unaffected either way.)
       FlutterError.onError = (details) {
         log.e(
           'FlutterError: ${details.exceptionAsString()}',
           error: details.exception,
           stackTrace: details.stack,
         );
-        if (kDebugMode) priorOnError?.call(details);
+        FlutterError.presentError(details);
+      };
+      // Platform / engine errors that DON'T go through FlutterError —
+      // PlatformException from method channels, errors in microtasks
+      // scheduled by the engine outside our zone. Without this hook
+      // those still surface as the `[ERROR:flutter/runtime/dart_isolate.cc]
+      // Unhandled exception` line that the runZonedGuarded was meant
+      // to suppress. Returning `true` marks the error as handled.
+      PlatformDispatcher.instance.onError = (error, stack) {
+        log.e('PlatformDispatcher error', error: error, stackTrace: stack);
+        return true;
       };
       runApp(const ProviderScope(child: NovelApp()));
     },
     (error, stack) {
-      // Catch-all for async errors that escape every other guard —
-      // e.g. an unawaited Future from a fire-and-forget plugin call. Log
-      // them so they're visible in our log stream but don't surface as
-      // a hard crash to the user.
+      // Final catch-all for async errors that escape every other guard
+      // — e.g. an unawaited Future from a fire-and-forget plugin call.
       log.e('Unhandled async error', error: error, stackTrace: stack);
     },
   );

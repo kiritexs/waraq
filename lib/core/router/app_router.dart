@@ -16,6 +16,7 @@ import '../../features/more/ui/about_screen.dart';
 import '../../features/more/ui/more_screen.dart';
 import '../../features/novel_details/ui/novel_details_screen.dart';
 import '../../features/reader/ui/reader_screen.dart';
+import '../../features/settings/ui/settings_advanced_screen.dart';
 import '../../features/settings/ui/settings_appearance_screen.dart';
 import '../../features/settings/ui/settings_content_screen.dart';
 import '../../features/settings/ui/settings_reader_screen.dart';
@@ -94,6 +95,10 @@ GoRouter createAppRouter() {
           GoRoute(
             path: 'categories',
             builder: (_, _) => const SettingsCategoriesScreen(),
+          ),
+          GoRoute(
+            path: 'advanced',
+            builder: (_, _) => const SettingsAdvancedScreen(),
           ),
         ],
       ),

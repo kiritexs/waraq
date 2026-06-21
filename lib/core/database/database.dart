@@ -20,13 +20,16 @@ class Novels extends Table {
   TextColumn get url => text()();
   TextColumn get title => text()();
   TextColumn get author => text().nullable()();
+  TextColumn get artist => text().nullable()();
   TextColumn get coverUrl => text().nullable()();
   TextColumn get description => text().nullable()();
 
   /// BCP-47 language tag inherited from the source plugin (`ar`, `en`, …).
   TextColumn get language => text().nullable()();
 
-  /// `ongoing` / `completed` / `hiatus` / `unknown`.
+  /// `ongoing` / `completed` / `hiatus` / `cancelled` / `licensed` /
+  /// `publishing finished` / `unknown` (free-text; the badge renders the
+  /// known ones and falls back to "Unknown").
   TextColumn get status => text().nullable()();
 
   /// JSON-serialised `List<String>` of genre tags.
@@ -233,17 +236,34 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(openAppDatabaseConnection());
 
   /// Test constructor — pass `NativeDatabase.memory()` for unit tests.
-  AppDatabase.forTesting(super.executor);
+  ///
+  /// The executor is wrapped in a [DatabaseConnection] with
+  /// `closeStreamsSynchronously: true` so Drift tears down a query stream
+  /// the instant its last listener detaches, instead of deferring the
+  /// close by one event-loop turn via `Timer.run`. That deferred timer is
+  /// scheduled DURING `ProviderScope` disposal at widget-test teardown, so
+  /// it was still pending when the framework ran its `!timersPending`
+  /// invariant check — surfacing as "A Timer is still pending even after
+  /// the widget tree was disposed" and, across a full suite, multi-minute
+  /// hangs on Windows (novel_details / library / history / updates /
+  /// downloads). Synchronous close removes the timer entirely. Production
+  /// (`AppDatabase()`) keeps Drift's default deferred close, which de-dupes
+  /// work for `StreamBuilder`-style reconnects. See drift's
+  /// `DatabaseConnection` doc-comment, which recommends exactly this for
+  /// "test setups that throw exceptions for timers persisting after tests".
+  AppDatabase.forTesting(QueryExecutor executor)
+    : super(DatabaseConnection(executor, closeStreamsSynchronously: true));
 
   /// `schemaVersion = 2` introduced the `plugin_settings` table in
   /// Phase 5b (2026-05-07). `schemaVersion = 3` added performance indexes
   /// on the hot query paths. `schemaVersion = 4` added
   /// `novels.dateAddedToLibrary` + `chapters.dateFetch` for the
-  /// delta-based Updates feed. When changing the schema, bump this number
-  /// AND add an `onUpgrade` step — real users' on-disk DBs need the
-  /// migration path.
+  /// delta-based Updates feed. `schemaVersion = 5` added `novels.artist`
+  /// (illustrator, shown on the novel header). When changing the schema,
+  /// bump this number AND add an `onUpgrade` step — real users' on-disk
+  /// DBs need the migration path.
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -268,6 +288,9 @@ class AppDatabase extends _$AppDatabase {
         await (update(novels)..where((t) => t.inLibrary.equals(true))).write(
           NovelsCompanion(dateAddedToLibrary: Value(DateTime.now())),
         );
+      }
+      if (from < 5) {
+        await m.addColumn(novels, novels.artist);
       }
     },
     beforeOpen: (details) async {

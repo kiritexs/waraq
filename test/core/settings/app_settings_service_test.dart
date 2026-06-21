@@ -11,6 +11,7 @@ import 'package:flutter/material.dart' show Locale, ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
+import 'package:novel/core/network/user_agent.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
 
 AppSettingsService _make() {
@@ -417,6 +418,116 @@ void main() {
       final svc = _make();
       await svc.set(AppSettingKeys.updatesLastRefreshedAt, 'not a date');
       expect(await svc.getLastRefreshedAt(), isNull);
+    });
+  });
+
+  group('AppSettingsService — User-Agent accessors', () {
+    test('getUserAgent defaults to the built-in UA on a fresh DB', () async {
+      final svc = _make();
+      expect(await svc.getUserAgent(), defaultUserAgent);
+      expect(await svc.getUserAgentOverride(), isNull);
+    });
+
+    test('setUserAgent persists a custom value', () async {
+      final svc = _make();
+      await svc.setUserAgent('CustomUA/1.0');
+      expect(await svc.getUserAgent(), 'CustomUA/1.0');
+      expect(await svc.getUserAgentOverride(), 'CustomUA/1.0');
+    });
+
+    test('whitespace around a custom value is trimmed', () async {
+      final svc = _make();
+      await svc.setUserAgent('  Trimmed/2.0  ');
+      expect(await svc.getUserAgent(), 'Trimmed/2.0');
+    });
+
+    test('setUserAgent(null) clears the override (back to default)', () async {
+      final svc = _make();
+      await svc.setUserAgent('CustomUA/1.0');
+      await svc.setUserAgent(null);
+      expect(await svc.getUserAgentOverride(), isNull);
+      expect(await svc.getUserAgent(), defaultUserAgent);
+    });
+
+    test('setting the value equal to the default clears the override', () async {
+      final svc = _make();
+      await svc.setUserAgent(defaultUserAgent);
+      // Stored as empty (= "use default"), not a redundant custom row.
+      expect(await svc.get(AppSettingKeys.userAgent), '');
+      expect(await svc.getUserAgentOverride(), isNull);
+      expect(await svc.getUserAgent(), defaultUserAgent);
+    });
+
+    test('blank/whitespace stored value resolves to the default', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.userAgent, '   ');
+      expect(await svc.getUserAgent(), defaultUserAgent);
+      expect(await svc.getUserAgentOverride(), isNull);
+    });
+
+    test('watchUserAgent emits default then the custom value', () async {
+      final svc = _make();
+      final iter = StreamIterator(svc.watchUserAgent());
+      try {
+        expect(await iter.moveNext(), isTrue);
+        expect(iter.current, defaultUserAgent);
+        await svc.setUserAgent('Watched/3.0');
+        expect(await iter.moveNext(), isTrue);
+        expect(iter.current, 'Watched/3.0');
+      } finally {
+        await iter.cancel();
+      }
+    });
+
+    test('setUserAgent strips surrounding quotes pasted from code', () async {
+      final svc = _make();
+      await svc.setUserAgent("'CodeCopied/1.0'");
+      expect(await svc.getUserAgent(), 'CodeCopied/1.0');
+      expect(await svc.getUserAgentOverride(), 'CodeCopied/1.0');
+    });
+  });
+
+  group('UserAgentStore', () {
+    test('current defaults to the built-in UA', () {
+      UserAgentStore.instance.set(null); // reset the process-wide singleton
+      expect(UserAgentStore.instance.current, defaultUserAgent);
+    });
+
+    test('set stores a custom value; blank/null resets to default', () {
+      UserAgentStore.instance.set('StoreUA/1.0');
+      expect(UserAgentStore.instance.current, 'StoreUA/1.0');
+      UserAgentStore.instance.set('   ');
+      expect(UserAgentStore.instance.current, defaultUserAgent);
+      UserAgentStore.instance.set('StoreUA/2.0');
+      UserAgentStore.instance.set(null);
+      expect(UserAgentStore.instance.current, defaultUserAgent);
+    });
+
+    test('set strips surrounding quotes (pasted from code)', () {
+      UserAgentStore.instance.set("'Quoted/1.0'");
+      expect(UserAgentStore.instance.current, 'Quoted/1.0');
+      UserAgentStore.instance.set('"  Quoted/2.0  "');
+      expect(UserAgentStore.instance.current, 'Quoted/2.0');
+      UserAgentStore.instance.set(null); // reset the singleton
+    });
+  });
+
+  group('stripSurroundingQuotes', () {
+    test('removes single + double surrounding quotes and trims', () {
+      expect(stripSurroundingQuotes("'abc'"), 'abc');
+      expect(stripSurroundingQuotes('"abc"'), 'abc');
+      expect(stripSurroundingQuotes("  'abc'  "), 'abc');
+      expect(stripSurroundingQuotes('"\'abc\'"'), 'abc'); // nested
+    });
+
+    test('leaves an unquoted value untouched (apart from trim)', () {
+      expect(stripSurroundingQuotes('Mozilla/5.0'), 'Mozilla/5.0');
+      expect(stripSurroundingQuotes('  Mozilla/5.0  '), 'Mozilla/5.0');
+    });
+
+    test('keeps a non-matching pair / internal apostrophe', () {
+      expect(stripSurroundingQuotes("it's fine"), "it's fine");
+      expect(stripSurroundingQuotes('\'mismatch"'), '\'mismatch"');
     });
   });
 }

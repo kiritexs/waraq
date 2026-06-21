@@ -48,11 +48,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceDetailFilter => 'Filter';
 
   @override
-  String get sourceDetailFilterEmpty => 'This source has no filters yet.';
+  String get sourceDetailFilterEmpty => 'This source has no filters.';
 
   @override
   String get sourceDetailFilterPhaseHint =>
-      'Per-source filters land in Phase 5 alongside the plugin settings system (ARCHITECTURE.md §22).';
+      'Browse the Popular or Latest tab instead.';
+
+  @override
+  String get sourceDetailFilterButton => 'Filters';
+
+  @override
+  String get sourceDetailFilterApply => 'Apply';
 
   @override
   String get sourceDetailSearchHint => 'Search this source…';
@@ -190,6 +196,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get novelStatusUnknown => 'Unknown';
+
+  @override
+  String get novelStatusLicensed => 'Licensed';
+
+  @override
+  String get novelStatusPublishingFinished => 'Publishing finished';
+
+  @override
+  String get novelStatusCancelled => 'Cancelled';
 
   @override
   String get chapterActionMarkRead => 'Mark as read';
@@ -389,6 +404,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsContentSubtitle => 'NSFW filter, language defaults';
 
   @override
+  String get settingsAdvanced => 'Advanced';
+
+  @override
+  String get settingsAdvancedSubtitle => 'User-Agent, network';
+
+  @override
+  String get settingsUserAgentTitle => 'Default User-Agent';
+
+  @override
+  String get settingsUserAgentDescription =>
+      'Sent with every source request. Some sites (e.g. behind Cloudflare) only respond to a real browser\'s User-Agent — paste your browser\'s here if a source keeps failing. Leave it as the default unless you need to change it.';
+
+  @override
+  String get settingsUserAgentSave => 'Save';
+
+  @override
+  String get settingsUserAgentReset => 'Reset to default';
+
+  @override
+  String get settingsUserAgentSaved => 'User-Agent saved';
+
+  @override
   String get settingsShowNsfwSources => 'Show NSFW sources';
 
   @override
@@ -562,6 +599,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryFilterReadAllRead => 'All read';
+
+  @override
+  String get libraryFilterStatus => 'Status';
 
   @override
   String get libraryFilterLanguage => 'Language';
@@ -801,4 +841,81 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get networkRetrying => 'Retrying…';
+
+  @override
+  String get cloudflareTitle => 'Protected by Cloudflare';
+
+  @override
+  String get cloudflareBody =>
+      'This source is behind a Cloudflare check. Solve it once in your browser, then paste the clearance below to continue.';
+
+  @override
+  String get cloudflareSolve => 'Solve Cloudflare';
+
+  @override
+  String get cloudflareOpenInBrowser => 'Open in browser';
+
+  @override
+  String get cloudflareStep1 =>
+      '1. Open the site in your browser and wait for the \"Just a moment…\" check to finish.';
+
+  @override
+  String get cloudflareStep2 =>
+      '2. Open DevTools (F12) → Application → Cookies, and copy the value of the cf_clearance cookie.';
+
+  @override
+  String get cloudflareStep3 =>
+      '3. Paste the cf_clearance value below. The User-Agent is pre-filled to match the app — only change it if you solved in a browser with a different one.';
+
+  @override
+  String get cloudflareClearanceLabel => 'cf_clearance cookie value';
+
+  @override
+  String get cloudflareUserAgentLabel => 'User-Agent';
+
+  @override
+  String get cloudflareTest => 'Test connection';
+
+  @override
+  String get cloudflareApply => 'Save & retry';
+
+  @override
+  String get cloudflareTestSuccess => 'Clearance works — you\'re through.';
+
+  @override
+  String get cloudflareTestStillChallenged =>
+      'Still challenged — double-check the cookie and User-Agent match the browser you solved it in.';
+
+  @override
+  String get cloudflareTestNetworkError =>
+      'Couldn\'t reach the source to test. Check your connection.';
+
+  @override
+  String get cloudflareMissingFields =>
+      'Paste both the cf_clearance value and the User-Agent.';
+
+  @override
+  String get cloudflareCouldNotOpen =>
+      'Couldn\'t open a browser on this device.';
+
+  @override
+  String get cloudflareWebViewHint =>
+      'Complete the check below — this closes automatically once you\'re through.';
+
+  @override
+  String get cloudflareApplying => 'Applying…';
+
+  @override
+  String get pluginErrorBannerBody =>
+      'This source isn\'t responding correctly — it may be broken or out of date.';
+
+  @override
+  String get pluginErrorDisable => 'Disable source';
+
+  @override
+  String get pluginErrorDismiss => 'Dismiss';
+
+  @override
+  String get pluginErrorDisabled =>
+      'Source disabled. Re-enable it from Browse → Extensions.';
 }

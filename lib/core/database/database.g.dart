@@ -59,6 +59,15 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _artistMeta = const VerificationMeta('artist');
+  @override
+  late final GeneratedColumn<String> artist = GeneratedColumn<String>(
+    'artist',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _coverUrlMeta = const VerificationMeta(
     'coverUrl',
   );
@@ -204,6 +213,7 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
     url,
     title,
     author,
+    artist,
     coverUrl,
     description,
     language,
@@ -260,6 +270,12 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
       context.handle(
         _authorMeta,
         author.isAcceptableOrUnknown(data['author']!, _authorMeta),
+      );
+    }
+    if (data.containsKey('artist')) {
+      context.handle(
+        _artistMeta,
+        artist.isAcceptableOrUnknown(data['artist']!, _artistMeta),
       );
     }
     if (data.containsKey('cover_url')) {
@@ -382,6 +398,10 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
         DriftSqlType.string,
         data['${effectivePrefix}author'],
       ),
+      artist: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}artist'],
+      ),
       coverUrl: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}cover_url'],
@@ -445,13 +465,16 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
   final String url;
   final String title;
   final String? author;
+  final String? artist;
   final String? coverUrl;
   final String? description;
 
   /// BCP-47 language tag inherited from the source plugin (`ar`, `en`, …).
   final String? language;
 
-  /// `ongoing` / `completed` / `hiatus` / `unknown`.
+  /// `ongoing` / `completed` / `hiatus` / `cancelled` / `licensed` /
+  /// `publishing finished` / `unknown` (free-text; the badge renders the
+  /// known ones and falls back to "Unknown").
   final String? status;
 
   /// JSON-serialised `List<String>` of genre tags.
@@ -481,6 +504,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     required this.url,
     required this.title,
     this.author,
+    this.artist,
     this.coverUrl,
     this.description,
     this.language,
@@ -503,6 +527,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     map['title'] = Variable<String>(title);
     if (!nullToAbsent || author != null) {
       map['author'] = Variable<String>(author);
+    }
+    if (!nullToAbsent || artist != null) {
+      map['artist'] = Variable<String>(artist);
     }
     if (!nullToAbsent || coverUrl != null) {
       map['cover_url'] = Variable<String>(coverUrl);
@@ -546,6 +573,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       author: author == null && nullToAbsent
           ? const Value.absent()
           : Value(author),
+      artist: artist == null && nullToAbsent
+          ? const Value.absent()
+          : Value(artist),
       coverUrl: coverUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(coverUrl),
@@ -590,6 +620,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       url: serializer.fromJson<String>(json['url']),
       title: serializer.fromJson<String>(json['title']),
       author: serializer.fromJson<String?>(json['author']),
+      artist: serializer.fromJson<String?>(json['artist']),
       coverUrl: serializer.fromJson<String?>(json['coverUrl']),
       description: serializer.fromJson<String?>(json['description']),
       language: serializer.fromJson<String?>(json['language']),
@@ -615,6 +646,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       'url': serializer.toJson<String>(url),
       'title': serializer.toJson<String>(title),
       'author': serializer.toJson<String?>(author),
+      'artist': serializer.toJson<String?>(artist),
       'coverUrl': serializer.toJson<String?>(coverUrl),
       'description': serializer.toJson<String?>(description),
       'language': serializer.toJson<String?>(language),
@@ -636,6 +668,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     String? url,
     String? title,
     Value<String?> author = const Value.absent(),
+    Value<String?> artist = const Value.absent(),
     Value<String?> coverUrl = const Value.absent(),
     Value<String?> description = const Value.absent(),
     Value<String?> language = const Value.absent(),
@@ -654,6 +687,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     url: url ?? this.url,
     title: title ?? this.title,
     author: author.present ? author.value : this.author,
+    artist: artist.present ? artist.value : this.artist,
     coverUrl: coverUrl.present ? coverUrl.value : this.coverUrl,
     description: description.present ? description.value : this.description,
     language: language.present ? language.value : this.language,
@@ -680,6 +714,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       url: data.url.present ? data.url.value : this.url,
       title: data.title.present ? data.title.value : this.title,
       author: data.author.present ? data.author.value : this.author,
+      artist: data.artist.present ? data.artist.value : this.artist,
       coverUrl: data.coverUrl.present ? data.coverUrl.value : this.coverUrl,
       description: data.description.present
           ? data.description.value
@@ -713,6 +748,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           ..write('url: $url, ')
           ..write('title: $title, ')
           ..write('author: $author, ')
+          ..write('artist: $artist, ')
           ..write('coverUrl: $coverUrl, ')
           ..write('description: $description, ')
           ..write('language: $language, ')
@@ -736,6 +772,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     url,
     title,
     author,
+    artist,
     coverUrl,
     description,
     language,
@@ -758,6 +795,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           other.url == this.url &&
           other.title == this.title &&
           other.author == this.author &&
+          other.artist == this.artist &&
           other.coverUrl == this.coverUrl &&
           other.description == this.description &&
           other.language == this.language &&
@@ -778,6 +816,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
   final Value<String> url;
   final Value<String> title;
   final Value<String?> author;
+  final Value<String?> artist;
   final Value<String?> coverUrl;
   final Value<String?> description;
   final Value<String?> language;
@@ -796,6 +835,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     this.url = const Value.absent(),
     this.title = const Value.absent(),
     this.author = const Value.absent(),
+    this.artist = const Value.absent(),
     this.coverUrl = const Value.absent(),
     this.description = const Value.absent(),
     this.language = const Value.absent(),
@@ -815,6 +855,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     required String url,
     required String title,
     this.author = const Value.absent(),
+    this.artist = const Value.absent(),
     this.coverUrl = const Value.absent(),
     this.description = const Value.absent(),
     this.language = const Value.absent(),
@@ -836,6 +877,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     Expression<String>? url,
     Expression<String>? title,
     Expression<String>? author,
+    Expression<String>? artist,
     Expression<String>? coverUrl,
     Expression<String>? description,
     Expression<String>? language,
@@ -855,6 +897,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
       if (url != null) 'url': url,
       if (title != null) 'title': title,
       if (author != null) 'author': author,
+      if (artist != null) 'artist': artist,
       if (coverUrl != null) 'cover_url': coverUrl,
       if (description != null) 'description': description,
       if (language != null) 'language': language,
@@ -877,6 +920,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     Value<String>? url,
     Value<String>? title,
     Value<String?>? author,
+    Value<String?>? artist,
     Value<String?>? coverUrl,
     Value<String?>? description,
     Value<String?>? language,
@@ -896,6 +940,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
       url: url ?? this.url,
       title: title ?? this.title,
       author: author ?? this.author,
+      artist: artist ?? this.artist,
       coverUrl: coverUrl ?? this.coverUrl,
       description: description ?? this.description,
       language: language ?? this.language,
@@ -928,6 +973,9 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     }
     if (author.present) {
       map['author'] = Variable<String>(author.value);
+    }
+    if (artist.present) {
+      map['artist'] = Variable<String>(artist.value);
     }
     if (coverUrl.present) {
       map['cover_url'] = Variable<String>(coverUrl.value);
@@ -978,6 +1026,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
           ..write('url: $url, ')
           ..write('title: $title, ')
           ..write('author: $author, ')
+          ..write('artist: $artist, ')
           ..write('coverUrl: $coverUrl, ')
           ..write('description: $description, ')
           ..write('language: $language, ')
@@ -4568,6 +4617,7 @@ typedef $$NovelsTableCreateCompanionBuilder =
       required String url,
       required String title,
       Value<String?> author,
+      Value<String?> artist,
       Value<String?> coverUrl,
       Value<String?> description,
       Value<String?> language,
@@ -4588,6 +4638,7 @@ typedef $$NovelsTableUpdateCompanionBuilder =
       Value<String> url,
       Value<String> title,
       Value<String?> author,
+      Value<String?> artist,
       Value<String?> coverUrl,
       Value<String?> description,
       Value<String?> language,
@@ -4676,6 +4727,11 @@ class $$NovelsTableFilterComposer
 
   ColumnFilters<String> get author => $composableBuilder(
     column: $table.author,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get artist => $composableBuilder(
+    column: $table.artist,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4824,6 +4880,11 @@ class $$NovelsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get artist => $composableBuilder(
+    column: $table.artist,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get coverUrl => $composableBuilder(
     column: $table.coverUrl,
     builder: (column) => ColumnOrderings(column),
@@ -4908,6 +4969,9 @@ class $$NovelsTableAnnotationComposer
 
   GeneratedColumn<String> get author =>
       $composableBuilder(column: $table.author, builder: (column) => column);
+
+  GeneratedColumn<String> get artist =>
+      $composableBuilder(column: $table.artist, builder: (column) => column);
 
   GeneratedColumn<String> get coverUrl =>
       $composableBuilder(column: $table.coverUrl, builder: (column) => column);
@@ -5039,6 +5103,7 @@ class $$NovelsTableTableManager
                 Value<String> url = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String?> author = const Value.absent(),
+                Value<String?> artist = const Value.absent(),
                 Value<String?> coverUrl = const Value.absent(),
                 Value<String?> description = const Value.absent(),
                 Value<String?> language = const Value.absent(),
@@ -5057,6 +5122,7 @@ class $$NovelsTableTableManager
                 url: url,
                 title: title,
                 author: author,
+                artist: artist,
                 coverUrl: coverUrl,
                 description: description,
                 language: language,
@@ -5077,6 +5143,7 @@ class $$NovelsTableTableManager
                 required String url,
                 required String title,
                 Value<String?> author = const Value.absent(),
+                Value<String?> artist = const Value.absent(),
                 Value<String?> coverUrl = const Value.absent(),
                 Value<String?> description = const Value.absent(),
                 Value<String?> language = const Value.absent(),
@@ -5095,6 +5162,7 @@ class $$NovelsTableTableManager
                 url: url,
                 title: title,
                 author: author,
+                artist: artist,
                 coverUrl: coverUrl,
                 description: description,
                 language: language,

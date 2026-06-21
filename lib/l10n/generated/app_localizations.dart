@@ -179,14 +179,26 @@ abstract class AppLocalizations {
   /// Empty state shown on the Filter tab for plugins that don't declare any filter schema
   ///
   /// In en, this message translates to:
-  /// **'This source has no filters yet.'**
+  /// **'This source has no filters.'**
   String get sourceDetailFilterEmpty;
 
-  /// Secondary hint on the Filter tab pointing at the future implementation
+  /// Secondary hint on the Filter tab when the source has no filters
   ///
   /// In en, this message translates to:
-  /// **'Per-source filters land in Phase 5 alongside the plugin settings system (ARCHITECTURE.md §22).'**
+  /// **'Browse the Popular or Latest tab instead.'**
   String get sourceDetailFilterPhaseHint;
+
+  /// Button on the Filter tab that opens the filter sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get sourceDetailFilterButton;
+
+  /// Button in the filter sheet that applies the selected filters
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get sourceDetailFilterApply;
 
   /// Placeholder text inside the search input on the Search tab
   ///
@@ -451,6 +463,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown'**
   String get novelStatusUnknown;
+
+  /// Novel status badge — officially licensed (fan translation usually stops)
+  ///
+  /// In en, this message translates to:
+  /// **'Licensed'**
+  String get novelStatusLicensed;
+
+  /// Novel status badge — original publication finished (translation may continue)
+  ///
+  /// In en, this message translates to:
+  /// **'Publishing finished'**
+  String get novelStatusPublishingFinished;
+
+  /// Novel status badge — the work was cancelled / dropped
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get novelStatusCancelled;
 
   /// Chapter-row long-press menu action that flips isRead=true
   ///
@@ -806,6 +836,48 @@ abstract class AppLocalizations {
   /// **'NSFW filter, language defaults'**
   String get settingsContentSubtitle;
 
+  /// Title of the Settings → Advanced category (network / User-Agent)
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get settingsAdvanced;
+
+  /// Subtitle of the Settings → Advanced row
+  ///
+  /// In en, this message translates to:
+  /// **'User-Agent, network'**
+  String get settingsAdvancedSubtitle;
+
+  /// Section header on Settings → Advanced for the User-Agent field
+  ///
+  /// In en, this message translates to:
+  /// **'Default User-Agent'**
+  String get settingsUserAgentTitle;
+
+  /// Explanation shown under the User-Agent field on Settings → Advanced
+  ///
+  /// In en, this message translates to:
+  /// **'Sent with every source request. Some sites (e.g. behind Cloudflare) only respond to a real browser\'s User-Agent — paste your browser\'s here if a source keeps failing. Leave it as the default unless you need to change it.'**
+  String get settingsUserAgentDescription;
+
+  /// Button that saves the custom User-Agent
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get settingsUserAgentSave;
+
+  /// Button that clears the custom User-Agent back to the built-in default
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get settingsUserAgentReset;
+
+  /// Confirmation snackbar shown after saving the custom User-Agent
+  ///
+  /// In en, this message translates to:
+  /// **'User-Agent saved'**
+  String get settingsUserAgentSaved;
+
   /// Label of the Show-NSFW-sources toggle in Settings → Content
   ///
   /// In en, this message translates to:
@@ -1141,6 +1213,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All read'**
   String get libraryFilterReadAllRead;
+
+  /// Section header for the novel-status multi-select (Ongoing/Completed/…)
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get libraryFilterStatus;
 
   /// Section header for the language multi-select
   ///
@@ -1543,6 +1621,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retrying…'**
   String get networkRetrying;
+
+  /// Title of the inline error / sheet shown when a source is gated behind a Cloudflare challenge.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected by Cloudflare'**
+  String get cloudflareTitle;
+
+  /// No description provided for @cloudflareBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This source is behind a Cloudflare check. Solve it once in your browser, then paste the clearance below to continue.'**
+  String get cloudflareBody;
+
+  /// Button that opens the Cloudflare solve sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Solve Cloudflare'**
+  String get cloudflareSolve;
+
+  /// No description provided for @cloudflareOpenInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser'**
+  String get cloudflareOpenInBrowser;
+
+  /// No description provided for @cloudflareStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open the site in your browser and wait for the \"Just a moment…\" check to finish.'**
+  String get cloudflareStep1;
+
+  /// No description provided for @cloudflareStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Open DevTools (F12) → Application → Cookies, and copy the value of the cf_clearance cookie.'**
+  String get cloudflareStep2;
+
+  /// No description provided for @cloudflareStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Paste the cf_clearance value below. The User-Agent is pre-filled to match the app — only change it if you solved in a browser with a different one.'**
+  String get cloudflareStep3;
+
+  /// No description provided for @cloudflareClearanceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'cf_clearance cookie value'**
+  String get cloudflareClearanceLabel;
+
+  /// No description provided for @cloudflareUserAgentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'User-Agent'**
+  String get cloudflareUserAgentLabel;
+
+  /// No description provided for @cloudflareTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get cloudflareTest;
+
+  /// No description provided for @cloudflareApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & retry'**
+  String get cloudflareApply;
+
+  /// No description provided for @cloudflareTestSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Clearance works — you\'re through.'**
+  String get cloudflareTestSuccess;
+
+  /// No description provided for @cloudflareTestStillChallenged.
+  ///
+  /// In en, this message translates to:
+  /// **'Still challenged — double-check the cookie and User-Agent match the browser you solved it in.'**
+  String get cloudflareTestStillChallenged;
+
+  /// No description provided for @cloudflareTestNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the source to test. Check your connection.'**
+  String get cloudflareTestNetworkError;
+
+  /// No description provided for @cloudflareMissingFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste both the cf_clearance value and the User-Agent.'**
+  String get cloudflareMissingFields;
+
+  /// No description provided for @cloudflareCouldNotOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open a browser on this device.'**
+  String get cloudflareCouldNotOpen;
+
+  /// Hint shown above the in-app WebView while the user solves a Cloudflare challenge on mobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the check below — this closes automatically once you\'re through.'**
+  String get cloudflareWebViewHint;
+
+  /// Shown briefly while the extracted clearance is saved after a successful mobile WebView solve.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying…'**
+  String get cloudflareApplying;
+
+  /// Persistent banner shown when a plugin throws or returns a malformed result (not a network problem).
+  ///
+  /// In en, this message translates to:
+  /// **'This source isn\'t responding correctly — it may be broken or out of date.'**
+  String get pluginErrorBannerBody;
+
+  /// No description provided for @pluginErrorDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable source'**
+  String get pluginErrorDisable;
+
+  /// No description provided for @pluginErrorDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get pluginErrorDismiss;
+
+  /// No description provided for @pluginErrorDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Source disabled. Re-enable it from Browse → Extensions.'**
+  String get pluginErrorDisabled;
 }
 
 class _AppLocalizationsDelegate

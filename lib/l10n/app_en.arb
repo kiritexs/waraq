@@ -66,14 +66,24 @@
         "description": "Source Detail inner tab — applies per-source filters to Popular/Latest results"
     },
 
-    "sourceDetailFilterEmpty": "This source has no filters yet.",
+    "sourceDetailFilterEmpty": "This source has no filters.",
     "@sourceDetailFilterEmpty": {
         "description": "Empty state shown on the Filter tab for plugins that don't declare any filter schema"
     },
 
-    "sourceDetailFilterPhaseHint": "Per-source filters land in Phase 5 alongside the plugin settings system (ARCHITECTURE.md §22).",
+    "sourceDetailFilterPhaseHint": "Browse the Popular or Latest tab instead.",
     "@sourceDetailFilterPhaseHint": {
-        "description": "Secondary hint on the Filter tab pointing at the future implementation"
+        "description": "Secondary hint on the Filter tab when the source has no filters"
+    },
+
+    "sourceDetailFilterButton": "Filters",
+    "@sourceDetailFilterButton": {
+        "description": "Button on the Filter tab that opens the filter sheet"
+    },
+
+    "sourceDetailFilterApply": "Apply",
+    "@sourceDetailFilterApply": {
+        "description": "Button in the filter sheet that applies the selected filters"
     },
 
     "sourceDetailSearchHint": "Search this source…",
@@ -299,6 +309,21 @@
     "novelStatusUnknown": "Unknown",
     "@novelStatusUnknown": {
         "description": "Novel status badge — status couldn't be parsed from the source"
+    },
+
+    "novelStatusLicensed": "Licensed",
+    "@novelStatusLicensed": {
+        "description": "Novel status badge — officially licensed (fan translation usually stops)"
+    },
+
+    "novelStatusPublishingFinished": "Publishing finished",
+    "@novelStatusPublishingFinished": {
+        "description": "Novel status badge — original publication finished (translation may continue)"
+    },
+
+    "novelStatusCancelled": "Cancelled",
+    "@novelStatusCancelled": {
+        "description": "Novel status badge — the work was cancelled / dropped"
     },
 
     "chapterActionMarkRead": "Mark as read",
@@ -602,6 +627,41 @@
         "description": "Subtitle of the Settings → Content row, summarising what it controls"
     },
 
+    "settingsAdvanced": "Advanced",
+    "@settingsAdvanced": {
+        "description": "Title of the Settings → Advanced category (network / User-Agent)"
+    },
+
+    "settingsAdvancedSubtitle": "User-Agent, network",
+    "@settingsAdvancedSubtitle": {
+        "description": "Subtitle of the Settings → Advanced row"
+    },
+
+    "settingsUserAgentTitle": "Default User-Agent",
+    "@settingsUserAgentTitle": {
+        "description": "Section header on Settings → Advanced for the User-Agent field"
+    },
+
+    "settingsUserAgentDescription": "Sent with every source request. Some sites (e.g. behind Cloudflare) only respond to a real browser's User-Agent — paste your browser's here if a source keeps failing. Leave it as the default unless you need to change it.",
+    "@settingsUserAgentDescription": {
+        "description": "Explanation shown under the User-Agent field on Settings → Advanced"
+    },
+
+    "settingsUserAgentSave": "Save",
+    "@settingsUserAgentSave": {
+        "description": "Button that saves the custom User-Agent"
+    },
+
+    "settingsUserAgentReset": "Reset to default",
+    "@settingsUserAgentReset": {
+        "description": "Button that clears the custom User-Agent back to the built-in default"
+    },
+
+    "settingsUserAgentSaved": "User-Agent saved",
+    "@settingsUserAgentSaved": {
+        "description": "Confirmation snackbar shown after saving the custom User-Agent"
+    },
+
     "settingsShowNsfwSources": "Show NSFW sources",
     "@settingsShowNsfwSources": {
         "description": "Label of the Show-NSFW-sources toggle in Settings → Content"
@@ -883,6 +943,11 @@
     "libraryFilterReadAllRead": "All read",
     "@libraryFilterReadAllRead": {
         "description": "Read-status option — only novels where every chapter is read"
+    },
+
+    "libraryFilterStatus": "Status",
+    "@libraryFilterStatus": {
+        "description": "Section header for the novel-status multi-select (Ongoing/Completed/…)"
     },
 
     "libraryFilterLanguage": "Language",
@@ -1239,5 +1304,61 @@
     "networkRetrying": "Retrying…",
     "@networkRetrying": {
         "description": "Discreet caption shown under a loading spinner while a transient network request is being retried."
-    }
+    },
+
+    "cloudflareTitle": "Protected by Cloudflare",
+    "@cloudflareTitle": {
+        "description": "Title of the inline error / sheet shown when a source is gated behind a Cloudflare challenge."
+    },
+    "cloudflareBody": "This source is behind a Cloudflare check. Solve it once in your browser, then paste the clearance below to continue.",
+    "@cloudflareBody": {},
+    "cloudflareSolve": "Solve Cloudflare",
+    "@cloudflareSolve": {
+        "description": "Button that opens the Cloudflare solve sheet."
+    },
+    "cloudflareOpenInBrowser": "Open in browser",
+    "@cloudflareOpenInBrowser": {},
+    "cloudflareStep1": "1. Open the site in your browser and wait for the \"Just a moment…\" check to finish.",
+    "@cloudflareStep1": {},
+    "cloudflareStep2": "2. Open DevTools (F12) → Application → Cookies, and copy the value of the cf_clearance cookie.",
+    "@cloudflareStep2": {},
+    "cloudflareStep3": "3. Paste the cf_clearance value below. The User-Agent is pre-filled to match the app — only change it if you solved in a browser with a different one.",
+    "@cloudflareStep3": {},
+    "cloudflareClearanceLabel": "cf_clearance cookie value",
+    "@cloudflareClearanceLabel": {},
+    "cloudflareUserAgentLabel": "User-Agent",
+    "@cloudflareUserAgentLabel": {},
+    "cloudflareTest": "Test connection",
+    "@cloudflareTest": {},
+    "cloudflareApply": "Save & retry",
+    "@cloudflareApply": {},
+    "cloudflareTestSuccess": "Clearance works — you're through.",
+    "@cloudflareTestSuccess": {},
+    "cloudflareTestStillChallenged": "Still challenged — double-check the cookie and User-Agent match the browser you solved it in.",
+    "@cloudflareTestStillChallenged": {},
+    "cloudflareTestNetworkError": "Couldn't reach the source to test. Check your connection.",
+    "@cloudflareTestNetworkError": {},
+    "cloudflareMissingFields": "Paste both the cf_clearance value and the User-Agent.",
+    "@cloudflareMissingFields": {},
+    "cloudflareCouldNotOpen": "Couldn't open a browser on this device.",
+    "@cloudflareCouldNotOpen": {},
+    "cloudflareWebViewHint": "Complete the check below — this closes automatically once you're through.",
+    "@cloudflareWebViewHint": {
+        "description": "Hint shown above the in-app WebView while the user solves a Cloudflare challenge on mobile."
+    },
+    "cloudflareApplying": "Applying…",
+    "@cloudflareApplying": {
+        "description": "Shown briefly while the extracted clearance is saved after a successful mobile WebView solve."
+    },
+
+    "pluginErrorBannerBody": "This source isn't responding correctly — it may be broken or out of date.",
+    "@pluginErrorBannerBody": {
+        "description": "Persistent banner shown when a plugin throws or returns a malformed result (not a network problem)."
+    },
+    "pluginErrorDisable": "Disable source",
+    "@pluginErrorDisable": {},
+    "pluginErrorDismiss": "Dismiss",
+    "@pluginErrorDismiss": {},
+    "pluginErrorDisabled": "Source disabled. Re-enable it from Browse → Extensions.",
+    "@pluginErrorDisabled": {}
 }

@@ -52,7 +52,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sourceDetailFilterPhaseHint =>
-      'عوامل التصفية الخاصة بالمصادر ستصل في المرحلة 5 مع نظام إعدادات الإضافات (ARCHITECTURE.md §22).';
+      'تصفّح تبويب الرائج أو الأحدث بدلاً من ذلك.';
+
+  @override
+  String get sourceDetailFilterButton => 'عوامل التصفية';
+
+  @override
+  String get sourceDetailFilterApply => 'تطبيق';
 
   @override
   String get sourceDetailSearchHint => 'ابحث في هذا المصدر…';
@@ -189,6 +195,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get novelStatusUnknown => 'غير معروف';
+
+  @override
+  String get novelStatusLicensed => 'مرخّصة';
+
+  @override
+  String get novelStatusPublishingFinished => 'انتهى النشر';
+
+  @override
+  String get novelStatusCancelled => 'ملغاة';
 
   @override
   String get chapterActionMarkRead => 'وضع علامة كمقروء';
@@ -388,6 +403,28 @@ class AppLocalizationsAr extends AppLocalizations {
       'تصفية المحتوى للبالغين، اللغة الافتراضية';
 
   @override
+  String get settingsAdvanced => 'متقدّم';
+
+  @override
+  String get settingsAdvancedSubtitle => 'User-Agent، الشبكة';
+
+  @override
+  String get settingsUserAgentTitle => 'User-Agent الافتراضي';
+
+  @override
+  String get settingsUserAgentDescription =>
+      'يُرسَل مع كل طلب للمصادر. بعض المواقع (مثل المحمية بـCloudflare) لا تستجيب إلا لـUser-Agent متصفّح حقيقي — الصق User-Agent متصفّحك هنا إذا استمر فشل أحد المصادر. اتركه على الافتراضي ما لم تحتج لتغييره.';
+
+  @override
+  String get settingsUserAgentSave => 'حفظ';
+
+  @override
+  String get settingsUserAgentReset => 'إعادة للافتراضي';
+
+  @override
+  String get settingsUserAgentSaved => 'تم حفظ User-Agent';
+
+  @override
   String get settingsShowNsfwSources => 'إظهار المصادر +18';
 
   @override
@@ -558,6 +595,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get libraryFilterReadAllRead => 'مقروء بالكامل';
+
+  @override
+  String get libraryFilterStatus => 'الحالة';
 
   @override
   String get libraryFilterLanguage => 'اللغة';
@@ -798,4 +838,80 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get networkRetrying => 'إعادة المحاولة…';
+
+  @override
+  String get cloudflareTitle => 'محمي بواسطة Cloudflare';
+
+  @override
+  String get cloudflareBody =>
+      'هذا المصدر محمي بفحص Cloudflare. تجاوزه مرة واحدة في متصفّحك ثم الصق بيانات التحقّق أدناه للمتابعة.';
+
+  @override
+  String get cloudflareSolve => 'تجاوز Cloudflare';
+
+  @override
+  String get cloudflareOpenInBrowser => 'فتح في المتصفّح';
+
+  @override
+  String get cloudflareStep1 =>
+      '١. افتح الموقع في متصفّحك وانتظر انتهاء فحص \"Just a moment…\".';
+
+  @override
+  String get cloudflareStep2 =>
+      '٢. افتح أدوات المطوّر (F12) ← Application ← Cookies، وانسخ قيمة كوكي cf_clearance.';
+
+  @override
+  String get cloudflareStep3 =>
+      '٣. الصق قيمة cf_clearance أدناه. حقل User-Agent مملوء مسبقًا ليطابق التطبيق — غيّره فقط إذا تجاوزت الفحص في متصفّح بـUser-Agent مختلف.';
+
+  @override
+  String get cloudflareClearanceLabel => 'قيمة كوكي cf_clearance';
+
+  @override
+  String get cloudflareUserAgentLabel => 'User-Agent';
+
+  @override
+  String get cloudflareTest => 'اختبار الاتصال';
+
+  @override
+  String get cloudflareApply => 'حفظ وإعادة المحاولة';
+
+  @override
+  String get cloudflareTestSuccess => 'بيانات التحقّق تعمل — تم تجاوز الفحص.';
+
+  @override
+  String get cloudflareTestStillChallenged =>
+      'ما زال الفحص قائمًا — تأكّد من تطابق الكوكي وUser-Agent مع المتصفّح الذي تجاوزت الفحص فيه.';
+
+  @override
+  String get cloudflareTestNetworkError =>
+      'تعذّر الوصول إلى المصدر للاختبار. تحقّق من اتصالك.';
+
+  @override
+  String get cloudflareMissingFields =>
+      'الصق كلًّا من قيمة cf_clearance وUser-Agent.';
+
+  @override
+  String get cloudflareCouldNotOpen => 'تعذّر فتح متصفّح على هذا الجهاز.';
+
+  @override
+  String get cloudflareWebViewHint =>
+      'أكمل الفحص بالأسفل — ستُغلق هذه النافذة تلقائيًا بمجرّد تجاوزه.';
+
+  @override
+  String get cloudflareApplying => 'جارٍ التطبيق…';
+
+  @override
+  String get pluginErrorBannerBody =>
+      'هذا المصدر لا يستجيب بشكل صحيح — قد يكون معطّلًا أو قديمًا.';
+
+  @override
+  String get pluginErrorDisable => 'تعطيل المصدر';
+
+  @override
+  String get pluginErrorDismiss => 'تجاهل';
+
+  @override
+  String get pluginErrorDisabled =>
+      'تم تعطيل المصدر. يمكنك تفعيله من تصفّح ← الإضافات.';
 }
