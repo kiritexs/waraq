@@ -403,6 +403,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
+              actions: [
+                // Jump back to this chapter's novel page (its TOC). Useful
+                // when the Reader was opened from History/Updates (no novel
+                // page beneath) — and a quick way to the chapter list
+                // otherwise. Pushes so the back stack stays intact.
+                Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: IconButton(
+                    icon: const Icon(Icons.home_outlined),
+                    tooltip: t.readerOpenNovel,
+                    onPressed: () => context.push('/novel/${cached.novel.id}'),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

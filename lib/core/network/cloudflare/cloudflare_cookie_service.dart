@@ -72,6 +72,40 @@ class CloudflareCookieService {
     log.i('[cloudflare] applied clearance for $host');
   }
 
+  /// Imports a whole batch of cookies captured from an in-app WebView
+  /// sign-in into the shared jar for [url]'s host, and pins [userAgent] so
+  /// replayed requests look identical to the session that earned them.
+  /// Generic counterpart to [applyClearance] — used by the global "Open in
+  /// WebView / sign in" flow for ANY source (login sessions, not just
+  /// Cloudflare). Returns how many cookies were written.
+  Future<int> importCookies({
+    required Uri url,
+    required List<({String name, String value})> cookies,
+    String? userAgent,
+  }) async {
+    if (cookies.isEmpty) return 0;
+    final isHttps = url.scheme == 'https';
+    final jarCookies = <Cookie>[];
+    for (final c in cookies) {
+      if (c.name.isEmpty) continue;
+      jarCookies.add(
+        Cookie(c.name, c.value)
+          ..path = '/'
+          ..secure = isHttps
+          ..httpOnly = false,
+      );
+    }
+    if (jarCookies.isEmpty) return 0;
+    final base = Uri(scheme: url.scheme, host: url.host, path: '/');
+    await _cookieJar.saveFromResponse(base, jarCookies);
+    final ua = userAgent == null ? '' : stripSurroundingQuotes(userAgent);
+    if (ua.isNotEmpty) {
+      await CloudflareStore.instance.save(url.host, ua);
+    }
+    log.i('[session] imported ${jarCookies.length} cookies for ${url.host}');
+    return jarCookies.length;
+  }
+
   /// Re-fetches [url] and reports whether the clearance took. Used by
   /// the solve sheet's "Test connection" button. Goes through the same
   /// shared Dio, so the just-applied cookie + pinned UA are exercised

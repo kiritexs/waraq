@@ -45,6 +45,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sourceDetailSearch => 'بحث';
 
   @override
+  String get sourceWebViewOpen => 'فتح في المتصفّح المدمج';
+
+  @override
+  String get sourceWebViewSignedIn => 'تم تسجيل الدخول — حُفظت الجلسة';
+
+  @override
+  String get sourceWebViewUnavailable => 'تعذّر فتح موقع هذا المصدر';
+
+  @override
+  String get webViewDone => 'تم';
+
+  @override
+  String get webViewSignInHint =>
+      'سجّل الدخول إلى الموقع ثم اضغط \"تم\". سيُحفظ تسجيل دخولك لهذا المصدر.';
+
+  @override
   String get sourceDetailFilter => 'تصفية';
 
   @override
@@ -686,6 +702,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get readerNoContent => 'هذا الفصل فارغ.';
+
+  @override
+  String get readerOpenNovel => 'صفحة الرواية';
 
   @override
   String get readerRetry => 'إعادة المحاولة';

@@ -69,6 +69,9 @@ class _FakePlugins implements PluginService {
   Future<List<FilterSchema>> getFilters(String pluginId) async => const [];
 
   @override
+  Future<String?> getBaseUrl(String pluginId) async => null;
+
+  @override
   Future<void> warmUp(String pluginId) async {}
 }
 
@@ -347,6 +350,9 @@ class _FlakyPlugins implements PluginService {
 
   @override
   Future<List<FilterSchema>> getFilters(String pluginId) async => const [];
+
+  @override
+  Future<String?> getBaseUrl(String pluginId) async => null;
 
   @override
   Future<void> warmUp(String pluginId) async {}

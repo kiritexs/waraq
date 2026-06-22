@@ -87,6 +87,9 @@ class _FakePluginService implements PluginService {
   Future<List<FilterSchema>> getFilters(String pluginId) async => const [];
 
   @override
+  Future<String?> getBaseUrl(String pluginId) async => null;
+
+  @override
   Future<void> warmUp(String pluginId) async {}
 }
 

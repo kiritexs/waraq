@@ -143,6 +143,24 @@ class PluginService {
     return filters;
   }
 
+  /// The source's declared `baseUrl` (its site root), read from the plugin
+  /// source. Powers the global "Open in WebView / sign in" action so the
+  /// user can authenticate on the real site. Regex over the JS literal —
+  /// every plugin declares `baseUrl: '<url>'`; returns null if it's absent
+  /// or computed dynamically (the caller degrades gracefully).
+  Future<String?> getBaseUrl(String pluginId) async {
+    final plugin =
+        await (_db.select(_db.plugins)
+              ..where((t) => t.id.equals(pluginId))
+              ..limit(1))
+            .getSingleOrNull();
+    if (plugin == null) return null;
+    final m = RegExp(
+      r'''baseUrl\s*:\s*['"]([^'"]+)['"]''',
+    ).firstMatch(plugin.jsCode);
+    return m?.group(1);
+  }
+
   /// Returns: `{title, author, description, coverUrl, status, genres,
   /// chapters: [{url, name, chapterNumber, dateUpload?}, ...]}`
   Future<Map<String, dynamic>> getNovelDetails(

@@ -45,6 +45,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceDetailSearch => 'Search';
 
   @override
+  String get sourceWebViewOpen => 'Open in WebView';
+
+  @override
+  String get sourceWebViewSignedIn => 'Signed in — session saved';
+
+  @override
+  String get sourceWebViewUnavailable => 'Couldn\'t open this source\'s site';
+
+  @override
+  String get webViewDone => 'Done';
+
+  @override
+  String get webViewSignInHint =>
+      'Sign in to the site, then tap Done. Your login is saved for this source.';
+
+  @override
   String get sourceDetailFilter => 'Filter';
 
   @override
@@ -691,6 +707,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readerNoContent => 'This chapter is empty.';
+
+  @override
+  String get readerOpenNovel => 'Novel page';
 
   @override
   String get readerRetry => 'Retry';

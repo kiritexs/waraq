@@ -246,7 +246,7 @@ class _HistoryRowTile extends StatelessWidget {
         _formatRelative(context, row.history.readAt),
         style: Theme.of(
           context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.outline),
+        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
       ),
       onTap: () => context.push('/reader/${row.chapter.id}'),
     );

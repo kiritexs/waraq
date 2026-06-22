@@ -44,6 +44,7 @@ import '../../../widgets/plugin_error_banner.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
 import '../../library/data/library_providers.dart';
 import '../../novel_details/data/novel_lookup_service.dart';
+import '../../webview/ui/site_webview_screen.dart';
 import '../data/source_list_notifier.dart';
 
 /// One-shot lookup of a plugin by id — used to populate the AppBar title
@@ -95,6 +96,34 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  /// Opens the source's site in an in-app WebView (the LNReader-style globe
+  /// action) so the user can sign in or clear a check. Any cookies the host
+  /// sets are captured into the shared jar, so the source is authenticated
+  /// afterward — global, no per-source code. On desktop without an in-app
+  /// WebView it opens the system browser instead.
+  Future<void> _openInWebView() async {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final service = await ref.read(pluginServiceProvider.future);
+    if (!mounted) return;
+    final base = await service.getBaseUrl(widget.pluginId);
+    final uri = (base != null && base.isNotEmpty) ? Uri.tryParse(base) : null;
+    if (!mounted) return;
+    if (uri == null) {
+      messenger?.showErrorSnackBar(
+        SnackBar(content: Text(t.sourceWebViewUnavailable)),
+      );
+      return;
+    }
+    final saved = await openSiteWebView(context, uri);
+    if (!mounted) return;
+    if (saved == true) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(t.sourceWebViewSignedIn)),
+      );
+    }
   }
 
   /// Refreshes the source list for whichever tab is currently active
@@ -192,6 +221,11 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
         appBar: AppBar(
           title: _PluginNameTitle(pluginId: widget.pluginId),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.public),
+              tooltip: t.sourceWebViewOpen,
+              onPressed: _openInWebView,
+            ),
             IconButton(
               icon: const Icon(Icons.search),
               tooltip: t.sourceDetailSearch,

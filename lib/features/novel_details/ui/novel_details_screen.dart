@@ -39,6 +39,7 @@ import '../../../widgets/plugin_error_banner.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
 import '../../downloads/data/download_service.dart';
 import '../../reader/data/reader_notifier.dart' show textDirectionForLanguage;
+import '../../webview/ui/site_webview_screen.dart';
 import '../data/novel_details_notifier.dart';
 import 'chapter_options_sheet.dart';
 
@@ -225,6 +226,29 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
 
   Future<void> _refresh() async {
     await ref.read(novelDetailsProvider(widget.novelId).notifier).refresh();
+  }
+
+  /// Opens this novel's site in an in-app WebView so the user can sign in
+  /// (e.g. kolnovel gates chapter text behind a free account). Captured
+  /// cookies persist to the shared jar for the host, so the source is
+  /// authenticated afterward; on success we refresh to pick up the now-
+  /// readable content. Same global action as on Source Detail.
+  Future<void> _openInWebView(String novelUrl) async {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final uri = Uri.tryParse(novelUrl);
+    if (uri == null || uri.host.isEmpty) {
+      messenger?.showErrorSnackBar(
+        SnackBar(content: Text(t.sourceWebViewUnavailable)),
+      );
+      return;
+    }
+    final saved = await openSiteWebView(context, uri);
+    if (!mounted) return;
+    if (saved == true) {
+      messenger?.showSnackBar(SnackBar(content: Text(t.sourceWebViewSignedIn)));
+      await ref.read(novelDetailsProvider(widget.novelId).notifier).refresh();
+    }
   }
 
   Future<void> _toggleLibrary(bool current) async {
@@ -515,6 +539,15 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
             : AppBar(
                 title: Text(cached.novel.title),
                 actions: [
+                  // Sign in / open this novel's site in a WebView — the
+                  // same global action as Source Detail. Opens the novel's
+                  // own URL (its host) so captured login cookies
+                  // authenticate the source for chapter reads.
+                  IconButton(
+                    icon: const Icon(Icons.public),
+                    tooltip: t.sourceWebViewOpen,
+                    onPressed: () => _openInWebView(cached.novel.url),
+                  ),
                   // Refresh — same handler as pull-to-refresh, but
                   // always present as a click target for desktop. While
                   // a refresh is in flight (`asyncState.isLoading` from

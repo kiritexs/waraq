@@ -61,6 +61,31 @@
         "description": "AppBar action label (and tooltip) on Source Detail — opens the in-place search input"
     },
 
+    "sourceWebViewOpen": "Open in WebView",
+    "@sourceWebViewOpen": {
+        "description": "Tooltip for the globe AppBar action on Source Detail that opens the site in a WebView to sign in"
+    },
+
+    "sourceWebViewSignedIn": "Signed in — session saved",
+    "@sourceWebViewSignedIn": {
+        "description": "Snackbar after the WebView sign-in captures the site's cookies"
+    },
+
+    "sourceWebViewUnavailable": "Couldn't open this source's site",
+    "@sourceWebViewUnavailable": {
+        "description": "Error snackbar when the source's baseUrl can't be resolved for the WebView"
+    },
+
+    "webViewDone": "Done",
+    "@webViewDone": {
+        "description": "Button in the sign-in WebView that captures cookies and closes"
+    },
+
+    "webViewSignInHint": "Sign in to the site, then tap Done. Your login is saved for this source.",
+    "@webViewSignInHint": {
+        "description": "Hint banner at the top of the sign-in WebView"
+    },
+
     "sourceDetailFilter": "Filter",
     "@sourceDetailFilter": {
         "description": "Source Detail inner tab — applies per-source filters to Popular/Latest results"
@@ -1074,6 +1099,11 @@
     "readerNoContent": "This chapter is empty.",
     "@readerNoContent": {
         "description": "Empty state shown when the plugin returns zero paragraphs / empty text"
+    },
+
+    "readerOpenNovel": "Novel page",
+    "@readerOpenNovel": {
+        "description": "Tooltip for the home/novel AppBar action in the Reader that returns to the chapter's novel page"
     },
 
     "readerRetry": "Retry",

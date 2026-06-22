@@ -170,6 +170,36 @@ abstract class AppLocalizations {
   /// **'Search'**
   String get sourceDetailSearch;
 
+  /// Tooltip for the globe AppBar action on Source Detail that opens the site in a WebView to sign in
+  ///
+  /// In en, this message translates to:
+  /// **'Open in WebView'**
+  String get sourceWebViewOpen;
+
+  /// Snackbar after the WebView sign-in captures the site's cookies
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in — session saved'**
+  String get sourceWebViewSignedIn;
+
+  /// Error snackbar when the source's baseUrl can't be resolved for the WebView
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this source\'s site'**
+  String get sourceWebViewUnavailable;
+
+  /// Button in the sign-in WebView that captures cookies and closes
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get webViewDone;
+
+  /// Hint banner at the top of the sign-in WebView
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to the site, then tap Done. Your login is saved for this source.'**
+  String get webViewSignInHint;
+
   /// Source Detail inner tab — applies per-source filters to Popular/Latest results
   ///
   /// In en, this message translates to:
@@ -1363,6 +1393,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This chapter is empty.'**
   String get readerNoContent;
+
+  /// Tooltip for the home/novel AppBar action in the Reader that returns to the chapter's novel page
+  ///
+  /// In en, this message translates to:
+  /// **'Novel page'**
+  String get readerOpenNovel;
 
   /// Retry action on the Reader error state and snackbars
   ///
