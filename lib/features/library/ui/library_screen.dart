@@ -27,9 +27,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/database/database.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/search_normalize.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
+import '../../../widgets/auto_direction_input.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_card.dart';
 import '../../../widgets/novel_cover.dart';
@@ -155,7 +157,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             : _buildNormalAppBar(t, viewMode, sort, svc),
         floatingActionButton: inSelection || continueTarget == null
             ? null
-            : _ContinueReadingFab(target: continueTarget),
+            // Lift the Continue-reading pill clear of the floating nav —
+            // the shell's `extendBody` exposes the nav height here as
+            // MediaQuery.padding.bottom (0 on the rail + in tests).
+            : Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom,
+                ),
+                child: _ContinueReadingFab(target: continueTarget),
+              ),
         body: asyncNovels.when(
           loading: () => const Center(child: AdaptiveProgressIndicator()),
           error: (e, _) => ErrorState(
@@ -222,10 +232,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           },
         ),
         bottomNavigationBar: inSelection
-            ? _SelectionBottomBar(
-                selectedIds: _selectedNovelIds,
-                categories: categories,
-                onExit: _exitSelection,
+            // Keep the selection actions clear of the floating nav below.
+            ? Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom,
+                ),
+                child: _SelectionBottomBar(
+                  selectedIds: _selectedNovelIds,
+                  categories: categories,
+                  onExit: _exitSelection,
+                ),
               )
             : null,
       ),
@@ -309,16 +325,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
     return AppBar(
       title: _searchExpanded
-          ? TextField(
+          ? AutoDirectionInput(
               controller: _searchController,
-              focusNode: _searchFocus,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: t.librarySearchHint,
-                isDense: true,
-                border: InputBorder.none,
+              builder: (context, dir) => TextField(
+                controller: _searchController,
+                focusNode: _searchFocus,
+                textDirection: dir,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: t.librarySearchHint,
+                  isDense: true,
+                  border: InputBorder.none,
+                ),
+                onSubmitted: (v) => setState(() => _query = v.trim()),
               ),
-              onSubmitted: (v) => setState(() => _query = v.trim()),
             )
           : Text(t.tabLibrary),
       actions: [
@@ -427,8 +447,10 @@ List<NovelEntity> _applyFilterAndSort({
 }) {
   Iterable<NovelEntity> result = novels;
   if (query.isNotEmpty) {
-    final needle = query.toLowerCase();
-    result = result.where((n) => n.title.toLowerCase().contains(needle));
+    // Arabic-aware: fold diacritics + letter/digit variants on both sides
+    // so "رواية" matches "رِوَايَة" and "أحمد" matches "احمد".
+    final needle = normalizeForSearch(query);
+    result = result.where((n) => normalizeForSearch(n.title).contains(needle));
   }
   if (readFilter == LibraryReadFilter.hasUnread) {
     result = result.where((n) => (unreadCounts[n.id] ?? 0) > 0);
@@ -537,7 +559,15 @@ class _LibraryGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GridView.builder(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      // Bottom inset clears the floating nav (a transparent
+      // bottomNavigationBar under `extendBody`, whose height Flutter exposes
+      // as MediaQuery.padding.bottom); 0 on the desktop rail + in tests.
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+      ),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 160,
         mainAxisSpacing: AppSpacing.md,
@@ -584,9 +614,11 @@ class _LibraryList extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.sm,
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.sm + MediaQuery.paddingOf(context).bottom,
       ),
       itemCount: novels.length,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),

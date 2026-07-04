@@ -12,10 +12,14 @@ import '../../features/downloads/ui/downloads_queue_screen.dart';
 import '../../features/history/ui/history_screen.dart';
 import '../../features/library/ui/library_screen.dart';
 import '../../features/library/ui/settings_categories_screen.dart';
+import '../../features/migrate/data/migrate_providers.dart';
+import '../../features/migrate/ui/migrate_run_screen.dart';
+import '../../features/migrate/ui/migrate_source_screen.dart';
 import '../../features/more/ui/about_screen.dart';
 import '../../features/more/ui/more_screen.dart';
 import '../../features/novel_details/ui/novel_details_screen.dart';
 import '../../features/reader/ui/reader_screen.dart';
+import '../../features/search/ui/global_search_screen.dart';
 import '../../features/settings/ui/settings_advanced_screen.dart';
 import '../../features/settings/ui/settings_appearance_screen.dart';
 import '../../features/settings/ui/settings_content_screen.dart';
@@ -115,6 +119,30 @@ GoRouter createAppRouter() {
         path: '/browse/source/:pluginId',
         builder: (_, state) =>
             SourceDetailScreen(pluginId: state.pathParameters['pluginId']!),
+      ),
+      // Migrate flow (ARCHITECTURE.md §21) — outside the shell so the bottom
+      // nav is hidden through source-select → match preview → run.
+      GoRoute(
+        path: '/browse/migrate/source/:pluginId',
+        builder: (_, state) =>
+            MigrateSourceScreen(pluginId: state.pathParameters['pluginId']!),
+      ),
+      GoRoute(
+        path: '/browse/migrate/run',
+        builder: (_, state) {
+          final req = state.extra;
+          if (req is! MigrateRequest) {
+            return RouteErrorScreen(message: state.uri.toString());
+          }
+          return MigrateRunScreen(request: req);
+        },
+      ),
+      // Global search across all sources — reached from Browse's search
+      // icon and by tapping a novel's title on Novel Details (`?q=<title>`).
+      GoRoute(
+        path: '/search',
+        builder: (_, state) =>
+            GlobalSearchScreen(initialQuery: state.uri.queryParameters['q']),
       ),
       GoRoute(
         path: '/novel/:novelId',

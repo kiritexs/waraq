@@ -25,7 +25,8 @@ Future<void> showChaptersListSheet(
   await showResponsiveSheet<void>(
     context,
     title: t.readerChaptersTitle,
-    body: (_) => _ChaptersSheet(
+    body: (_, scrollController) => _ChaptersSheet(
+      scrollController: scrollController,
       novelTitle: novelTitle,
       siblings: siblings,
       currentChapterId: currentChapterId,
@@ -35,11 +36,13 @@ Future<void> showChaptersListSheet(
 
 class _ChaptersSheet extends StatefulWidget {
   const _ChaptersSheet({
+    required this.scrollController,
     required this.novelTitle,
     required this.siblings,
     required this.currentChapterId,
   });
 
+  final ScrollController scrollController;
   final String novelTitle;
   final List<ChapterEntity> siblings;
   final int currentChapterId;
@@ -49,31 +52,23 @@ class _ChaptersSheet extends StatefulWidget {
 }
 
 class _ChaptersSheetState extends State<_ChaptersSheet> {
-  final _scrollController = ScrollController();
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrent());
   }
 
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
   void _scrollToCurrent() {
     final idx = widget.siblings.indexWhere(
       (c) => c.id == widget.currentChapterId,
     );
-    if (idx < 0 || !_scrollController.hasClients) return;
+    if (idx < 0 || !widget.scrollController.hasClients) return;
     const rowHeight = 56.0;
     // Centre the active row in the visible area.
-    final viewport = _scrollController.position.viewportDimension;
+    final viewport = widget.scrollController.position.viewportDimension;
     final target = (idx * rowHeight) - (viewport / 2) + (rowHeight / 2);
-    _scrollController.jumpTo(
-      target.clamp(0.0, _scrollController.position.maxScrollExtent),
+    widget.scrollController.jumpTo(
+      target.clamp(0.0, widget.scrollController.position.maxScrollExtent),
     );
   }
 
@@ -97,7 +92,7 @@ class _ChaptersSheetState extends State<_ChaptersSheet> {
           ),
           Expanded(
             child: ListView.builder(
-              controller: _scrollController,
+              controller: widget.scrollController,
               itemExtent: 56,
               itemCount: widget.siblings.length,
               itemBuilder: (ctx, i) {

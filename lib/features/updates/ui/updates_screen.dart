@@ -140,7 +140,13 @@ class _UpdatesSlivers extends StatelessWidget {
             itemBuilder: (ctx, i) => _UpdatesRowTile(row: entry.value[i]),
           ),
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+        // Trailing spacer also clears the floating nav (its height is
+        // exposed as MediaQuery.padding.bottom by the shell's `extendBody`).
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+          ),
+        ),
       ],
     );
   }

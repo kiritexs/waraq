@@ -21,21 +21,26 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/theme_tokens.dart';
 import '../../../core/utils/error_messages.dart';
+import '../../../core/utils/search_normalize.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/error_state.dart';
+import '../../../widgets/image_preview.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/novel_cover.dart';
 import '../../../widgets/plugin_error_banner.dart';
+import '../../../widgets/plugin_icon.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
 import '../../downloads/data/download_service.dart';
 import '../../reader/data/reader_notifier.dart' show textDirectionForLanguage;
@@ -56,11 +61,16 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     with PluginErrorBannerMixin<NovelDetailsScreen> {
   bool _descriptionExpanded = false;
 
-  /// Per-screen chapter Filter / Sort / Display preferences (edited via
-  /// the [showChapterOptionsSheet]). Reading order (source ascending)
-  /// is always preserved separately for the Continue FAB. Local UI
-  /// state — not persisted across sessions.
+  /// Per-novel chapter Filter / Sort / Display preferences (edited via
+  /// the [showChapterOptionsSheet]). Reading order (source ascending) is
+  /// always preserved separately for the Continue FAB. Persisted per novel
+  /// in `novels.chapterPrefs` — seeded from the row on first load
+  /// ([_prefsSeeded]) and saved on every change.
   ChapterPrefs _chapterPrefs = const ChapterPrefs();
+
+  /// Latches once the persisted prefs have seeded [_chapterPrefs] from the
+  /// novel row, so a rebuild never clobbers the user's in-session edits.
+  bool _prefsSeeded = false;
 
   /// Chapter search — toggled by the header search icon. Matches the
   /// chapter name (case-insensitive contains) OR the chapter number.
@@ -109,11 +119,11 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
   ) {
     Iterable<ChapterEntity> out = readingOrder;
 
-    // ── Search (name or chapter number) ──
-    final q = query.trim().toLowerCase();
+    // ── Search (name or chapter number) — Arabic-aware normalization ──
+    final q = normalizeForSearch(query);
     if (q.isNotEmpty) {
       out = out.where((c) {
-        if (c.name.toLowerCase().contains(q)) return true;
+        if (normalizeForSearch(c.name).contains(q)) return true;
         final n = c.chapterNumber;
         if (n != null) {
           final numStr = n == n.roundToDouble()
@@ -470,9 +480,26 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     // update the instant the Reader writes them — no manual refresh.
     // Falls back to the notifier's chapters for the very first frame
     // before the stream's initial emission lands.
+    // Seed the per-novel chapter prefs from the persisted value ONCE, the
+    // first frame the novel row is available. Assigning the field (not
+    // setState) means THIS build already renders the saved filter/sort, so
+    // there's no flash of the default view.
+    if (!_prefsSeeded) {
+      _prefsSeeded = true;
+      final saved = ChapterPrefs.decode(cached.novel.chapterPrefs);
+      if (saved != null) _chapterPrefs = saved;
+    }
+
     final liveChapters =
         ref.watch(novelChaptersProvider(widget.novelId)).valueOrNull ??
         cached.chapters;
+    // Live in-library flag (Drift stream) so a removal made elsewhere —
+    // notably the Library multi-select "Remove" — flips the header to "Add
+    // to library" without the non-autoDispose notifier cache going stale.
+    // Falls back to the cached value for the first frame before the stream.
+    final inLibrary =
+        ref.watch(novelInLibraryProvider(widget.novelId)).valueOrNull ??
+        cached.novel.inLibrary;
     // Download status map — watched ONCE here (not per-row inside the
     // SliverList builder, which is an anti-pattern that re-subscribes
     // during layout and was a real source of scroll jank). The per-row
@@ -594,8 +621,8 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
             slivers: [
               SliverToBoxAdapter(
                 child: _Header(
-                  novel: cached.novel,
-                  onToggleLibrary: () => _toggleLibrary(cached.novel.inLibrary),
+                  novel: cached.novel.copyWith(inLibrary: inLibrary),
+                  onToggleLibrary: () => _toggleLibrary(inLibrary),
                 ),
               ),
               SliverToBoxAdapter(
@@ -617,7 +644,13 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
                   onOpenOptions: () => showChapterOptionsSheet(
                     context,
                     prefs: _chapterPrefs,
-                    onChanged: (p) => setState(() => _chapterPrefs = p),
+                    onChanged: (p) {
+                      setState(() => _chapterPrefs = p);
+                      // Persist per novel so reopening restores this view.
+                      ref
+                          .read(novelDetailsProvider(widget.novelId).notifier)
+                          .setChapterPrefs(p.encode());
+                    },
                   ),
                 ),
               ),
@@ -877,17 +910,27 @@ enum _SelectionOverflowAction { selectAll, invertSelection }
 
 // ─── Header (cover + metadata + add-to-library) ──────────────────────
 
-class _Header extends StatelessWidget {
+/// Resolves a novel's `sourceId` to its installed plugin — powers the
+/// source badge beside the status. Null while loading, or if the plugin
+/// was uninstalled after the novel was saved (badge falls back to the id).
+final _sourcePluginProvider = FutureProvider.autoDispose
+    .family<PluginEntity?, String>((ref, sourceId) {
+      return ref.watch(pluginInstallerProvider).get(sourceId);
+    });
+
+class _Header extends ConsumerWidget {
   const _Header({required this.novel, required this.onToggleLibrary});
 
   final NovelEntity novel;
   final VoidCallback onToggleLibrary;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final genres = _decodeGenres(novel.genres);
+    final plugin = ref.watch(_sourcePluginProvider(novel.sourceId)).valueOrNull;
+    final sourceName = plugin?.name ?? novel.sourceId;
 
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -901,13 +944,29 @@ class _Header extends StatelessWidget {
                 width: 120,
                 child: AspectRatio(
                   aspectRatio: 3 / 4,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    child: NovelCover(
-                      coverUrl: novel.coverUrl,
-                      title: novel.title,
-                      novelId: novel.id,
-                      memCacheWidth: 480,
+                  // Tap the cover → full-screen zoomable preview. Only
+                  // interactive when there's an image to show.
+                  child: GestureDetector(
+                    onTap: (novel.coverUrl?.isNotEmpty ?? false)
+                        ? () => showCoverPreview(
+                            context,
+                            novelId: novel.id,
+                            coverUrl: novel.coverUrl,
+                            title: novel.title,
+                            heroTag: 'novel-cover-${novel.id}',
+                          )
+                        : null,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      child: Hero(
+                        tag: 'novel-cover-${novel.id}',
+                        child: NovelCover(
+                          coverUrl: novel.coverUrl,
+                          title: novel.title,
+                          novelId: novel.id,
+                          memCacheWidth: 480,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -917,11 +976,25 @@ class _Header extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      novel.title,
-                      style: Theme.of(context).textTheme.titleLarge,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+                    // Tap → global search for this title across every
+                    // source; long-press → copy the title to the clipboard.
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => context.push(
+                        '/search?q=${Uri.encodeQueryComponent(novel.title)}',
+                      ),
+                      onLongPress: () {
+                        Clipboard.setData(ClipboardData(text: novel.title));
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                          SnackBar(content: Text(t.novelTitleCopied)),
+                        );
+                      },
+                      child: Text(
+                        novel.title,
+                        style: Theme.of(context).textTheme.titleLarge,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     if (novel.author != null && novel.author!.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.xs),
@@ -951,7 +1024,19 @@ class _Header extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: AppSpacing.sm),
-                    _StatusBadge(status: novel.status),
+                    // Status + which source/extension this novel came from.
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _StatusBadge(status: novel.status),
+                        _SourceBadge(
+                          name: sourceName,
+                          iconUrl: plugin?.iconPath,
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -1033,6 +1118,43 @@ class _StatusBadge extends StatelessWidget {
         style: Theme.of(
           context,
         ).textTheme.labelSmall?.copyWith(color: scheme.onSecondaryContainer),
+      ),
+    );
+  }
+}
+
+/// Small pill showing the source/extension a novel came from — its icon
+/// (from the repo) + name — rendered next to the status badge.
+class _SourceBadge extends StatelessWidget {
+  const _SourceBadge({required this.name, this.iconUrl});
+
+  final String name;
+  final String? iconUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PluginIcon(url: iconUrl, size: 14),
+          const SizedBox(width: 6),
+          Text(
+            name,
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }

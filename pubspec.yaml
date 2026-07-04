@@ -101,6 +101,7 @@ dependencies:
   # cookie-paste flow. The package itself declares Android/iOS/macOS/web
   # (+ experimental Windows) support, so it doesn't break desktop builds.
   flutter_inappwebview: ^6.1.5
+  window_manager: ^0.5.1
 
 dev_dependencies:
   flutter_test:
@@ -126,11 +127,6 @@ flutter:
     # Phase 2.8 spike fixtures — bundled so the spike can run on any
     # platform via rootBundle. Removed before v1 along with lib/spike/.
     - test/fixtures/test_plugin/
-    # Real-world dev plugins (kolnovel.com + free.kolnovel.com)
-    # installable from the Browse → Developer panel. Removed before
-    # v1 along with the dev panel.
-    - test/fixtures/kolnovel_plugin/
-    - test/fixtures/freekolnovel_plugin/
 
   # assets:
   #   - assets/icons/

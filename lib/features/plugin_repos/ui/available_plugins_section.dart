@@ -29,6 +29,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/plugin_icon.dart';
 import '../data/plugin_repo_providers.dart';
 import '../data/plugin_repo_service.dart';
 
@@ -187,7 +188,7 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
       ..write(' · ${widget.plugin.repoName}');
 
     return ListTile(
-      leading: Icon(AppIcons.extension, color: scheme.primary),
+      leading: PluginIcon(url: widget.plugin.resolvedIconUrl),
       title: Text(widget.plugin.entry.name),
       subtitle: Text(
         subtitle.toString(),

@@ -120,6 +120,16 @@ class AvailablePlugin {
   /// resolving the entry's relative `codeUrl` / `iconUrl`.
   final String repoUrl;
   final String repoName;
+
+  /// The entry's icon resolved to an absolute URL against [repoUrl], or
+  /// null when the entry declares no icon. Mirrors how the install flow
+  /// resolves a relative `iconUrl` before storing it as `Plugin.iconPath`.
+  String? get resolvedIconUrl {
+    final icon = entry.iconUrl;
+    if (icon == null || icon.isEmpty) return null;
+    if (icon.startsWith('http://') || icon.startsWith('https://')) return icon;
+    return Uri.parse(repoUrl).resolve(icon).toString();
+  }
 }
 
 /// Thrown by [PluginRepoService.addRepo] when the URL fetch returns

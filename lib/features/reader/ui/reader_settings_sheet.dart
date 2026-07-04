@@ -66,14 +66,21 @@ Future<void> showReaderSettingsSheet(
   await showResponsiveSheet<void>(
     context,
     title: t.readerSettingsTitle,
-    body: (_) => _ReaderSettingsSheet(bundle: bundle),
+    body: (_, scrollController) => _ReaderSettingsSheet(
+      bundle: bundle,
+      scrollController: scrollController,
+    ),
   );
 }
 
 class _ReaderSettingsSheet extends StatefulWidget {
-  const _ReaderSettingsSheet({required this.bundle});
+  const _ReaderSettingsSheet({
+    required this.bundle,
+    required this.scrollController,
+  });
 
   final ReaderSettingsBundle bundle;
+  final ScrollController scrollController;
 
   @override
   State<_ReaderSettingsSheet> createState() => _ReaderSettingsSheetState();
@@ -93,6 +100,7 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: ListView(
+        controller: widget.scrollController,
         children: [
           AppSectionHeader(t.settingsAppearanceReaderSection),
           AppPanel(children: _buildPresetRows()),

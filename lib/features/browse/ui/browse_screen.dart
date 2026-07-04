@@ -22,10 +22,14 @@ import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_settings_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/search_normalize.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/auto_direction_input.dart';
+import '../../../widgets/plugin_icon.dart';
+import '../../migrate/ui/migrate_sources_tab.dart';
 import '../../plugin_repos/ui/available_plugins_section.dart';
 import '../../plugin_repos/ui/plugin_repos_section.dart';
 import '../../plugin_repos/ui/plugin_settings_sheet.dart';
@@ -61,6 +65,13 @@ class BrowseScreen extends ConsumerWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(t.tabBrowse),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: t.sourceDetailSearch,
+              onPressed: () => context.push('/search'),
+            ),
+          ],
           bottom: TabBar(
             tabs: [
               Tab(text: t.browseTabSources),
@@ -70,7 +81,7 @@ class BrowseScreen extends ConsumerWidget {
           ),
         ),
         body: const TabBarView(
-          children: [_SourcesTab(), _ExtensionsTab(), _MigrateTab()],
+          children: [_SourcesTab(), _ExtensionsTab(), MigrateSourcesTab()],
         ),
       ),
     );
@@ -118,9 +129,8 @@ class _SourceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Icon(AppIcons.extension, color: scheme.primary),
+      leading: PluginIcon(url: plugin.iconPath),
       title: Text(plugin.name),
       subtitle: Text('v${plugin.version}${plugin.isNsfw ? " · 18+" : ""}'),
       trailing: const Icon(Icons.chevron_right),
@@ -226,15 +236,22 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
   /// Case-insensitive substring match on plugin.name.
   List<PluginEntity> _filter(List<PluginEntity> plugins) {
     if (_query.isEmpty) return plugins;
-    final needle = _query.toLowerCase();
-    return plugins.where((p) => p.name.toLowerCase().contains(needle)).toList();
+    final needle = normalizeForSearch(_query);
+    return plugins
+        .where((p) => normalizeForSearch(p.name).contains(needle))
+        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final pluginsAsync = ref.watch(allInstalledPluginsProvider);
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         const PluginReposSection(),
         const SizedBox(height: AppSpacing.xl),
@@ -348,16 +365,20 @@ class _InstalledHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
+            child: AutoDirectionInput(
               controller: controller,
-              focusNode: focusNode,
-              textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                hintText: 'Search installed extensions',
-                prefixIcon: Icon(Icons.search),
-                isDense: true,
+              builder: (context, dir) => TextField(
+                controller: controller,
+                focusNode: focusNode,
+                textDirection: dir,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  hintText: 'Search installed extensions',
+                  prefixIcon: Icon(Icons.search),
+                  isDense: true,
+                ),
+                onSubmitted: onSubmitted,
               ),
-              onSubmitted: onSubmitted,
             ),
           ),
           IconButton(
@@ -412,22 +433,6 @@ class _DevInstallCard extends ConsumerWidget {
               label: const Text('Install test source (dev)'),
               onPressed: () => _installTestPlugin(context, ref),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            // Real-world Arabic plugin hitting kolnovel.com. Lets us
-            // shake out the host API + reader against live data
-            // without setting up a plugin repo.
-            OutlinedButton.icon(
-              icon: const Icon(Icons.cloud_download_outlined),
-              label: const Text('Install KolNovel (live)'),
-              onPressed: () => _installKolnovelPlugin(context, ref),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            // Sibling instance pointed at the free.kolnovel.com mirror.
-            OutlinedButton.icon(
-              icon: const Icon(Icons.cloud_download_outlined),
-              label: const Text('Install Free KolNovel (live)'),
-              onPressed: () => _installFreeKolnovelPlugin(context, ref),
-            ),
           ],
         ),
       ),
@@ -461,65 +466,6 @@ class _DevInstallCard extends ConsumerWidget {
     }
   }
 
-  Future<void> _installKolnovelPlugin(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final installer = ref.read(pluginInstallerProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    final controller = DefaultTabController.of(context);
-    try {
-      final pluginJs = await rootBundle.loadString(
-        'test/fixtures/kolnovel_plugin/plugin.js',
-      );
-      await installer.install(
-        id: 'kolnovel',
-        name: 'KolNovel (dev)',
-        language: 'ar',
-        version: '1.0.0',
-        repoUrl: 'https://kolnovel.com/repo',
-        jsCode: pluginJs,
-      );
-      messenger.showSnackBar(
-        const SnackBar(content: Text('KolNovel installed')),
-      );
-      controller.animateTo(_kSourcesIndex);
-    } catch (e) {
-      messenger.showErrorSnackBar(
-        SnackBar(content: Text('Install failed: $e')),
-      );
-    }
-  }
-
-  Future<void> _installFreeKolnovelPlugin(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final installer = ref.read(pluginInstallerProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    final controller = DefaultTabController.of(context);
-    try {
-      final pluginJs = await rootBundle.loadString(
-        'test/fixtures/freekolnovel_plugin/plugin.js',
-      );
-      await installer.install(
-        id: 'freekolnovel',
-        name: 'Free KolNovel (dev)',
-        language: 'ar',
-        version: '1.0.0',
-        repoUrl: 'https://free.kolnovel.com/repo',
-        jsCode: pluginJs,
-      );
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Free KolNovel installed')),
-      );
-      controller.animateTo(_kSourcesIndex);
-    } catch (e) {
-      messenger.showErrorSnackBar(
-        SnackBar(content: Text('Install failed: $e')),
-      );
-    }
-  }
 }
 
 class _ExtensionRow extends ConsumerWidget {
@@ -529,14 +475,8 @@ class _ExtensionRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Icon(
-        AppIcons.extension,
-        color: plugin.enabled
-            ? scheme.primary
-            : Theme.of(context).disabledColor,
-      ),
+      leading: PluginIcon(url: plugin.iconPath, enabled: plugin.enabled),
       title: Text(plugin.name),
       subtitle: Text(
         'v${plugin.version}'
@@ -650,44 +590,6 @@ class _ExtensionRowMenu extends ConsumerWidget {
   }
 }
 
-// ─── Migrate tab (placeholder; spec in ARCHITECTURE.md §21) ─────────
-
-class _MigrateTab extends StatelessWidget {
-  const _MigrateTab();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.swap_horiz_outlined, size: 64, color: scheme.outline),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Migrate library between sources',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Move your saved novels from one source to another, transferring '
-              'reading progress and bookmarks. Useful when a source goes down '
-              'or a better translation appears elsewhere.\n\n'
-              'Coming after the core read flow lands. See ARCHITECTURE.md §21.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ─── Helpers ────────────────────────────────────────────────────────
 
 /// Renders [plugins] (which must already be sorted by language → name)
@@ -719,7 +621,11 @@ class _LanguageGroupedList extends StatelessWidget {
     return ListView(
       shrinkWrap: shrinkWrap,
       physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
-      padding: EdgeInsets.zero,
+      // When scrollable (Sources tab) clear the floating nav; when nested
+      // (shrinkWrap, inside the Extensions list) the outer list owns it.
+      padding: shrinkWrap
+          ? EdgeInsets.zero
+          : EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       children: children,
     );
   }

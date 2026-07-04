@@ -56,6 +56,160 @@
         "description": "Source Detail inner tab — most recently updated novels"
     },
 
+    "novelTitleCopied": "Title copied to clipboard",
+    "@novelTitleCopied": {
+        "description": "Confirmation shown after long-pressing a novel's title to copy it"
+    },
+
+    "migrateEmpty": "No sources have library novels yet.",
+    "@migrateEmpty": {
+        "description": "Migrate tab empty state — no source owns any library novels"
+    },
+
+    "migrateSelectSource": "Choose a source to move novels away from.",
+    "@migrateSelectSource": {
+        "description": "Migrate tab subtitle prompting the user to pick a source"
+    },
+
+    "migrateSourceCount": "{count} in library",
+    "@migrateSourceCount": {
+        "description": "Count badge on a Migrate source row",
+        "placeholders": { "count": { "type": "int" } }
+    },
+
+    "migrateNoLibraryHere": "No library novels from this source.",
+    "@migrateNoLibraryHere": {
+        "description": "Shown when a migrate source has no library novels"
+    },
+
+    "migrateSelectedCount": "{count} selected",
+    "@migrateSelectedCount": {
+        "description": "How many novels are selected for migration",
+        "placeholders": { "count": { "type": "int" } }
+    },
+
+    "migrateSelectAll": "All",
+    "@migrateSelectAll": {
+        "description": "Select-all action on the migrate source screen"
+    },
+
+    "migrateClearSelection": "None",
+    "@migrateClearSelection": {
+        "description": "Deselect-all action on the migrate source screen"
+    },
+
+    "migrateToButton": "Migrate to…",
+    "@migrateToButton": {
+        "description": "Button opening the target-source picker"
+    },
+
+    "migratePickTargetTitle": "Migrate to which source?",
+    "@migratePickTargetTitle": {
+        "description": "Title of the target-source picker sheet"
+    },
+
+    "migrateNoTargets": "Install another source to migrate to.",
+    "@migrateNoTargets": {
+        "description": "Shown in the target picker when no other source is installed"
+    },
+
+    "migrateMatchingProgress": "Finding matches… {current}/{total}",
+    "@migrateMatchingProgress": {
+        "description": "Progress while searching the target source for each title",
+        "placeholders": {
+            "current": { "type": "int" },
+            "total": { "type": "int" }
+        }
+    },
+
+    "migrateNoMatch": "No match",
+    "@migrateNoMatch": {
+        "description": "Shown for a novel with no candidate on the target source"
+    },
+
+    "migratePickMatchTitle": "Choose a match",
+    "@migratePickMatchTitle": {
+        "description": "Title of the per-novel match picker sheet"
+    },
+
+    "migrateStartButton": "Migrate {count}",
+    "@migrateStartButton": {
+        "description": "Start-migration button with the count of novels that will move",
+        "placeholders": { "count": { "type": "int" } }
+    },
+
+    "migrateRunningProgress": "Migrating… {current}/{total}",
+    "@migrateRunningProgress": {
+        "description": "Progress while migrations run",
+        "placeholders": {
+            "current": { "type": "int" },
+            "total": { "type": "int" }
+        }
+    },
+
+    "migrateSummaryHeading": "Migration complete",
+    "@migrateSummaryHeading": {
+        "description": "Heading on the migration summary screen"
+    },
+
+    "migrateSummaryMigrated": "{count} migrated",
+    "@migrateSummaryMigrated": {
+        "description": "Summary line — successfully migrated count",
+        "placeholders": { "count": { "type": "int" } }
+    },
+
+    "migrateSummarySkipped": "{count} skipped",
+    "@migrateSummarySkipped": {
+        "description": "Summary line — skipped count",
+        "placeholders": { "count": { "type": "int" } }
+    },
+
+    "migrateSummaryFailed": "{count} failed",
+    "@migrateSummaryFailed": {
+        "description": "Summary line — failed count",
+        "placeholders": { "count": { "type": "int" } }
+    },
+
+    "migrateDone": "Done",
+    "@migrateDone": {
+        "description": "Dismiss button on the migration summary screen"
+    },
+
+    "globalSearchHint": "Search all sources…",
+    "@globalSearchHint": {
+        "description": "Hint text in the global search field"
+    },
+
+    "globalSearchPrompt": "Search across every installed source.",
+    "@globalSearchPrompt": {
+        "description": "Empty-state prompt on global search before a query is entered"
+    },
+
+    "globalSearchNoSources": "No sources installed. Add one from Extensions.",
+    "@globalSearchNoSources": {
+        "description": "Shown on global search when there are no enabled sources"
+    },
+
+    "globalSearchSourceError": "Couldn't load",
+    "@globalSearchSourceError": {
+        "description": "Per-source error line on the global search screen"
+    },
+
+    "globalSearchSourceEmpty": "No results",
+    "@globalSearchSourceEmpty": {
+        "description": "Per-source empty line on the global search screen"
+    },
+
+    "commonClear": "Clear",
+    "@commonClear": {
+        "description": "Generic Clear action (e.g. clear a search field)"
+    },
+
+    "pressBackAgainToExit": "Press back again to exit",
+    "@pressBackAgainToExit": {
+        "description": "Hint shown on the first back-press on the Library tab; a second press within 2s exits the app"
+    },
+
     "sourceDetailSearch": "Search",
     "@sourceDetailSearch": {
         "description": "AppBar action label (and tooltip) on Source Detail — opens the in-place search input"

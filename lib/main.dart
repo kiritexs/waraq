@@ -15,15 +15,23 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'core/utils/logger.dart';
+import 'core/window/desktop_window.dart';
 
 void main() {
   runZonedGuarded<void>(
-    () {
+    () async {
       WidgetsFlutterBinding.ensureInitialized();
+      // Edge-to-edge: draw behind the (transparent) system status + nav
+      // bars so the app uses the FULL screen. No-op on desktop/web. The
+      // insets this exposes via `MediaQuery.padding` are already honoured
+      // by the shell's floating nav + each screen's AppBar/SafeArea; the
+      // bar icon brightness is kept legible per-theme in app.dart.
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       // Framework errors → log AND keep the default console dump (which
       // is what Flutter's default `FlutterError.onError` does via
       // `presentError`). We previously gated `priorOnError` on
@@ -50,6 +58,9 @@ void main() {
         log.e('PlatformDispatcher error', error: error, stackTrace: stack);
         return true;
       };
+      // Desktop: hide the native OS title bar before the first frame so
+      // the custom WindowTitleBar can take over (no-op on mobile / web).
+      await initDesktopWindow();
       runApp(const ProviderScope(child: NovelApp()));
     },
     (error, stack) {

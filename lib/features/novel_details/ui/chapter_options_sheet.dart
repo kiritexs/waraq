@@ -8,6 +8,8 @@
 // back through `onChanged` so the chapter list re-filters / re-sorts
 // live behind the sheet.
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/spacing.dart';
@@ -74,6 +76,49 @@ class ChapterPrefs {
       display: display ?? this.display,
     );
   }
+
+  /// Compact JSON for persistence in `novels.chapterPrefs` (enum indices).
+  String encode() => jsonEncode({
+    'u': unread.index,
+    'd': downloaded.index,
+    'b': bookmarked.index,
+    'sk': sortKey.index,
+    'sa': sortAscending,
+    'dm': display.index,
+  });
+
+  /// Inverse of [encode]. Returns null on null / blank / corrupt input so
+  /// the caller falls back to defaults.
+  static ChapterPrefs? decode(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      int idx(Object? v, int max) {
+        final i = v is int ? v : 0;
+        if (i < 0) return 0;
+        return i > max ? max : i;
+      }
+
+      return ChapterPrefs(
+        unread: ChapterFilterTri.values[idx(m['u'], 2)],
+        downloaded: ChapterFilterTri.values[idx(m['d'], 2)],
+        bookmarked: ChapterFilterTri.values[idx(m['b'], 2)],
+        sortKey: ChapterSortKey.values[idx(m['sk'], 1)],
+        // Tolerant: a non-bool `sa` (e.g. 1/0 or "true" from a hand-edited
+        // row or an encoder change) must NOT throw — a throw here would drop
+        // the WHOLE record to defaults via the outer catch.
+        sortAscending: switch (m['sa']) {
+          final bool b => b,
+          final num n => n != 0,
+          final String s => s == 'true' || s == '1',
+          _ => true,
+        },
+        display: ChapterDisplayMode.values[idx(m['dm'], 1)],
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 Future<void> showChapterOptionsSheet(
@@ -85,7 +130,7 @@ Future<void> showChapterOptionsSheet(
   return showResponsiveSheet<void>(
     context,
     title: t.chapterOptionsTitle,
-    body: (_) => _ChapterOptionsSheet(initial: prefs, onChanged: onChanged),
+    body: (_, _) => _ChapterOptionsSheet(initial: prefs, onChanged: onChanged),
   );
 }
 

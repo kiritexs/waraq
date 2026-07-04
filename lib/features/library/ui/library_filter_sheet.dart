@@ -26,12 +26,15 @@ Future<void> showLibraryFilterSheet(BuildContext context) async {
   await showResponsiveSheet<void>(
     context,
     title: t.libraryFilterTitle,
-    body: (_) => const _LibraryFilterSheet(),
+    body: (_, scrollController) =>
+        _LibraryFilterSheet(scrollController: scrollController),
   );
 }
 
 class _LibraryFilterSheet extends ConsumerWidget {
-  const _LibraryFilterSheet();
+  const _LibraryFilterSheet({required this.scrollController});
+
+  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,6 +71,7 @@ class _LibraryFilterSheet extends ConsumerWidget {
     }..addAll(selectedStatuses);
 
     return ListView(
+      controller: scrollController,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       children: [
         AppSectionHeader(t.libraryFilterReadStatus),

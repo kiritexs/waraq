@@ -175,6 +175,25 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
     }
   }
 
+  /// Persists the per-novel chapter Filter/Sort/Display prefs — a compact
+  /// encoded string produced by `ChapterPrefs.encode()` — onto the novel
+  /// row so reopening restores the chosen view. Also updates the cached
+  /// novel so a within-session reopen seeds from the fresh value.
+  Future<void> setChapterPrefs(String encoded) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    await (_db.update(
+      _db.novels,
+    )..where((t) => t.id.equals(current.novel.id))).write(
+      NovelsCompanion(chapterPrefs: Value(encoded)),
+    );
+    if (_disposed) return;
+    state = AsyncData<NovelDetailsState>((
+      novel: current.novel.copyWith(chapterPrefs: Value(encoded)),
+      chapters: current.chapters,
+    ));
+  }
+
   /// Bulk-flip `chapters.isRead` across a set of chapter ids. Stamps
   /// `lastReadAt` to now when transitioning to read=true; clears it on
   /// read=false. Doesn't insert a `history_entries` row — manual
@@ -383,3 +402,21 @@ final novelChaptersProvider = StreamProvider.autoDispose
             ..orderBy([(t) => OrderingTerm.asc(t.sourceOrder)]))
           .watch();
     });
+
+/// Live `inLibrary` flag for a novel — a Drift **stream**, so the Novel
+/// Details header reflects add/remove made ANYWHERE (notably the Library
+/// multi-select "Remove") without the non-autoDispose [novelDetailsProvider]
+/// cache going stale. The header reads this for the toggle's *display* state;
+/// the toggle ACTION still writes through the notifier's [setInLibrary].
+/// autoDispose so the per-novel subscription closes when the screen is gone.
+final novelInLibraryProvider = StreamProvider.autoDispose.family<bool, int>((
+  ref,
+  novelId,
+) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.novels)
+        ..where((t) => t.id.equals(novelId))
+        ..limit(1))
+      .watchSingleOrNull()
+      .map((n) => n?.inLibrary ?? false);
+});

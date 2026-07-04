@@ -164,6 +164,174 @@ abstract class AppLocalizations {
   /// **'Latest'**
   String get sourceDetailLatest;
 
+  /// Confirmation shown after long-pressing a novel's title to copy it
+  ///
+  /// In en, this message translates to:
+  /// **'Title copied to clipboard'**
+  String get novelTitleCopied;
+
+  /// Migrate tab empty state — no source owns any library novels
+  ///
+  /// In en, this message translates to:
+  /// **'No sources have library novels yet.'**
+  String get migrateEmpty;
+
+  /// Migrate tab subtitle prompting the user to pick a source
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a source to move novels away from.'**
+  String get migrateSelectSource;
+
+  /// Count badge on a Migrate source row
+  ///
+  /// In en, this message translates to:
+  /// **'{count} in library'**
+  String migrateSourceCount(int count);
+
+  /// Shown when a migrate source has no library novels
+  ///
+  /// In en, this message translates to:
+  /// **'No library novels from this source.'**
+  String get migrateNoLibraryHere;
+
+  /// How many novels are selected for migration
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String migrateSelectedCount(int count);
+
+  /// Select-all action on the migrate source screen
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get migrateSelectAll;
+
+  /// Deselect-all action on the migrate source screen
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get migrateClearSelection;
+
+  /// Button opening the target-source picker
+  ///
+  /// In en, this message translates to:
+  /// **'Migrate to…'**
+  String get migrateToButton;
+
+  /// Title of the target-source picker sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Migrate to which source?'**
+  String get migratePickTargetTitle;
+
+  /// Shown in the target picker when no other source is installed
+  ///
+  /// In en, this message translates to:
+  /// **'Install another source to migrate to.'**
+  String get migrateNoTargets;
+
+  /// Progress while searching the target source for each title
+  ///
+  /// In en, this message translates to:
+  /// **'Finding matches… {current}/{total}'**
+  String migrateMatchingProgress(int current, int total);
+
+  /// Shown for a novel with no candidate on the target source
+  ///
+  /// In en, this message translates to:
+  /// **'No match'**
+  String get migrateNoMatch;
+
+  /// Title of the per-novel match picker sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a match'**
+  String get migratePickMatchTitle;
+
+  /// Start-migration button with the count of novels that will move
+  ///
+  /// In en, this message translates to:
+  /// **'Migrate {count}'**
+  String migrateStartButton(int count);
+
+  /// Progress while migrations run
+  ///
+  /// In en, this message translates to:
+  /// **'Migrating… {current}/{total}'**
+  String migrateRunningProgress(int current, int total);
+
+  /// Heading on the migration summary screen
+  ///
+  /// In en, this message translates to:
+  /// **'Migration complete'**
+  String get migrateSummaryHeading;
+
+  /// Summary line — successfully migrated count
+  ///
+  /// In en, this message translates to:
+  /// **'{count} migrated'**
+  String migrateSummaryMigrated(int count);
+
+  /// Summary line — skipped count
+  ///
+  /// In en, this message translates to:
+  /// **'{count} skipped'**
+  String migrateSummarySkipped(int count);
+
+  /// Summary line — failed count
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String migrateSummaryFailed(int count);
+
+  /// Dismiss button on the migration summary screen
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get migrateDone;
+
+  /// Hint text in the global search field
+  ///
+  /// In en, this message translates to:
+  /// **'Search all sources…'**
+  String get globalSearchHint;
+
+  /// Empty-state prompt on global search before a query is entered
+  ///
+  /// In en, this message translates to:
+  /// **'Search across every installed source.'**
+  String get globalSearchPrompt;
+
+  /// Shown on global search when there are no enabled sources
+  ///
+  /// In en, this message translates to:
+  /// **'No sources installed. Add one from Extensions.'**
+  String get globalSearchNoSources;
+
+  /// Per-source error line on the global search screen
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load'**
+  String get globalSearchSourceError;
+
+  /// Per-source empty line on the global search screen
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get globalSearchSourceEmpty;
+
+  /// Generic Clear action (e.g. clear a search field)
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get commonClear;
+
+  /// Hint shown on the first back-press on the Library tab; a second press within 2s exits the app
+  ///
+  /// In en, this message translates to:
+  /// **'Press back again to exit'**
+  String get pressBackAgainToExit;
+
   /// AppBar action label (and tooltip) on Source Detail — opens the in-place search input
   ///
   /// In en, this message translates to:

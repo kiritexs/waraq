@@ -12,7 +12,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/services.dart' show HapticFeedback, SystemNavigator;
 import 'package:go_router/go_router.dart';
 
 import '../core/theme/spacing.dart';
@@ -20,38 +20,122 @@ import '../core/theme/theme_tokens.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_icon.dart';
 
-class AdaptiveShellScaffold extends StatelessWidget {
+class AdaptiveShellScaffold extends StatefulWidget {
   const AdaptiveShellScaffold({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
+
+  @override
+  State<AdaptiveShellScaffold> createState() => _AdaptiveShellScaffoldState();
+}
+
+class _AdaptiveShellScaffoldState extends State<AdaptiveShellScaffold> {
+  // Window in which a second back-press on the Library tab confirms exit.
+  static const Duration _kExitWindow = Duration(seconds: 2);
+
+  // Timestamp of the last back-press while on Library. `null` == the
+  // exit-prompt is not armed.
+  DateTime? _lastBackPress;
+
+  StatefulNavigationShell get _shell => widget.navigationShell;
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final destinations = _buildDestinations(context);
 
-    if (width < 600) {
-      return _BottomNavLayout(
-        navigationShell: navigationShell,
-        destinations: destinations,
-        onSelected: _onDestinationSelected,
-      );
-    }
+    final Widget layout = width < 600
+        ? _BottomNavLayout(
+            navigationShell: _shell,
+            destinations: destinations,
+            onSelected: _onDestinationSelected,
+          )
+        : _RailLayout(
+            navigationShell: _shell,
+            destinations: destinations,
+            onSelected: _onDestinationSelected,
+            extended: width > 840,
+          );
 
-    return _RailLayout(
-      navigationShell: navigationShell,
-      destinations: destinations,
-      onSelected: _onDestinationSelected,
-      extended: width > 840,
+    // Global system-back contract (Android / desktop). Without this, a
+    // back press on any branch fell straight through to the OS and CLOSED
+    // THE APP — go_router's StatefulShellRoute doesn't give branches a
+    // back-to-first-tab behaviour on its own (Spanime hit + fixed the same
+    // bug; see its MainShell). `canPop:false` routes every back press into
+    // [_onBack]:
+    //   1. keyboard up            → dismiss it
+    //   2. not on Library (tab 0) → return to Library instead of exiting
+    //   3. on Library, 1st press  → arm a 2 s "press back again" hint
+    //   4. on Library, 2nd press  → leave the app
+    // A full-screen route pushed ON TOP of the shell (novel / reader /
+    // search / settings / migrate) sits ABOVE this PopScope on the root
+    // navigator, so its own back pops it first — this only fires on a bare
+    // tab with nothing pushed.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: layout,
     );
   }
 
   void _onDestinationSelected(int index) {
-    navigationShell.goBranch(
+    _lastBackPress = null; // any tab tap disarms the exit prompt
+    _shell.goBranch(
       index,
       // Tap the active tab again → pop to the branch's initial location.
-      initialLocation: index == navigationShell.currentIndex,
+      initialLocation: index == _shell.currentIndex,
     );
+  }
+
+  Future<void> _onBack() async {
+    // 1. Keyboard always wins.
+    final focus = FocusManager.instance.primaryFocus;
+    if (MediaQuery.of(context).viewInsets.bottom > 0 &&
+        (focus?.hasFocus ?? false)) {
+      focus!.unfocus();
+      return;
+    }
+
+    // 2. Not on Library → go there rather than exit.
+    if (_shell.currentIndex != 0) {
+      _lastBackPress = null;
+      _shell.goBranch(0);
+      return;
+    }
+
+    // 3. On Library — first press arms the exit hint.
+    final now = DateTime.now();
+    final last = _lastBackPress;
+    if (last == null || now.difference(last) > _kExitWindow) {
+      _lastBackPress = now;
+      _showExitHint();
+      return;
+    }
+
+    // 4. Second press within the window → leave the app.
+    await SystemNavigator.pop();
+  }
+
+  void _showExitHint() {
+    final t = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(t.pressBackAgainToExit),
+          duration: _kExitWindow,
+          behavior: SnackBarBehavior.floating,
+          // Lift clear of the floating pill nav at the bottom.
+          margin: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            110,
+          ),
+        ),
+      );
   }
 
   static List<_NavDest> _buildDestinations(BuildContext context) {
@@ -110,48 +194,34 @@ class _BottomNavLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The nav floats over the body with safe-area padding handled
-    // internally — Stack so we don't reserve space and the body can
-    // scroll behind the translucent pill.
+    // Floating nav, done the idiomatic way: a TRANSPARENT
+    // `bottomNavigationBar` + `extendBody: true`. The body fills the FULL
+    // height and content scrolls BEHIND the translucent pill (true floating
+    // — no reserved blank strip), while Flutter itself exposes the pill's
+    // height (incl. the safe-area inset the pill's own SafeArea adds) as
+    // `MediaQuery.padding.bottom` in the body — no manual `viewPaddingOf`
+    // math. Branch screens add `MediaQuery.paddingOf(context).bottom` to
+    // their scroll padding so the last row still clears the nav.
     return Scaffold(
-      body: Stack(
-        children: [
-          // Pad the body bottom so list content can scroll past the
-          // floating nav without the last row being permanently masked.
-          Positioned.fill(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.viewPaddingOf(context).bottom + 88,
-                ),
-                child: navigationShell,
-              ),
-            ),
+      extendBody: true,
+      body: navigationShell,
+      // Transparent slot — the pill draws its own frosted surface, and the
+      // side gutters + area below it let the body show through (floating).
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.md,
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  0,
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                ),
-                child: _FloatingBottomNav(
-                  destinations: destinations,
-                  currentIndex: navigationShell.currentIndex,
-                  onSelected: onSelected,
-                ),
-              ),
-            ),
+          child: _FloatingBottomNav(
+            destinations: destinations,
+            currentIndex: navigationShell.currentIndex,
+            onSelected: onSelected,
           ),
-        ],
+        ),
       ),
     );
   }

@@ -42,6 +42,107 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceDetailLatest => 'Latest';
 
   @override
+  String get novelTitleCopied => 'Title copied to clipboard';
+
+  @override
+  String get migrateEmpty => 'No sources have library novels yet.';
+
+  @override
+  String get migrateSelectSource => 'Choose a source to move novels away from.';
+
+  @override
+  String migrateSourceCount(int count) {
+    return '$count in library';
+  }
+
+  @override
+  String get migrateNoLibraryHere => 'No library novels from this source.';
+
+  @override
+  String migrateSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get migrateSelectAll => 'All';
+
+  @override
+  String get migrateClearSelection => 'None';
+
+  @override
+  String get migrateToButton => 'Migrate to…';
+
+  @override
+  String get migratePickTargetTitle => 'Migrate to which source?';
+
+  @override
+  String get migrateNoTargets => 'Install another source to migrate to.';
+
+  @override
+  String migrateMatchingProgress(int current, int total) {
+    return 'Finding matches… $current/$total';
+  }
+
+  @override
+  String get migrateNoMatch => 'No match';
+
+  @override
+  String get migratePickMatchTitle => 'Choose a match';
+
+  @override
+  String migrateStartButton(int count) {
+    return 'Migrate $count';
+  }
+
+  @override
+  String migrateRunningProgress(int current, int total) {
+    return 'Migrating… $current/$total';
+  }
+
+  @override
+  String get migrateSummaryHeading => 'Migration complete';
+
+  @override
+  String migrateSummaryMigrated(int count) {
+    return '$count migrated';
+  }
+
+  @override
+  String migrateSummarySkipped(int count) {
+    return '$count skipped';
+  }
+
+  @override
+  String migrateSummaryFailed(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String get migrateDone => 'Done';
+
+  @override
+  String get globalSearchHint => 'Search all sources…';
+
+  @override
+  String get globalSearchPrompt => 'Search across every installed source.';
+
+  @override
+  String get globalSearchNoSources =>
+      'No sources installed. Add one from Extensions.';
+
+  @override
+  String get globalSearchSourceError => 'Couldn\'t load';
+
+  @override
+  String get globalSearchSourceEmpty => 'No results';
+
+  @override
+  String get commonClear => 'Clear';
+
+  @override
+  String get pressBackAgainToExit => 'Press back again to exit';
+
+  @override
   String get sourceDetailSearch => 'Search';
 
   @override

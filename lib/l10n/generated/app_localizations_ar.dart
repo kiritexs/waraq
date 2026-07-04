@@ -42,6 +42,107 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sourceDetailLatest => 'الأحدث';
 
   @override
+  String get novelTitleCopied => 'تم نسخ العنوان';
+
+  @override
+  String get migrateEmpty => 'لا توجد مصادر بها روايات في المكتبة بعد.';
+
+  @override
+  String get migrateSelectSource => 'اختر المصدر الذي تريد نقل رواياته.';
+
+  @override
+  String migrateSourceCount(int count) {
+    return '$count في المكتبة';
+  }
+
+  @override
+  String get migrateNoLibraryHere => 'لا روايات من هذا المصدر في مكتبتك.';
+
+  @override
+  String migrateSelectedCount(int count) {
+    return '$count محدد';
+  }
+
+  @override
+  String get migrateSelectAll => 'الكل';
+
+  @override
+  String get migrateClearSelection => 'لا شيء';
+
+  @override
+  String get migrateToButton => 'نقل إلى…';
+
+  @override
+  String get migratePickTargetTitle => 'نقل إلى أي مصدر؟';
+
+  @override
+  String get migrateNoTargets => 'ثبّت مصدراً آخر للنقل إليه.';
+
+  @override
+  String migrateMatchingProgress(int current, int total) {
+    return 'جارٍ إيجاد التطابقات… $current/$total';
+  }
+
+  @override
+  String get migrateNoMatch => 'لا تطابق';
+
+  @override
+  String get migratePickMatchTitle => 'اختر تطابقاً';
+
+  @override
+  String migrateStartButton(int count) {
+    return 'نقل $count';
+  }
+
+  @override
+  String migrateRunningProgress(int current, int total) {
+    return 'جارٍ النقل… $current/$total';
+  }
+
+  @override
+  String get migrateSummaryHeading => 'اكتمل النقل';
+
+  @override
+  String migrateSummaryMigrated(int count) {
+    return '$count تم نقلها';
+  }
+
+  @override
+  String migrateSummarySkipped(int count) {
+    return '$count تم تخطّيها';
+  }
+
+  @override
+  String migrateSummaryFailed(int count) {
+    return '$count فشلت';
+  }
+
+  @override
+  String get migrateDone => 'تم';
+
+  @override
+  String get globalSearchHint => 'ابحث في كل المصادر…';
+
+  @override
+  String get globalSearchPrompt => 'ابحث في كل المصادر المثبّتة.';
+
+  @override
+  String get globalSearchNoSources =>
+      'لا توجد مصادر مثبّتة. أضِف واحداً من الإضافات.';
+
+  @override
+  String get globalSearchSourceError => 'تعذّر التحميل';
+
+  @override
+  String get globalSearchSourceEmpty => 'لا نتائج';
+
+  @override
+  String get commonClear => 'مسح';
+
+  @override
+  String get pressBackAgainToExit => 'اضغط رجوع مرة أخرى للخروج';
+
+  @override
   String get sourceDetailSearch => 'بحث';
 
   @override

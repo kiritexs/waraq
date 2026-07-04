@@ -55,6 +55,11 @@ class Novels extends Table {
   /// Future-proofing for image-based content; v1 reader stays text-only.
   BoolColumn get isManga => boolean().withDefault(const Constant(false))();
 
+  /// Per-novel chapter-list preferences (filter / sort / display) as a
+  /// compact JSON blob, so reopening a novel restores the user's chosen
+  /// chapter view. Null → defaults. Encoded/decoded by `ChapterPrefs`.
+  TextColumn get chapterPrefs => text().nullable()();
+
   @override
   List<Set<Column>> get uniqueKeys => [
     {sourceId, url},
@@ -259,11 +264,12 @@ class AppDatabase extends _$AppDatabase {
   /// on the hot query paths. `schemaVersion = 4` added
   /// `novels.dateAddedToLibrary` + `chapters.dateFetch` for the
   /// delta-based Updates feed. `schemaVersion = 5` added `novels.artist`
-  /// (illustrator, shown on the novel header). When changing the schema,
-  /// bump this number AND add an `onUpgrade` step — real users' on-disk
-  /// DBs need the migration path.
+  /// (illustrator, shown on the novel header). `schemaVersion = 6` added
+  /// `novels.chapterPrefs` (persisted per-novel chapter filter/sort/display).
+  /// When changing the schema, bump this number AND add an `onUpgrade` step
+  /// — real users' on-disk DBs need the migration path.
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -291,6 +297,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 5) {
         await m.addColumn(novels, novels.artist);
+      }
+      if (from < 6) {
+        await m.addColumn(novels, novels.chapterPrefs);
       }
     },
     beforeOpen: (details) async {

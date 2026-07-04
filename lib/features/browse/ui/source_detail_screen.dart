@@ -37,6 +37,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/auto_direction_input.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/novel_card.dart';
@@ -189,15 +190,19 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
           tooltip: t.sourceDetailDismiss,
           onPressed: _closeSearch,
         ),
-        title: TextField(
+        title: AutoDirectionInput(
           controller: _searchController,
-          focusNode: _searchFocusNode,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: t.sourceDetailSearchHint,
-            border: InputBorder.none,
+          builder: (context, dir) => TextField(
+            controller: _searchController,
+            focusNode: _searchFocusNode,
+            textDirection: dir,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: t.sourceDetailSearchHint,
+              border: InputBorder.none,
+            ),
+            onSubmitted: _onSubmitted,
           ),
-          onSubmitted: _onSubmitted,
         ),
       ),
       body: _committedQuery.isEmpty

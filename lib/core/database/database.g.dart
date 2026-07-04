@@ -206,6 +206,17 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _chapterPrefsMeta = const VerificationMeta(
+    'chapterPrefs',
+  );
+  @override
+  late final GeneratedColumn<String> chapterPrefs = GeneratedColumn<String>(
+    'chapter_prefs',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -226,6 +237,7 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
     unreadCount,
     lastReadChapterId,
     isManga,
+    chapterPrefs,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -365,6 +377,15 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
         isManga.isAcceptableOrUnknown(data['is_manga']!, _isMangaMeta),
       );
     }
+    if (data.containsKey('chapter_prefs')) {
+      context.handle(
+        _chapterPrefsMeta,
+        chapterPrefs.isAcceptableOrUnknown(
+          data['chapter_prefs']!,
+          _chapterPrefsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -450,6 +471,10 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_manga'],
       )!,
+      chapterPrefs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chapter_prefs'],
+      ),
     );
   }
 
@@ -498,6 +523,11 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
 
   /// Future-proofing for image-based content; v1 reader stays text-only.
   final bool isManga;
+
+  /// Per-novel chapter-list preferences (filter / sort / display) as a
+  /// compact JSON blob, so reopening a novel restores the user's chosen
+  /// chapter view. Null → defaults. Encoded/decoded by `ChapterPrefs`.
+  final String? chapterPrefs;
   const NovelEntity({
     required this.id,
     required this.sourceId,
@@ -517,6 +547,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     required this.unreadCount,
     this.lastReadChapterId,
     required this.isManga,
+    this.chapterPrefs,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -561,6 +592,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       map['last_read_chapter_id'] = Variable<int>(lastReadChapterId);
     }
     map['is_manga'] = Variable<bool>(isManga);
+    if (!nullToAbsent || chapterPrefs != null) {
+      map['chapter_prefs'] = Variable<String>(chapterPrefs);
+    }
     return map;
   }
 
@@ -606,6 +640,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           ? const Value.absent()
           : Value(lastReadChapterId),
       isManga: Value(isManga),
+      chapterPrefs: chapterPrefs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chapterPrefs),
     );
   }
 
@@ -635,6 +672,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       unreadCount: serializer.fromJson<int>(json['unreadCount']),
       lastReadChapterId: serializer.fromJson<int?>(json['lastReadChapterId']),
       isManga: serializer.fromJson<bool>(json['isManga']),
+      chapterPrefs: serializer.fromJson<String?>(json['chapterPrefs']),
     );
   }
   @override
@@ -659,6 +697,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       'unreadCount': serializer.toJson<int>(unreadCount),
       'lastReadChapterId': serializer.toJson<int?>(lastReadChapterId),
       'isManga': serializer.toJson<bool>(isManga),
+      'chapterPrefs': serializer.toJson<String?>(chapterPrefs),
     };
   }
 
@@ -681,6 +720,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     int? unreadCount,
     Value<int?> lastReadChapterId = const Value.absent(),
     bool? isManga,
+    Value<String?> chapterPrefs = const Value.absent(),
   }) => NovelEntity(
     id: id ?? this.id,
     sourceId: sourceId ?? this.sourceId,
@@ -706,6 +746,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
         ? lastReadChapterId.value
         : this.lastReadChapterId,
     isManga: isManga ?? this.isManga,
+    chapterPrefs: chapterPrefs.present ? chapterPrefs.value : this.chapterPrefs,
   );
   NovelEntity copyWithCompanion(NovelsCompanion data) {
     return NovelEntity(
@@ -737,6 +778,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           ? data.lastReadChapterId.value
           : this.lastReadChapterId,
       isManga: data.isManga.present ? data.isManga.value : this.isManga,
+      chapterPrefs: data.chapterPrefs.present
+          ? data.chapterPrefs.value
+          : this.chapterPrefs,
     );
   }
 
@@ -760,7 +804,8 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           ..write('dateAddedToLibrary: $dateAddedToLibrary, ')
           ..write('unreadCount: $unreadCount, ')
           ..write('lastReadChapterId: $lastReadChapterId, ')
-          ..write('isManga: $isManga')
+          ..write('isManga: $isManga, ')
+          ..write('chapterPrefs: $chapterPrefs')
           ..write(')'))
         .toString();
   }
@@ -785,6 +830,7 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     unreadCount,
     lastReadChapterId,
     isManga,
+    chapterPrefs,
   );
   @override
   bool operator ==(Object other) =>
@@ -807,7 +853,8 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           other.dateAddedToLibrary == this.dateAddedToLibrary &&
           other.unreadCount == this.unreadCount &&
           other.lastReadChapterId == this.lastReadChapterId &&
-          other.isManga == this.isManga);
+          other.isManga == this.isManga &&
+          other.chapterPrefs == this.chapterPrefs);
 }
 
 class NovelsCompanion extends UpdateCompanion<NovelEntity> {
@@ -829,6 +876,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
   final Value<int> unreadCount;
   final Value<int?> lastReadChapterId;
   final Value<bool> isManga;
+  final Value<String?> chapterPrefs;
   const NovelsCompanion({
     this.id = const Value.absent(),
     this.sourceId = const Value.absent(),
@@ -848,6 +896,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     this.unreadCount = const Value.absent(),
     this.lastReadChapterId = const Value.absent(),
     this.isManga = const Value.absent(),
+    this.chapterPrefs = const Value.absent(),
   });
   NovelsCompanion.insert({
     this.id = const Value.absent(),
@@ -868,6 +917,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     this.unreadCount = const Value.absent(),
     this.lastReadChapterId = const Value.absent(),
     this.isManga = const Value.absent(),
+    this.chapterPrefs = const Value.absent(),
   }) : sourceId = Value(sourceId),
        url = Value(url),
        title = Value(title);
@@ -890,6 +940,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     Expression<int>? unreadCount,
     Expression<int>? lastReadChapterId,
     Expression<bool>? isManga,
+    Expression<String>? chapterPrefs,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -911,6 +962,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
       if (unreadCount != null) 'unread_count': unreadCount,
       if (lastReadChapterId != null) 'last_read_chapter_id': lastReadChapterId,
       if (isManga != null) 'is_manga': isManga,
+      if (chapterPrefs != null) 'chapter_prefs': chapterPrefs,
     });
   }
 
@@ -933,6 +985,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     Value<int>? unreadCount,
     Value<int?>? lastReadChapterId,
     Value<bool>? isManga,
+    Value<String?>? chapterPrefs,
   }) {
     return NovelsCompanion(
       id: id ?? this.id,
@@ -953,6 +1006,7 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
       unreadCount: unreadCount ?? this.unreadCount,
       lastReadChapterId: lastReadChapterId ?? this.lastReadChapterId,
       isManga: isManga ?? this.isManga,
+      chapterPrefs: chapterPrefs ?? this.chapterPrefs,
     );
   }
 
@@ -1015,6 +1069,9 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     if (isManga.present) {
       map['is_manga'] = Variable<bool>(isManga.value);
     }
+    if (chapterPrefs.present) {
+      map['chapter_prefs'] = Variable<String>(chapterPrefs.value);
+    }
     return map;
   }
 
@@ -1038,7 +1095,8 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
           ..write('dateAddedToLibrary: $dateAddedToLibrary, ')
           ..write('unreadCount: $unreadCount, ')
           ..write('lastReadChapterId: $lastReadChapterId, ')
-          ..write('isManga: $isManga')
+          ..write('isManga: $isManga, ')
+          ..write('chapterPrefs: $chapterPrefs')
           ..write(')'))
         .toString();
   }
@@ -4630,6 +4688,7 @@ typedef $$NovelsTableCreateCompanionBuilder =
       Value<int> unreadCount,
       Value<int?> lastReadChapterId,
       Value<bool> isManga,
+      Value<String?> chapterPrefs,
     });
 typedef $$NovelsTableUpdateCompanionBuilder =
     NovelsCompanion Function({
@@ -4651,6 +4710,7 @@ typedef $$NovelsTableUpdateCompanionBuilder =
       Value<int> unreadCount,
       Value<int?> lastReadChapterId,
       Value<bool> isManga,
+      Value<String?> chapterPrefs,
     });
 
 final class $$NovelsTableReferences
@@ -4792,6 +4852,11 @@ class $$NovelsTableFilterComposer
 
   ColumnFilters<bool> get isManga => $composableBuilder(
     column: $table.isManga,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get chapterPrefs => $composableBuilder(
+    column: $table.chapterPrefs,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4944,6 +5009,11 @@ class $$NovelsTableOrderingComposer
     column: $table.isManga,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get chapterPrefs => $composableBuilder(
+    column: $table.chapterPrefs,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$NovelsTableAnnotationComposer
@@ -5018,6 +5088,11 @@ class $$NovelsTableAnnotationComposer
 
   GeneratedColumn<bool> get isManga =>
       $composableBuilder(column: $table.isManga, builder: (column) => column);
+
+  GeneratedColumn<String> get chapterPrefs => $composableBuilder(
+    column: $table.chapterPrefs,
+    builder: (column) => column,
+  );
 
   Expression<T> chaptersRefs<T extends Object>(
     Expression<T> Function($$ChaptersTableAnnotationComposer a) f,
@@ -5116,6 +5191,7 @@ class $$NovelsTableTableManager
                 Value<int> unreadCount = const Value.absent(),
                 Value<int?> lastReadChapterId = const Value.absent(),
                 Value<bool> isManga = const Value.absent(),
+                Value<String?> chapterPrefs = const Value.absent(),
               }) => NovelsCompanion(
                 id: id,
                 sourceId: sourceId,
@@ -5135,6 +5211,7 @@ class $$NovelsTableTableManager
                 unreadCount: unreadCount,
                 lastReadChapterId: lastReadChapterId,
                 isManga: isManga,
+                chapterPrefs: chapterPrefs,
               ),
           createCompanionCallback:
               ({
@@ -5156,6 +5233,7 @@ class $$NovelsTableTableManager
                 Value<int> unreadCount = const Value.absent(),
                 Value<int?> lastReadChapterId = const Value.absent(),
                 Value<bool> isManga = const Value.absent(),
+                Value<String?> chapterPrefs = const Value.absent(),
               }) => NovelsCompanion.insert(
                 id: id,
                 sourceId: sourceId,
@@ -5175,6 +5253,7 @@ class $$NovelsTableTableManager
                 unreadCount: unreadCount,
                 lastReadChapterId: lastReadChapterId,
                 isManga: isManga,
+                chapterPrefs: chapterPrefs,
               ),
           withReferenceMapper: (p0) => p0
               .map(
