@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/plugins/plugin_icon_storage_service.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_settings_service.dart';
 import '../../../core/settings/app_settings_service.dart';
@@ -130,7 +131,7 @@ class _SourceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: PluginIcon(url: plugin.iconPath),
+      leading: PluginIcon(url: plugin.iconPath, pluginId: plugin.id),
       title: Text(plugin.name),
       subtitle: Text('v${plugin.version}${plugin.isNsfw ? " · 18+" : ""}'),
       trailing: const Icon(Icons.chevron_right),
@@ -465,7 +466,6 @@ class _DevInstallCard extends ConsumerWidget {
       );
     }
   }
-
 }
 
 class _ExtensionRow extends ConsumerWidget {
@@ -476,7 +476,11 @@ class _ExtensionRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ListTile(
-      leading: PluginIcon(url: plugin.iconPath, enabled: plugin.enabled),
+      leading: PluginIcon(
+        url: plugin.iconPath,
+        pluginId: plugin.id,
+        enabled: plugin.enabled,
+      ),
       title: Text(plugin.name),
       subtitle: Text(
         'v${plugin.version}'
@@ -582,6 +586,12 @@ class _ExtensionRowMenu extends ConsumerWidget {
         );
         if (confirmed == true) {
           await installer.uninstall(plugin.id);
+          // Best-effort: drop the locally-saved icon (a reinstall re-caches
+          // it). Never blocks / fails the uninstall.
+          ref
+              .read(pluginIconStorageProvider)
+              .valueOrNull
+              ?.removeIcon(plugin.id);
           messenger.showSnackBar(
             SnackBar(content: Text('${plugin.name} uninstalled')),
           );

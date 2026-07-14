@@ -385,6 +385,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chapterDownloadRetry => 'Retry download';
 
   @override
+  String get chapterDownloadNextTooltip => 'Download next unread';
+
+  @override
+  String get chapterDownloadNextTitle => 'Download next unread';
+
+  @override
+  String chapterDownloadNextCount(int count) {
+    return 'Next $count';
+  }
+
+  @override
+  String get chapterDownloadNextCustom => 'Custom…';
+
+  @override
+  String get chapterDownloadNextCustomTitle => 'How many chapters?';
+
+  @override
+  String get chapterDownloadNextCustomHint => 'Number of chapters';
+
+  @override
+  String get chapterDownloadNextConfirm => 'Download';
+
+  @override
+  String get chapterDownloadNextNone => 'No unread chapters left to download';
+
+  @override
+  String chapterDownloadNextQueued(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Downloading $count chapters',
+      one: 'Downloading 1 chapter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
   String get chapterSwipeMarkRead => 'Mark as read';
 
   @override

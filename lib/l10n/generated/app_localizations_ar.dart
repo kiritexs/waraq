@@ -384,6 +384,50 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chapterDownloadRetry => 'إعادة محاولة التنزيل';
 
   @override
+  String get chapterDownloadNextTooltip => 'تنزيل غير المقروء التالي';
+
+  @override
+  String get chapterDownloadNextTitle => 'تنزيل غير المقروء التالي';
+
+  @override
+  String chapterDownloadNextCount(int count) {
+    return 'التالية $count';
+  }
+
+  @override
+  String get chapterDownloadNextCustom => 'مخصص…';
+
+  @override
+  String get chapterDownloadNextCustomTitle => 'كم عدد الفصول؟';
+
+  @override
+  String get chapterDownloadNextCustomHint => 'عدد الفصول';
+
+  @override
+  String get chapterDownloadNextConfirm => 'تنزيل';
+
+  @override
+  String get chapterDownloadNextNone => 'لا توجد فصول غير مقروءة لتنزيلها';
+
+  @override
+  String chapterDownloadNextQueued(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'جارٍ تنزيل $count فصل',
+      many: 'جارٍ تنزيل $count فصلًا',
+      few: 'جارٍ تنزيل $count فصول',
+      two: 'جارٍ تنزيل فصلين',
+      one: 'جارٍ تنزيل فصل واحد',
+      zero: 'لا شيء للتنزيل',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get commonCancel => 'إلغاء';
+
+  @override
   String get chapterSwipeMarkRead => 'وضع علامة كمقروء';
 
   @override

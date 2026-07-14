@@ -94,7 +94,7 @@ class _MigrateSourceScreenState extends ConsumerState<MigrateSourceScreen> {
                   children: [
                     for (final s in targets)
                       ListTile(
-                        leading: PluginIcon(url: s.iconPath),
+                        leading: PluginIcon(url: s.iconPath, pluginId: s.id),
                         title: Text(s.name),
                         subtitle: Text('v${s.version}'),
                         onTap: () => Navigator.of(ctx).pop(s),
@@ -121,9 +121,7 @@ class _MigrateSourceScreenState extends ConsumerState<MigrateSourceScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final novelsAsync = ref.watch(
-      migrateSourceNovelsProvider(widget.pluginId),
-    );
+    final novelsAsync = ref.watch(migrateSourceNovelsProvider(widget.pluginId));
 
     return Scaffold(
       appBar: AppBar(

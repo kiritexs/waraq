@@ -1,36 +1,126 @@
-// Reusable source/plugin icon. Renders the plugin's remote icon (served by
-// its repo, stored as `Plugin.iconPath`) in a rounded frame, falling back
-// to the generic extension glyph while loading, on error, or when the
-// plugin has no icon. Used by the Sources / Extensions / Available lists so
-// they all render identically.
+// Reusable source/plugin icon. Renders the plugin's icon (served by its
+// repo, stored as `Plugin.iconPath`) in a rounded frame, falling back to
+// the generic extension glyph while loading, on error, or when the plugin
+// has no icon. Used by the Sources / Extensions / Available lists so they
+// all render identically.
+//
+// When [pluginId] is supplied (an INSTALLED plugin), the icon is served
+// from a locally-saved file first — offline-proof and instant, exactly
+// like how library covers persist (`CoverStorageService`). The first time
+// an installed plugin's icon is shown it's cached to disk in the
+// background; thereafter it renders from the file. Not-yet-installed
+// ("Available") rows leave [pluginId] null and stay network-only.
+
+import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/plugins/plugin_icon_storage_service.dart';
 import 'app_icon.dart';
 
-class PluginIcon extends StatelessWidget {
+class PluginIcon extends ConsumerStatefulWidget {
   const PluginIcon({
     super.key,
     required this.url,
+    this.pluginId,
     this.size = 40,
     this.enabled = true,
   });
 
   /// Absolute icon URL, or null/empty to show the fallback glyph.
   final String? url;
+
+  /// Installed plugin id. When set, a locally-saved icon (if any) is
+  /// preferred over [url], and the icon is cached to disk on first show.
+  /// Null for Available (not-yet-installed) rows.
+  final String? pluginId;
+
   final double size;
 
   /// Dim the icon (disabled plugins) — matches the greyed row text.
   final bool enabled;
 
   @override
+  ConsumerState<PluginIcon> createState() => _PluginIconState();
+}
+
+class _PluginIconState extends ConsumerState<PluginIcon> {
+  @override
+  void initState() {
+    super.initState();
+    _cacheIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(PluginIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pluginId != widget.pluginId || oldWidget.url != widget.url) {
+      _cacheIfNeeded();
+    }
+  }
+
+  /// Persist the icon locally the first time an installed plugin's icon is
+  /// shown, so later renders / sessions serve the file (instant + offline).
+  /// No-op when there's no id/url, it's already saved, or the store isn't
+  /// ready yet (the provider's backfill covers the not-ready case).
+  void _cacheIfNeeded() {
+    final id = widget.pluginId;
+    final u = widget.url?.trim();
+    if (id == null || u == null || u.isEmpty) return;
+    final store = ref.read(pluginIconStorageProvider).valueOrNull;
+    if (store == null || store.hasIcon(id)) return;
+    unawaited(store.saveIcon(id: id, iconUrl: u));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(size * 0.22);
+    final radius = BorderRadius.circular(widget.size * 0.22);
+    final fallback = _fallback(scheme, radius);
 
-    final fallback = Container(
-      width: size,
-      height: size,
+    final id = widget.pluginId;
+    if (id != null) {
+      // `valueOrNull` stays null until the service finishes init (or forever
+      // in widget tests where path_provider is absent) — both degrade to the
+      // network path below.
+      final store = ref.watch(pluginIconStorageProvider).valueOrNull;
+      if (store != null) {
+        // Rebuild on the service's `revision` so an icon saved DURING this
+        // session flips the widget from network → local without a restart.
+        return ValueListenableBuilder<int>(
+          valueListenable: store.revision,
+          builder: (context, _, _) {
+            final localPath = store.localPathFor(id);
+            if (localPath == null) return _network(fallback, radius);
+            return ClipRRect(
+              borderRadius: radius,
+              child: Opacity(
+                opacity: widget.enabled ? 1 : 0.4,
+                child: Image.file(
+                  File(localPath),
+                  width: widget.size,
+                  height: widget.size,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  // Corrupt/partial file → fall through to the network image
+                  // rather than a broken-image glyph.
+                  errorBuilder: (_, _, _) => _network(fallback, radius),
+                ),
+              ),
+            );
+          },
+        );
+      }
+    }
+    return _network(fallback, radius);
+  }
+
+  Widget _fallback(ColorScheme scheme, BorderRadius radius) {
+    return Container(
+      width: widget.size,
+      height: widget.size,
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: radius,
@@ -38,22 +128,25 @@ class PluginIcon extends StatelessWidget {
       alignment: Alignment.center,
       child: Icon(
         AppIcons.extension,
-        size: size * 0.55,
-        color: enabled ? scheme.primary : Theme.of(context).disabledColor,
+        size: widget.size * 0.55,
+        color: widget.enabled
+            ? scheme.primary
+            : Theme.of(context).disabledColor,
       ),
     );
+  }
 
-    final u = url?.trim();
+  Widget _network(Widget fallback, BorderRadius radius) {
+    final u = widget.url?.trim();
     if (u == null || u.isEmpty) return fallback;
-
     return ClipRRect(
       borderRadius: radius,
       child: Opacity(
-        opacity: enabled ? 1 : 0.4,
+        opacity: widget.enabled ? 1 : 0.4,
         child: Image.network(
           u,
-          width: size,
-          height: size,
+          width: widget.size,
+          height: widget.size,
           fit: BoxFit.cover,
           gaplessPlayback: true,
           // Show the fallback glyph while the network image loads and if it

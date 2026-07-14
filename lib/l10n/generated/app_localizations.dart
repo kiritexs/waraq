@@ -776,6 +776,66 @@ abstract class AppLocalizations {
   /// **'Retry download'**
   String get chapterDownloadRetry;
 
+  /// Tooltip on the chapter-list toolbar button that bulk-downloads the next N unread, not-yet-downloaded chapters
+  ///
+  /// In en, this message translates to:
+  /// **'Download next unread'**
+  String get chapterDownloadNextTooltip;
+
+  /// Title of the sheet that asks how many upcoming unread chapters to download
+  ///
+  /// In en, this message translates to:
+  /// **'Download next unread'**
+  String get chapterDownloadNextTitle;
+
+  /// Preset choice in the download-next sheet — downloads the next {count} unread chapters
+  ///
+  /// In en, this message translates to:
+  /// **'Next {count}'**
+  String chapterDownloadNextCount(int count);
+
+  /// Choice in the download-next sheet that opens a number field to type a custom count
+  ///
+  /// In en, this message translates to:
+  /// **'Custom…'**
+  String get chapterDownloadNextCustom;
+
+  /// Title of the dialog that takes a custom download count
+  ///
+  /// In en, this message translates to:
+  /// **'How many chapters?'**
+  String get chapterDownloadNextCustomTitle;
+
+  /// Placeholder inside the custom-count number field
+  ///
+  /// In en, this message translates to:
+  /// **'Number of chapters'**
+  String get chapterDownloadNextCustomHint;
+
+  /// Confirm button on the custom-count dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get chapterDownloadNextConfirm;
+
+  /// Snackbar shown when every chapter is already read, downloaded, or queued
+  ///
+  /// In en, this message translates to:
+  /// **'No unread chapters left to download'**
+  String get chapterDownloadNextNone;
+
+  /// Snackbar confirming how many chapters the download-next action queued
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Downloading 1 chapter} other{Downloading {count} chapters}}'**
+  String chapterDownloadNextQueued(int count);
+
+  /// Generic Cancel action reused across dialogs
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
   /// Label rendered as the swipe-right reveal background on a chapter row
   ///
   /// In en, this message translates to:

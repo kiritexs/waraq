@@ -31,6 +31,7 @@ import '../../../widgets/auto_direction_input.dart';
 import '../../../widgets/novel_card.dart';
 import '../../../widgets/plugin_icon.dart';
 import '../../browse/data/source_list_notifier.dart' show NovelCardItem;
+import '../../library/data/library_providers.dart';
 import '../../novel_details/data/novel_lookup_service.dart';
 import '../data/global_search_providers.dart';
 
@@ -281,7 +282,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 /// One source's results row: header (icon + name + count) above a
 /// horizontal strip of result cards. Pure render from the [state] the
 /// parent holds — scrolling it off-screen never re-runs the search.
-class _SourceSection extends StatelessWidget {
+class _SourceSection extends ConsumerWidget {
   const _SourceSection({
     super.key,
     required this.source,
@@ -294,9 +295,14 @@ class _SourceSection extends StatelessWidget {
   final void Function(NovelCardItem) onOpen;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    // URLs from this source already saved in the library → the result card
+    // shows the in-library bookmark glyph, same as Source Detail.
+    final libraryUrls =
+        ref.watch(inLibraryNovelUrlsProvider(source.id)).valueOrNull ??
+        const <String>{};
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
@@ -311,7 +317,7 @@ class _SourceSection extends StatelessWidget {
             ),
             child: Row(
               children: [
-                PluginIcon(url: source.iconPath, size: 24),
+                PluginIcon(url: source.iconPath, pluginId: source.id, size: 24),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
@@ -331,13 +337,17 @@ class _SourceSection extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(height: 208, child: _body(context, t)),
+          SizedBox(height: 208, child: _body(context, t, libraryUrls)),
         ],
       ),
     );
   }
 
-  Widget _body(BuildContext context, AppLocalizations t) {
+  Widget _body(
+    BuildContext context,
+    AppLocalizations t,
+    Set<String> libraryUrls,
+  ) {
     if (state.loading) {
       return const Center(child: AdaptiveProgressIndicator());
     }
@@ -361,6 +371,7 @@ class _SourceSection extends StatelessWidget {
           child: NovelCard(
             title: item.title,
             coverUrl: item.coverUrl,
+            inLibrary: libraryUrls.contains(item.url),
             onTap: () => onOpen(item),
           ),
         );

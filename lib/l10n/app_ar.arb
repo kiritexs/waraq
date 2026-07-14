@@ -127,6 +127,22 @@
     "chapterDownloadRemoveConfirmTitle": "حذف الفصل المُنزَّل؟",
     "chapterDownloadRemoveConfirmBody": "سيتم حذف الملف المُنزَّل. يمكنك إعادة تنزيله لاحقًا إذا احتجت.",
     "chapterDownloadRetry": "إعادة محاولة التنزيل",
+    "chapterDownloadNextTooltip": "تنزيل غير المقروء التالي",
+    "chapterDownloadNextTitle": "تنزيل غير المقروء التالي",
+    "chapterDownloadNextCount": "التالية {count}",
+    "@chapterDownloadNextCount": {
+        "placeholders": { "count": { "type": "int" } }
+    },
+    "chapterDownloadNextCustom": "مخصص…",
+    "chapterDownloadNextCustomTitle": "كم عدد الفصول؟",
+    "chapterDownloadNextCustomHint": "عدد الفصول",
+    "chapterDownloadNextConfirm": "تنزيل",
+    "chapterDownloadNextNone": "لا توجد فصول غير مقروءة لتنزيلها",
+    "chapterDownloadNextQueued": "{count, plural, zero{لا شيء للتنزيل} one{جارٍ تنزيل فصل واحد} two{جارٍ تنزيل فصلين} few{جارٍ تنزيل {count} فصول} many{جارٍ تنزيل {count} فصلًا} other{جارٍ تنزيل {count} فصل}}",
+    "@chapterDownloadNextQueued": {
+        "placeholders": { "count": { "type": "int" } }
+    },
+    "commonCancel": "إلغاء",
     "chapterSwipeMarkRead": "وضع علامة كمقروء",
     "chapterSwipeBookmark": "إشارة مرجعية",
 

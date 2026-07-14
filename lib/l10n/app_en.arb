@@ -591,6 +591,58 @@
         "description": "Tooltip on a chapter row whose download failed or was cancelled"
     },
 
+    "chapterDownloadNextTooltip": "Download next unread",
+    "@chapterDownloadNextTooltip": {
+        "description": "Tooltip on the chapter-list toolbar button that bulk-downloads the next N unread, not-yet-downloaded chapters"
+    },
+
+    "chapterDownloadNextTitle": "Download next unread",
+    "@chapterDownloadNextTitle": {
+        "description": "Title of the sheet that asks how many upcoming unread chapters to download"
+    },
+
+    "chapterDownloadNextCount": "Next {count}",
+    "@chapterDownloadNextCount": {
+        "description": "Preset choice in the download-next sheet — downloads the next {count} unread chapters",
+        "placeholders": { "count": { "type": "int" } }
+    },
+
+    "chapterDownloadNextCustom": "Custom…",
+    "@chapterDownloadNextCustom": {
+        "description": "Choice in the download-next sheet that opens a number field to type a custom count"
+    },
+
+    "chapterDownloadNextCustomTitle": "How many chapters?",
+    "@chapterDownloadNextCustomTitle": {
+        "description": "Title of the dialog that takes a custom download count"
+    },
+
+    "chapterDownloadNextCustomHint": "Number of chapters",
+    "@chapterDownloadNextCustomHint": {
+        "description": "Placeholder inside the custom-count number field"
+    },
+
+    "chapterDownloadNextConfirm": "Download",
+    "@chapterDownloadNextConfirm": {
+        "description": "Confirm button on the custom-count dialog"
+    },
+
+    "chapterDownloadNextNone": "No unread chapters left to download",
+    "@chapterDownloadNextNone": {
+        "description": "Snackbar shown when every chapter is already read, downloaded, or queued"
+    },
+
+    "chapterDownloadNextQueued": "{count, plural, one{Downloading 1 chapter} other{Downloading {count} chapters}}",
+    "@chapterDownloadNextQueued": {
+        "description": "Snackbar confirming how many chapters the download-next action queued",
+        "placeholders": { "count": { "type": "int" } }
+    },
+
+    "commonCancel": "Cancel",
+    "@commonCancel": {
+        "description": "Generic Cancel action reused across dialogs"
+    },
+
     "chapterSwipeMarkRead": "Mark as read",
     "@chapterSwipeMarkRead": {
         "description": "Label rendered as the swipe-right reveal background on a chapter row"

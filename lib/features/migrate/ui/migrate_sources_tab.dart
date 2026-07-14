@@ -24,7 +24,8 @@ class MigrateSourcesTab extends ConsumerWidget {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final sourcesAsync = ref.watch(installedSourcesProvider);
-    final counts = ref.watch(migrateSourceCountsProvider).valueOrNull ?? const {};
+    final counts =
+        ref.watch(migrateSourceCountsProvider).valueOrNull ?? const {};
     final showNsfw = ref.watch(showNsfwSourcesProvider).valueOrNull ?? false;
 
     return sourcesAsync.when(
@@ -72,9 +73,9 @@ class MigrateSourcesTab extends ConsumerWidget {
               ),
               child: Text(
                 anyWithNovels ? t.migrateSelectSource : t.migrateEmpty,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
             for (final s in sorted)
@@ -100,7 +101,11 @@ class _MigrateSourceRow extends StatelessWidget {
       opacity: enabled ? 1 : 0.5,
       child: ListTile(
         enabled: enabled,
-        leading: PluginIcon(url: source.iconPath, enabled: enabled),
+        leading: PluginIcon(
+          url: source.iconPath,
+          pluginId: source.id,
+          enabled: enabled,
+        ),
         title: Text(source.name),
         subtitle: Text(t.migrateSourceCount(count)),
         trailing: enabled ? const Icon(Icons.chevron_right) : null,

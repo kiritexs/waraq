@@ -48,6 +48,28 @@ import '../../webview/ui/site_webview_screen.dart';
 import '../data/novel_details_notifier.dart';
 import 'chapter_options_sheet.dart';
 
+/// Chapters eligible for the "download next" bulk action: **unread** AND
+/// not already downloaded / queued / downloading, returned in the given
+/// reading order (source ascending). The caller takes the first N. Pure so
+/// the eligibility rule is unit-tested independent of the widget.
+List<int> nextDownloadableChapterIds(
+  List<ChapterEntity> readingOrder,
+  Map<int, DownloadStatus> statuses,
+) {
+  final out = <int>[];
+  for (final c in readingOrder) {
+    if (c.isRead) continue;
+    final s = statuses[c.id];
+    if (s == DownloadStatus.done ||
+        s == DownloadStatus.queued ||
+        s == DownloadStatus.downloading) {
+      continue;
+    }
+    out.add(c.id);
+  }
+  return out;
+}
+
 class NovelDetailsScreen extends ConsumerStatefulWidget {
   const NovelDetailsScreen({super.key, required this.novelId});
 
@@ -390,6 +412,122 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     await svc.remove(chapterId);
   }
 
+  /// Bulk-download the next unread, not-yet-downloaded chapters in reading
+  /// order (source ascending). Asks how many (5 / 10 / 25 / custom) first.
+  /// [dlMap] is the captured per-chapter download-status map from `build`.
+  Future<void> _downloadNext(
+    List<ChapterEntity> readingOrder,
+    Map<int, DownloadStatus> dlMap,
+  ) async {
+    final t = AppLocalizations.of(context);
+    final eligible = nextDownloadableChapterIds(readingOrder, dlMap);
+    if (eligible.isEmpty) {
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text(t.chapterDownloadNextNone)));
+      return;
+    }
+    final count = await _pickDownloadCount();
+    if (count == null || !mounted) return;
+    final ids = eligible.take(count).toList(growable: false);
+    if (ids.isEmpty) return;
+    final svc = await ref.read(downloadServiceProvider.future);
+    await svc.enqueueMany(ids);
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(t.chapterDownloadNextQueued(ids.length))),
+    );
+  }
+
+  /// Count picker: 5 / 10 / 25 / Custom. Returns the chosen count, or null
+  /// if dismissed. "Custom" chains a small number dialog.
+  Future<int?> _pickDownloadCount() async {
+    final t = AppLocalizations.of(context);
+    const presets = [5, 10, 25];
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  t.chapterDownloadNextTitle,
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            for (final n in presets)
+              ListTile(
+                leading: const Icon(Icons.download_outlined),
+                title: Text(t.chapterDownloadNextCount(n)),
+                onTap: () => Navigator.of(ctx).pop(n),
+              ),
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: Text(t.chapterDownloadNextCustom),
+              // -1 sentinel → open the custom number dialog.
+              onTap: () => Navigator.of(ctx).pop(-1),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return null;
+    if (picked != -1) return picked;
+    if (!mounted) return null;
+    return _promptCustomCount();
+  }
+
+  /// Number dialog for the "Custom…" choice. Returns a positive count, or
+  /// null (cancelled / blank / non-positive).
+  Future<int?> _promptCustomCount() async {
+    final t = AppLocalizations.of(context);
+    final controller = TextEditingController();
+    int? parse() {
+      final n = int.tryParse(controller.text.trim());
+      return (n != null && n > 0) ? n : null;
+    }
+
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.chapterDownloadNextCustomTitle),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            hintText: t.chapterDownloadNextCustomHint,
+          ),
+          onSubmitted: (_) => Navigator.of(ctx).pop(parse()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(t.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(parse()),
+            child: Text(t.chapterDownloadNextConfirm),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -641,6 +779,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
                   hasActiveFilter: _chapterPrefs.hasActiveFilter,
                   searchExpanded: _chapterSearchExpanded,
                   onToggleSearch: _toggleChapterSearch,
+                  onDownloadNext: () => _downloadNext(liveChapters, dlMap),
                   onOpenOptions: () => showChapterOptionsSheet(
                     context,
                     prefs: _chapterPrefs,
@@ -1034,6 +1173,7 @@ class _Header extends ConsumerWidget {
                         _SourceBadge(
                           name: sourceName,
                           iconUrl: plugin?.iconPath,
+                          sourceId: plugin?.id,
                         ),
                       ],
                     ),
@@ -1126,10 +1266,11 @@ class _StatusBadge extends StatelessWidget {
 /// Small pill showing the source/extension a novel came from — its icon
 /// (from the repo) + name — rendered next to the status badge.
 class _SourceBadge extends StatelessWidget {
-  const _SourceBadge({required this.name, this.iconUrl});
+  const _SourceBadge({required this.name, this.iconUrl, this.sourceId});
 
   final String name;
   final String? iconUrl;
+  final String? sourceId;
 
   @override
   Widget build(BuildContext context) {
@@ -1146,7 +1287,7 @@ class _SourceBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          PluginIcon(url: iconUrl, size: 14),
+          PluginIcon(url: iconUrl, pluginId: sourceId, size: 14),
           const SizedBox(width: 6),
           Text(
             name,
@@ -1271,6 +1412,7 @@ class _ChaptersHeader extends StatelessWidget {
     required this.searchExpanded,
     required this.onToggleSearch,
     required this.onOpenOptions,
+    required this.onDownloadNext,
   });
 
   final int count;
@@ -1281,6 +1423,9 @@ class _ChaptersHeader extends StatelessWidget {
   final bool searchExpanded;
   final VoidCallback onToggleSearch;
   final VoidCallback onOpenOptions;
+
+  /// Opens the "download next N unread chapters" picker.
+  final VoidCallback onDownloadNext;
 
   @override
   Widget build(BuildContext context) {
@@ -1309,6 +1454,11 @@ class _ChaptersHeader extends StatelessWidget {
             ),
           const Spacer(),
           if (count > 0) ...[
+            IconButton(
+              icon: const Icon(Icons.download_outlined),
+              tooltip: t.chapterDownloadNextTooltip,
+              onPressed: onDownloadNext,
+            ),
             IconButton(
               icon: Icon(searchExpanded ? Icons.search_off : Icons.search),
               tooltip: t.chapterSearchTooltip,
