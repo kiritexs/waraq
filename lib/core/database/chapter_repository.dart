@@ -16,16 +16,22 @@
 
 import 'package:drift/drift.dart';
 
+import '../utils/chapter_number.dart';
 import 'database.dart';
 
 /// Upserts [rawChapters] for [novelId] then prunes vanished, untouched
 /// chapters. Each raw chapter is a plugin-shaped map:
 /// `{url, name, chapterNumber?, dateUpload?}`.
+///
+/// [novelTitle] is only used to derive a chapter number when the plugin
+/// didn't supply one — see [parseChapterNumber], which strips the series
+/// name out of the chapter name before looking for digits.
 Future<void> upsertChapters(
   AppDatabase db,
   int novelId,
-  List<Map<String, dynamic>> rawChapters,
-) async {
+  List<Map<String, dynamic>> rawChapters, {
+  String novelTitle = '',
+}) async {
   // Single-transaction batch upsert — one fsync instead of one per
   // chapter (a per-chapter awaited insert was a real freeze source on
   // thousand-chapter novels). `sourceOrder` is the list index, so it's
@@ -41,9 +47,17 @@ Future<void> upsertChapters(
           ? DateTime.tryParse(dateStr)
           : null;
       final number = c['chapterNumber'];
-      final numberValue = number is num
+      final reported = number is num
           ? number.toDouble()
           : (number is String ? double.tryParse(number) : null);
+      // Most sites don't expose a number separately from the title, so
+      // most plugins report none. Derive one from the name rather than
+      // leaving it null — an unnumbered chapter can't be sorted by
+      // number, can't anchor "mark previous as read", and can't be
+      // de-duplicated. `null` when even the heuristic finds nothing, so
+      // "unnumbered" stays distinguishable from "chapter zero".
+      final derived = parseChapterNumber(novelTitle, name, known: reported);
+      final numberValue = derived == kUnknownChapterNumber ? null : derived;
       b.insert(
         db.chapters,
         ChaptersCompanion.insert(

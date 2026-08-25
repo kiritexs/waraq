@@ -60,6 +60,44 @@ void main() {
     );
   });
 
+  group('AppSettingsService — failing sources', () {
+    test('defaults to an empty map before any refresh has run', () async {
+      final svc = _make();
+      expect(await svc.getFailingSources(), isEmpty);
+    });
+
+    test('round-trips source ids and timestamps', () async {
+      final svc = _make();
+      final at = DateTime(2026, 5, 20, 9, 30);
+      await svc.setFailingSources({'dead-source': at});
+      expect(await svc.getFailingSources(), {'dead-source': at});
+    });
+
+    test('a corrupt stored value reads as "nothing is broken"', () async {
+      // The alternative is a settings read that throws on every Browse
+      // build — a garbled health map must degrade to no badges, never
+      // to a broken screen.
+      final svc = _make();
+      await svc.set(AppSettingKeys.failingSources, 'not json at all');
+      expect(await svc.getFailingSources(), isEmpty);
+
+      await svc.set(AppSettingKeys.failingSources, '{"src": "not a date"}');
+      expect(await svc.getFailingSources(), isEmpty);
+    });
+
+    test('watch re-emits when the map changes', () async {
+      final svc = _make();
+      final seen = <Map<String, DateTime>>[];
+      final sub = svc.watchFailingSources().listen(seen.add);
+      await pumpEventQueue();
+      await svc.setFailingSources({'a': DateTime(2026, 1, 1)});
+      await pumpEventQueue();
+      await sub.cancel();
+      expect(seen.first, isEmpty);
+      expect(seen.last.keys, ['a']);
+    });
+  });
+
   group('AppSettingsService — typed NSFW accessors', () {
     test('getShowNsfwSources defaults to false when no row exists', () async {
       final svc = _make();
@@ -449,14 +487,17 @@ void main() {
       expect(await svc.getUserAgent(), defaultUserAgent);
     });
 
-    test('setting the value equal to the default clears the override', () async {
-      final svc = _make();
-      await svc.setUserAgent(defaultUserAgent);
-      // Stored as empty (= "use default"), not a redundant custom row.
-      expect(await svc.get(AppSettingKeys.userAgent), '');
-      expect(await svc.getUserAgentOverride(), isNull);
-      expect(await svc.getUserAgent(), defaultUserAgent);
-    });
+    test(
+      'setting the value equal to the default clears the override',
+      () async {
+        final svc = _make();
+        await svc.setUserAgent(defaultUserAgent);
+        // Stored as empty (= "use default"), not a redundant custom row.
+        expect(await svc.get(AppSettingKeys.userAgent), '');
+        expect(await svc.getUserAgentOverride(), isNull);
+        expect(await svc.getUserAgent(), defaultUserAgent);
+      },
+    );
 
     test('blank/whitespace stored value resolves to the default', () async {
       final svc = _make();

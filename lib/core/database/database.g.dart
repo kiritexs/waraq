@@ -217,6 +217,28 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _fetchIntervalMeta = const VerificationMeta(
+    'fetchInterval',
+  );
+  @override
+  late final GeneratedColumn<int> fetchInterval = GeneratedColumn<int>(
+    'fetch_interval',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nextUpdateMeta = const VerificationMeta(
+    'nextUpdate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextUpdate = GeneratedColumn<DateTime>(
+    'next_update',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -238,6 +260,8 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
     lastReadChapterId,
     isManga,
     chapterPrefs,
+    fetchInterval,
+    nextUpdate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -386,6 +410,21 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
         ),
       );
     }
+    if (data.containsKey('fetch_interval')) {
+      context.handle(
+        _fetchIntervalMeta,
+        fetchInterval.isAcceptableOrUnknown(
+          data['fetch_interval']!,
+          _fetchIntervalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('next_update')) {
+      context.handle(
+        _nextUpdateMeta,
+        nextUpdate.isAcceptableOrUnknown(data['next_update']!, _nextUpdateMeta),
+      );
+    }
     return context;
   }
 
@@ -475,6 +514,14 @@ class $NovelsTable extends Novels with TableInfo<$NovelsTable, NovelEntity> {
         DriftSqlType.string,
         data['${effectivePrefix}chapter_prefs'],
       ),
+      fetchInterval: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fetch_interval'],
+      ),
+      nextUpdate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_update'],
+      ),
     );
   }
 
@@ -528,6 +575,17 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
   /// compact JSON blob, so reopening a novel restores the user's chosen
   /// chapter view. Null → defaults. Encoded/decoded by `ChapterPrefs`.
   final String? chapterPrefs;
+
+  /// Estimated days between releases, derived from the novel's own
+  /// chapter dates by `estimateFetchInterval`. Null until the first
+  /// refresh computes it.
+  final int? fetchInterval;
+
+  /// When the next chapter is expected, from [fetchInterval] and the
+  /// last release. Drives the Upcoming screen and lets a scheduled
+  /// refresh skip novels that cannot have anything new. Null → treat as
+  /// always due, so a novel added before this existed is never stuck.
+  final DateTime? nextUpdate;
   const NovelEntity({
     required this.id,
     required this.sourceId,
@@ -548,6 +606,8 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     this.lastReadChapterId,
     required this.isManga,
     this.chapterPrefs,
+    this.fetchInterval,
+    this.nextUpdate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -594,6 +654,12 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     map['is_manga'] = Variable<bool>(isManga);
     if (!nullToAbsent || chapterPrefs != null) {
       map['chapter_prefs'] = Variable<String>(chapterPrefs);
+    }
+    if (!nullToAbsent || fetchInterval != null) {
+      map['fetch_interval'] = Variable<int>(fetchInterval);
+    }
+    if (!nullToAbsent || nextUpdate != null) {
+      map['next_update'] = Variable<DateTime>(nextUpdate);
     }
     return map;
   }
@@ -643,6 +709,12 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       chapterPrefs: chapterPrefs == null && nullToAbsent
           ? const Value.absent()
           : Value(chapterPrefs),
+      fetchInterval: fetchInterval == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fetchInterval),
+      nextUpdate: nextUpdate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextUpdate),
     );
   }
 
@@ -673,6 +745,8 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       lastReadChapterId: serializer.fromJson<int?>(json['lastReadChapterId']),
       isManga: serializer.fromJson<bool>(json['isManga']),
       chapterPrefs: serializer.fromJson<String?>(json['chapterPrefs']),
+      fetchInterval: serializer.fromJson<int?>(json['fetchInterval']),
+      nextUpdate: serializer.fromJson<DateTime?>(json['nextUpdate']),
     );
   }
   @override
@@ -698,6 +772,8 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       'lastReadChapterId': serializer.toJson<int?>(lastReadChapterId),
       'isManga': serializer.toJson<bool>(isManga),
       'chapterPrefs': serializer.toJson<String?>(chapterPrefs),
+      'fetchInterval': serializer.toJson<int?>(fetchInterval),
+      'nextUpdate': serializer.toJson<DateTime?>(nextUpdate),
     };
   }
 
@@ -721,6 +797,8 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     Value<int?> lastReadChapterId = const Value.absent(),
     bool? isManga,
     Value<String?> chapterPrefs = const Value.absent(),
+    Value<int?> fetchInterval = const Value.absent(),
+    Value<DateTime?> nextUpdate = const Value.absent(),
   }) => NovelEntity(
     id: id ?? this.id,
     sourceId: sourceId ?? this.sourceId,
@@ -747,6 +825,10 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
         : this.lastReadChapterId,
     isManga: isManga ?? this.isManga,
     chapterPrefs: chapterPrefs.present ? chapterPrefs.value : this.chapterPrefs,
+    fetchInterval: fetchInterval.present
+        ? fetchInterval.value
+        : this.fetchInterval,
+    nextUpdate: nextUpdate.present ? nextUpdate.value : this.nextUpdate,
   );
   NovelEntity copyWithCompanion(NovelsCompanion data) {
     return NovelEntity(
@@ -781,6 +863,12 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
       chapterPrefs: data.chapterPrefs.present
           ? data.chapterPrefs.value
           : this.chapterPrefs,
+      fetchInterval: data.fetchInterval.present
+          ? data.fetchInterval.value
+          : this.fetchInterval,
+      nextUpdate: data.nextUpdate.present
+          ? data.nextUpdate.value
+          : this.nextUpdate,
     );
   }
 
@@ -805,13 +893,15 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           ..write('unreadCount: $unreadCount, ')
           ..write('lastReadChapterId: $lastReadChapterId, ')
           ..write('isManga: $isManga, ')
-          ..write('chapterPrefs: $chapterPrefs')
+          ..write('chapterPrefs: $chapterPrefs, ')
+          ..write('fetchInterval: $fetchInterval, ')
+          ..write('nextUpdate: $nextUpdate')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     sourceId,
     url,
@@ -831,7 +921,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
     lastReadChapterId,
     isManga,
     chapterPrefs,
-  );
+    fetchInterval,
+    nextUpdate,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -854,7 +946,9 @@ class NovelEntity extends DataClass implements Insertable<NovelEntity> {
           other.unreadCount == this.unreadCount &&
           other.lastReadChapterId == this.lastReadChapterId &&
           other.isManga == this.isManga &&
-          other.chapterPrefs == this.chapterPrefs);
+          other.chapterPrefs == this.chapterPrefs &&
+          other.fetchInterval == this.fetchInterval &&
+          other.nextUpdate == this.nextUpdate);
 }
 
 class NovelsCompanion extends UpdateCompanion<NovelEntity> {
@@ -877,6 +971,8 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
   final Value<int?> lastReadChapterId;
   final Value<bool> isManga;
   final Value<String?> chapterPrefs;
+  final Value<int?> fetchInterval;
+  final Value<DateTime?> nextUpdate;
   const NovelsCompanion({
     this.id = const Value.absent(),
     this.sourceId = const Value.absent(),
@@ -897,6 +993,8 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     this.lastReadChapterId = const Value.absent(),
     this.isManga = const Value.absent(),
     this.chapterPrefs = const Value.absent(),
+    this.fetchInterval = const Value.absent(),
+    this.nextUpdate = const Value.absent(),
   });
   NovelsCompanion.insert({
     this.id = const Value.absent(),
@@ -918,6 +1016,8 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     this.lastReadChapterId = const Value.absent(),
     this.isManga = const Value.absent(),
     this.chapterPrefs = const Value.absent(),
+    this.fetchInterval = const Value.absent(),
+    this.nextUpdate = const Value.absent(),
   }) : sourceId = Value(sourceId),
        url = Value(url),
        title = Value(title);
@@ -941,6 +1041,8 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     Expression<int>? lastReadChapterId,
     Expression<bool>? isManga,
     Expression<String>? chapterPrefs,
+    Expression<int>? fetchInterval,
+    Expression<DateTime>? nextUpdate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -963,6 +1065,8 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
       if (lastReadChapterId != null) 'last_read_chapter_id': lastReadChapterId,
       if (isManga != null) 'is_manga': isManga,
       if (chapterPrefs != null) 'chapter_prefs': chapterPrefs,
+      if (fetchInterval != null) 'fetch_interval': fetchInterval,
+      if (nextUpdate != null) 'next_update': nextUpdate,
     });
   }
 
@@ -986,6 +1090,8 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     Value<int?>? lastReadChapterId,
     Value<bool>? isManga,
     Value<String?>? chapterPrefs,
+    Value<int?>? fetchInterval,
+    Value<DateTime?>? nextUpdate,
   }) {
     return NovelsCompanion(
       id: id ?? this.id,
@@ -1007,6 +1113,8 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
       lastReadChapterId: lastReadChapterId ?? this.lastReadChapterId,
       isManga: isManga ?? this.isManga,
       chapterPrefs: chapterPrefs ?? this.chapterPrefs,
+      fetchInterval: fetchInterval ?? this.fetchInterval,
+      nextUpdate: nextUpdate ?? this.nextUpdate,
     );
   }
 
@@ -1072,6 +1180,12 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
     if (chapterPrefs.present) {
       map['chapter_prefs'] = Variable<String>(chapterPrefs.value);
     }
+    if (fetchInterval.present) {
+      map['fetch_interval'] = Variable<int>(fetchInterval.value);
+    }
+    if (nextUpdate.present) {
+      map['next_update'] = Variable<DateTime>(nextUpdate.value);
+    }
     return map;
   }
 
@@ -1096,7 +1210,9 @@ class NovelsCompanion extends UpdateCompanion<NovelEntity> {
           ..write('unreadCount: $unreadCount, ')
           ..write('lastReadChapterId: $lastReadChapterId, ')
           ..write('isManga: $isManga, ')
-          ..write('chapterPrefs: $chapterPrefs')
+          ..write('chapterPrefs: $chapterPrefs, ')
+          ..write('fetchInterval: $fetchInterval, ')
+          ..write('nextUpdate: $nextUpdate')
           ..write(')'))
         .toString();
   }
@@ -4689,6 +4805,8 @@ typedef $$NovelsTableCreateCompanionBuilder =
       Value<int?> lastReadChapterId,
       Value<bool> isManga,
       Value<String?> chapterPrefs,
+      Value<int?> fetchInterval,
+      Value<DateTime?> nextUpdate,
     });
 typedef $$NovelsTableUpdateCompanionBuilder =
     NovelsCompanion Function({
@@ -4711,6 +4829,8 @@ typedef $$NovelsTableUpdateCompanionBuilder =
       Value<int?> lastReadChapterId,
       Value<bool> isManga,
       Value<String?> chapterPrefs,
+      Value<int?> fetchInterval,
+      Value<DateTime?> nextUpdate,
     });
 
 final class $$NovelsTableReferences
@@ -4857,6 +4977,16 @@ class $$NovelsTableFilterComposer
 
   ColumnFilters<String> get chapterPrefs => $composableBuilder(
     column: $table.chapterPrefs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fetchInterval => $composableBuilder(
+    column: $table.fetchInterval,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextUpdate => $composableBuilder(
+    column: $table.nextUpdate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5014,6 +5144,16 @@ class $$NovelsTableOrderingComposer
     column: $table.chapterPrefs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get fetchInterval => $composableBuilder(
+    column: $table.fetchInterval,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextUpdate => $composableBuilder(
+    column: $table.nextUpdate,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$NovelsTableAnnotationComposer
@@ -5091,6 +5231,16 @@ class $$NovelsTableAnnotationComposer
 
   GeneratedColumn<String> get chapterPrefs => $composableBuilder(
     column: $table.chapterPrefs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get fetchInterval => $composableBuilder(
+    column: $table.fetchInterval,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get nextUpdate => $composableBuilder(
+    column: $table.nextUpdate,
     builder: (column) => column,
   );
 
@@ -5192,6 +5342,8 @@ class $$NovelsTableTableManager
                 Value<int?> lastReadChapterId = const Value.absent(),
                 Value<bool> isManga = const Value.absent(),
                 Value<String?> chapterPrefs = const Value.absent(),
+                Value<int?> fetchInterval = const Value.absent(),
+                Value<DateTime?> nextUpdate = const Value.absent(),
               }) => NovelsCompanion(
                 id: id,
                 sourceId: sourceId,
@@ -5212,6 +5364,8 @@ class $$NovelsTableTableManager
                 lastReadChapterId: lastReadChapterId,
                 isManga: isManga,
                 chapterPrefs: chapterPrefs,
+                fetchInterval: fetchInterval,
+                nextUpdate: nextUpdate,
               ),
           createCompanionCallback:
               ({
@@ -5234,6 +5388,8 @@ class $$NovelsTableTableManager
                 Value<int?> lastReadChapterId = const Value.absent(),
                 Value<bool> isManga = const Value.absent(),
                 Value<String?> chapterPrefs = const Value.absent(),
+                Value<int?> fetchInterval = const Value.absent(),
+                Value<DateTime?> nextUpdate = const Value.absent(),
               }) => NovelsCompanion.insert(
                 id: id,
                 sourceId: sourceId,
@@ -5254,6 +5410,8 @@ class $$NovelsTableTableManager
                 lastReadChapterId: lastReadChapterId,
                 isManga: isManga,
                 chapterPrefs: chapterPrefs,
+                fetchInterval: fetchInterval,
+                nextUpdate: nextUpdate,
               ),
           withReferenceMapper: (p0) => p0
               .map(

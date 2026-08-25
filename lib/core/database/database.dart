@@ -60,6 +60,17 @@ class Novels extends Table {
   /// chapter view. Null → defaults. Encoded/decoded by `ChapterPrefs`.
   TextColumn get chapterPrefs => text().nullable()();
 
+  /// Estimated days between releases, derived from the novel's own
+  /// chapter dates by `estimateFetchInterval`. Null until the first
+  /// refresh computes it.
+  IntColumn get fetchInterval => integer().nullable()();
+
+  /// When the next chapter is expected, from [fetchInterval] and the
+  /// last release. Drives the Upcoming screen and lets a scheduled
+  /// refresh skip novels that cannot have anything new. Null → treat as
+  /// always due, so a novel added before this existed is never stuck.
+  DateTimeColumn get nextUpdate => dateTime().nullable()();
+
   @override
   List<Set<Column>> get uniqueKeys => [
     {sourceId, url},
@@ -266,10 +277,12 @@ class AppDatabase extends _$AppDatabase {
   /// delta-based Updates feed. `schemaVersion = 5` added `novels.artist`
   /// (illustrator, shown on the novel header). `schemaVersion = 6` added
   /// `novels.chapterPrefs` (persisted per-novel chapter filter/sort/display).
+  /// `schemaVersion = 7` added `novels.fetchInterval` + `novels.nextUpdate`
+  /// (release-cadence estimation — see `fetch_interval.dart`).
   /// When changing the schema, bump this number AND add an `onUpgrade` step
   /// — real users' on-disk DBs need the migration path.
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -300,6 +313,15 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await m.addColumn(novels, novels.chapterPrefs);
+      }
+      if (from < 7) {
+        await m.addColumn(novels, novels.fetchInterval);
+        await m.addColumn(novels, novels.nextUpdate);
+        // Deliberately NOT backfilled. Both stay null, which
+        // `isDueForUpdate` reads as "always due" — so every existing
+        // novel refreshes normally until its first refresh computes a
+        // real estimate. Guessing one here would silently suppress
+        // updates for novels we know nothing about yet.
       }
     },
     beforeOpen: (details) async {

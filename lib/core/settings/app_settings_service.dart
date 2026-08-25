@@ -10,6 +10,8 @@
 // stream — the value cache is implicit (Drift dedups identical
 // emissions, Riverpod dedups identical AsyncValues).
 
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart' show Color, Locale, ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +20,8 @@ import '../../l10n/generated/app_localizations.dart';
 import '../database/database.dart';
 import '../database/database_provider.dart';
 import '../network/user_agent.dart';
+import '../security/app_lock_service.dart';
+import 'nav_preferences.dart';
 import '../theme/theme_tokens.dart';
 
 /// User-selectable app theme mode. Maps to a `ThemeMode` + a choice of
@@ -175,6 +179,80 @@ enum ReaderThemePreset {
   String get key => name;
 }
 
+/// A filter that can require a property, forbid it, or ignore it.
+///
+/// Boolean filters ("downloaded") only ever answer half a question:
+/// they can show you what IS downloaded but never what ISN'T, which is
+/// the more useful query when you are about to go offline. Mihon uses
+/// this shape for every one of its boolean library filters and it is
+/// strictly more expressive at no extra UI cost — one chip, three taps.
+enum TriState {
+  /// Filter is off; the property is not considered at all.
+  ignored,
+
+  /// Only novels WITH the property.
+  included,
+
+  /// Only novels WITHOUT the property.
+  excluded;
+
+  static TriState fromKey(String? raw) => switch (raw) {
+    'included' => TriState.included,
+    'excluded' => TriState.excluded,
+    _ => TriState.ignored,
+  };
+
+  String get key => name;
+
+  /// Cycle order for a single tap target: off → require → forbid → off.
+  TriState get next => switch (this) {
+    TriState.ignored => TriState.included,
+    TriState.included => TriState.excluded,
+    TriState.excluded => TriState.ignored,
+  };
+
+  /// Applies this filter to whether a novel HAS the property.
+  bool matches(bool hasProperty) => switch (this) {
+    TriState.ignored => true,
+    TriState.included => hasProperty,
+    TriState.excluded => !hasProperty,
+  };
+}
+
+/// How often to reconcile the download table against the folder on disk.
+///
+/// Exists because the chapters live somewhere the USER controls: they
+/// can add files (a restored backup, a copy from another device) or
+/// delete them from a file manager, and the app only finds out by
+/// looking. The cost of looking is a directory walk — cheap on desktop,
+/// a binder round-trip per novel folder on Android's SAF — so how often
+/// is worth leaving to the person whose library it is.
+enum DownloadCheckFrequency {
+  /// Only the manual "Find downloaded chapters" action.
+  never,
+  everyLaunch,
+  hourly,
+  daily;
+
+  static DownloadCheckFrequency fromKey(String? raw) => switch (raw) {
+    'never' => DownloadCheckFrequency.never,
+    'everyLaunch' => DownloadCheckFrequency.everyLaunch,
+    'daily' => DownloadCheckFrequency.daily,
+    _ => DownloadCheckFrequency.hourly,
+  };
+
+  String get key => name;
+
+  /// Minimum gap between automatic checks. Null means "never run
+  /// automatically"; zero means "every launch, no throttle".
+  Duration? get interval => switch (this) {
+    DownloadCheckFrequency.never => null,
+    DownloadCheckFrequency.everyLaunch => Duration.zero,
+    DownloadCheckFrequency.hourly => const Duration(hours: 1),
+    DownloadCheckFrequency.daily => const Duration(days: 1),
+  };
+}
+
 /// Setting key constants — keep in sync with ARCHITECTURE.md §17.4.
 class AppSettingKeys {
   AppSettingKeys._();
@@ -260,6 +338,100 @@ class AppSettingKeys {
   /// the built-in [defaultUserAgent]. Mihon-style "Advanced" knob: lets a
   /// user paste their real browser's UA when a source's anti-bot is picky.
   static const String userAgent = 'network_user_agent';
+
+  /// How many DIFFERENT sources may download at once. Never more than
+  /// one download per source, so raising this stays polite to any one
+  /// site — it only widens how many sites are worked in parallel.
+  /// Clamped 1–5, default 3.
+  static const String parallelSourceLimit = 'download_parallel_source_limit';
+
+  /// Boolean — keep the screen awake while the reader is open. Default
+  /// OFF, because a wakelock the user didn't ask for is a battery
+  /// complaint waiting to happen.
+  static const String readerKeepScreenOn = 'reader_keep_screen_on';
+
+  /// Boolean — show a "42%" progress readout in the reader's bottom
+  /// bar. Default ON: it's the cheapest possible answer to "how much of
+  /// this chapter is left", and it costs no space we weren't using.
+  static const String readerShowProgress = 'reader_show_progress';
+
+  /// Boolean — when ON, reading a chapter records NO history entry and
+  /// does not advance read state. Default OFF.
+  static const String incognitoMode = 'incognito_mode';
+
+  /// Boolean — when ON, the library hides anything with no downloaded
+  /// chapters and source fetches are refused rather than attempted.
+  /// Default OFF. This is the offline / metered-connection mode.
+  static const String downloadedOnlyMode = 'downloaded_only_mode';
+
+  /// How many chapters ahead of the one being read to queue for
+  /// download. 0 (default) disables it — automatic downloading is opt-in
+  /// because it spends the user's data and storage without them asking.
+  /// Clamped 0–10.
+  static const String downloadAhead = 'download_ahead';
+
+  /// Sliding window of READ chapters whose downloads are kept.
+  ///
+  ///   -1 (default) — never delete anything automatically
+  ///    0           — delete a chapter's download as soon as it's read
+  ///    N           — keep the last N read chapters, delete older ones
+  ///
+  /// Default is -1 because this deletes files the user chose to
+  /// download; silently reclaiming them is not a decision to make on
+  /// someone's behalf.
+  static const String keepReadChapters = 'downloads_keep_read_chapters';
+
+  /// `AppLockMode.key`. Default `never` — a lock nobody asked for is an
+  /// obstacle, not a feature.
+  static const String appLockMode = 'security_app_lock_mode';
+
+  /// Boolean — Android `FLAG_SECURE`. Default OFF.
+  static const String secureScreen = 'security_secure_screen';
+
+  /// `DownloadCheckFrequency.key`. Default `hourly` — matches the TTL
+  /// Mihon puts on its download cache.
+  static const String downloadsAutoCheck = 'downloads_auto_check';
+
+  /// ISO-8601 timestamp of the last automatic download reindex.
+  /// Throttles the startup sweep — see `reindexIfStale`.
+  static const String downloadsLastReindexAt = 'downloads_last_reindex_at';
+
+  /// Boolean — hide results already in the library from Browse and
+  /// global search. Default OFF; the in-library badge already marks
+  /// them, and hiding by default would make a source look emptier than
+  /// it is.
+  static const String hideInLibraryResults = 'browse_hide_in_library';
+
+  /// JSON object of `sourceId -> ISO-8601 timestamp` for sources whose
+  /// every library novel failed on the last refresh. Sources that
+  /// answered are removed from the map rather than stamped with a
+  /// success time — absence means healthy, which keeps the map small
+  /// and makes "is it broken" a single lookup.
+  static const String failingSources = 'sources_failing';
+
+  /// `NavStyle.key` — the bottom nav's container shape.
+  static const String navStyle = 'nav_style';
+
+  /// `NavLabels.key` — which destinations show their name.
+  static const String navLabels = 'nav_labels';
+
+  /// Whether the Updates / History destinations appear in the nav. The
+  /// ROUTES always exist — hiding a tab must not make a screen
+  /// unreachable, so More grows a row for whichever is hidden.
+  static const String navShowUpdatesTab = 'nav_tab_updates';
+  static const String navShowHistoryTab = 'nav_tab_history';
+
+  /// Tri-state library filters — `TriState.key`, default `ignored`.
+  static const String libraryDownloadedFilter = 'library_downloaded_filter';
+  static const String libraryStartedFilter = 'library_started_filter';
+  static const String libraryBookmarkedFilter = 'library_bookmarked_filter';
+
+  /// Boolean — unread-count badge on library covers. Default ON.
+  static const String libraryUnreadBadge = 'library_unread_badge';
+
+  /// Boolean — downloaded-count badge on library covers. Default OFF,
+  /// so a fresh install isn't covered in zeroes.
+  static const String libraryDownloadBadge = 'library_download_badge';
 }
 
 class AppSettingsService {
@@ -578,6 +750,302 @@ class AppSettingsService {
     });
   }
 
+  // ─── Simple booleans ───────────────────────────────────────────────
+
+  /// Reads a boolean key. Absent or unparseable falls back to
+  /// [orElse] — every boolean setting therefore has one place where its
+  /// default is stated, rather than one per call site.
+  Future<bool> _getBool(String key, {required bool orElse}) async {
+    final raw = (await get(key))?.trim().toLowerCase();
+    if (raw == 'true') return true;
+    if (raw == 'false') return false;
+    return orElse;
+  }
+
+  Future<void> _setBool(String key, bool value) => set(key, '$value');
+
+  Stream<bool> _watchBool(String key, {required bool orElse}) {
+    return watch(key).map((raw) {
+      final v = raw?.trim().toLowerCase();
+      if (v == 'true') return true;
+      if (v == 'false') return false;
+      return orElse;
+    });
+  }
+
+  // ─── Downloads ─────────────────────────────────────────────────────
+
+  /// How many different sources may be downloaded from concurrently.
+  ///
+  /// One download per source is the invariant the value does NOT
+  /// control — that is enforced in `DownloadService` regardless. This
+  /// only widens how many *sites* are worked at once, which is why
+  /// raising it doesn't make us a worse citizen of any single site.
+  Future<int> getParallelSourceLimit() async {
+    final raw = await get(AppSettingKeys.parallelSourceLimit);
+    return _clampParallelSources(int.tryParse(raw ?? ''));
+  }
+
+  Future<void> setParallelSourceLimit(int value) => set(
+    AppSettingKeys.parallelSourceLimit,
+    '${_clampParallelSources(value)}',
+  );
+
+  Stream<int> watchParallelSourceLimit() => watch(
+    AppSettingKeys.parallelSourceLimit,
+  ).map((v) => _clampParallelSources(int.tryParse(v ?? '')));
+
+  static int _clampParallelSources(int? v) => (v ?? 3).clamp(1, 5);
+
+  /// Chapters to queue ahead of the one being read (0 = off).
+  ///
+  /// The point is that reading stays ahead of the network: by the time
+  /// you reach the end of a chapter, the next few are already on disk.
+  Future<int> getDownloadAhead() async {
+    final raw = await get(AppSettingKeys.downloadAhead);
+    return _clampDownloadAhead(int.tryParse(raw ?? ''));
+  }
+
+  Future<void> setDownloadAhead(int value) =>
+      set(AppSettingKeys.downloadAhead, '${_clampDownloadAhead(value)}');
+
+  Stream<int> watchDownloadAhead() => watch(
+    AppSettingKeys.downloadAhead,
+  ).map((v) => _clampDownloadAhead(int.tryParse(v ?? '')));
+
+  static int _clampDownloadAhead(int? v) => (v ?? 0).clamp(0, 10);
+
+  /// How many read chapters keep their downloads (-1 = never delete).
+  Future<int> getKeepReadChapters() async {
+    final raw = await get(AppSettingKeys.keepReadChapters);
+    return _clampKeepRead(int.tryParse(raw ?? ''));
+  }
+
+  Future<void> setKeepReadChapters(int value) =>
+      set(AppSettingKeys.keepReadChapters, '${_clampKeepRead(value)}');
+
+  Stream<int> watchKeepReadChapters() => watch(
+    AppSettingKeys.keepReadChapters,
+  ).map((v) => _clampKeepRead(int.tryParse(v ?? '')));
+
+  /// Anything unparseable becomes -1 (never delete). Erring toward
+  /// keeping files is the only safe direction for a destructive setting.
+  static int _clampKeepRead(int? v) => (v ?? -1).clamp(-1, 20);
+
+  // ─── Reader behaviour ──────────────────────────────────────────────
+
+  Future<bool> getReaderKeepScreenOn() =>
+      _getBool(AppSettingKeys.readerKeepScreenOn, orElse: false);
+
+  Future<void> setReaderKeepScreenOn(bool v) =>
+      _setBool(AppSettingKeys.readerKeepScreenOn, v);
+
+  Stream<bool> watchReaderKeepScreenOn() =>
+      _watchBool(AppSettingKeys.readerKeepScreenOn, orElse: false);
+
+  Future<bool> getReaderShowProgress() =>
+      _getBool(AppSettingKeys.readerShowProgress, orElse: true);
+
+  Future<void> setReaderShowProgress(bool v) =>
+      _setBool(AppSettingKeys.readerShowProgress, v);
+
+  Stream<bool> watchReaderShowProgress() =>
+      _watchBool(AppSettingKeys.readerShowProgress, orElse: true);
+
+  // ─── Privacy / offline modes ───────────────────────────────────────
+
+  Future<bool> getIncognitoMode() =>
+      _getBool(AppSettingKeys.incognitoMode, orElse: false);
+
+  Future<void> setIncognitoMode(bool v) =>
+      _setBool(AppSettingKeys.incognitoMode, v);
+
+  Stream<bool> watchIncognitoMode() =>
+      _watchBool(AppSettingKeys.incognitoMode, orElse: false);
+
+  Future<bool> getDownloadedOnlyMode() =>
+      _getBool(AppSettingKeys.downloadedOnlyMode, orElse: false);
+
+  Future<void> setDownloadedOnlyMode(bool v) =>
+      _setBool(AppSettingKeys.downloadedOnlyMode, v);
+
+  Stream<bool> watchDownloadedOnlyMode() =>
+      _watchBool(AppSettingKeys.downloadedOnlyMode, orElse: false);
+
+  Future<DownloadCheckFrequency> getDownloadCheckFrequency() async =>
+      DownloadCheckFrequency.fromKey(
+        await get(AppSettingKeys.downloadsAutoCheck),
+      );
+
+  Future<void> setDownloadCheckFrequency(DownloadCheckFrequency f) =>
+      set(AppSettingKeys.downloadsAutoCheck, f.key);
+
+  Stream<DownloadCheckFrequency> watchDownloadCheckFrequency() => watch(
+    AppSettingKeys.downloadsAutoCheck,
+  ).map(DownloadCheckFrequency.fromKey);
+
+  Future<DateTime?> getLastReindexAt() async {
+    final raw = await get(AppSettingKeys.downloadsLastReindexAt);
+    return (raw == null || raw.isEmpty) ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> stampReindexNow([DateTime? at]) => set(
+    AppSettingKeys.downloadsLastReindexAt,
+    (at ?? DateTime.now()).toIso8601String(),
+  );
+
+  // ─── Browse ────────────────────────────────────────────────────────
+
+  Future<bool> getHideInLibraryResults() =>
+      _getBool(AppSettingKeys.hideInLibraryResults, orElse: false);
+
+  Future<void> setHideInLibraryResults(bool v) =>
+      _setBool(AppSettingKeys.hideInLibraryResults, v);
+
+  Stream<bool> watchHideInLibraryResults() =>
+      _watchBool(AppSettingKeys.hideInLibraryResults, orElse: false);
+
+  // ─── Security ──────────────────────────────────────────────────────
+
+  Future<AppLockMode> getAppLockMode() async =>
+      AppLockMode.fromKey(await get(AppSettingKeys.appLockMode));
+
+  Future<void> setAppLockMode(AppLockMode m) =>
+      set(AppSettingKeys.appLockMode, m.key);
+
+  Stream<AppLockMode> watchAppLockMode() =>
+      watch(AppSettingKeys.appLockMode).map(AppLockMode.fromKey);
+
+  // ─── Navigation ────────────────────────────────────────────────────
+
+  Future<NavStyle> getNavStyle() async =>
+      NavStyle.fromKey(await get(AppSettingKeys.navStyle));
+
+  Future<void> setNavStyle(NavStyle v) => set(AppSettingKeys.navStyle, v.key);
+
+  Stream<NavStyle> watchNavStyle() =>
+      watch(AppSettingKeys.navStyle).map(NavStyle.fromKey);
+
+  Future<NavLabels> getNavLabels() async =>
+      NavLabels.fromKey(await get(AppSettingKeys.navLabels));
+
+  Future<void> setNavLabels(NavLabels v) =>
+      set(AppSettingKeys.navLabels, v.key);
+
+  Stream<NavLabels> watchNavLabels() =>
+      watch(AppSettingKeys.navLabels).map(NavLabels.fromKey);
+
+  Future<bool> getShowUpdatesTab() =>
+      _getBool(AppSettingKeys.navShowUpdatesTab, orElse: true);
+
+  Future<void> setShowUpdatesTab(bool v) =>
+      _setBool(AppSettingKeys.navShowUpdatesTab, v);
+
+  Stream<bool> watchShowUpdatesTab() =>
+      _watchBool(AppSettingKeys.navShowUpdatesTab, orElse: true);
+
+  Future<bool> getShowHistoryTab() =>
+      _getBool(AppSettingKeys.navShowHistoryTab, orElse: true);
+
+  Future<void> setShowHistoryTab(bool v) =>
+      _setBool(AppSettingKeys.navShowHistoryTab, v);
+
+  Stream<bool> watchShowHistoryTab() =>
+      _watchBool(AppSettingKeys.navShowHistoryTab, orElse: true);
+
+  // ─── Source health ────────────────────────────────────────────
+
+  /// Sources that failed outright on the last library refresh, mapped
+  /// to when that was.
+  ///
+  /// Written by the refresh sweep, read by Browse and Migrate so a
+  /// source that has stopped answering is labelled where the user picks
+  /// one — rather than only after they have committed to it and are
+  /// staring at an empty list.
+  Future<Map<String, DateTime>> getFailingSources() async =>
+      _decodeFailingSources(await get(AppSettingKeys.failingSources));
+
+  Future<void> setFailingSources(Map<String, DateTime> failing) => set(
+    AppSettingKeys.failingSources,
+    jsonEncode({
+      for (final e in failing.entries) e.key: e.value.toIso8601String(),
+    }),
+  );
+
+  Stream<Map<String, DateTime>> watchFailingSources() =>
+      watch(AppSettingKeys.failingSources).map(_decodeFailingSources);
+
+  static Map<String, DateTime> _decodeFailingSources(String? raw) {
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return const {};
+      final out = <String, DateTime>{};
+      for (final entry in decoded.entries) {
+        final at = DateTime.tryParse('${entry.value}');
+        if (at != null) out['${entry.key}'] = at;
+      }
+      return out;
+    } catch (_) {
+      // A corrupt value must not brick settings reads — an unknown
+      // health map just means "nothing known to be broken".
+      return const {};
+    }
+  }
+
+  Future<bool> getSecureScreen() =>
+      _getBool(AppSettingKeys.secureScreen, orElse: false);
+
+  Future<void> setSecureScreen(bool v) =>
+      _setBool(AppSettingKeys.secureScreen, v);
+
+  Stream<bool> watchSecureScreen() =>
+      _watchBool(AppSettingKeys.secureScreen, orElse: false);
+
+  // ─── Tri-state library filters ─────────────────────────────────────
+
+  Future<TriState> _getTri(String key) async =>
+      TriState.fromKey(await get(key));
+
+  Future<void> _setTri(String key, TriState v) => set(key, v.key);
+
+  Stream<TriState> _watchTri(String key) => watch(key).map(TriState.fromKey);
+
+  Future<TriState> getLibraryDownloadedFilter() =>
+      _getTri(AppSettingKeys.libraryDownloadedFilter);
+  Future<void> setLibraryDownloadedFilter(TriState v) =>
+      _setTri(AppSettingKeys.libraryDownloadedFilter, v);
+  Stream<TriState> watchLibraryDownloadedFilter() =>
+      _watchTri(AppSettingKeys.libraryDownloadedFilter);
+
+  Future<TriState> getLibraryStartedFilter() =>
+      _getTri(AppSettingKeys.libraryStartedFilter);
+  Future<void> setLibraryStartedFilter(TriState v) =>
+      _setTri(AppSettingKeys.libraryStartedFilter, v);
+  Stream<TriState> watchLibraryStartedFilter() =>
+      _watchTri(AppSettingKeys.libraryStartedFilter);
+
+  Future<TriState> getLibraryBookmarkedFilter() =>
+      _getTri(AppSettingKeys.libraryBookmarkedFilter);
+  Future<void> setLibraryBookmarkedFilter(TriState v) =>
+      _setTri(AppSettingKeys.libraryBookmarkedFilter, v);
+  Stream<TriState> watchLibraryBookmarkedFilter() =>
+      _watchTri(AppSettingKeys.libraryBookmarkedFilter);
+
+  // ─── Library badges ────────────────────────────────────────────────
+
+  Future<void> setLibraryUnreadBadge(bool v) =>
+      _setBool(AppSettingKeys.libraryUnreadBadge, v);
+
+  Stream<bool> watchLibraryUnreadBadge() =>
+      _watchBool(AppSettingKeys.libraryUnreadBadge, orElse: true);
+
+  Future<void> setLibraryDownloadBadge(bool v) =>
+      _setBool(AppSettingKeys.libraryDownloadBadge, v);
+
+  Stream<bool> watchLibraryDownloadBadge() =>
+      _watchBool(AppSettingKeys.libraryDownloadBadge, orElse: false);
+
   // ─── Refresh timestamps ────────────────────────────────────────────
 
   Future<DateTime?> getLastRefreshedAt() async {
@@ -657,6 +1125,53 @@ final appThemeModeProvider = StreamProvider<AppThemeMode>((ref) {
 /// value resolves to `false` (the default).
 final showNsfwSourcesProvider = StreamProvider<bool>((ref) {
   return ref.watch(appSettingsServiceProvider).watchShowNsfwSources();
+});
+
+final navStyleProvider = StreamProvider<NavStyle>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchNavStyle(),
+);
+
+final navLabelsProvider = StreamProvider<NavLabels>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchNavLabels(),
+);
+
+final showUpdatesTabProvider = StreamProvider<bool>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchShowUpdatesTab(),
+);
+
+final showHistoryTabProvider = StreamProvider<bool>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchShowHistoryTab(),
+);
+
+/// The bottom nav's shape, density and destination set as one value.
+///
+/// Derived rather than four separate `watch`es at the call site: the nav
+/// depends on all four, and watching them individually would rebuild it
+/// up to four times for a single settings change. Falling back to the
+/// defaults while the streams are still loading is deliberate — the nav
+/// must paint on the very first frame, and the defaults are what an
+/// untouched install shows anyway.
+typedef NavPreferences = ({
+  NavStyle style,
+  NavLabels labels,
+  bool showUpdates,
+  bool showHistory,
+});
+
+final navPreferencesProvider = Provider<NavPreferences>((ref) {
+  return (
+    style: ref.watch(navStyleProvider).valueOrNull ?? NavStyle.anchored,
+    labels: ref.watch(navLabelsProvider).valueOrNull ?? NavLabels.all,
+    showUpdates: ref.watch(showUpdatesTabProvider).valueOrNull ?? true,
+    showHistory: ref.watch(showHistoryTabProvider).valueOrNull ?? true,
+  );
+});
+
+/// Sources whose every library novel failed on the last refresh,
+/// mapped to when they first went quiet. Empty map = nothing known to
+/// be broken.
+final failingSourcesProvider = StreamProvider<Map<String, DateTime>>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchFailingSources();
 });
 
 /// Reactive `Locale?` for `MaterialApp.locale`. `null` means follow
@@ -743,6 +1258,90 @@ final previousRefreshedAtProvider = StreamProvider<DateTime?>((ref) {
 /// the running Dio's [UserAgentInterceptor] picks up edits live.
 final userAgentProvider = StreamProvider<String>((ref) {
   return ref.watch(appSettingsServiceProvider).watchUserAgent();
+});
+
+/// How many sources may download concurrently (1–5, default 3).
+final parallelSourceLimitProvider = StreamProvider<int>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchParallelSourceLimit();
+});
+
+/// Chapters queued ahead of the one being read (0 = off).
+final downloadAheadProvider = StreamProvider<int>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchDownloadAhead();
+});
+
+/// Sliding window of read chapters that keep their downloads
+/// (-1 = never delete, the default).
+final keepReadChaptersProvider = StreamProvider<int>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchKeepReadChapters();
+});
+
+/// How often the downloads folder is checked automatically.
+final downloadCheckFrequencyProvider = StreamProvider<DownloadCheckFrequency>((
+  ref,
+) {
+  return ref.watch(appSettingsServiceProvider).watchDownloadCheckFrequency();
+});
+
+/// Hide already-in-library results in Browse and search. Default OFF.
+final hideInLibraryResultsProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchHideInLibraryResults();
+});
+
+/// When the app should demand authentication again. Default never.
+final appLockModeProvider = StreamProvider<AppLockMode>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchAppLockMode();
+});
+
+/// Android FLAG_SECURE. Default OFF.
+final secureScreenProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchSecureScreen();
+});
+
+/// Tri-state "has downloaded chapters" filter.
+final libraryDownloadedFilterProvider = StreamProvider<TriState>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryDownloadedFilter();
+});
+
+/// Tri-state "has been started" filter.
+final libraryStartedFilterProvider = StreamProvider<TriState>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryStartedFilter();
+});
+
+/// Tri-state "has a bookmarked chapter" filter.
+final libraryBookmarkedFilterProvider = StreamProvider<TriState>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryBookmarkedFilter();
+});
+
+/// Keep the screen awake while the reader is open. Default OFF.
+final readerKeepScreenOnProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderKeepScreenOn();
+});
+
+/// Show the percentage-read readout in the reader. Default ON.
+final readerShowProgressProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderShowProgress();
+});
+
+/// Incognito — suppress history and read-state writes. Default OFF.
+final incognitoModeProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchIncognitoMode();
+});
+
+/// Downloaded-only — hide un-downloaded novels, refuse network fetches.
+/// Default OFF.
+final downloadedOnlyModeProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchDownloadedOnlyMode();
+});
+
+/// Unread-count badge on library covers. Default ON.
+final libraryUnreadBadgeProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryUnreadBadge();
+});
+
+/// Downloaded-count badge on library covers. Default OFF.
+final libraryDownloadBadgeProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchLibraryDownloadBadge();
 });
 
 /// Resolves a [ReaderThemePreset] to the (background, text) colour
