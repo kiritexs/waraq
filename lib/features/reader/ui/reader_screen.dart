@@ -31,14 +31,17 @@
 
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, Variable;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/settings/app_settings_service.dart';
+import '../../../core/utils/chapter_body.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/window/desktop_window.dart';
@@ -48,6 +51,7 @@ import '../../../widgets/error_state.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/plugin_error_banner.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
+import '../../downloads/data/download_service.dart';
 import '../data/reader_notifier.dart';
 import 'reader_bottom_bar.dart';
 import 'reader_chapters_sheet.dart';
@@ -63,7 +67,7 @@ class ReaderScreen extends ConsumerStatefulWidget {
 }
 
 class _ReaderScreenState extends ConsumerState<ReaderScreen>
-    with PluginErrorBannerMixin<ReaderScreen> {
+    with PluginErrorBannerMixin<ReaderScreen>, WidgetsBindingObserver {
   final _scrollController = ScrollController();
   Timer? _saveDebounce;
 
@@ -76,6 +80,47 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   bool _markedAsRead = false;
   bool _initialScrollRestored = false;
   bool _historyRecorded = false;
+
+  /// Last scroll fraction seen by [_onScroll]. Tracked as a plain field
+  /// because `dispose` CANNOT read it back off the controller: the
+  /// Scrollable detaches before `dispose` runs, so `hasClients` is already
+  /// false there and any position-based save is silently skipped (the old
+  /// `_flushScrollSave` was dead code for exactly this reason — pop the
+  /// reader and your place was lost).
+  double _lastFraction = 0;
+
+  /// Whether [_onScroll] ever ran against a REAL scrollable extent.
+  ///
+  /// Load-bearing: `_onScroll` bails early when `maxScrollExtent <= 0`,
+  /// which is the case for a chapter that failed to load, one shorter than
+  /// the viewport, or a pop before layout settles. Without this flag the
+  /// dispose-time save would write `_lastFraction`'s initial 0 in exactly
+  /// those cases and DESTROY a previously saved reading position.
+  bool _sawScroll = false;
+
+  /// Whole-percent read position, or null when the chapter is shorter
+  /// than the viewport (nothing meaningful to report). Stored as an INT
+  /// on purpose: the setState below only fires when the rounded value
+  /// actually changes, so a chapter costs at most 100 rebuilds of the
+  /// bottom bar instead of one per scroll frame.
+  int? _progressPercent;
+
+  /// Time actually spent with this chapter on screen.
+  ///
+  /// A Stopwatch rather than two timestamps because it has to PAUSE:
+  /// counting the hours a phone sat in a pocket with the app backgrounded
+  /// would turn "time read" into "time since you opened it", which is a
+  /// statistic nobody wants.
+  final _readingTime = Stopwatch();
+
+  /// Novel this chapter belongs to, captured once state loads.
+  ///
+  /// The dispose-time flush keys on the NOVEL, not the chapter, because
+  /// `recordOpen` keeps one History row per novel: navigating to the
+  /// next chapter deletes the previous chapter's row, so a
+  /// chapter-keyed update running from dispose would find nothing and
+  /// silently drop the session.
+  int? _novelId;
 
   /// Auto-hide chrome: AppBar + floating dock slide out on
   /// scroll-down (reading forward), back in on scroll-up. Always
@@ -102,10 +147,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   double _readerParagraphSpacing = 0.7;
   ReaderTextAlign _readerTextAlign = ReaderTextAlign.start;
   ReaderMargin _readerMargin = ReaderMargin.normal;
+  bool _keepScreenOn = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _readingTime.start();
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -116,7 +164,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final paragraphSpacing = await svc.getReaderParagraphSpacing();
       final textAlign = await svc.getReaderTextAlign();
       final margin = await svc.getReaderMargin();
+      final keepScreenOn = await svc.getReaderKeepScreenOn();
       if (!mounted) return;
+      applyKeepScreenOn(keepScreenOn);
       setState(() {
         _readerPreset = preset;
         _readerFontSize = fontSize;
@@ -124,6 +174,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _readerParagraphSpacing = paragraphSpacing;
         _readerTextAlign = textAlign;
         _readerMargin = margin;
+        _keepScreenOn = keepScreenOn;
       });
     });
   }
@@ -131,12 +182,39 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   @override
   void dispose() {
     _saveDebounce?.cancel();
-    // Best-effort scroll save on pop. The debounced save may not have
-    // fired yet if the user scrolls + immediately pops.
-    _flushScrollSave();
+    // Best-effort scroll save on pop — the 2 s debounce may not have fired
+    // if the user scrolls then immediately pops. Persist the tracked
+    // fraction rather than re-reading the (already detached) controller.
+    // `_persistFraction` writes through the captured `_db` handle, so it is
+    // safe after the auto-disposing notifier is gone.
+    if (!_markedAsRead && _sawScroll) _persistFraction(_lastFraction);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _readingTime.stop();
+    _flushReadingTime();
+    // UNCONDITIONAL release — not `if (_keepScreenOn)`. If the user
+    // turns the setting off mid-chapter, or the read fails partway
+    // through initState, the flag and the actual OS wakelock can
+    // disagree; releasing either way means a wakelock can never outlive
+    // the reader. Disabling one that was never taken is a no-op.
+    applyKeepScreenOn(false);
     super.dispose();
+  }
+
+  /// Applies the keep-awake setting, swallowing platform failures.
+  ///
+  /// A wakelock is a nice-to-have: on a platform where it isn't
+  /// supported (or the channel isn't ready yet) the reader must still
+  /// open normally rather than throw on the way in.
+  void applyKeepScreenOn(bool enabled) {
+    unawaited(
+      (enabled ? WakelockPlus.enable() : WakelockPlus.disable()).catchError((
+        Object e,
+      ) {
+        if (kDebugMode) debugPrint('[reader] wakelock unavailable: $e');
+      }),
+    );
   }
 
   /// Schedules a 2-second-debounced scroll-position save and triggers
@@ -149,6 +227,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     if (pos.maxScrollExtent <= 0) return;
 
     final fraction = pos.pixels / pos.maxScrollExtent;
+    _lastFraction = fraction;
+    _sawScroll = true;
+
+    final pct = (fraction.clamp(0.0, 1.0) * 100).round();
+    if (pct != _progressPercent) {
+      setState(() => _progressPercent = pct);
+    }
 
     if (!_markedAsRead && fraction >= 0.95) {
       _markedAsRead = true;
@@ -157,6 +242,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       // racing the mark-as-read.
       _saveDebounce?.cancel();
       ref.read(readerProvider(widget.chapterId).notifier).markAsRead();
+      unawaited(_pruneReadDownloads());
     } else {
       _saveDebounce?.cancel();
       _saveDebounce = Timer(const Duration(seconds: 2), () {
@@ -177,14 +263,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       }
     }
     _lastScrollOffset = pos.pixels;
-  }
-
-  void _flushScrollSave() {
-    if (_markedAsRead) return; // read chapters don't need a resume point
-    if (!_scrollController.hasClients) return;
-    final pos = _scrollController.position;
-    if (pos.maxScrollExtent <= 0) return;
-    _persistFraction(pos.pixels / pos.maxScrollExtent);
   }
 
   /// Writes the scroll fraction straight to the `chapters` row via the
@@ -238,8 +316,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           return;
         }
         final target = (fraction * max).clamp(0.0, max);
-        _scrollController.jumpTo(target);
+        // Seed the delta baseline BEFORE jumping: `jumpTo` notifies
+        // listeners synchronously, so `_onScroll` would otherwise see a
+        // delta of (target - 0) — a huge "scrolled down" jump — and
+        // instantly hide the top bar and prev/next dock on every resume.
         _lastScrollOffset = target;
+        _scrollController.jumpTo(target);
         // If the extent is still growing, jump again next frame so we land
         // on the intended fraction of the FINAL extent (bounded retries).
         if (max != lastMax && attempts < 8) {
@@ -258,10 +340,123 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   void _recordHistoryIfNeeded() {
     if (_historyRecorded) return;
     _historyRecorded = true;
+    _novelId ??= ref
+        .read(readerProvider(widget.chapterId))
+        .valueOrNull
+        ?.novel
+        .id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(readerProvider(widget.chapterId).notifier).recordOpen();
+      unawaited(_queueAhead());
     });
+  }
+
+  /// Queues the next few chapters for download so reading stays ahead of
+  /// the network.
+  ///
+  /// Opt-in (the setting defaults to 0) because it spends data and
+  /// storage the user didn't explicitly ask to spend. Entirely
+  /// best-effort: any failure here must never disturb the chapter the
+  /// user is actually reading, so everything is swallowed.
+  Future<void> _queueAhead() async {
+    try {
+      final ahead = await ref
+          .read(appSettingsServiceProvider)
+          .getDownloadAhead();
+      if (ahead <= 0 || !mounted) return;
+
+      final state = ref.read(readerProvider(widget.chapterId)).valueOrNull;
+      if (state == null) return;
+      final siblings = state.siblings;
+      final index = siblings.indexWhere((c) => c.id == widget.chapterId);
+      if (index < 0) return;
+
+      // Only chapters AFTER this one, and only ones not already read —
+      // queueing something the user has finished would waste the slot.
+      // `enqueueMany` skips anything already queued/downloading/done, so
+      // re-entering a chapter can't pile up duplicates.
+      final next = siblings
+          .skip(index + 1)
+          .where((c) => !c.isRead)
+          .take(ahead)
+          .map((c) => c.id)
+          .toList(growable: false);
+      if (next.isEmpty) return;
+
+      final service = await ref.read(downloadServiceProvider.future);
+      await service.enqueueMany(next);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[reader] download-ahead skipped: $e');
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Backgrounding the app stops the clock; returning restarts it.
+    if (state == AppLifecycleState.resumed) {
+      if (!_readingTime.isRunning) _readingTime.start();
+    } else {
+      _readingTime.stop();
+    }
+  }
+
+  /// Persists the accumulated reading time. Fire-and-forget by design:
+  /// this runs from dispose, where awaiting is not an option, and a lost
+  /// statistic is not worth a single frame of jank.
+  void _flushReadingTime() {
+    final elapsed = _readingTime.elapsed;
+    // Too short to be reading, or long enough that the reader was left
+    // open on a desk — either way, counting it would make the statistic
+    // meaningless rather than merely imprecise.
+    if (elapsed < const Duration(seconds: 5)) return;
+    if (elapsed > const Duration(hours: 4)) return;
+    final db = _db;
+    final novelId = _novelId;
+    if (db == null || novelId == null) return;
+
+    // Written through the captured DB handle, not the notifier — by
+    // dispose the auto-disposing reader provider may already be gone.
+    // Fire-and-forget: dispose cannot await, and a lost statistic is not
+    // worth a frame of jank.
+    unawaited(() async {
+      try {
+        // Incognito has to be honoured HERE too. The notifier's guards
+        // are gone by now, and "how long you read" is exactly the kind
+        // of trace incognito promises not to keep.
+        if (await AppSettingsService(db).getIncognitoMode()) return;
+        await db.customUpdate(
+          'UPDATE history_entries SET reading_duration_ms = '
+          'COALESCE(reading_duration_ms, 0) + ? '
+          'WHERE chapter_id IN (SELECT id FROM chapters WHERE novel_id = ?)',
+          variables: [
+            Variable.withInt(elapsed.inMilliseconds),
+            Variable.withInt(novelId),
+          ],
+          updates: {db.historyEntries},
+        );
+      } catch (_) {
+        // Statistics must never be able to fail a screen teardown.
+      }
+    }());
+  }
+
+  /// Applies the "delete read chapters" window once a chapter is
+  /// finished. Off by default; see `DownloadService.pruneReadDownloads`
+  /// for the guards. Best-effort — failing to reclaim space must never
+  /// interrupt reading.
+  Future<void> _pruneReadDownloads() async {
+    try {
+      final state = ref.read(readerProvider(widget.chapterId)).valueOrNull;
+      if (state == null) return;
+      final service = await ref.read(downloadServiceProvider.future);
+      await service.pruneReadDownloads(
+        novelId: state.novel.id,
+        currentChapterId: widget.chapterId,
+      );
+    } catch (e) {
+      if (kDebugMode) debugPrint('[reader] prune skipped: $e');
+    }
   }
 
   Future<void> _refresh() async {
@@ -275,6 +470,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     _db ??= ref.read(databaseProvider);
     final t = AppLocalizations.of(context);
     final asyncState = ref.watch(readerProvider(widget.chapterId));
+    // Default ON while the setting stream is still resolving — the
+    // readout is the common case, and flickering it in a frame later
+    // would be more noticeable than showing it immediately.
+    final showProgress =
+        ref.watch(readerShowProgressProvider).valueOrNull ?? true;
 
     // Broken plugin → persistent Disable-source banner (excludes
     // network + Cloudflare).
@@ -451,7 +651,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                     ),
                                   ),
                                 )
-                              : RefreshIndicator(
+                              : RefreshIndicator.adaptive(
                                   onRefresh: _refresh,
                                   // Cap the reader column to a sensible book-
                                   // page width on desktop / tablets — line
@@ -509,7 +709,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                                     ).bottom,
                                               ),
                                               itemCount:
-                                                  cached.paragraphs.length + 1,
+                                                  cached.richParagraphs.length +
+                                                  1,
                                               itemBuilder: (ctx, i) {
                                                 final Widget item = i == 0
                                                     ? _ChapterTitleBlock(
@@ -520,8 +721,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                                         overrideTextColor: fg,
                                                       )
                                                     : _ReaderParagraph(
-                                                        text: cached
-                                                            .paragraphs[i - 1],
+                                                        tokens: cached
+                                                            .richParagraphs[i - 1],
                                                         overrideTextColor: fg,
                                                         fontSize:
                                                             _readerFontSize
@@ -600,6 +801,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                 currentChapterId: cached.chapter.id,
                               ),
                               onSettings: _openSettingsSheet,
+                              progressPercent: showProgress
+                                  ? _progressPercent
+                                  : null,
                               foregroundColor: fg,
                             ),
                           ),
@@ -627,6 +831,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         paragraphSpacing: _readerParagraphSpacing,
         textAlign: _readerTextAlign,
         margin: _readerMargin,
+        keepScreenOn: _keepScreenOn,
+        // Read live rather than from a mirrored field: this one is also
+        // reachable from the app's own Settings screen, so a snapshot
+        // taken at mount could be stale by the time the sheet opens.
+        showProgress: ref.read(readerShowProgressProvider).valueOrNull ?? true,
         onPresetChanged: (v) {
           svc.setReaderThemePreset(v);
           setState(() => _readerPreset = v);
@@ -647,6 +856,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           svc.setReaderTextAlign(v);
           setState(() => _readerTextAlign = v);
         },
+        onKeepScreenOnChanged: (v) {
+          svc.setReaderKeepScreenOn(v);
+          applyKeepScreenOn(v);
+          setState(() => _keepScreenOn = v);
+        },
+        onShowProgressChanged: svc.setReaderShowProgress,
         onMarginChanged: (v) {
           svc.setReaderMargin(v);
           setState(() => _readerMargin = v);
@@ -776,7 +991,7 @@ class _ChapterTitleBlock extends StatelessWidget {
 /// avoids breaking Arabic ligatures (§7).
 class _ReaderParagraph extends StatelessWidget {
   const _ReaderParagraph({
-    required this.text,
+    required this.tokens,
     this.overrideTextColor,
     this.fontSize = 18,
     this.lineHeight = 1.7,
@@ -784,7 +999,10 @@ class _ReaderParagraph extends StatelessWidget {
     this.paragraphSpacingEm = 0.7,
   });
 
-  final String text;
+  /// The paragraph as styled runs. A plugin that sends plain text
+  /// arrives here as a single unstyled run, so the common case renders
+  /// exactly as it did before rich text existed.
+  final RichParagraph tokens;
 
   /// When non-null, applied as the body-text colour so reader presets
   /// (Sepia / AMOLED / etc) read on top of the preset bg.
@@ -799,21 +1017,53 @@ class _ReaderParagraph extends StatelessWidget {
   /// Vertical space between paragraphs in em (× current font size).
   final double paragraphSpacingEm;
 
+  /// Styling for one run, layered on top of the paragraph's base style.
+  ///
+  /// Links are underlined but NOT recoloured: an accent-coloured link in
+  /// the middle of a chapter fights the reader themes (sepia, AMOLED)
+  /// and pulls the eye out of the prose. Underline alone is enough to
+  /// mark it.
+  TextStyle _styleFor(InlineToken t, TextStyle? base) {
+    final decorations = <TextDecoration>[
+      if (t.underline || t.href != null) TextDecoration.underline,
+      if (t.strike) TextDecoration.lineThrough,
+    ];
+    return (base ?? const TextStyle()).copyWith(
+      fontWeight: t.bold ? FontWeight.w700 : null,
+      fontStyle: t.italic ? FontStyle.italic : null,
+      decoration: decorations.isEmpty
+          ? null
+          : TextDecoration.combine(decorations),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final base = Theme.of(context).textTheme.bodyLarge?.copyWith(
+      fontSize: fontSize,
+      height: lineHeight,
+      letterSpacing: 0,
+      color: overrideTextColor,
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: paragraphSpacingEm * fontSize),
-      child: Text(
-        text,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            for (final t in tokens)
+              TextSpan(
+                text: t.text,
+                // A plain run gets NO style override at all, so the
+                // inherited body style applies untouched — the styled
+                // path can't change how ordinary prose renders.
+                style: t.isPlain ? null : _styleFor(t, base),
+              ),
+          ],
+        ),
         textAlign: textAlign == ReaderTextAlign.justify
             ? TextAlign.justify
             : TextAlign.start,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          fontSize: fontSize,
-          height: lineHeight,
-          letterSpacing: 0,
-          color: overrideTextColor,
-        ),
+        style: base,
       ),
     );
   }

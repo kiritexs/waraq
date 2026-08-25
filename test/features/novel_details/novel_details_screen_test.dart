@@ -24,6 +24,7 @@ import 'package:novel/features/downloads/data/download_service.dart';
 import 'package:novel/features/novel_details/data/novel_details_notifier.dart';
 import 'package:novel/features/novel_details/ui/novel_details_screen.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
+import 'package:novel/features/downloads/data/local_chapter_store.dart';
 
 class _FakePluginService implements PluginService {
   _FakePluginService({this.details, this.throwError, this.chapter});
@@ -142,7 +143,7 @@ Widget _wrap({
         (ref) async => DownloadService(
           db: db,
           plugins: service,
-          directoryProvider: () async => downloadDir,
+          storeProvider: () async => LocalChapterStore(downloadDir),
         ),
       ),
   ];

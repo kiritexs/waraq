@@ -20,6 +20,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/responsive_sheet.dart';
+import '../../../widgets/adaptive/adaptive.dart';
 
 /// Bundle of current reader-settings values + setters. Keeps the
 /// public-facing `showReaderSettingsSheet` signature short — one
@@ -32,12 +33,16 @@ class ReaderSettingsBundle {
     required this.paragraphSpacing,
     required this.textAlign,
     required this.margin,
+    required this.keepScreenOn,
+    required this.showProgress,
     required this.onPresetChanged,
     required this.onFontSizeChanged,
     required this.onLineHeightChanged,
     required this.onParagraphSpacingChanged,
     required this.onTextAlignChanged,
     required this.onMarginChanged,
+    required this.onKeepScreenOnChanged,
+    required this.onShowProgressChanged,
   });
 
   final ReaderThemePreset preset;
@@ -46,6 +51,8 @@ class ReaderSettingsBundle {
   final double paragraphSpacing;
   final ReaderTextAlign textAlign;
   final ReaderMargin margin;
+  final bool keepScreenOn;
+  final bool showProgress;
 
   final ValueChanged<ReaderThemePreset> onPresetChanged;
   final ValueChanged<int> onFontSizeChanged;
@@ -53,6 +60,8 @@ class ReaderSettingsBundle {
   final ValueChanged<double> onParagraphSpacingChanged;
   final ValueChanged<ReaderTextAlign> onTextAlignChanged;
   final ValueChanged<ReaderMargin> onMarginChanged;
+  final ValueChanged<bool> onKeepScreenOnChanged;
+  final ValueChanged<bool> onShowProgressChanged;
 }
 
 /// Opens the reader settings sheet — bottom modal on phones,
@@ -93,6 +102,8 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
   late double _paragraphSpacing = widget.bundle.paragraphSpacing;
   late ReaderTextAlign _textAlign = widget.bundle.textAlign;
   late ReaderMargin _margin = widget.bundle.margin;
+  late bool _keepScreenOn = widget.bundle.keepScreenOn;
+  late bool _showProgress = widget.bundle.showProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -194,6 +205,35 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
                   setState(() => _margin = v);
                   widget.bundle.onMarginChanged(v);
                 },
+              ),
+            ],
+          ),
+          AppSectionHeader(t.readerSettingsReadingSection),
+          AppPanel(
+            children: [
+              AppListRow(
+                title: t.readerSettingsKeepScreenOn,
+                subtitle: t.readerSettingsKeepScreenOnSubtitle,
+                leadingIcon: Icons.brightness_high_outlined,
+                trailing: AdaptiveSwitch(
+                  value: _keepScreenOn,
+                  onChanged: (v) {
+                    setState(() => _keepScreenOn = v);
+                    widget.bundle.onKeepScreenOnChanged(v);
+                  },
+                ),
+              ),
+              AppListRow(
+                title: t.readerSettingsShowProgress,
+                subtitle: t.readerSettingsShowProgressSubtitle,
+                leadingIcon: Icons.percent_outlined,
+                trailing: AdaptiveSwitch(
+                  value: _showProgress,
+                  onChanged: (v) {
+                    setState(() => _showProgress = v);
+                    widget.bundle.onShowProgressChanged(v);
+                  },
+                ),
               ),
             ],
           ),
@@ -353,7 +393,7 @@ class _SliderRow extends StatelessWidget {
               trackHeight: 3,
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
             ),
-            child: Slider(
+            child: AdaptiveSlider(
               value: value.clamp(min, max),
               min: min,
               max: max,

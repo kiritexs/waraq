@@ -54,45 +54,53 @@ void main() {
     });
   });
 
-  test('notifier.setChapterPrefs persists to the row and updates state', () async {
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
-    final id = await db
-        .into(db.novels)
-        .insert(
-          NovelsCompanion.insert(
-            sourceId: 'src',
-            url: 'u',
-            title: 'T',
-            // everFetched → NovelDetails build() is cache-first (no network).
-            lastUpdateCheck: Value(DateTime(2024, 1, 1)),
-          ),
-        );
+  test(
+    'notifier.setChapterPrefs persists to the row and updates state',
+    () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final id = await db
+          .into(db.novels)
+          .insert(
+            NovelsCompanion.insert(
+              sourceId: 'src',
+              url: 'u',
+              title: 'T',
+              // everFetched → NovelDetails build() is cache-first (no network).
+              lastUpdateCheck: Value(DateTime(2024, 1, 1)),
+            ),
+          );
 
-    final c = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
-    );
-    addTearDown(c.dispose);
+      final c = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(c.dispose);
 
-    await c.read(novelDetailsProvider(id).future);
-    const prefs = ChapterPrefs(
-      sortKey: ChapterSortKey.number,
-      sortAscending: false,
-      unread: ChapterFilterTri.include,
-    );
-    await c.read(novelDetailsProvider(id).notifier).setChapterPrefs(prefs.encode());
+      await c.read(novelDetailsProvider(id).future);
+      const prefs = ChapterPrefs(
+        sortKey: ChapterSortKey.number,
+        sortAscending: false,
+        unread: ChapterFilterTri.include,
+      );
+      await c
+          .read(novelDetailsProvider(id).notifier)
+          .setChapterPrefs(prefs.encode());
 
-    // Row persisted.
-    final row = await (db.select(
-      db.novels,
-    )..where((t) => t.id.equals(id))).getSingle();
-    final fromRow = ChapterPrefs.decode(row.chapterPrefs)!;
-    expect(fromRow.sortKey, ChapterSortKey.number);
-    expect(fromRow.sortAscending, isFalse);
-    expect(fromRow.unread, ChapterFilterTri.include);
+      // Row persisted.
+      final row = await (db.select(
+        db.novels,
+      )..where((t) => t.id.equals(id))).getSingle();
+      final fromRow = ChapterPrefs.decode(row.chapterPrefs)!;
+      expect(fromRow.sortKey, ChapterSortKey.number);
+      expect(fromRow.sortAscending, isFalse);
+      expect(fromRow.unread, ChapterFilterTri.include);
 
-    // Cached notifier state also refreshed (for within-session reopen).
-    final cached = c.read(novelDetailsProvider(id)).valueOrNull!.novel;
-    expect(ChapterPrefs.decode(cached.chapterPrefs)!.sortKey, ChapterSortKey.number);
-  });
+      // Cached notifier state also refreshed (for within-session reopen).
+      final cached = c.read(novelDetailsProvider(id)).valueOrNull!.novel;
+      expect(
+        ChapterPrefs.decode(cached.chapterPrefs)!.sortKey,
+        ChapterSortKey.number,
+      );
+    },
+  );
 }

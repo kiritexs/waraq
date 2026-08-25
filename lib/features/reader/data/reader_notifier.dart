@@ -34,7 +34,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show compute;
@@ -44,6 +43,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
+import '../../../core/settings/app_settings_service.dart';
+import '../../../core/utils/chapter_body.dart';
+import '../../downloads/data/storage_location_service.dart';
 
 /// Aggregate state.
 ///
@@ -65,6 +67,7 @@ typedef ReaderState = ({
   ChapterEntity chapter,
   Map<String, dynamic> rawBody,
   List<String> paragraphs,
+  List<RichParagraph> richParagraphs,
   List<ChapterEntity> siblings,
 });
 
@@ -81,6 +84,22 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   // Guards post-`await` `state =` (Riverpod 2.6 has no `ref.mounted` on
   // this notifier ref). No watched deps → onDispose means real disposal.
   bool _disposed = false;
+
+  /// Incognito suppresses every write that would leave a trace of this
+  /// reading session: the History row, the read flag, and the saved
+  /// scroll position. Read fresh on each call rather than cached, so
+  /// flipping the switch mid-session takes effect immediately — which
+  /// is the behaviour someone reaching for incognito expects.
+  Future<bool> _incognito() async {
+    try {
+      return await AppSettingsService(_db).getIncognitoMode();
+    } catch (_) {
+      // A settings read failing must never block reading; the safe
+      // default is normal (non-incognito) behaviour, matching what the
+      // user last saw in the UI.
+      return false;
+    }
+  }
 
   /// In-flight guard for [refresh] — the cache-aware snackbar's Retry
   /// action, pull-to-refresh, and any future explicit-refresh affordance
@@ -112,6 +131,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
       chapter: chapter,
       rawBody: raw,
       paragraphs: paragraphs,
+      richParagraphs: richParagraphsFromChapterBody(raw),
       siblings: siblings,
     );
   }
@@ -144,6 +164,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
         chapter: chapter,
         rawBody: raw,
         paragraphs: paragraphs,
+        richParagraphs: richParagraphsFromChapterBody(raw),
         siblings: siblings,
       ));
     } catch (e, st) {
@@ -155,7 +176,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   }
 
   /// Records a "you opened this novel" event on the History feed.
-  /// Called by the ReaderScreen once per mount.
+  /// Called by the ReaderScreen once per mount. No-op in incognito.
   ///
   /// **Per-novel deduplication**: History shows one row per novel
   /// pointing at the **most-recently-opened chapter** (Mihon pattern).
@@ -167,6 +188,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   Future<void> recordOpen() async {
     final current = state.valueOrNull;
     if (current == null) return;
+    if (await _incognito()) return;
     final novelId = current.novel.id;
     final newChapterId = current.chapter.id;
     final now = DateTime.now();
@@ -195,10 +217,11 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
 
   /// Marks the chapter as read and stamps `lastReadAt`. Triggered when
   /// the screen scrolls past 95% (§19.2). Doesn't insert a history
-  /// row — [recordOpen] already did that on mount.
+  /// row — [recordOpen] already did that on mount. No-op in incognito.
   Future<void> markAsRead() async {
     final current = state.valueOrNull;
     if (current == null) return;
+    if (await _incognito()) return;
     final now = DateTime.now();
     await (_db.update(
       _db.chapters,
@@ -214,16 +237,20 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
       chapter: refreshed,
       rawBody: current.rawBody,
       paragraphs: current.paragraphs,
+      richParagraphs: current.richParagraphs,
       siblings: current.siblings,
     ));
   }
 
   /// Persists the current scroll position as a 0..1 fraction of the
   /// chapter's full extent. Called on debounce / screen-pop. Safe to
-  /// call with values outside [0, 1] — we clamp.
+  /// call with values outside [0, 1] — we clamp. No-op in incognito:
+  /// resuming where you left off is exactly the trace incognito is
+  /// meant not to leave.
   Future<void> saveScrollFraction(double fraction) async {
     final current = state.valueOrNull;
     if (current == null) return;
+    if (await _incognito()) return;
     final clamped = fraction.isFinite ? fraction.clamp(0.0, 1.0) : 0.0;
     await (_db.update(_db.chapters)
           ..where((t) => t.id.equals(current.chapter.id)))
@@ -287,45 +314,65 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
     // round-tripping the same constant.
     if (dl == null || dl.status != 'done' || dl.localPath == null) return null;
     try {
-      final file = File(dl.localPath!);
-      if (!await file.exists()) return null;
-      final content = await file.readAsString();
-      final decoded = content.length > _kJsonDecodeOffThreadThreshold
-          ? await compute(jsonDecode, content)
-          : jsonDecode(content);
-      return decoded is Map<String, dynamic> ? decoded : null;
+      // Read through the store: `localPath` is a filesystem path on
+      // desktop/iOS but a SAF `content://` URI on Android, which `dart:io`
+      // cannot open at all.
+      final store = await ref.read(chapterStoreProvider.future);
+      final content = await store.readChapter(dl.localPath!);
+      if (content == null || content.isEmpty) {
+        // The row says `done` but the file is gone — the user deleted it
+        // from a file manager, or the folder moved. Forget the row so the
+        // chapter stops claiming to be downloaded, can be re-downloaded
+        // (the queue skips `done` rows), and shows the right icon. Doing
+        // it here means the app self-corrects AS YOU READ rather than
+        // only on an explicit reindex.
+        await _forgetMissingDownload(chapterId);
+        return null;
+      }
+      // Downloads are stored as READABLE PROSE (paragraphs separated by a
+      // blank line), not the raw plugin envelope. Handing it back as
+      // `{text: ...}` runs it through the very same normalizer a live
+      // fetch goes through, so a downloaded chapter renders identically to
+      // a streamed one. Legacy downloads from before the storage rework
+      // still hold JSON, so those are decoded on the old path first.
+      if (content.trimLeft().startsWith('{')) {
+        try {
+          final decoded = content.length > _kJsonDecodeOffThreadThreshold
+              ? await compute(jsonDecode, content)
+              : jsonDecode(content);
+          if (decoded is Map<String, dynamic>) return decoded;
+        } catch (_) {
+          // Not actually JSON — fall through and treat it as prose.
+        }
+      }
+      return {'text': content};
     } catch (_) {
       return null; // unreadable / corrupt → fall back to the source
     }
   }
 
-  /// Normalizes the plugin's getChapter result into a list of paragraph
-  /// strings. Per the contract (§20.4) the plugin returns ONE of:
+  /// Deletes a `done` download row whose file has vanished.
   ///
-  /// ```
-  /// { paragraphs: ['...', '...'] }
-  /// { text: 'Body with\n\nblank-line breaks.' }
-  /// ```
-  ///
-  /// We accept both, strip empty entries, and trim whitespace.
-  List<String> _paragraphsFromResult(Map<String, dynamic> raw) {
-    final paragraphs = raw['paragraphs'];
-    if (paragraphs is List) {
-      return paragraphs
-          .map((p) => p?.toString().trim() ?? '')
-          .where((p) => p.isNotEmpty)
-          .toList();
+  /// Written directly rather than through `DownloadService` to keep the
+  /// reader -> downloads dependency one-way (downloads depends on the
+  /// reader for cache reuse, not the reverse). Guarded on `done` so an
+  /// in-flight download is never cancelled by a read.
+  Future<void> _forgetMissingDownload(int chapterId) async {
+    try {
+      await (_db.delete(_db.downloads)..where(
+            (t) => t.chapterId.equals(chapterId) & t.status.equals('done'),
+          ))
+          .go();
+    } catch (_) {
+      // Self-healing is a nicety; never let it fail opening a chapter.
     }
-    final text = raw['text'];
-    if (text is String && text.isNotEmpty) {
-      return text
-          .split(RegExp(r'\n\s*\n'))
-          .map((p) => p.trim())
-          .where((p) => p.isNotEmpty)
-          .toList();
-    }
-    return const <String>[];
   }
+
+  /// Normalizes the plugin's getChapter result into paragraphs.
+  /// Delegates to the shared implementation so the reader, the
+  /// downloader and the export can never disagree about the text.
+  List<String> _paragraphsFromResult(Map<String, dynamic> raw) =>
+      paragraphsFromChapterBody(raw);
 }
 
 /// NOT autoDispose — a chapter's fetched text is cached in memory so

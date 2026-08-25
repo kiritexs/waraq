@@ -8,17 +8,23 @@
 //   - Plugin returning `{text: '...'}` is split into paragraphs.
 //   - `textDirectionForLanguage` covers Arabic / Persian / Hebrew / Urdu.
 
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 import 'package:novel/core/database/database.dart';
+import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/plugins/plugin_filters_schema.dart';
 import 'package:novel/core/plugins/plugin_providers.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
+import 'package:novel/features/downloads/data/local_chapter_store.dart';
+import 'package:novel/features/downloads/data/storage_location_service.dart';
 import 'package:novel/features/reader/data/reader_notifier.dart';
 import 'package:novel/features/reader/ui/reader_screen.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
@@ -116,11 +122,19 @@ Widget _wrap({
   required AppDatabase db,
   required PluginService service,
   required int chapterId,
+  Directory? storeRoot,
 }) {
   return ProviderScope(
     overrides: [
       databaseProvider.overrideWithValue(db),
       pluginServiceProvider.overrideWith((ref) async => service),
+      // Only the tests that exercise reading FROM DISK need a real
+      // store; the rest leave it unset so the reader takes the plugin
+      // path, exactly as before.
+      if (storeRoot != null)
+        chapterStoreProvider.overrideWith(
+          (ref) async => LocalChapterStore(storeRoot),
+        ),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -241,6 +255,209 @@ void main() {
 
     expect(find.text("Couldn't load this chapter."), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
+  });
+
+  group('rich text', () {
+    testWidgets('a plugin sending html renders styled runs', (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: const {
+              'html': '<p>He said <em>run</em> and she <b>ran</b>.</p>',
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // One paragraph, one Text.rich — the styling lives in the spans,
+      // so assert on the assembled plain text plus the span styles.
+      final rich = tester.widget<Text>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.textSpan?.toPlainText().contains('He said') == true,
+        ),
+      );
+      final span = rich.textSpan! as TextSpan;
+      expect(span.toPlainText(), 'He said run and she ran.');
+
+      final children = span.children!.cast<TextSpan>();
+      expect(
+        children.firstWhere((c) => c.text == 'run').style?.fontStyle,
+        FontStyle.italic,
+      );
+      expect(
+        children.firstWhere((c) => c.text == 'ran').style?.fontWeight,
+        FontWeight.w700,
+      );
+    });
+
+    testWidgets('a plain plugin still renders exactly as before', (
+      tester,
+    ) async {
+      // The regression that matters: rich text must be invisible to
+      // every plugin that never opts into it.
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: const {
+              'paragraphs': ['The hammer fell.', 'Sparks scattered.'],
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('The hammer fell.'), findsOneWidget);
+      expect(find.text('Sparks scattered.'), findsOneWidget);
+    });
+  });
+
+  group('download-ahead', () {
+    /// Adds [count] further chapters after the seeded one, so there is
+    /// something ahead to queue.
+    Future<List<int>> addFollowing(
+      AppDatabase db,
+      int novelId, {
+      int count = 5,
+      bool read = false,
+    }) async {
+      final ids = <int>[];
+      for (var i = 1; i <= count; i++) {
+        ids.add(
+          await db
+              .into(db.chapters)
+              .insert(
+                ChaptersCompanion.insert(
+                  novelId: novelId,
+                  url: 'https://example.test/novel/abc/ch${i + 1}',
+                  name: 'Chapter ${i + 1}',
+                  sourceOrder: Value(i),
+                  isRead: Value(read),
+                ),
+              ),
+        );
+      }
+      return ids;
+    }
+
+    testWidgets('queues nothing when the setting is off (the default)', (
+      tester,
+    ) async {
+      // Opt-in matters: this spends the user's data and storage, so a
+      // fresh install must never do it on its own.
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await addFollowing(seeded.db, seeded.novelId);
+
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: const {
+              'paragraphs': ['Body.'],
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(await seeded.db.select(seeded.db.downloads).get(), isEmpty);
+    });
+
+    testWidgets('queues exactly N unread chapters that follow', (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      final following = await addFollowing(seeded.db, seeded.novelId);
+      await AppSettingsService(seeded.db).setDownloadAhead(2);
+
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: const {
+              'paragraphs': ['Body.'],
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final rows = await seeded.db.select(seeded.db.downloads).get();
+      // The next two, in order — not the chapter being read, and not
+      // more than asked for.
+      expect(rows.map((r) => r.chapterId).toSet(), {
+        following[0],
+        following[1],
+      });
+    });
+
+    testWidgets('skips chapters already read', (tester) async {
+      // Queueing something the user has finished wastes the slot that
+      // should have gone to what they are about to read.
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await addFollowing(seeded.db, seeded.novelId, count: 3, read: true);
+      await AppSettingsService(seeded.db).setDownloadAhead(3);
+
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: const {
+              'paragraphs': ['Body.'],
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(await seeded.db.select(seeded.db.downloads).get(), isEmpty);
+    });
+  });
+
+  testWidgets('incognito mode leaves no trace of the session', (tester) async {
+    // The whole promise of incognito is negative — nothing is written.
+    // That is only checkable by exercising the same mount that DOES
+    // write a row normally (the test directly above) and asserting the
+    // table stays empty.
+    final seeded = await _makeSeeded();
+    addTearDown(seeded.db.close);
+    await AppSettingsService(seeded.db).setIncognitoMode(true);
+
+    final service = _FakePluginService(
+      chapterResult: const {
+        'paragraphs': ['Short body — no scrolling required.'],
+      },
+    );
+
+    await tester.pumpWidget(
+      _wrap(db: seeded.db, service: service, chapterId: seeded.chapterId),
+    );
+    await tester.pumpAndSettle();
+
+    expect(await seeded.db.select(seeded.db.historyEntries).get(), isEmpty);
+    final chapter = await (seeded.db.select(
+      seeded.db.chapters,
+    )..where((t) => t.id.equals(seeded.chapterId))).getSingle();
+    expect(chapter.isRead, isFalse);
+    // Position is deliberately not saved either: resuming where you left
+    // off is exactly the trace incognito exists to avoid.
+    expect(chapter.scrollPosition, 0.0);
   });
 
   testWidgets(

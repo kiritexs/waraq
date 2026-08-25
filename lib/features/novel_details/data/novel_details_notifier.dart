@@ -182,11 +182,8 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
   Future<void> setChapterPrefs(String encoded) async {
     final current = state.valueOrNull;
     if (current == null) return;
-    await (_db.update(
-      _db.novels,
-    )..where((t) => t.id.equals(current.novel.id))).write(
-      NovelsCompanion(chapterPrefs: Value(encoded)),
-    );
+    await (_db.update(_db.novels)..where((t) => t.id.equals(current.novel.id)))
+        .write(NovelsCompanion(chapterPrefs: Value(encoded)));
     if (_disposed) return;
     state = AsyncData<NovelDetailsState>((
       novel: current.novel.copyWith(chapterPrefs: Value(encoded)),
@@ -366,7 +363,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
     final chapters =
         (details['chapters'] as List?)?.cast<Map<String, dynamic>>() ??
         const [];
-    await upsertChapters(_db, novel.id, chapters);
+    await upsertChapters(_db, novel.id, chapters, novelTitle: novel.title);
   }
 }
 

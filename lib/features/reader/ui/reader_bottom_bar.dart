@@ -4,7 +4,8 @@
 // §19 references this layout.
 //
 // Layout (left → right):
-//   prev chapter · chapters list · "N / M" counter · settings · next chapter
+//   prev chapter · chapters list · "N / M · 42%" counter · settings ·
+//   next chapter
 //
 // Visually mirrors `FloatingBottomNav` — same pill shape, hair border,
 // surfaceContainerHigh translucent fill with backdrop blur, low-blur
@@ -27,6 +28,7 @@ class ReaderBottomBar extends StatelessWidget {
     required this.onNext,
     required this.onChaptersList,
     required this.onSettings,
+    this.progressPercent,
     this.foregroundColor,
     this.surfaceColor,
     this.borderColor,
@@ -50,6 +52,13 @@ class ReaderBottomBar extends StatelessWidget {
   final VoidCallback onChaptersList;
   final VoidCallback onSettings;
 
+  /// How far through the chapter the reader has scrolled, 0–100. Null
+  /// hides the readout — either the user turned it off, or the chapter
+  /// is shorter than the viewport so there is no meaningful progress to
+  /// report. Appended to the chapter counter rather than given its own
+  /// slot, so enabling it never changes the bar's layout.
+  final int? progressPercent;
+
   /// Foreground/icon colour. Falls back to the active scheme's
   /// `onSurface`. Reader presets pass the preset's text colour so the
   /// bar blends with sepia / AMOLED bodies.
@@ -63,6 +72,14 @@ class ReaderBottomBar extends StatelessWidget {
   /// When false (default), the chapter counter takes the central
   /// `Expanded` slot — mobile full-width layout.
   final bool compact;
+
+  /// `3 / 120 · 42%`, degrading to `3 / 120` and then to `—`.
+  String get _label {
+    if (total == 0) return '—';
+    final counter = '${currentIndex + 1} / $total';
+    final p = progressPercent;
+    return p == null ? counter : '$counter · $p%';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +129,7 @@ class ReaderBottomBar extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Text(
-                      total == 0 ? '—' : '${currentIndex + 1} / $total',
+                      _label,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: fg.withValues(alpha: 0.75),
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -123,7 +140,7 @@ class ReaderBottomBar extends StatelessWidget {
                   Expanded(
                     child: Center(
                       child: Text(
-                        total == 0 ? '—' : '${currentIndex + 1} / $total',
+                        _label,
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
                               color: fg.withValues(alpha: 0.75),

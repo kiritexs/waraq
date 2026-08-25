@@ -41,6 +41,7 @@ import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/novel_cover.dart';
 import '../../../widgets/plugin_error_banner.dart';
 import '../../../widgets/plugin_icon.dart';
+import '../../../widgets/swipe_reveal.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
 import '../../downloads/data/download_service.dart';
 import '../../reader/data/reader_notifier.dart' show textDirectionForLanguage;
@@ -753,7 +754,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
                       : t.novelDetailsStartReading,
                 ),
               ),
-        body: RefreshIndicator(
+        body: RefreshIndicator.adaptive(
           onRefresh: _refresh,
           child: CustomScrollView(
             slivers: [
@@ -1360,7 +1361,7 @@ class _DescriptionSection extends StatelessWidget {
             t.novelDetailsDescription,
             style: Theme.of(
               context,
-            ).textTheme.titleSmall?.copyWith(color: scheme.outline),
+            ).textTheme.titleSmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: AppSpacing.sm),
           AnimatedSize(
@@ -1450,7 +1451,7 @@ class _ChaptersHeader extends StatelessWidget {
               '$count',
               style: Theme.of(
                 context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.outline),
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           const Spacer(),
           if (count > 0) ...[
@@ -1613,7 +1614,7 @@ class _ChapterRow extends StatelessWidget {
       tile = Dismissible(
         key: ValueKey('chapter-row-${chapter.id}'),
         direction: DismissDirection.horizontal,
-        background: _SwipeReveal(
+        background: SwipeReveal(
           alignment: AlignmentDirectional.centerStart,
           color: scheme.primaryContainer,
           onColor: scheme.onPrimaryContainer,
@@ -1621,7 +1622,7 @@ class _ChapterRow extends StatelessWidget {
           label: AppLocalizations.of(context).chapterSwipeMarkRead,
           iconLeading: true,
         ),
-        secondaryBackground: _SwipeReveal(
+        secondaryBackground: SwipeReveal(
           alignment: AlignmentDirectional.centerEnd,
           color: scheme.secondaryContainer,
           onColor: scheme.onSecondaryContainer,
@@ -1810,43 +1811,5 @@ DateFormat _chapterDateFormat(String locale) {
   });
 }
 
-/// Reveal painted behind a `Dismissible` chapter row during a swipe.
-/// Icon + label aligned to the relevant edge, brand-tinted background.
-/// Direction-aware via `AlignmentDirectional`.
-class _SwipeReveal extends StatelessWidget {
-  const _SwipeReveal({
-    required this.alignment,
-    required this.color,
-    required this.onColor,
-    required this.icon,
-    required this.label,
-    required this.iconLeading,
-  });
-
-  final AlignmentGeometry alignment;
-  final Color color;
-  final Color onColor;
-  final IconData icon;
-  final String label;
-  final bool iconLeading;
-
-  @override
-  Widget build(BuildContext context) {
-    final iconWidget = Icon(icon, color: onColor);
-    final labelWidget = Text(
-      label,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(color: onColor),
-    );
-    return Container(
-      color: color,
-      alignment: alignment,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: iconLeading
-            ? [iconWidget, const SizedBox(width: AppSpacing.sm), labelWidget]
-            : [labelWidget, const SizedBox(width: AppSpacing.sm), iconWidget],
-      ),
-    );
-  }
-}
+// `_SwipeReveal` moved to the shared `lib/widgets/swipe_reveal.dart`
+// (`SwipeReveal`) — the History feed reuses it for swipe-to-remove.
