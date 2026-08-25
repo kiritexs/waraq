@@ -102,6 +102,11 @@ dependencies:
   # (+ experimental Windows) support, so it doesn't break desktop builds.
   flutter_inappwebview: ^6.1.5
   window_manager: ^0.5.1
+  saf_util: ^3.1.0
+  saf_stream: ^4.0.1
+  wakelock_plus: ^1.5.2
+  local_auth: ^3.0.2
+  flutter_cache_manager: ^3.4.2
 
 dev_dependencies:
   flutter_test:

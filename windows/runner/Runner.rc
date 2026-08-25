@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.novelreader" "\0"
-            VALUE "FileDescription", "novel" "\0"
+            VALUE "CompanyName", "Waraq" "\0"
+            VALUE "FileDescription", "Waraq" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "novel" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.novelreader. All rights reserved." "\0"
-            VALUE "OriginalFilename", "novel.exe" "\0"
-            VALUE "ProductName", "novel" "\0"
+            VALUE "InternalName", "Waraq" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Waraq. All rights reserved." "\0"
+            VALUE "OriginalFilename", "waraq.exe" "\0"
+            VALUE "ProductName", "Waraq" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

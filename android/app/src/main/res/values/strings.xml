@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher label. Localized per DEVICE language (values-ar/ holds the
+     Arabic form) — distinct from the in-app name, which follows the app's
+     own locale picker via Flutter l10n (`appName`). -->
+<resources>
+    <string name="app_name">Waraq</string>
+</resources>

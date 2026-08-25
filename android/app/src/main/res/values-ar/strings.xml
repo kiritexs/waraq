@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arabic launcher label — shown on the home screen when the DEVICE is
+     set to Arabic. Waraq is the Latin rendering of ورق ("paper"). -->
+<resources>
+    <string name="app_name">ورق</string>
+</resources>
