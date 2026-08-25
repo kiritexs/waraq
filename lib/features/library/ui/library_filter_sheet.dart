@@ -50,6 +50,14 @@ class _LibraryFilterSheet extends ConsumerWidget {
         ref.watch(libraryPluginFilterProvider).valueOrNull ?? const <String>{};
     final selectedStatuses =
         ref.watch(libraryStatusFilterProvider).valueOrNull ?? const <String>{};
+    final downloadedFilter =
+        ref.watch(libraryDownloadedFilterProvider).valueOrNull ??
+        TriState.ignored;
+    final startedFilter =
+        ref.watch(libraryStartedFilterProvider).valueOrNull ?? TriState.ignored;
+    final bookmarkedFilter =
+        ref.watch(libraryBookmarkedFilterProvider).valueOrNull ??
+        TriState.ignored;
     final novels = ref.watch(libraryNovelsProvider).valueOrNull ?? const [];
     final plugins =
         ref.watch(installedPluginsProvider).valueOrNull ??
@@ -95,6 +103,34 @@ class _LibraryFilterSheet extends ConsumerWidget {
               ),
           ],
         ),
+        AppSectionHeader(t.libraryFilterTitle),
+        _TriStateRow(
+          label: t.libraryFilterDownloaded,
+          value: downloadedFilter,
+          onChanged: svc.setLibraryDownloadedFilter,
+        ),
+        _TriStateRow(
+          label: t.libraryFilterStarted,
+          value: startedFilter,
+          onChanged: svc.setLibraryStartedFilter,
+        ),
+        _TriStateRow(
+          label: t.libraryFilterBookmarked,
+          value: bookmarkedFilter,
+          onChanged: svc.setLibraryBookmarkedFilter,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.xs,
+            top: AppSpacing.xs,
+          ),
+          child: Text(
+            t.libraryFilterTriHint,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
         if (availableStatuses.isNotEmpty) ...[
           AppSectionHeader(t.libraryFilterStatus),
           _ChipWrap(
@@ -129,6 +165,9 @@ class _LibraryFilterSheet extends ConsumerWidget {
             await svc.setLibraryStatusFilter(const {});
             await svc.setLibraryLanguageFilter(const {});
             await svc.setLibraryPluginFilter(const {});
+            await svc.setLibraryDownloadedFilter(TriState.ignored);
+            await svc.setLibraryStartedFilter(TriState.ignored);
+            await svc.setLibraryBookmarkedFilter(TriState.ignored);
           },
           icon: const Icon(Icons.refresh),
           label: Text(t.libraryFilterReset),
@@ -228,4 +267,43 @@ String _statusLabel(BuildContext context, String raw) {
     'publishingfinished' => t.novelStatusPublishingFinished,
     _ => t.novelStatusUnknown,
   };
+}
+
+/// One tri-state filter as a single tappable row.
+///
+/// A checkbox can only express two of the three states, so the state is
+/// carried by the ICON: blank / check / cross. That keeps the whole
+/// filter to one tap target and one line, which is what makes it
+/// affordable to offer several of them.
+class _TriStateRow extends StatelessWidget {
+  const _TriStateRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final TriState value;
+  final ValueChanged<TriState> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, color) = switch (value) {
+      TriState.ignored => (Icons.check_box_outline_blank, scheme.outline),
+      TriState.included => (Icons.check_box_outlined, scheme.primary),
+      // Distinct GLYPH, not just a distinct colour — "exclude" has to be
+      // legible without relying on colour vision.
+      TriState.excluded => (Icons.disabled_by_default_outlined, scheme.error),
+    };
+    return AppPanel(
+      children: [
+        AppListRow(
+          title: label,
+          leading: Icon(icon, size: 22, color: color),
+          onTap: () => onChanged(value.next),
+        ),
+      ],
+    );
+  }
 }

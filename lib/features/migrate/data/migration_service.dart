@@ -175,7 +175,7 @@ class MigrationService {
     final rawChapters =
         (details['chapters'] as List?)?.cast<Map<String, dynamic>>() ??
         const [];
-    await upsertChapters(_db, newId, rawChapters);
+    await upsertChapters(_db, newId, rawChapters, novelTitle: detailsTitle);
 
     // ── d. Load both chapter lists and match them.
     final oldChapters = await (_db.select(

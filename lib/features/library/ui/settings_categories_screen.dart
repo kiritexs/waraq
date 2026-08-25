@@ -14,6 +14,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
 import '../data/category_service.dart';
+import '../../../widgets/error_state.dart';
 
 class SettingsCategoriesScreen extends ConsumerWidget {
   const SettingsCategoriesScreen({super.key});
@@ -32,7 +33,12 @@ class SettingsCategoriesScreen extends ConsumerWidget {
       ),
       body: asyncList.when(
         loading: () => const Center(child: AdaptiveProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => ErrorState(
+          message: t.categoriesLoadFailed,
+          details: e.toString(),
+          retryLabel: t.commonRetry,
+          onRetry: () => ref.invalidate(categoriesProvider),
+        ),
         data: (list) {
           if (list.isEmpty) return _EmptyState(t: t);
           return ReorderableListView.builder(
@@ -165,7 +171,11 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.label_off_outlined, size: 56, color: scheme.outline),
+            Icon(
+              Icons.label_off_outlined,
+              size: 56,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: AppSpacing.md),
             Text(
               t.categoriesEmptyTitle,

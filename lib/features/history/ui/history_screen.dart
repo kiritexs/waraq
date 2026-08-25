@@ -27,6 +27,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_cover.dart';
+import '../../../widgets/swipe_reveal.dart';
 import '../data/history_providers.dart';
 
 class HistoryScreen extends ConsumerWidget {
@@ -56,7 +57,7 @@ class HistoryScreen extends ConsumerWidget {
       body: asyncEntries.when(
         loading: () => const Center(child: AdaptiveProgressIndicator()),
         error: (e, _) => ErrorState(
-          message: t.libraryLoadFailed,
+          message: t.historyLoadFailed,
           details: e.toString(),
           retryLabel: t.sourceDetailRetry,
           onRetry: () => ref.invalidate(historyEntriesProvider),
@@ -210,52 +211,106 @@ class _HistorySectionHeader extends StatelessWidget {
   }
 }
 
-class _HistoryRowTile extends StatelessWidget {
+class _HistoryRowTile extends ConsumerWidget {
   const _HistoryRowTile({required this.row});
 
   final HistoryRow row;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      leading: SizedBox(
-        width: 44,
-        child: AspectRatio(
-          aspectRatio: 3 / 4,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.card / 2),
-            child: NovelCover(
-              coverUrl: row.novel.coverUrl,
-              title: row.novel.title,
-              novelId: row.novel.id,
-              memCacheWidth: 120,
+    final t = AppLocalizations.of(context);
+    // Swipe either direction to remove this entry from the feed (Undo via
+    // the snackbar). Reading state is untouched — only the feed row goes.
+    return Dismissible(
+      key: ValueKey('history-${row.history.id}'),
+      direction: DismissDirection.horizontal,
+      background: SwipeReveal(
+        alignment: AlignmentDirectional.centerStart,
+        color: scheme.errorContainer,
+        onColor: scheme.onErrorContainer,
+        icon: Icons.delete_outline,
+        label: t.historyRemove,
+        iconLeading: true,
+      ),
+      secondaryBackground: SwipeReveal(
+        alignment: AlignmentDirectional.centerEnd,
+        color: scheme.errorContainer,
+        onColor: scheme.onErrorContainer,
+        icon: Icons.delete_outline,
+        label: t.historyRemove,
+        iconLeading: false,
+      ),
+      onDismissed: (_) => _remove(context, ref, t),
+      child: ListTile(
+        leading: SizedBox(
+          width: 44,
+          child: AspectRatio(
+            aspectRatio: 3 / 4,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.card / 2),
+              child: NovelCover(
+                coverUrl: row.novel.coverUrl,
+                title: row.novel.title,
+                novelId: row.novel.id,
+                memCacheWidth: 120,
+              ),
             ),
           ),
         ),
+        title: Text(
+          row.novel.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        subtitle: Text(
+          row.chapter.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        trailing: Text(
+          _formatRelative(context, row.history.readAt),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        onTap: () => context.push('/reader/${row.chapter.id}'),
       ),
-      title: Text(
-        row.novel.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.bodyLarge,
-      ),
-      subtitle: Text(
-        row.chapter.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      trailing: Text(
-        _formatRelative(context, row.history.readAt),
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      onTap: () => context.push('/reader/${row.chapter.id}'),
     );
+  }
+
+  void _remove(BuildContext context, WidgetRef ref, AppLocalizations t) {
+    final messenger = ScaffoldMessenger.of(context);
+    final entry = row.history;
+    // Resolve the restore callback NOW, while this row is still mounted.
+    // Deleting makes the joined stream re-emit without this row, so the tile
+    // is unmounted in the same frame — but the SnackBar is owned by the
+    // app-level ScaffoldMessenger and outlives it. Reading `ref` from inside
+    // `onPressed` would then hit Riverpod's disposed-consumer `StateError`
+    // (a real throw, not an assert — it fires in release too), which a
+    // gesture callback swallows into the error log, leaving Undo silently
+    // inert. Same hazard documented in `plugin_error_banner.dart`.
+    final restore = ref.read(restoreHistoryEntryProvider);
+    // Fire-and-forget delete: the joined stream re-emits without this row
+    // and the list rebuilds — no manual removal. Nothing else rebuilds this
+    // list between the dismiss and that re-emit, so the dismissed row is
+    // never rebuilt (avoids the "dismissed widget still in the tree" assert).
+    ref.read(deleteHistoryEntryProvider)(entry.id);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(t.historyRemoved),
+          action: SnackBarAction(
+            label: t.commonUndo,
+            onPressed: () => restore(entry),
+          ),
+        ),
+      );
   }
 
   /// "5m", "3h", "2d", or a localised short date for older entries.
@@ -288,7 +343,11 @@ class _HistoryEmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.history_outlined, size: 64, color: scheme.outline),
+            Icon(
+              Icons.history_outlined,
+              size: 64,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               t.historyEmptyTitle,

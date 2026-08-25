@@ -26,6 +26,8 @@ import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_service.dart';
 import '../../../core/settings/app_settings_service.dart';
+import '../../../core/utils/source_health.dart';
+import '../../../core/utils/fetch_interval.dart';
 
 /// One row of the Updates feed — joined chapter + parent novel.
 typedef UpdatesRow = ({ChapterEntity chapter, NovelEntity novel});
@@ -129,6 +131,10 @@ class LibraryRefreshService {
     var ok = 0;
     var fail = 0;
     final errors = <int, String>{};
+    // Per-source tallies, so a source that answered for nothing at all
+    // can be told apart from one novel whose page 404'd.
+    final okBySource = <String, int>{};
+    final failBySource = <String, int>{};
     for (var i = 0; i < libraryNovels.length; i++) {
       final novel = libraryNovels[i];
       try {
@@ -138,9 +144,11 @@ class LibraryRefreshService {
         );
         await _persist(novel, details);
         ok++;
+        okBySource[novel.sourceId] = (okBySource[novel.sourceId] ?? 0) + 1;
       } catch (e) {
         fail++;
         errors[novel.id] = e.toString();
+        failBySource[novel.sourceId] = (failBySource[novel.sourceId] ?? 0) + 1;
       }
       // Yield to the event loop between novels so Flutter can draw
       // frames + handle taps. The plugin engine is pinned to the
@@ -151,11 +159,43 @@ class LibraryRefreshService {
         await Future<void>.delayed(Duration.zero);
       }
     }
+    await _recordSourceHealth(
+      okBySource: okBySource,
+      failBySource: failBySource,
+    );
     // Stamp the refresh window even on partial failure — users still
     // want the AppBar subtitle to advance, and the next refresh will
     // pick up anything we missed.
     await _settings.stampRefreshNow();
     return LibraryRefreshResult(succeeded: ok, failed: fail, errors: errors);
+  }
+
+  /// Persists this sweep's verdict on each source it touched.
+  ///
+  /// The rule itself lives in `resolveSourceHealth` — see there for
+  /// why one failed novel is not a failed source.
+  Future<void> _recordSourceHealth({
+    required Map<String, int> okBySource,
+    required Map<String, int> failBySource,
+  }) async {
+    try {
+      final current = await _settings.getFailingSources();
+      final next = resolveSourceHealth(
+        current: current,
+        okBySource: okBySource,
+        failBySource: failBySource,
+        now: DateTime.now(),
+      );
+      // Only write on an actual change — the value is watched, and a
+      // no-op write would wake every listener after every refresh.
+      if (next.length != current.length ||
+          next.keys.any((k) => !current.containsKey(k))) {
+        await _settings.setFailingSources(next);
+      }
+    } catch (_) {
+      // Health tracking is a nicety — never let it fail a refresh that
+      // otherwise worked.
+    }
   }
 
   /// Updates the novel's metadata, then upserts + prunes its chapters
@@ -200,7 +240,65 @@ class LibraryRefreshService {
     final chapters =
         (details['chapters'] as List?)?.cast<Map<String, dynamic>>() ??
         const [];
-    await upsertChapters(_db, novel.id, chapters);
+    await upsertChapters(_db, novel.id, chapters, novelTitle: novel.title);
+    await _recomputeSchedule(novel.id);
+  }
+
+  /// Re-estimates this novel's release cadence from its chapter dates.
+  ///
+  /// Runs AFTER the upsert so it sees the chapter that just arrived —
+  /// which is the whole point: a release resets the clock. Best-effort;
+  /// a failed estimate leaves the columns null, which reads as "always
+  /// due" and simply costs one unnecessary check later.
+  Future<void> _recomputeSchedule(int novelId) async {
+    try {
+      final rows =
+          await (_db.selectOnly(_db.chapters)
+                ..addColumns([_db.chapters.dateUpload, _db.chapters.dateFetch])
+                ..where(_db.chapters.novelId.equals(novelId)))
+              .get();
+      if (rows.isEmpty) return;
+
+      final uploads = <DateTime>[];
+      final fetches = <DateTime>[];
+      for (final r in rows) {
+        final u = r.read(_db.chapters.dateUpload);
+        if (u != null) uploads.add(u);
+        final f = r.read(_db.chapters.dateFetch);
+        if (f != null) fetches.add(f);
+      }
+
+      final interval = estimateFetchInterval(
+        uploadDates: uploads,
+        fetchDates: fetches,
+      );
+      // "Last release" is the newest date we have, preferring what the
+      // source published over when we happened to see it. Falling back
+      // to now for a source that dates nothing keeps the schedule
+      // moving instead of anchoring it to the epoch.
+      final newest = [...uploads, ...fetches]
+          .where((d) => d.millisecondsSinceEpoch > 0)
+          .fold<DateTime?>(
+            null,
+            (acc, d) => acc == null || d.isAfter(acc) ? d : acc,
+          );
+      final now = DateTime.now();
+      final next = nextUpdateFor(
+        lastUpdate: newest ?? now,
+        interval: interval,
+        now: now,
+      );
+
+      await (_db.update(_db.novels)..where((t) => t.id.equals(novelId))).write(
+        NovelsCompanion(
+          fetchInterval: Value(interval),
+          nextUpdate: Value(next),
+        ),
+      );
+    } catch (_) {
+      // Never let a scheduling estimate fail a refresh that otherwise
+      // succeeded — the chapters are already saved by this point.
+    }
   }
 }
 

@@ -135,112 +135,119 @@ void main() {
     'chapters': chapters,
   };
 
-  test('happy path: full state transfers and old row leaves the library', () async {
-    final seed = await seedSource();
-    final service = MigrationService(
-      db,
-      _FakePluginService(
-        targetDetails([
-          {'url': '/tgt/c1', 'name': 'Chapter 1', 'chapterNumber': 1},
-          {'url': '/tgt/c2', 'name': 'Chapter 2', 'chapterNumber': 2},
-          {'url': '/tgt/c3', 'name': 'Chapter 3', 'chapterNumber': 3},
-        ]),
-      ),
-    );
+  test(
+    'happy path: full state transfers and old row leaves the library',
+    () async {
+      final seed = await seedSource();
+      final service = MigrationService(
+        db,
+        _FakePluginService(
+          targetDetails([
+            {'url': '/tgt/c1', 'name': 'Chapter 1', 'chapterNumber': 1},
+            {'url': '/tgt/c2', 'name': 'Chapter 2', 'chapterNumber': 2},
+            {'url': '/tgt/c3', 'name': 'Chapter 3', 'chapterNumber': 3},
+          ]),
+        ),
+      );
 
-    final outcome = await service.migrate(
-      source: seed.novel,
-      targetPluginId: 'tgt',
-      targetUrl: '/tgt/novel',
-      targetTitle: 'Test Novel',
-    );
+      final outcome = await service.migrate(
+        source: seed.novel,
+        targetPluginId: 'tgt',
+        targetUrl: '/tgt/novel',
+        targetTitle: 'Test Novel',
+      );
 
-    expect(outcome.success, isTrue);
-    final newId = outcome.newNovelId!;
-    expect(newId, isNot(seed.novel.id));
+      expect(outcome.success, isTrue);
+      final newId = outcome.newNovelId!;
+      expect(newId, isNot(seed.novel.id));
 
-    // New novel row — target source, in library, "added" dates preserved.
-    final newNovel = await (db.select(
-      db.novels,
-    )..where((t) => t.id.equals(newId))).getSingle();
-    expect(newNovel.sourceId, 'tgt');
-    expect(newNovel.url, '/tgt/novel');
-    expect(newNovel.inLibrary, isTrue);
-    expect(newNovel.dateAdded, DateTime(2020, 1, 1));
-    expect(newNovel.dateAddedToLibrary, DateTime(2020, 1, 2));
+      // New novel row — target source, in library, "added" dates preserved.
+      final newNovel = await (db.select(
+        db.novels,
+      )..where((t) => t.id.equals(newId))).getSingle();
+      expect(newNovel.sourceId, 'tgt');
+      expect(newNovel.url, '/tgt/novel');
+      expect(newNovel.inLibrary, isTrue);
+      expect(newNovel.dateAdded, DateTime(2020, 1, 1));
+      expect(newNovel.dateAddedToLibrary, DateTime(2020, 1, 2));
 
-    // Old novel retired but retained.
-    final oldNovel = await (db.select(
-      db.novels,
-    )..where((t) => t.id.equals(seed.novel.id))).getSingle();
-    expect(oldNovel.inLibrary, isFalse);
+      // Old novel retired but retained.
+      final oldNovel = await (db.select(
+        db.novels,
+      )..where((t) => t.id.equals(seed.novel.id))).getSingle();
+      expect(oldNovel.inLibrary, isFalse);
 
-    // Reading state landed on the matched target chapters.
-    final newChapters = await (db.select(db.chapters)
-          ..where((t) => t.novelId.equals(newId))
-          ..orderBy([(t) => OrderingTerm.asc(t.chapterNumber)]))
-        .get();
-    expect(newChapters, hasLength(3));
-    final nc1 = newChapters[0], nc2 = newChapters[1];
-    expect(nc1.isRead, isTrue);
-    expect(nc1.scrollPosition, 0.5);
-    expect(nc1.lastReadAt, DateTime(2021, 6, 1));
-    expect(nc2.isBookmarked, isTrue);
+      // Reading state landed on the matched target chapters.
+      final newChapters =
+          await (db.select(db.chapters)
+                ..where((t) => t.novelId.equals(newId))
+                ..orderBy([(t) => OrderingTerm.asc(t.chapterNumber)]))
+              .get();
+      expect(newChapters, hasLength(3));
+      final nc1 = newChapters[0], nc2 = newChapters[1];
+      expect(nc1.isRead, isTrue);
+      expect(nc1.scrollPosition, 0.5);
+      expect(nc1.lastReadAt, DateTime(2021, 6, 1));
+      expect(nc2.isBookmarked, isTrue);
 
-    // Resume pointer remapped to the new chapter id.
-    expect(newNovel.lastReadChapterId, nc1.id);
+      // Resume pointer remapped to the new chapter id.
+      expect(newNovel.lastReadChapterId, nc1.id);
 
-    // History moved to the new chapter.
-    final history = await db.select(db.historyEntries).get();
-    expect(history, hasLength(1));
-    expect(history.single.chapterId, nc1.id);
+      // History moved to the new chapter.
+      final history = await db.select(db.historyEntries).get();
+      expect(history, hasLength(1));
+      expect(history.single.chapterId, nc1.id);
 
-    // Download moved to the new chapter (file path unchanged).
-    final downloads = await db.select(db.downloads).get();
-    expect(downloads, hasLength(1));
-    expect(downloads.single.chapterId, nc2.id);
-    expect(downloads.single.localPath, '/files/ch2.txt');
+      // Download moved to the new chapter (file path unchanged).
+      final downloads = await db.select(db.downloads).get();
+      expect(downloads, hasLength(1));
+      expect(downloads.single.chapterId, nc2.id);
+      expect(downloads.single.localPath, '/files/ch2.txt');
 
-    // Category relinked to the new novel; old link gone.
-    final links = await db.select(db.novelCategories).get();
-    expect(links, hasLength(1));
-    expect(links.single.novelId, newId);
-    expect(links.single.categoryId, seed.catId);
-  });
+      // Category relinked to the new novel; old link gone.
+      final links = await db.select(db.novelCategories).get();
+      expect(links, hasLength(1));
+      expect(links.single.novelId, newId);
+      expect(links.single.categoryId, seed.catId);
+    },
+  );
 
-  test('unmatched source chapter keeps its state on the retained old row', () async {
-    final seed = await seedSource();
-    // Target lacks Chapter 3.
-    final service = MigrationService(
-      db,
-      _FakePluginService(
-        targetDetails([
-          {'url': '/tgt/c1', 'name': 'Chapter 1', 'chapterNumber': 1},
-          {'url': '/tgt/c2', 'name': 'Chapter 2', 'chapterNumber': 2},
-        ]),
-      ),
-    );
+  test(
+    'unmatched source chapter keeps its state on the retained old row',
+    () async {
+      final seed = await seedSource();
+      // Target lacks Chapter 3.
+      final service = MigrationService(
+        db,
+        _FakePluginService(
+          targetDetails([
+            {'url': '/tgt/c1', 'name': 'Chapter 1', 'chapterNumber': 1},
+            {'url': '/tgt/c2', 'name': 'Chapter 2', 'chapterNumber': 2},
+          ]),
+        ),
+      );
 
-    final outcome = await service.migrate(
-      source: seed.novel,
-      targetPluginId: 'tgt',
-      targetUrl: '/tgt/novel',
-      targetTitle: 'Test Novel',
-    );
-    expect(outcome.success, isTrue);
+      final outcome = await service.migrate(
+        source: seed.novel,
+        targetPluginId: 'tgt',
+        targetUrl: '/tgt/novel',
+        targetTitle: 'Test Novel',
+      );
+      expect(outcome.success, isTrue);
 
-    final newChapters = await (db.select(
-      db.chapters,
-    )..where((t) => t.novelId.equals(outcome.newNovelId!))).get();
-    expect(newChapters, hasLength(2));
+      final newChapters = await (db.select(
+        db.chapters,
+      )..where((t) => t.novelId.equals(outcome.newNovelId!))).get();
+      expect(newChapters, hasLength(2));
 
-    // The old (now-unlibraried) novel still owns all three chapters — the
-    // read Chapter 3 didn't vanish.
-    final oldChapters = await (db.select(
-      db.chapters,
-    )..where((t) => t.novelId.equals(seed.novel.id))).get();
-    expect(oldChapters, hasLength(3));
-  });
+      // The old (now-unlibraried) novel still owns all three chapters — the
+      // read Chapter 3 didn't vanish.
+      final oldChapters = await (db.select(
+        db.chapters,
+      )..where((t) => t.novelId.equals(seed.novel.id))).get();
+      expect(oldChapters, hasLength(3));
+    },
+  );
 
   test('fetch failure yields a failed outcome and touches nothing', () async {
     final seed = await seedSource();
@@ -269,70 +276,73 @@ void main() {
     expect(tgtNovels, isEmpty);
   });
 
-  test('injective matching: two old chapters near one target do not clobber', () async {
-    final novelId = await db
-        .into(db.novels)
-        .insert(
-          NovelsCompanion.insert(
-            sourceId: 'src',
-            url: '/n',
-            title: 'T',
-            inLibrary: const Value(true),
-          ),
-        );
-    // Old "Ch 7" (read) and "Ch 7.4" (bookmarked) — both within ±0.5 of the
-    // target's single "Ch 7".
-    await db
-        .into(db.chapters)
-        .insert(
-          ChaptersCompanion.insert(
-            novelId: novelId,
-            url: '/c7',
-            name: 'Ch 7',
-            chapterNumber: const Value(7),
-            isRead: const Value(true),
-          ),
-        );
-    await db
-        .into(db.chapters)
-        .insert(
-          ChaptersCompanion.insert(
-            novelId: novelId,
-            url: '/c74',
-            name: 'Ch 7.4',
-            chapterNumber: const Value(7.4),
-            isBookmarked: const Value(true),
-          ),
-        );
-    final source = await (db.select(
-      db.novels,
-    )..where((t) => t.id.equals(novelId))).getSingle();
+  test(
+    'injective matching: two old chapters near one target do not clobber',
+    () async {
+      final novelId = await db
+          .into(db.novels)
+          .insert(
+            NovelsCompanion.insert(
+              sourceId: 'src',
+              url: '/n',
+              title: 'T',
+              inLibrary: const Value(true),
+            ),
+          );
+      // Old "Ch 7" (read) and "Ch 7.4" (bookmarked) — both within ±0.5 of the
+      // target's single "Ch 7".
+      await db
+          .into(db.chapters)
+          .insert(
+            ChaptersCompanion.insert(
+              novelId: novelId,
+              url: '/c7',
+              name: 'Ch 7',
+              chapterNumber: const Value(7),
+              isRead: const Value(true),
+            ),
+          );
+      await db
+          .into(db.chapters)
+          .insert(
+            ChaptersCompanion.insert(
+              novelId: novelId,
+              url: '/c74',
+              name: 'Ch 7.4',
+              chapterNumber: const Value(7.4),
+              isBookmarked: const Value(true),
+            ),
+          );
+      final source = await (db.select(
+        db.novels,
+      )..where((t) => t.id.equals(novelId))).getSingle();
 
-    final service = MigrationService(
-      db,
-      _FakePluginService(
-        targetDetails([
-          {'url': '/t7', 'name': 'Ch 7', 'chapterNumber': 7},
-        ]),
-      ),
-    );
-    final outcome = await service.migrate(
-      source: source,
-      targetPluginId: 'tgt',
-      targetUrl: '/t',
-      targetTitle: 'T',
-    );
-    expect(outcome.success, isTrue);
+      final service = MigrationService(
+        db,
+        _FakePluginService(
+          targetDetails([
+            {'url': '/t7', 'name': 'Ch 7', 'chapterNumber': 7},
+          ]),
+        ),
+      );
+      final outcome = await service.migrate(
+        source: source,
+        targetPluginId: 'tgt',
+        targetUrl: '/t',
+        targetTitle: 'T',
+      );
+      expect(outcome.success, isTrue);
 
-    final newCh = await (db.select(
-      db.chapters,
-    )..where((t) => t.novelId.equals(outcome.newNovelId!))).get();
-    expect(newCh, hasLength(1));
-    // The exact match (old "Ch 7") claimed the target — its read state
-    // transferred and the 7.4 bookmark did NOT clobber it.
-    expect(newCh.single.isRead, isTrue);
-    expect(newCh.single.isBookmarked, isFalse);
-  });
+      final newCh = await (db.select(
+        db.chapters,
+      )..where((t) => t.novelId.equals(outcome.newNovelId!))).get();
+      expect(newCh, hasLength(1));
+      // The exact match (old "Ch 7") claimed the target — its read state
+      // transferred and the 7.4 bookmark did NOT clobber it.
+      expect(newCh.single.isRead, isTrue);
+      expect(newCh.single.isBookmarked, isFalse);
+    },
+  );
 }
 
 class _ThrowingPluginService implements PluginService {

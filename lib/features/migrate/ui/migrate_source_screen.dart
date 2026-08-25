@@ -17,6 +17,7 @@ import '../../../widgets/novel_cover.dart';
 import '../../../widgets/plugin_icon.dart';
 import '../../browse/ui/browse_screen.dart' show installedSourcesProvider;
 import '../data/migrate_providers.dart';
+import '../../../widgets/error_state.dart';
 
 class MigrateSourceScreen extends ConsumerStatefulWidget {
   const MigrateSourceScreen({super.key, required this.pluginId});
@@ -150,7 +151,13 @@ class _MigrateSourceScreenState extends ConsumerState<MigrateSourceScreen> {
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Text('$e'),
+            child: ErrorState(
+              message: t.migrateLoadNovelsFailed,
+              details: e.toString(),
+              retryLabel: t.commonRetry,
+              onRetry: () =>
+                  ref.invalidate(migrateSourceNovelsProvider(widget.pluginId)),
+            ),
           ),
         ),
         data: (novels) {

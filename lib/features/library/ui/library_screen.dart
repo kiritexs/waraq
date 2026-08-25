@@ -132,6 +132,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ref.watch(libraryUnreadCountsProvider).valueOrNull ?? const {};
     final downloadedCounts =
         ref.watch(libraryDownloadedCountsProvider).valueOrNull ?? const {};
+    final downloadedOnly =
+        ref.watch(downloadedOnlyModeProvider).valueOrNull ?? false;
+    final downloadedFilter =
+        ref.watch(libraryDownloadedFilterProvider).valueOrNull ??
+        TriState.ignored;
+    final startedFilter =
+        ref.watch(libraryStartedFilterProvider).valueOrNull ?? TriState.ignored;
+    final bookmarkedFilter =
+        ref.watch(libraryBookmarkedFilterProvider).valueOrNull ??
+        TriState.ignored;
+    final startedIds =
+        ref.watch(libraryStartedIdsProvider).valueOrNull ?? const <int>{};
+    final bookmarkedIds =
+        ref.watch(libraryBookmarkedIdsProvider).valueOrNull ?? const <int>{};
     final continueTarget = ref.watch(continueReadingProvider).valueOrNull;
     final svc = ref.read(appSettingsServiceProvider);
 
@@ -191,6 +205,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     statusFilter: statusFilter,
                     unreadCounts: unreadCounts,
                     downloadedCounts: downloadedCounts,
+                    downloadedOnly: downloadedOnly,
+                    downloadedFilter: downloadedFilter,
+                    startedFilter: startedFilter,
+                    bookmarkedFilter: bookmarkedFilter,
+                    startedIds: startedIds,
+                    bookmarkedIds: bookmarkedIds,
                     categoryFilter: null,
                     novelCategories: novelCategories,
                     onTabChanged: (id) => svc.setLibraryCategoryId(id),
@@ -207,6 +227,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       statusFilter: statusFilter,
                       unreadCounts: unreadCounts,
                       downloadedCounts: downloadedCounts,
+                      downloadedOnly: downloadedOnly,
+                      downloadedFilter: downloadedFilter,
+                      startedFilter: startedFilter,
+                      bookmarkedFilter: bookmarkedFilter,
+                      startedIds: startedIds,
+                      bookmarkedIds: bookmarkedIds,
                       categoryFilter: c.id,
                       novelCategories: novelCategories,
                       onTabChanged: (id) => svc.setLibraryCategoryId(id),
@@ -225,6 +251,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               statusFilter: statusFilter,
               unreadCounts: unreadCounts,
               downloadedCounts: downloadedCounts,
+              downloadedOnly: downloadedOnly,
+              downloadedFilter: downloadedFilter,
+              startedFilter: startedFilter,
+              bookmarkedFilter: bookmarkedFilter,
+              startedIds: startedIds,
+              bookmarkedIds: bookmarkedIds,
               categoryFilter: null,
               novelCategories: novelCategories,
               onTabChanged: (id) => svc.setLibraryCategoryId(id),
@@ -265,6 +297,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     required Set<String> statusFilter,
     required Map<int, int> unreadCounts,
     required Map<int, int> downloadedCounts,
+    required bool downloadedOnly,
+    required TriState downloadedFilter,
+    required TriState startedFilter,
+    required TriState bookmarkedFilter,
+    required Set<int> startedIds,
+    required Set<int> bookmarkedIds,
     required int? categoryFilter,
     required Map<int, Set<int>> novelCategories,
     required ValueChanged<int?> onTabChanged,
@@ -278,6 +316,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       pluginFilter: pluginFilter,
       statusFilter: statusFilter,
       unreadCounts: unreadCounts,
+      downloadedCounts: downloadedCounts,
+      downloadedOnly: downloadedOnly,
+      downloadedFilter: downloadedFilter,
+      startedFilter: startedFilter,
+      bookmarkedFilter: bookmarkedFilter,
+      startedIds: startedIds,
+      bookmarkedIds: bookmarkedIds,
       categoryFilter: categoryFilter,
       novelCategories: novelCategories,
     );
@@ -442,6 +487,13 @@ List<NovelEntity> _applyFilterAndSort({
   required Set<String> pluginFilter,
   required Set<String> statusFilter,
   required Map<int, int> unreadCounts,
+  required Map<int, int> downloadedCounts,
+  required bool downloadedOnly,
+  required TriState downloadedFilter,
+  required TriState startedFilter,
+  required TriState bookmarkedFilter,
+  required Set<int> startedIds,
+  required Set<int> bookmarkedIds,
   required int? categoryFilter,
   required Map<int, Set<int>> novelCategories,
 }) {
@@ -451,6 +503,29 @@ List<NovelEntity> _applyFilterAndSort({
     // so "رواية" matches "رِوَايَة" and "أحمد" matches "احمد".
     final needle = normalizeForSearch(query);
     result = result.where((n) => normalizeForSearch(n.title).contains(needle));
+  }
+  if (downloadedOnly) {
+    // Offline / metered mode: a novel with nothing on disk is not
+    // openable without the network, so it is hidden rather than shown
+    // as a row that fails when tapped.
+    result = result.where((n) => (downloadedCounts[n.id] ?? 0) > 0);
+  }
+  // Tri-state dimensions. Each is a no-op when ignored, so the common
+  // case costs one enum compare per novel.
+  if (downloadedFilter != TriState.ignored) {
+    result = result.where(
+      (n) => downloadedFilter.matches((downloadedCounts[n.id] ?? 0) > 0),
+    );
+  }
+  if (startedFilter != TriState.ignored) {
+    result = result.where(
+      (n) => startedFilter.matches(startedIds.contains(n.id)),
+    );
+  }
+  if (bookmarkedFilter != TriState.ignored) {
+    result = result.where(
+      (n) => bookmarkedFilter.matches(bookmarkedIds.contains(n.id)),
+    );
   }
   if (readFilter == LibraryReadFilter.hasUnread) {
     result = result.where((n) => (unreadCounts[n.id] ?? 0) > 0);
@@ -820,7 +895,11 @@ class _LibraryEmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(AppIcons.libraryOutlined, size: 64, color: scheme.outline),
+            Icon(
+              AppIcons.libraryOutlined,
+              size: 64,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               t.libraryEmptyTitle,

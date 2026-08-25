@@ -303,6 +303,8 @@ class _SourceSection extends ConsumerWidget {
     final libraryUrls =
         ref.watch(inLibraryNovelUrlsProvider(source.id)).valueOrNull ??
         const <String>{};
+    final hideInLibrary =
+        ref.watch(hideInLibraryResultsProvider).valueOrNull ?? false;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
@@ -337,7 +339,10 @@ class _SourceSection extends ConsumerWidget {
               ],
             ),
           ),
-          SizedBox(height: 208, child: _body(context, t, libraryUrls)),
+          SizedBox(
+            height: 208,
+            child: _body(context, t, libraryUrls, hideInLibrary),
+          ),
         ],
       ),
     );
@@ -347,6 +352,7 @@ class _SourceSection extends ConsumerWidget {
     BuildContext context,
     AppLocalizations t,
     Set<String> libraryUrls,
+    bool hideInLibrary,
   ) {
     if (state.loading) {
       return const Center(child: AdaptiveProgressIndicator());
@@ -357,8 +363,18 @@ class _SourceSection extends ConsumerWidget {
             t.globalSearchSourceError,
       );
     }
-    final items = state.results ?? const [];
-    if (items.isEmpty) return _RowMessage(t.globalSearchSourceEmpty);
+    final all = state.results ?? const [];
+    final items = hideInLibrary
+        ? [
+            for (final i in all)
+              if (!libraryUrls.contains(i.url)) i,
+          ]
+        : all;
+    // Distinguish "this source found nothing" from "everything it found
+    // is already yours" — the second is a success, and reporting it as
+    // an empty result would read as the source being broken.
+    if (all.isEmpty) return _RowMessage(t.globalSearchSourceEmpty);
+    if (items.isEmpty) return _RowMessage(t.globalSearchAllInLibrary);
     return ListView.separated(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -418,7 +434,11 @@ class _CenteredHint extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: scheme.outline),
+            Icon(
+              icon,
+              size: 48,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: AppSpacing.md),
             Text(
               text,

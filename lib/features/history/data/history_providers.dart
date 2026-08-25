@@ -58,3 +58,33 @@ final clearHistoryProvider = Provider<Future<void> Function()>((ref) {
   final db = ref.watch(databaseProvider);
   return () => db.delete(db.historyEntries).go();
 });
+
+/// Deletes a SINGLE history entry by its id (swipe-to-remove on the feed).
+/// The joined stream re-emits without it, so the row disappears. Reading
+/// state (`chapters.isRead` / `lastReadAt`) is untouched — only the feed
+/// entry is removed.
+final deleteHistoryEntryProvider = Provider<Future<void> Function(int)>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (int id) =>
+      (db.delete(db.historyEntries)..where((t) => t.id.equals(id))).go();
+});
+
+/// Re-inserts a removed history entry (the swipe's Undo action). Keeps the
+/// original `chapterId` + `readAt` (+ duration) so it lands back in the
+/// same date bucket / position; the row gets a fresh auto id, which is
+/// fine — nothing references history-entry ids.
+final restoreHistoryEntryProvider =
+    Provider<Future<void> Function(HistoryEntity)>((ref) {
+      final db = ref.watch(databaseProvider);
+      return (HistoryEntity entry) async {
+        await db
+            .into(db.historyEntries)
+            .insert(
+              HistoryEntriesCompanion.insert(
+                chapterId: entry.chapterId,
+                readAt: entry.readAt,
+                readingDurationMs: Value(entry.readingDurationMs),
+              ),
+            );
+      };
+    });

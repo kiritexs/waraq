@@ -108,7 +108,7 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
           if (rows.isEmpty) {
             return _UpdatesEmptyState(onRefresh: _refreshAll);
           }
-          return RefreshIndicator(
+          return RefreshIndicator.adaptive(
             onRefresh: _refreshAll,
             child: _UpdatesSlivers(rows: rows),
           );
@@ -273,7 +273,7 @@ class _UpdatesRowTile extends StatelessWidget {
               _formatAgo(context, when),
               style: Theme.of(
                 context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.outline),
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
       onTap: () => context.push('/reader/${row.chapter.id}'),
     );
@@ -347,10 +347,16 @@ class _UpdatesEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    return RefreshIndicator(
+    return RefreshIndicator.adaptive(
       onRefresh: onRefresh,
       child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
+        // Keep pull-to-refresh reachable on a short list WITHOUT discarding
+        // the platform physics — a bare AlwaysScrollableScrollPhysics()
+        // replaced iOS's BouncingScrollPhysics, so this one list scrolled
+        // with Android clamping on iPhone while every other list bounced.
+        physics: const AlwaysScrollableScrollPhysics().applyTo(
+          ScrollConfiguration.of(context).getScrollPhysics(context),
+        ),
         children: [
           SizedBox(
             height: MediaQuery.sizeOf(context).height * 0.6,
@@ -363,7 +369,7 @@ class _UpdatesEmptyState extends StatelessWidget {
                     Icon(
                       Icons.new_releases_outlined,
                       size: 64,
-                      color: scheme.outline,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Text(

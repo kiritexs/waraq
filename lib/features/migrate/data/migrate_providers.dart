@@ -37,7 +37,9 @@ final migrateSourceNovelsProvider = StreamProvider.autoDispose
     .family<List<NovelEntity>, String>((ref, pluginId) {
       final db = ref.watch(databaseProvider);
       return (db.select(db.novels)
-            ..where((t) => t.inLibrary.equals(true) & t.sourceId.equals(pluginId))
+            ..where(
+              (t) => t.inLibrary.equals(true) & t.sourceId.equals(pluginId),
+            )
             ..orderBy([(t) => OrderingTerm.asc(t.title)]))
           .watch();
     });

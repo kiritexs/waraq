@@ -71,6 +71,44 @@ final libraryUnreadCountsProvider = StreamProvider<Map<int, int>>((ref) {
   });
 });
 
+/// Novel ids the user has STARTED — any chapter read, or any chapter
+/// with a saved reading position.
+///
+/// "Started" deliberately includes a partially-read chapter: a novel you
+/// are 40% into chapter one is one you have started, and treating it as
+/// untouched is the answer nobody expects.
+final libraryStartedIdsProvider = StreamProvider<Set<int>>((ref) {
+  final db = ref.watch(databaseProvider);
+  final novelId = db.chapters.novelId;
+  final query = db.selectOnly(db.chapters, distinct: true)
+    ..addColumns([novelId])
+    ..where(
+      db.chapters.isRead.equals(true) |
+          db.chapters.scrollPosition.isBiggerThanValue(0.0),
+    );
+  return query.watch().map(
+    (rows) => {
+      for (final r in rows)
+        if (r.read(novelId) != null) r.read(novelId)!,
+    },
+  );
+});
+
+/// Novel ids with at least one bookmarked chapter.
+final libraryBookmarkedIdsProvider = StreamProvider<Set<int>>((ref) {
+  final db = ref.watch(databaseProvider);
+  final novelId = db.chapters.novelId;
+  final query = db.selectOnly(db.chapters, distinct: true)
+    ..addColumns([novelId])
+    ..where(db.chapters.isBookmarked.equals(true));
+  return query.watch().map(
+    (rows) => {
+      for (final r in rows)
+        if (r.read(novelId) != null) r.read(novelId)!,
+    },
+  );
+});
+
 /// Most recently opened chapter for any library novel — drives the
 /// "Continue reading" FAB. Null when the user has never opened a
 /// chapter of a library novel. Streams so the FAB updates as the

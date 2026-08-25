@@ -13,8 +13,10 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/plugin_icon.dart';
+import '../../../widgets/source_health_badge.dart';
 import '../../browse/ui/browse_screen.dart' show installedSourcesProvider;
 import '../data/migrate_providers.dart';
+import '../../../widgets/error_state.dart';
 
 class MigrateSourcesTab extends ConsumerWidget {
   const MigrateSourcesTab({super.key});
@@ -27,13 +29,21 @@ class MigrateSourcesTab extends ConsumerWidget {
     final counts =
         ref.watch(migrateSourceCountsProvider).valueOrNull ?? const {};
     final showNsfw = ref.watch(showNsfwSourcesProvider).valueOrNull ?? false;
+    final failing =
+        ref.watch(failingSourcesProvider).valueOrNull ??
+        const <String, DateTime>{};
 
     return sourcesAsync.when(
       loading: () => const Center(child: AdaptiveProgressIndicator()),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Text('Failed to read plugins:\n$e'),
+          child: ErrorState(
+            message: t.migrateLoadSourcesFailed,
+            details: e.toString(),
+            retryLabel: t.commonRetry,
+            onRetry: () => ref.invalidate(installedSourcesProvider),
+          ),
         ),
       ),
       data: (sources) {
@@ -71,15 +81,56 @@ class MigrateSourcesTab extends ConsumerWidget {
                 AppSpacing.lg,
                 AppSpacing.md,
               ),
-              child: Text(
-                anyWithNovels ? t.migrateSelectSource : t.migrateEmpty,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Say what migrating DOES before asking the user to
+                  // pick. "Migrate" is the one tab here whose name
+                  // doesn't explain itself, and the fear it raises —
+                  // "will I lose my progress?" — is precisely what
+                  // stops people using it.
+                  Text(
+                    t.migrateLeadIn,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.45,
+                    ),
+                  ),
+                  if (!anyWithNovels) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      t.migrateEmpty,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
+            if (anyWithNovels)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                ),
+                child: Text(
+                  t.migrateSourcesInLibrary,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
             for (final s in sorted)
-              _MigrateSourceRow(source: s, count: counts[s.id] ?? 0),
+              _MigrateSourceRow(
+                source: s,
+                count: counts[s.id] ?? 0,
+                notResponding: failing.containsKey(s.id),
+              ),
           ],
         );
       },
@@ -88,10 +139,20 @@ class MigrateSourcesTab extends ConsumerWidget {
 }
 
 class _MigrateSourceRow extends StatelessWidget {
-  const _MigrateSourceRow({required this.source, required this.count});
+  const _MigrateSourceRow({
+    required this.source,
+    required this.count,
+    this.notResponding = false,
+  });
 
   final PluginEntity source;
   final int count;
+
+  /// Every one of this source's library novels failed the last refresh.
+  /// Flagged here rather than after the tap, because migrating FROM a
+  /// dead source is fine — migrating TO one is the mistake, and the
+  /// user can only avoid it if the label is on the list.
+  final bool notResponding;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +168,20 @@ class _MigrateSourceRow extends StatelessWidget {
           enabled: enabled,
         ),
         title: Text(source.name),
-        subtitle: Text(t.migrateSourceCount(count)),
+        subtitle: Row(
+          children: [
+            Flexible(
+              child: Text(
+                t.migrateSourceCount(count),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (notResponding) ...[
+              const SizedBox(width: AppSpacing.sm),
+              const SourceHealthBadge(),
+            ],
+          ],
+        ),
         trailing: enabled ? const Icon(Icons.chevron_right) : null,
         onTap: enabled
             ? () => context.push('/browse/migrate/source/${source.id}')
@@ -132,7 +206,11 @@ class _CenteredHint extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 64, color: scheme.outline),
+            Icon(
+              icon,
+              size: 64,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               text,
