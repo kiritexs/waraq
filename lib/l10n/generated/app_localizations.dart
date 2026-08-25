@@ -98,10 +98,10 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
-  /// Brand name shown in the app bar
+  /// Brand name shown in the app bar. Latin rendering of the Arabic ورق ("paper") — the Arabic locale renders it in Arabic script.
   ///
   /// In en, this message translates to:
-  /// **'Novel'**
+  /// **'Waraq'**
   String get appName;
 
   /// Bottom navigation tab — saved novels (landing screen)
@@ -455,13 +455,13 @@ abstract class AppLocalizations {
   /// Banner body shown alongside sourceDetailPluginErrorTitle
   ///
   /// In en, this message translates to:
-  /// **'The plugin failed or returned an unexpected shape. You can disable it for now.'**
+  /// **'This source isn\'t responding correctly. You can disable it for now.'**
   String get sourceDetailPluginErrorMessage;
 
   /// Banner action that disables a misbehaving plugin
   ///
   /// In en, this message translates to:
-  /// **'Disable plugin'**
+  /// **'Disable source'**
   String get sourceDetailDisablePlugin;
 
   /// Generic dismiss action on banners
@@ -851,13 +851,13 @@ abstract class AppLocalizations {
   /// Title of the Plugin repositories section / card on Browse → Extensions
   ///
   /// In en, this message translates to:
-  /// **'Plugin repositories'**
+  /// **'Extension repositories'**
   String get pluginReposSectionTitle;
 
   /// Helper text under the Plugin repositories section title
   ///
   /// In en, this message translates to:
-  /// **'Add a GitHub raw URL pointing at an `index.min.json` to pull installable plugins.'**
+  /// **'Add a GitHub raw URL pointing at an `index.min.json` to pull installable extensions.'**
   String get pluginReposExplainer;
 
   /// Button + dialog confirm action for adding a new plugin repo
@@ -869,7 +869,7 @@ abstract class AppLocalizations {
   /// Title of the add-repo modal dialog
   ///
   /// In en, this message translates to:
-  /// **'Add plugin repository'**
+  /// **'Add extension repository'**
   String get pluginReposAddDialogTitle;
 
   /// Placeholder text inside the add-repo URL TextField
@@ -935,13 +935,13 @@ abstract class AppLocalizations {
   /// Destructive confirm dialog body for removing a repo
   ///
   /// In en, this message translates to:
-  /// **'Plugins you already installed from this repo stay installed — they just won\'t receive updates from here anymore.'**
+  /// **'Extensions you already installed from this repository stay installed — they just won\'t receive updates from here anymore.'**
   String get pluginReposRemoveConfirmBody;
 
   /// Placeholder shown in the Plugin repositories section when zero repos are added
   ///
   /// In en, this message translates to:
-  /// **'No plugin repositories yet.'**
+  /// **'No extension repositories yet.'**
   String get pluginReposEmpty;
 
   /// Section header for installable plugins from synced repos in Browse → Extensions
@@ -953,7 +953,7 @@ abstract class AppLocalizations {
   /// Placeholder shown when no enabled repo offers any installable plugin (or no repos added)
   ///
   /// In en, this message translates to:
-  /// **'No new plugins to install — add a repository to see plugins listed here.'**
+  /// **'No new extensions to install — add a repository to see extensions listed here.'**
   String get availablePluginsEmpty;
 
   /// Per-row install button for an available plugin
@@ -989,7 +989,7 @@ abstract class AppLocalizations {
   /// Title of the per-plugin settings sheet
   ///
   /// In en, this message translates to:
-  /// **'Plugin settings'**
+  /// **'Source settings'**
   String get pluginSettingsTitle;
 
   /// Save button on the settings sheet
@@ -1145,7 +1145,7 @@ abstract class AppLocalizations {
   /// Subtitle explaining what the Show-NSFW-sources toggle does
   ///
   /// In en, this message translates to:
-  /// **'When OFF, 18+ plugins are hidden from Sources and the Available list. Library novels stay visible.'**
+  /// **'When OFF, 18+ sources are hidden from Sources and the Available list. Library novels stay visible.'**
   String get settingsShowNsfwSourcesSubtitle;
 
   /// Theme-mode picker option that follows the OS light/dark setting
@@ -1664,6 +1664,30 @@ abstract class AppLocalizations {
   /// **'This removes every entry from your reading history. Your library and chapter read-state are not affected.'**
   String get historyClearConfirmBody;
 
+  /// Headline of the inline ErrorState on History when the DB stream errors
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your history.'**
+  String get historyLoadFailed;
+
+  /// Swipe-to-remove reveal label behind a single History row
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get historyRemove;
+
+  /// Snackbar shown after swiping a single History entry away
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from history'**
+  String get historyRemoved;
+
+  /// Generic Undo action (e.g. undo removing a History entry)
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get commonUndo;
+
   /// Date-group header on the History feed for entries read today
   ///
   /// In en, this message translates to:
@@ -1994,6 +2018,432 @@ abstract class AppLocalizations {
   /// **'Applying…'**
   String get cloudflareApplying;
 
+  /// Title of the Settings -> Backup screen and its row
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & restore'**
+  String get settingsBackup;
+
+  /// Subtitle of the Settings -> Backup row
+  ///
+  /// In en, this message translates to:
+  /// **'Export your library, automatic backups'**
+  String get settingsBackupSubtitle;
+
+  /// Section header for the manual export/import actions
+  ///
+  /// In en, this message translates to:
+  /// **'Back up and restore'**
+  String get backupManualSection;
+
+  /// Action that writes a backup file to a location the user picks
+  ///
+  /// In en, this message translates to:
+  /// **'Export backup'**
+  String get backupExportAction;
+
+  /// Subtitle of the export row
+  ///
+  /// In en, this message translates to:
+  /// **'Save a copy you can keep anywhere'**
+  String get backupExportSubtitle;
+
+  /// Title of the system save-file dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Save backup'**
+  String get backupExportTitle;
+
+  /// Snackbar after a successful export
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved'**
+  String get backupExportDone;
+
+  /// Snackbar when an export fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the backup.'**
+  String get backupExportFailed;
+
+  /// Action that imports a backup file
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from file'**
+  String get backupRestoreAction;
+
+  /// Subtitle of the restore row
+  ///
+  /// In en, this message translates to:
+  /// **'Merge a backup into this device'**
+  String get backupRestoreSubtitle;
+
+  /// Title of the system open-file dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a backup'**
+  String get backupRestoreTitle;
+
+  /// Confirm dialog title before restoring
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this backup?'**
+  String get backupRestoreConfirmTitle;
+
+  /// Confirm dialog body explaining that restore merges and never deletes
+  ///
+  /// In en, this message translates to:
+  /// **'Your current library is kept. Anything from the backup that is missing here is added, and chapters you have already read stay read.'**
+  String get backupRestoreConfirmBody;
+
+  /// Snackbar summarising a restore
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {novels} novels and {chapters} chapters'**
+  String backupRestoreDone(int novels, int chapters);
+
+  /// Snackbar when a restore fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read that backup file.'**
+  String get backupRestoreFailed;
+
+  /// Dialog title listing plugins the restored library needs
+  ///
+  /// In en, this message translates to:
+  /// **'Some sources aren\'t installed'**
+  String get backupMissingPluginsTitle;
+
+  /// Dialog body listing the missing plugin ids
+  ///
+  /// In en, this message translates to:
+  /// **'Install these sources to read the novels that came with this backup:\n\n{plugins}'**
+  String backupMissingPluginsBody(String plugins);
+
+  /// Section header for the auto-backup frequency picker
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backups'**
+  String get backupAutoSection;
+
+  /// Auto-backup frequency option - disabled
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get backupFrequencyOff;
+
+  /// Auto-backup frequency option - once a day
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get backupFrequencyDaily;
+
+  /// Auto-backup frequency option - once a week
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get backupFrequencyWeekly;
+
+  /// Action that writes an automatic backup immediately
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get backupRunNow;
+
+  /// Subtitle when no automatic backup has run
+  ///
+  /// In en, this message translates to:
+  /// **'No automatic backup yet'**
+  String get backupNeverRun;
+
+  /// Subtitle showing when the last automatic backup ran
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup {when}'**
+  String backupLastRun(String when);
+
+  /// Snackbar after an automatic backup runs
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved on this device'**
+  String get backupSavedLocal;
+
+  /// How many automatic backups are currently stored
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No saved copies} one{1 saved copy} other{{count} saved copies}}'**
+  String backupStoredCopies(int count);
+
+  /// Explains backup rotation
+  ///
+  /// In en, this message translates to:
+  /// **'Older copies are removed automatically'**
+  String get backupStoredCopiesSubtitle;
+
+  /// Section header for the backup contents explainer
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s included'**
+  String get backupContentsSection;
+
+  /// Explains exactly what a backup contains and what it omits
+  ///
+  /// In en, this message translates to:
+  /// **'Your library, reading progress, bookmarks, categories, history, sources list and settings.\n\nDownloaded chapters and covers are not included - they can be downloaded again, and including them would make backups enormous. Sign-in cookies are never backed up.'**
+  String get backupContentsBody;
+
+  /// Warns that app-internal automatic backups do not survive uninstall
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backups are stored inside the app, so they are deleted if you uninstall it. Use Export backup to keep a copy somewhere safe.'**
+  String get backupUninstallWarning;
+
+  /// Generic acknowledge action
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get commonOk;
+
+  /// Snackbar after enabling a source
+  ///
+  /// In en, this message translates to:
+  /// **'{name} enabled'**
+  String browseExtensionEnabled(String name);
+
+  /// Overflow action + confirm button that removes a source
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall'**
+  String get browseExtensionUninstall;
+
+  /// Confirm dialog title before uninstalling a source
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall {name}?'**
+  String browseExtensionUninstallTitle(String name);
+
+  /// Confirm dialog body explaining what uninstalling a source does
+  ///
+  /// In en, this message translates to:
+  /// **'Novels you added from this source stay in your library, but you won\'t be able to read new chapters until you reinstall it.'**
+  String get browseExtensionUninstallBody;
+
+  /// Snackbar after uninstalling a source
+  ///
+  /// In en, this message translates to:
+  /// **'{name} uninstalled'**
+  String browseExtensionUninstalled(String name);
+
+  /// Debug-only button that installs the bundled test plugin
+  ///
+  /// In en, this message translates to:
+  /// **'Install test source (dev)'**
+  String get browseDevInstall;
+
+  /// Snackbar after the dev test source installs
+  ///
+  /// In en, this message translates to:
+  /// **'Test source installed'**
+  String get browseDevInstallDone;
+
+  /// Snackbar when the dev test source fails to install
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t install the test source.'**
+  String get browseDevInstallFailed;
+
+  /// Generic retry action, used by the shared error state
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get commonRetry;
+
+  /// Shown in the Extensions list when nothing is installed
+  ///
+  /// In en, this message translates to:
+  /// **'No extensions installed yet.'**
+  String get browseExtensionsEmpty;
+
+  /// Inline error when a settings screen's stream fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load these settings.'**
+  String get settingsLoadFailed;
+
+  /// Inline error when the categories stream fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your categories.'**
+  String get categoriesLoadFailed;
+
+  /// Inline error when Migrate can't read the plugin list
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your sources.'**
+  String get migrateLoadSourcesFailed;
+
+  /// Inline error when Migrate can't read a source's library novels
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load novels from this source.'**
+  String get migrateLoadNovelsFailed;
+
+  /// Inline error when the plugin-repos stream fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your repositories.'**
+  String get pluginReposLoadFailed;
+
+  /// Inline error when the available-plugins aggregation fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load available extensions.'**
+  String get availablePluginsLoadFailed;
+
+  /// Row title showing where chapters and backups are kept
+  ///
+  /// In en, this message translates to:
+  /// **'Storage folder'**
+  String get downloadsLocationCurrent;
+
+  /// Row title when no storage folder has been chosen yet
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder'**
+  String get downloadsLocationNotSet;
+
+  /// Snackbar after picking a storage folder
+  ///
+  /// In en, this message translates to:
+  /// **'Storage folder updated'**
+  String get downloadsLocationChanged;
+
+  /// Snackbar when picking a storage folder fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t set that folder.'**
+  String get downloadsLocationFailed;
+
+  /// Action that re-attaches chapter files already in the storage folder
+  ///
+  /// In en, this message translates to:
+  /// **'Find downloaded chapters'**
+  String get downloadsRescanAction;
+
+  /// Subtitle of the rescan row
+  ///
+  /// In en, this message translates to:
+  /// **'Match files already in the folder to your library'**
+  String get downloadsRescanSubtitle;
+
+  /// Snackbar reporting how many chapter files were re-attached
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No new chapters found} one{Found 1 downloaded chapter} other{Found {count} downloaded chapters}}'**
+  String downloadsRescanDone(int count);
+
+  /// Snackbar when the rescan fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t scan the folder.'**
+  String get downloadsRescanFailed;
+
+  /// Inline error when the installed-sources query fails on Browse
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your sources.'**
+  String get browseLoadSourcesFailed;
+
+  /// Empty-state headline on Browse -> Sources
+  ///
+  /// In en, this message translates to:
+  /// **'No sources installed'**
+  String get browseSourcesEmptyTitle;
+
+  /// Empty-state subtitle on Browse -> Sources
+  ///
+  /// In en, this message translates to:
+  /// **'Install a source to discover and read novels.'**
+  String get browseSourcesEmptyBody;
+
+  /// Empty-state button that switches to the Extensions tab
+  ///
+  /// In en, this message translates to:
+  /// **'Browse extensions'**
+  String get browseSourcesEmptyCta;
+
+  /// Section header above the installed-extensions list
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get browseInstalledSection;
+
+  /// Tooltip on the Extensions search toggle
+  ///
+  /// In en, this message translates to:
+  /// **'Search extensions'**
+  String get browseSearchExtensions;
+
+  /// Placeholder in the Extensions search field
+  ///
+  /// In en, this message translates to:
+  /// **'Search installed extensions'**
+  String get browseSearchExtensionsHint;
+
+  /// Tooltip on the per-extension overflow menu
+  ///
+  /// In en, this message translates to:
+  /// **'Manage extension'**
+  String get browseManageExtension;
+
+  /// Overflow action that hides a source without uninstalling it
+  ///
+  /// In en, this message translates to:
+  /// **'Disable'**
+  String get browseExtensionDisable;
+
+  /// Overflow action that re-enables a disabled source
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get browseExtensionEnable;
+
+  /// Snackbar after disabling a source
+  ///
+  /// In en, this message translates to:
+  /// **'{name} disabled'**
+  String browseExtensionDisabled(String name);
+
+  /// Title of the Settings -> Downloads screen and its row
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get settingsDownloads;
+
+  /// Subtitle of the Settings -> Downloads row
+  ///
+  /// In en, this message translates to:
+  /// **'Storage folder, find downloaded chapters'**
+  String get settingsDownloadsSubtitle;
+
+  /// Section header for the storage-folder picker
+  ///
+  /// In en, this message translates to:
+  /// **'Storage folder'**
+  String get downloadsLocationSection;
+
+  /// Explains the storage folder and that files survive uninstall
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters are saved as readable text files in this folder, so you can open them anywhere. They stay there if you uninstall the app — use \"Find downloaded chapters\" to reconnect them afterwards.'**
+  String get downloadsLocationNote;
+
+  /// Explains where automatic backups are written and that a folder must be chosen
+  ///
+  /// In en, this message translates to:
+  /// **'Backups are saved in your storage folder, alongside your chapters, so they survive uninstalling the app. On Android you need to choose that folder first.'**
+  String get backupFolderNote;
+
   /// Persistent banner shown when a plugin throws or returns a malformed result (not a network problem).
   ///
   /// In en, this message translates to:
@@ -2017,6 +2467,876 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Source disabled. Re-enable it from Browse → Extensions.'**
   String get pluginErrorDisabled;
+
+  /// Section header for reader behaviour toggles
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get readerSettingsReadingSection;
+
+  /// No description provided for @readerSettingsKeepScreenOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep screen on'**
+  String get readerSettingsKeepScreenOn;
+
+  /// No description provided for @readerSettingsKeepScreenOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the screen dimming while you read'**
+  String get readerSettingsKeepScreenOnSubtitle;
+
+  /// No description provided for @readerSettingsShowProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Show progress'**
+  String get readerSettingsShowProgress;
+
+  /// No description provided for @readerSettingsShowProgressSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Percentage read, next to the chapter counter'**
+  String get readerSettingsShowProgressSubtitle;
+
+  /// Shown when a source fetch is refused because downloaded-only mode is enabled
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded-only mode is on, so nothing was fetched. Turn it off in Settings to load this from the source.'**
+  String get errorDownloadedOnlyMode;
+
+  /// No description provided for @settingsGeneralSection.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGeneralSection;
+
+  /// No description provided for @settingsIncognitoMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Incognito mode'**
+  String get settingsIncognitoMode;
+
+  /// No description provided for @settingsIncognitoModeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not record history, read progress, or your place in a chapter'**
+  String get settingsIncognitoModeSubtitle;
+
+  /// No description provided for @settingsDownloadedOnlyMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded only'**
+  String get settingsDownloadedOnlyMode;
+
+  /// No description provided for @settingsDownloadedOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide novels with nothing saved, and never fetch from a source'**
+  String get settingsDownloadedOnlySubtitle;
+
+  /// No description provided for @settingsParallelDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Simultaneous sources'**
+  String get settingsParallelDownloads;
+
+  /// No description provided for @settingsParallelDownloadsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How many sources download at once. Never more than one chapter per source.'**
+  String get settingsParallelDownloadsSubtitle;
+
+  /// No description provided for @settingsDownloadAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Download ahead'**
+  String get settingsDownloadAhead;
+
+  /// No description provided for @settingsDownloadAheadSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue the next chapters while you read. Off keeps downloads manual.'**
+  String get settingsDownloadAheadSubtitle;
+
+  /// No description provided for @settingsDownloadAheadOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsDownloadAheadOff;
+
+  /// No description provided for @moreUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get moreUpcoming;
+
+  /// No description provided for @moreUpcomingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When your library expects its next chapters'**
+  String get moreUpcomingSubtitle;
+
+  /// No description provided for @upcomingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get upcomingTitle;
+
+  /// No description provided for @upcomingEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing scheduled yet'**
+  String get upcomingEmptyTitle;
+
+  /// No description provided for @upcomingEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh your library and Waraq will work out how often each novel updates.'**
+  String get upcomingEmptyBody;
+
+  /// No description provided for @upcomingBucketOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected already'**
+  String get upcomingBucketOverdue;
+
+  /// No description provided for @upcomingBucketToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get upcomingBucketToday;
+
+  /// No description provided for @upcomingBucketTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get upcomingBucketTomorrow;
+
+  /// No description provided for @upcomingBucketThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get upcomingBucketThisWeek;
+
+  /// No description provided for @upcomingBucketLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get upcomingBucketLater;
+
+  /// Estimated release cadence. {days} is a number.
+  ///
+  /// In en, this message translates to:
+  /// **'About every {days} days'**
+  String upcomingEveryNDays(Object days);
+
+  /// No description provided for @upcomingEveryDay.
+  ///
+  /// In en, this message translates to:
+  /// **'About every day'**
+  String get upcomingEveryDay;
+
+  /// No description provided for @upcomingEstimateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimates come from each novel\'s own release history, so they get better as more chapters arrive.'**
+  String get upcomingEstimateNote;
+
+  /// No description provided for @aboutDebugInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug info'**
+  String get aboutDebugInfo;
+
+  /// No description provided for @aboutDebugInfoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy your versions and installed sources for a bug report'**
+  String get aboutDebugInfoSubtitle;
+
+  /// No description provided for @aboutDebugInfoCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug info copied'**
+  String get aboutDebugInfoCopied;
+
+  /// No description provided for @settingsKeepReadChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete read chapters'**
+  String get settingsKeepReadChapters;
+
+  /// No description provided for @settingsKeepReadChaptersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Free space by removing downloads you have finished. Bookmarked chapters are always kept.'**
+  String get settingsKeepReadChaptersSubtitle;
+
+  /// No description provided for @settingsKeepReadChaptersOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get settingsKeepReadChaptersOff;
+
+  /// No description provided for @settingsKeepReadChaptersImmediate.
+  ///
+  /// In en, this message translates to:
+  /// **'Once read'**
+  String get settingsKeepReadChaptersImmediate;
+
+  /// Keep the last N read chapters before deleting older ones. {count} is a number.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep last {count}'**
+  String settingsKeepReadChaptersKeep(Object count);
+
+  /// Shown when stored plugin code no longer matches what was installed
+  ///
+  /// In en, this message translates to:
+  /// **'This source\'s code has changed since you installed it, so it was not run. Reinstall it from Browse to approve the new version.'**
+  String get errorUntrustedPlugin;
+
+  /// No description provided for @settingsRevokePluginTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke source approvals'**
+  String get settingsRevokePluginTrust;
+
+  /// No description provided for @settingsRevokePluginTrustSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Every installed source must be reinstalled before it runs again'**
+  String get settingsRevokePluginTrustSubtitle;
+
+  /// No description provided for @settingsRevokePluginTrustDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Source approvals revoked'**
+  String get settingsRevokePluginTrustDone;
+
+  /// No description provided for @settingsSecuritySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get settingsSecuritySection;
+
+  /// No description provided for @moreStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get moreStats;
+
+  /// No description provided for @moreStatsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have read and how much is saved'**
+  String get moreStatsSubtitle;
+
+  /// No description provided for @statsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statsTitle;
+
+  /// No description provided for @statsLibrarySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get statsLibrarySection;
+
+  /// No description provided for @statsReadingSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get statsReadingSection;
+
+  /// No description provided for @statsStorageSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get statsStorageSection;
+
+  /// No description provided for @statsNovels.
+  ///
+  /// In en, this message translates to:
+  /// **'Novels'**
+  String get statsNovels;
+
+  /// No description provided for @statsSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get statsSources;
+
+  /// No description provided for @statsChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get statsChapters;
+
+  /// No description provided for @statsChaptersRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters read'**
+  String get statsChaptersRead;
+
+  /// No description provided for @statsCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished novels'**
+  String get statsCompleted;
+
+  /// No description provided for @statsTimeRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Time spent reading'**
+  String get statsTimeRead;
+
+  /// No description provided for @statsDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded chapters'**
+  String get statsDownloaded;
+
+  /// No description provided for @statsNoReadingTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet'**
+  String get statsNoReadingTime;
+
+  /// Duration. {hours} and {minutes} are numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m'**
+  String statsHoursMinutes(Object hours, Object minutes);
+
+  /// Duration under an hour. {minutes} is a number.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String statsMinutes(Object minutes);
+
+  /// No description provided for @libraryFilterDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get libraryFilterDownloaded;
+
+  /// No description provided for @libraryFilterStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get libraryFilterStarted;
+
+  /// No description provided for @libraryFilterBookmarked.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarked'**
+  String get libraryFilterBookmarked;
+
+  /// No description provided for @libraryFilterTriHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to include, tap again to exclude'**
+  String get libraryFilterTriHint;
+
+  /// No description provided for @settingsSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get settingsSecurity;
+
+  /// No description provided for @settingsSecuritySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock the app and hide it from screenshots'**
+  String get settingsSecuritySubtitle;
+
+  /// No description provided for @settingsAppLock.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock'**
+  String get settingsAppLock;
+
+  /// No description provided for @settingsAppLockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Require your fingerprint, face, or device PIN to open Waraq'**
+  String get settingsAppLockSubtitle;
+
+  /// No description provided for @settingsAppLockUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a screen lock on your device first'**
+  String get settingsAppLockUnavailable;
+
+  /// No description provided for @settingsAppLockNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get settingsAppLockNever;
+
+  /// No description provided for @settingsAppLockImmediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately'**
+  String get settingsAppLockImmediately;
+
+  /// No description provided for @settingsAppLockOneMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'After 1 minute'**
+  String get settingsAppLockOneMinute;
+
+  /// No description provided for @settingsAppLockFiveMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'After 5 minutes'**
+  String get settingsAppLockFiveMinutes;
+
+  /// No description provided for @settingsSecureScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide from screenshots'**
+  String get settingsSecureScreen;
+
+  /// No description provided for @settingsSecureScreenSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks screenshots, screen recording, and the app switcher preview'**
+  String get settingsSecureScreenSubtitle;
+
+  /// No description provided for @appLockPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Waraq'**
+  String get appLockPrompt;
+
+  /// No description provided for @appLockLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Waraq is locked'**
+  String get appLockLocked;
+
+  /// No description provided for @appLockUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get appLockUnlockAction;
+
+  /// No description provided for @statsStorageUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Space used'**
+  String get statsStorageUsed;
+
+  /// Size in bytes. {bytes} is a number.
+  ///
+  /// In en, this message translates to:
+  /// **'{bytes} B'**
+  String statsBytes(Object bytes);
+
+  /// Size in kilobytes. {size} is a formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} KB'**
+  String statsKilobytes(Object size);
+
+  /// Size in megabytes. {size} is a formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String statsMegabytes(Object size);
+
+  /// Size in gigabytes. {size} is a formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} GB'**
+  String statsGigabytes(Object size);
+
+  /// No description provided for @settingsHideInLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide novels already in your library'**
+  String get settingsHideInLibrary;
+
+  /// No description provided for @settingsHideInLibrarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse and search results only show what you have not added yet'**
+  String get settingsHideInLibrarySubtitle;
+
+  /// No description provided for @globalSearchAllInLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'All results are already in your library'**
+  String get globalSearchAllInLibrary;
+
+  /// Part of the reindex snackbar: how many download records were dropped because the file was gone. {count} is a number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 chapter was no longer on disk} other{{count} chapters were no longer on disk}}'**
+  String downloadsReindexRemoved(num count);
+
+  /// No description provided for @downloadsReindexNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything already matches'**
+  String get downloadsReindexNothing;
+
+  /// Part of the reindex snackbar: duplicate chapter files cleaned up. {count} is a number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 duplicate file removed} other{{count} duplicate files removed}}'**
+  String downloadsReindexDuplicates(num count);
+
+  /// No description provided for @settingsAutoCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check downloads folder'**
+  String get settingsAutoCheck;
+
+  /// No description provided for @settingsAutoCheckSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notice chapters you added or deleted outside the app'**
+  String get settingsAutoCheckSubtitle;
+
+  /// No description provided for @settingsAutoCheckNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Only when I ask'**
+  String get settingsAutoCheckNever;
+
+  /// No description provided for @settingsAutoCheckLaunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Every launch'**
+  String get settingsAutoCheckLaunch;
+
+  /// No description provided for @settingsAutoCheckHourly.
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly'**
+  String get settingsAutoCheckHourly;
+
+  /// No description provided for @settingsAutoCheckDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get settingsAutoCheckDaily;
+
+  /// No description provided for @settingsStorageSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache and cookies'**
+  String get settingsStorageSection;
+
+  /// No description provided for @settingsClearCookies.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cookies'**
+  String get settingsClearCookies;
+
+  /// No description provided for @settingsClearCookiesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Signs you out of every source. Try this when a source starts failing for no clear reason.'**
+  String get settingsClearCookiesSubtitle;
+
+  /// No description provided for @settingsClearWebView.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear browser data'**
+  String get settingsClearWebView;
+
+  /// No description provided for @settingsClearWebViewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The in-app browser keeps its own cookies and cache, separate from the above'**
+  String get settingsClearWebViewSubtitle;
+
+  /// No description provided for @settingsClearImageCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear image cache'**
+  String get settingsClearImageCache;
+
+  /// No description provided for @settingsClearImageCacheSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers and source icons are re-fetched. Saved library covers are kept.'**
+  String get settingsClearImageCacheSubtitle;
+
+  /// No description provided for @settingsCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared'**
+  String get settingsCleared;
+
+  /// No description provided for @settingsClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t clear that.'**
+  String get settingsClearFailed;
+
+  /// No description provided for @moreSectionLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reading'**
+  String get moreSectionLibrary;
+
+  /// No description provided for @moreSectionApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get moreSectionApp;
+
+  /// No description provided for @moreSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance, reader, downloads, security'**
+  String get moreSettingsSubtitle;
+
+  /// No description provided for @bannerDownloadedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded only'**
+  String get bannerDownloadedOnly;
+
+  /// No description provided for @bannerIncognito.
+  ///
+  /// In en, this message translates to:
+  /// **'Incognito'**
+  String get bannerIncognito;
+
+  /// No description provided for @bannerReindexing.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking downloads folder…'**
+  String get bannerReindexing;
+
+  /// Part of the reindex snackbar: novels rebuilt from a chapters folder. {count} is a number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 novel restored from files} other{{count} novels restored from files}}'**
+  String downloadsReindexImported(num count);
+
+  /// No description provided for @localSourceName.
+  ///
+  /// In en, this message translates to:
+  /// **'My files'**
+  String get localSourceName;
+
+  /// No description provided for @settingsLocalScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Import my own novels'**
+  String get settingsLocalScan;
+
+  /// No description provided for @settingsLocalScanSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Put a folder of .txt chapters in the local folder and it appears in your library'**
+  String get settingsLocalScanSubtitle;
+
+  /// Snackbar after scanning the local folder. {count} is a number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No novels found in the local folder} one{Imported 1 novel} other{Imported {count} novels}}'**
+  String settingsLocalScanDone(num count);
+
+  /// No description provided for @browseOnThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get browseOnThisDevice;
+
+  /// No description provided for @browseMyFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'My files'**
+  String get browseMyFiles;
+
+  /// No description provided for @browseMyFilesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Read your own chapters — no extension needed'**
+  String get browseMyFilesEmpty;
+
+  /// Subtitle on the My files row. Both placeholders are numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'{novels, plural, one{1 novel} other{{novels} novels}} · {chapters, plural, one{1 chapter} other{{chapters} chapters}}'**
+  String browseMyFilesCount(num chapters, num novels);
+
+  /// No description provided for @localSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My files'**
+  String get localSourceTitle;
+
+  /// No description provided for @localSourceHowTo.
+  ///
+  /// In en, this message translates to:
+  /// **'How to add novels'**
+  String get localSourceHowTo;
+
+  /// No description provided for @localSourceHowToBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In your storage folder, make a folder called local. Inside it, one folder per novel — its name becomes the title. Put the chapters in as .txt files; they read in name order, so number them.'**
+  String get localSourceHowToBody;
+
+  /// No description provided for @localSourceOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional: a cover.jpg for the artwork, and a details.json for author, description and genres.'**
+  String get localSourceOptional;
+
+  /// No description provided for @localSourceImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for new files'**
+  String get localSourceImport;
+
+  /// No description provided for @localSourceEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No novels yet'**
+  String get localSourceEmptyTitle;
+
+  /// Header above the list of installed extensions that have a newer version in a repo.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get extensionUpdatesSection;
+
+  /// Button that updates every extension with a pending update.
+  ///
+  /// In en, this message translates to:
+  /// **'Update all'**
+  String get extensionUpdatesUpdateAll;
+
+  /// Snackbar after Update all succeeds for every extension.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {count} extensions.'**
+  String extensionUpdatesDone(int count);
+
+  /// Snackbar after Update all when at least one extension failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {done} of {total} — some failed.'**
+  String extensionUpdatesPartial(int done, int total);
+
+  /// Empty state when the installed-extension search matches nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No extensions match “{query}”.'**
+  String browseExtensionsNoMatch(String query);
+
+  /// Badge on a source that failed for every library novel on the last refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Not responding'**
+  String get sourceNotResponding;
+
+  /// Explanatory text at the top of Browse > Migrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving a novel to another source keeps its place in your library — chapters you’ve read, bookmarks and categories all come across. Pick the source you’re moving away from.'**
+  String get migrateLeadIn;
+
+  /// Section header above the source list on Browse > Migrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources in your library'**
+  String get migrateSourcesInLibrary;
+
+  /// Section header for the bottom-navigation settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation'**
+  String get settingsNavSection;
+
+  /// Sub-header above the nav container shape picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get settingsNavStyle;
+
+  /// Nav style: full-width bar attached to the bottom edge.
+  ///
+  /// In en, this message translates to:
+  /// **'Anchored'**
+  String get navStyleAnchored;
+
+  /// Explains the anchored nav style.
+  ///
+  /// In en, this message translates to:
+  /// **'Full width, resting on the bottom edge'**
+  String get navStyleAnchoredSubtitle;
+
+  /// Nav style: inset floating pill.
+  ///
+  /// In en, this message translates to:
+  /// **'Floating'**
+  String get navStyleFloating;
+
+  /// Explains the floating nav style.
+  ///
+  /// In en, this message translates to:
+  /// **'A pill hovering above the page'**
+  String get navStyleFloatingSubtitle;
+
+  /// Sub-header above the nav label-density picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels'**
+  String get settingsNavLabels;
+
+  /// Label mode: every destination named.
+  ///
+  /// In en, this message translates to:
+  /// **'All tabs'**
+  String get navLabelsAll;
+
+  /// Label mode: only the current destination named.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected tab only'**
+  String get navLabelsSelected;
+
+  /// Label mode: icons only.
+  ///
+  /// In en, this message translates to:
+  /// **'No labels'**
+  String get navLabelsNone;
+
+  /// Sub-header above the show/hide tab switches.
+  ///
+  /// In en, this message translates to:
+  /// **'Tabs'**
+  String get settingsNavTabs;
+
+  /// Switch that shows or hides the Updates tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Updates'**
+  String get settingsNavShowUpdates;
+
+  /// Switch that shows or hides the History tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Show History'**
+  String get settingsNavShowHistory;
+
+  /// Reassurance that hiding a tab does not lose the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden tabs stay reachable from More.'**
+  String get settingsNavTabsHint;
 }
 
 class _AppLocalizationsDelegate

@@ -9,7 +9,7 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'Novel';
+  String get appName => 'ورق';
 
   @override
   String get tabLibrary => 'المكتبة';
@@ -206,10 +206,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sourceDetailPluginErrorMessage =>
-      'فشلت الإضافة أو أعادت نتيجة غير متوقعة. يمكنك تعطيلها الآن.';
+      'هذا المصدر لا يستجيب بشكل صحيح. يمكنك تعطيله الآن.';
 
   @override
-  String get sourceDetailDisablePlugin => 'تعطيل الإضافة';
+  String get sourceDetailDisablePlugin => 'تعطيل المصدر';
 
   @override
   String get sourceDetailDismiss => 'تجاهل';
@@ -509,7 +509,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get availablePluginsUpdate => 'تحديث';
 
   @override
-  String get pluginSettingsTitle => 'إعدادات الإضافة';
+  String get pluginSettingsTitle => 'إعدادات المصدر';
 
   @override
   String get pluginSettingsSave => 'حفظ';
@@ -590,7 +590,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsShowNsfwSourcesSubtitle =>
-      'عند الإيقاف، تُخفى الإضافات +18 من قوائم المصادر والمتاحة. الروايات في مكتبتك تبقى ظاهرة.';
+      'عند الإيقاف، تُخفى المصادر +18 من قوائم المصادر والمتاحة. الروايات في مكتبتك تبقى ظاهرة.';
 
   @override
   String get themeModeSystem => 'افتراضي النظام';
@@ -872,6 +872,18 @@ class AppLocalizationsAr extends AppLocalizations {
       'سيؤدي هذا إلى حذف جميع الإدخالات من سجل القراءة. مكتبتك وحالة قراءة الفصول لن تتأثر.';
 
   @override
+  String get historyLoadFailed => 'تعذر تحميل السجل.';
+
+  @override
+  String get historyRemove => 'إزالة';
+
+  @override
+  String get historyRemoved => 'تمت الإزالة من السجل';
+
+  @override
+  String get commonUndo => 'تراجع';
+
+  @override
   String get historyGroupToday => 'اليوم';
 
   @override
@@ -1066,6 +1078,265 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cloudflareApplying => 'جارٍ التطبيق…';
 
   @override
+  String get settingsBackup => 'النسخ الاحتياطي والاستعادة';
+
+  @override
+  String get settingsBackupSubtitle => 'تصدير مكتبتك، النسخ التلقائي';
+
+  @override
+  String get backupManualSection => 'النسخ والاستعادة';
+
+  @override
+  String get backupExportAction => 'تصدير نسخة احتياطية';
+
+  @override
+  String get backupExportSubtitle => 'احفظ نسخة يمكنك الاحتفاظ بها في أي مكان';
+
+  @override
+  String get backupExportTitle => 'حفظ النسخة الاحتياطية';
+
+  @override
+  String get backupExportDone => 'تم حفظ النسخة الاحتياطية';
+
+  @override
+  String get backupExportFailed => 'تعذر حفظ النسخة الاحتياطية.';
+
+  @override
+  String get backupRestoreAction => 'استعادة من ملف';
+
+  @override
+  String get backupRestoreSubtitle => 'دمج نسخة احتياطية في هذا الجهاز';
+
+  @override
+  String get backupRestoreTitle => 'اختر نسخة احتياطية';
+
+  @override
+  String get backupRestoreConfirmTitle => 'استعادة هذه النسخة؟';
+
+  @override
+  String get backupRestoreConfirmBody =>
+      'ستبقى مكتبتك الحالية كما هي. سيُضاف ما هو موجود في النسخة وغير موجود هنا، والفصول التي قرأتها ستظل مقروءة.';
+
+  @override
+  String backupRestoreDone(int novels, int chapters) {
+    return 'تمت استعادة $novels رواية و$chapters فصلاً';
+  }
+
+  @override
+  String get backupRestoreFailed => 'تعذرت قراءة ملف النسخة الاحتياطية.';
+
+  @override
+  String get backupMissingPluginsTitle => 'بعض المصادر غير مثبّتة';
+
+  @override
+  String backupMissingPluginsBody(String plugins) {
+    return 'ثبّت هذه المصادر لقراءة الروايات التي جاءت مع هذه النسخة:\n\n$plugins';
+  }
+
+  @override
+  String get backupAutoSection => 'النسخ الاحتياطي التلقائي';
+
+  @override
+  String get backupFrequencyOff => 'إيقاف';
+
+  @override
+  String get backupFrequencyDaily => 'يوميًا';
+
+  @override
+  String get backupFrequencyWeekly => 'أسبوعيًا';
+
+  @override
+  String get backupRunNow => 'انسخ الآن';
+
+  @override
+  String get backupNeverRun => 'لا توجد نسخة تلقائية بعد';
+
+  @override
+  String backupLastRun(String when) {
+    return 'آخر نسخة $when';
+  }
+
+  @override
+  String get backupSavedLocal => 'تم حفظ النسخة على هذا الجهاز';
+
+  @override
+  String backupStoredCopies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count نسخة محفوظة',
+      many: '$count نسخة محفوظة',
+      few: '$count نسخ محفوظة',
+      two: 'نسختان محفوظتان',
+      one: 'نسخة محفوظة واحدة',
+      zero: 'لا نسخ محفوظة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupStoredCopiesSubtitle => 'تُحذف النسخ القديمة تلقائيًا';
+
+  @override
+  String get backupContentsSection => 'ما الذي يُنسخ';
+
+  @override
+  String get backupContentsBody =>
+      'مكتبتك وتقدّم القراءة والإشارات المرجعية والفئات والسجل وقائمة المصادر والإعدادات.\n\nالفصول المنزّلة والأغلفة غير مضمّنة — يمكن تنزيلها مجددًا، وتضمينها سيجعل النسخ ضخمة. لا تُنسخ ملفات تعريف الارتباط الخاصة بتسجيل الدخول أبدًا.';
+
+  @override
+  String get backupUninstallWarning =>
+      'تُحفظ النسخ التلقائية داخل التطبيق، لذا ستُحذف إذا أزلت التطبيق. استخدم تصدير نسخة احتياطية للاحتفاظ بنسخة في مكان آمن.';
+
+  @override
+  String get commonOk => 'حسنًا';
+
+  @override
+  String browseExtensionEnabled(String name) {
+    return 'تم تفعيل $name';
+  }
+
+  @override
+  String get browseExtensionUninstall => 'إزالة';
+
+  @override
+  String browseExtensionUninstallTitle(String name) {
+    return 'إزالة $name؟';
+  }
+
+  @override
+  String get browseExtensionUninstallBody =>
+      'الروايات التي أضفتها من هذا المصدر ستبقى في مكتبتك، لكن لن تتمكّن من قراءة فصول جديدة حتى تعيد تثبيته.';
+
+  @override
+  String browseExtensionUninstalled(String name) {
+    return 'تمت إزالة $name';
+  }
+
+  @override
+  String get browseDevInstall => 'تثبيت مصدر تجريبي (مطوّر)';
+
+  @override
+  String get browseDevInstallDone => 'تم تثبيت المصدر التجريبي';
+
+  @override
+  String get browseDevInstallFailed => 'تعذر تثبيت المصدر التجريبي.';
+
+  @override
+  String get commonRetry => 'إعادة المحاولة';
+
+  @override
+  String get browseExtensionsEmpty => 'لا توجد إضافات مثبّتة بعد.';
+
+  @override
+  String get settingsLoadFailed => 'تعذر تحميل هذه الإعدادات.';
+
+  @override
+  String get categoriesLoadFailed => 'تعذر تحميل الفئات.';
+
+  @override
+  String get migrateLoadSourcesFailed => 'تعذر تحميل مصادرك.';
+
+  @override
+  String get migrateLoadNovelsFailed => 'تعذر تحميل الروايات من هذا المصدر.';
+
+  @override
+  String get pluginReposLoadFailed => 'تعذر تحميل المستودعات.';
+
+  @override
+  String get availablePluginsLoadFailed => 'تعذر تحميل الإضافات المتاحة.';
+
+  @override
+  String get downloadsLocationCurrent => 'مجلد التخزين';
+
+  @override
+  String get downloadsLocationNotSet => 'اختر مجلدًا';
+
+  @override
+  String get downloadsLocationChanged => 'تم تحديث مجلد التخزين';
+
+  @override
+  String get downloadsLocationFailed => 'تعذر تعيين هذا المجلد.';
+
+  @override
+  String get downloadsRescanAction => 'البحث عن الفصول المنزّلة';
+
+  @override
+  String get downloadsRescanSubtitle =>
+      'مطابقة الملفات الموجودة في المجلد مع مكتبتك';
+
+  @override
+  String downloadsRescanDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم العثور على $count فصل',
+      many: 'تم العثور على $count فصلاً',
+      few: 'تم العثور على $count فصول',
+      two: 'تم العثور على فصلين',
+      one: 'تم العثور على فصل واحد',
+      zero: 'لم يتم العثور على فصول جديدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsRescanFailed => 'تعذر فحص المجلد.';
+
+  @override
+  String get browseLoadSourcesFailed => 'تعذر تحميل مصادرك.';
+
+  @override
+  String get browseSourcesEmptyTitle => 'لا توجد مصادر مثبّتة';
+
+  @override
+  String get browseSourcesEmptyBody =>
+      'ثبّت مصدرًا لاستكشاف الروايات وقراءتها.';
+
+  @override
+  String get browseSourcesEmptyCta => 'تصفّح الإضافات';
+
+  @override
+  String get browseInstalledSection => 'المثبّتة';
+
+  @override
+  String get browseSearchExtensions => 'بحث في الإضافات';
+
+  @override
+  String get browseSearchExtensionsHint => 'ابحث في الإضافات المثبّتة';
+
+  @override
+  String get browseManageExtension => 'إدارة الإضافة';
+
+  @override
+  String get browseExtensionDisable => 'تعطيل';
+
+  @override
+  String get browseExtensionEnable => 'تفعيل';
+
+  @override
+  String browseExtensionDisabled(String name) {
+    return 'تم تعطيل $name';
+  }
+
+  @override
+  String get settingsDownloads => 'التنزيلات';
+
+  @override
+  String get settingsDownloadsSubtitle => 'موقع التخزين، تصدير الفصول';
+
+  @override
+  String get downloadsLocationSection => 'موقع التخزين';
+
+  @override
+  String get downloadsLocationNote =>
+      'تُحفظ الفصول كملفات نصية في هذا المجلد، لذا يمكنك فتحها في أي مكان. وستبقى هناك إذا أزلت التطبيق.';
+
+  @override
+  String get backupFolderNote =>
+      'تُحفظ النسخ الاحتياطية في مجلد التخزين بجانب فصولك، لذا تبقى بعد إزالة التطبيق. على أندرويد عليك اختيار ذلك المجلد أولاً.';
+
+  @override
   String get pluginErrorBannerBody =>
       'هذا المصدر لا يستجيب بشكل صحيح — قد يكون معطّلًا أو قديمًا.';
 
@@ -1078,4 +1349,556 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get pluginErrorDisabled =>
       'تم تعطيل المصدر. يمكنك تفعيله من تصفّح ← الإضافات.';
+
+  @override
+  String get readerSettingsReadingSection => 'القراءة';
+
+  @override
+  String get readerSettingsKeepScreenOn => 'إبقاء الشاشة مضاءة';
+
+  @override
+  String get readerSettingsKeepScreenOnSubtitle =>
+      'منع خفوت الشاشة أثناء القراءة';
+
+  @override
+  String get readerSettingsShowProgress => 'إظهار التقدم';
+
+  @override
+  String get readerSettingsShowProgressSubtitle =>
+      'نسبة ما قرأته بجانب عدّاد الفصول';
+
+  @override
+  String get errorDownloadedOnlyMode =>
+      'وضع المحتوى المنزَّل فقط مُفعَّل، لذا لم يتم جلب أي شيء. عطِّله من الإعدادات لتحميل هذا من المصدر.';
+
+  @override
+  String get settingsGeneralSection => 'عام';
+
+  @override
+  String get settingsIncognitoMode => 'وضع التصفح المتخفي';
+
+  @override
+  String get settingsIncognitoModeSubtitle =>
+      'عدم تسجيل السجل أو تقدّم القراءة أو موضعك في الفصل';
+
+  @override
+  String get settingsDownloadedOnlyMode => 'المنزَّل فقط';
+
+  @override
+  String get settingsDownloadedOnlySubtitle =>
+      'إخفاء الروايات التي لا يوجد منها شيء محفوظ، وعدم الجلب من المصدر أبدًا';
+
+  @override
+  String get settingsParallelDownloads => 'المصادر المتزامنة';
+
+  @override
+  String get settingsParallelDownloadsSubtitle =>
+      'عدد المصادر التي تُنزَّل في وقت واحد. لا يزيد أبدًا عن فصل واحد لكل مصدر.';
+
+  @override
+  String get settingsDownloadAhead => 'التنزيل المسبق';
+
+  @override
+  String get settingsDownloadAheadSubtitle =>
+      'وضع الفصول التالية في قائمة التنزيل أثناء القراءة. الإيقاف يبقي التنزيل يدويًا.';
+
+  @override
+  String get settingsDownloadAheadOff => 'مغلق';
+
+  @override
+  String get moreUpcoming => 'القادم';
+
+  @override
+  String get moreUpcomingSubtitle => 'متى تتوقع مكتبتك فصولها التالية';
+
+  @override
+  String get upcomingTitle => 'القادم';
+
+  @override
+  String get upcomingEmptyTitle => 'لا يوجد شيء مجدول بعد';
+
+  @override
+  String get upcomingEmptyBody =>
+      'حدِّث مكتبتك وسيحسب ورق عدد مرات تحديث كل رواية.';
+
+  @override
+  String get upcomingBucketOverdue => 'كان متوقعًا';
+
+  @override
+  String get upcomingBucketToday => 'اليوم';
+
+  @override
+  String get upcomingBucketTomorrow => 'غدًا';
+
+  @override
+  String get upcomingBucketThisWeek => 'هذا الأسبوع';
+
+  @override
+  String get upcomingBucketLater => 'لاحقًا';
+
+  @override
+  String upcomingEveryNDays(Object days) {
+    return 'كل $days يوم تقريبًا';
+  }
+
+  @override
+  String get upcomingEveryDay => 'كل يوم تقريبًا';
+
+  @override
+  String get upcomingEstimateNote =>
+      'تُحسب التقديرات من تاريخ إصدار كل رواية، لذا تتحسن كلما وصلت فصول أكثر.';
+
+  @override
+  String get aboutDebugInfo => 'معلومات التشخيص';
+
+  @override
+  String get aboutDebugInfoSubtitle =>
+      'انسخ الإصدارات والمصادر المثبتة لتقرير خطأ';
+
+  @override
+  String get aboutDebugInfoCopied => 'تم نسخ معلومات التشخيص';
+
+  @override
+  String get settingsKeepReadChapters => 'حذف الفصول المقروءة';
+
+  @override
+  String get settingsKeepReadChaptersSubtitle =>
+      'وفِّر مساحة بحذف التنزيلات التي أنهيتها. تُحفظ الفصول المعلَّمة دائمًا.';
+
+  @override
+  String get settingsKeepReadChaptersOff => 'أبدًا';
+
+  @override
+  String get settingsKeepReadChaptersImmediate => 'بمجرد قراءته';
+
+  @override
+  String settingsKeepReadChaptersKeep(Object count) {
+    return 'إبقاء آخر $count';
+  }
+
+  @override
+  String get errorUntrustedPlugin =>
+      'تغيَّر كود هذا المصدر منذ تثبيته، لذا لم يُشغَّل. أعد تثبيته من التصفح للموافقة على الإصدار الجديد.';
+
+  @override
+  String get settingsRevokePluginTrust => 'إلغاء موافقات المصادر';
+
+  @override
+  String get settingsRevokePluginTrustSubtitle =>
+      'يجب إعادة تثبيت كل مصدر مثبَّت قبل تشغيله مجددًا';
+
+  @override
+  String get settingsRevokePluginTrustDone => 'تم إلغاء موافقات المصادر';
+
+  @override
+  String get settingsSecuritySection => 'الأمان';
+
+  @override
+  String get moreStats => 'الإحصائيات';
+
+  @override
+  String get moreStatsSubtitle => 'ما قرأته ومقدار ما هو محفوظ';
+
+  @override
+  String get statsTitle => 'الإحصائيات';
+
+  @override
+  String get statsLibrarySection => 'المكتبة';
+
+  @override
+  String get statsReadingSection => 'القراءة';
+
+  @override
+  String get statsStorageSection => 'التخزين';
+
+  @override
+  String get statsNovels => 'الروايات';
+
+  @override
+  String get statsSources => 'المصادر';
+
+  @override
+  String get statsChapters => 'الفصول';
+
+  @override
+  String get statsChaptersRead => 'فصول مقروءة';
+
+  @override
+  String get statsCompleted => 'روايات مكتملة';
+
+  @override
+  String get statsTimeRead => 'وقت القراءة';
+
+  @override
+  String get statsDownloaded => 'فصول منزَّلة';
+
+  @override
+  String get statsNoReadingTime => 'ليس بعد';
+
+  @override
+  String statsHoursMinutes(Object hours, Object minutes) {
+    return '$hoursس $minutesد';
+  }
+
+  @override
+  String statsMinutes(Object minutes) {
+    return '$minutesد';
+  }
+
+  @override
+  String get libraryFilterDownloaded => 'منزَّلة';
+
+  @override
+  String get libraryFilterStarted => 'بدأتها';
+
+  @override
+  String get libraryFilterBookmarked => 'معلَّمة';
+
+  @override
+  String get libraryFilterTriHint => 'اضغط للتضمين، واضغط مجددًا للاستبعاد';
+
+  @override
+  String get settingsSecurity => 'الأمان';
+
+  @override
+  String get settingsSecuritySubtitle => 'قفل التطبيق وإخفاؤه من لقطات الشاشة';
+
+  @override
+  String get settingsAppLock => 'قفل التطبيق';
+
+  @override
+  String get settingsAppLockSubtitle =>
+      'طلب بصمتك أو وجهك أو رمز الجهاز لفتح ورق';
+
+  @override
+  String get settingsAppLockUnavailable => 'أعد ضبط قفل الشاشة على جهازك أولًا';
+
+  @override
+  String get settingsAppLockNever => 'أبدًا';
+
+  @override
+  String get settingsAppLockImmediately => 'فورًا';
+
+  @override
+  String get settingsAppLockOneMinute => 'بعد دقيقة';
+
+  @override
+  String get settingsAppLockFiveMinutes => 'بعد 5 دقائق';
+
+  @override
+  String get settingsSecureScreen => 'إخفاء من لقطات الشاشة';
+
+  @override
+  String get settingsSecureScreenSubtitle =>
+      'يمنع لقطات الشاشة وتسجيلها ومعاينة مبدّل التطبيقات';
+
+  @override
+  String get appLockPrompt => 'افتح ورق';
+
+  @override
+  String get appLockLocked => 'ورق مقفل';
+
+  @override
+  String get appLockUnlockAction => 'فتح';
+
+  @override
+  String get statsStorageUsed => 'المساحة المستخدمة';
+
+  @override
+  String statsBytes(Object bytes) {
+    return '$bytes بايت';
+  }
+
+  @override
+  String statsKilobytes(Object size) {
+    return '$size ك.ب';
+  }
+
+  @override
+  String statsMegabytes(Object size) {
+    return '$size م.ب';
+  }
+
+  @override
+  String statsGigabytes(Object size) {
+    return '$size ج.ب';
+  }
+
+  @override
+  String get settingsHideInLibrary => 'إخفاء الروايات الموجودة في مكتبتك';
+
+  @override
+  String get settingsHideInLibrarySubtitle =>
+      'تعرض نتائج التصفح والبحث ما لم تُضفه بعد فقط';
+
+  @override
+  String get globalSearchAllInLibrary => 'كل النتائج موجودة في مكتبتك بالفعل';
+
+  @override
+  String downloadsReindexRemoved(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فصل لم تعد موجودة على القرص',
+      many: '$count فصلًا لم تعد موجودة على القرص',
+      few: '$count فصول لم تعد موجودة على القرص',
+      two: 'فصلان لم يعودا موجودين على القرص',
+      one: 'فصل واحد لم يعد موجودًا على القرص',
+      zero: 'لا فصول مفقودة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsReindexNothing => 'كل شيء متطابق بالفعل';
+
+  @override
+  String downloadsReindexDuplicates(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم حذف $count ملف مكرر',
+      many: 'تم حذف $count ملفًا مكررًا',
+      few: 'تم حذف $count ملفات مكررة',
+      two: 'تم حذف ملفين مكررين',
+      one: 'تم حذف ملف مكرر واحد',
+      zero: 'لا ملفات مكررة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsAutoCheck => 'فحص مجلد التنزيلات';
+
+  @override
+  String get settingsAutoCheckSubtitle =>
+      'اكتشاف الفصول التي أضفتها أو حذفتها خارج التطبيق';
+
+  @override
+  String get settingsAutoCheckNever => 'عند الطلب فقط';
+
+  @override
+  String get settingsAutoCheckLaunch => 'عند كل تشغيل';
+
+  @override
+  String get settingsAutoCheckHourly => 'كل ساعة';
+
+  @override
+  String get settingsAutoCheckDaily => 'يوميًا';
+
+  @override
+  String get settingsStorageSection => 'الذاكرة المؤقتة والكوكيز';
+
+  @override
+  String get settingsClearCookies => 'مسح الكوكيز';
+
+  @override
+  String get settingsClearCookiesSubtitle =>
+      'يسجّل خروجك من كل المصادر. جرّب هذا عندما يبدأ مصدر بالفشل دون سبب واضح.';
+
+  @override
+  String get settingsClearWebView => 'مسح بيانات المتصفح';
+
+  @override
+  String get settingsClearWebViewSubtitle =>
+      'يحتفظ المتصفح داخل التطبيق بكوكيز وذاكرة مؤقتة خاصة به منفصلة عمّا سبق';
+
+  @override
+  String get settingsClearImageCache => 'مسح ذاكرة الصور';
+
+  @override
+  String get settingsClearImageCacheSubtitle =>
+      'يُعاد جلب الأغلفة وأيقونات المصادر. تبقى أغلفة المكتبة المحفوظة.';
+
+  @override
+  String get settingsCleared => 'تم المسح';
+
+  @override
+  String get settingsClearFailed => 'تعذّر المسح.';
+
+  @override
+  String get moreSectionLibrary => 'قراءتك';
+
+  @override
+  String get moreSectionApp => 'التطبيق';
+
+  @override
+  String get moreSettingsSubtitle => 'المظهر والقارئ والتنزيلات والأمان';
+
+  @override
+  String get bannerDownloadedOnly => 'المنزَّل فقط';
+
+  @override
+  String get bannerIncognito => 'التصفح المتخفي';
+
+  @override
+  String get bannerReindexing => 'جارٍ فحص مجلد التنزيلات…';
+
+  @override
+  String downloadsReindexImported(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تمت استعادة $count رواية من الملفات',
+      many: 'تمت استعادة $count رواية من الملفات',
+      few: 'تمت استعادة $count روايات من الملفات',
+      two: 'تمت استعادة روايتين من الملفات',
+      one: 'تمت استعادة رواية واحدة من الملفات',
+      zero: 'لا روايات مستعادة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get localSourceName => 'ملفاتي';
+
+  @override
+  String get settingsLocalScan => 'استيراد رواياتي';
+
+  @override
+  String get settingsLocalScanSubtitle =>
+      'ضع مجلدًا من فصول .txt في مجلد local ليظهر في مكتبتك';
+
+  @override
+  String settingsLocalScanDone(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم استيراد $count رواية',
+      many: 'تم استيراد $count رواية',
+      few: 'تم استيراد $count روايات',
+      two: 'تم استيراد روايتين',
+      one: 'تم استيراد رواية واحدة',
+      zero: 'لم يتم العثور على روايات في مجلد local',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseOnThisDevice => 'على هذا الجهاز';
+
+  @override
+  String get browseMyFiles => 'ملفاتي';
+
+  @override
+  String get browseMyFilesEmpty => 'اقرأ فصولك الخاصة — دون الحاجة لإضافة';
+
+  @override
+  String browseMyFilesCount(num chapters, num novels) {
+    String _temp0 = intl.Intl.pluralLogic(
+      novels,
+      locale: localeName,
+      other: '$novels رواية',
+      many: '$novels رواية',
+      few: '$novels روايات',
+      two: 'روايتان',
+      one: 'رواية واحدة',
+      zero: 'لا روايات',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chapters,
+      locale: localeName,
+      other: '$chapters فصل',
+      many: '$chapters فصلًا',
+      few: '$chapters فصول',
+      two: 'فصلان',
+      one: 'فصل واحد',
+      zero: 'لا فصول',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get localSourceTitle => 'ملفاتي';
+
+  @override
+  String get localSourceHowTo => 'كيفية إضافة الروايات';
+
+  @override
+  String get localSourceHowToBody =>
+      'في مجلد التخزين، أنشئ مجلدًا باسم local. بداخله مجلد لكل رواية — واسمه يصبح العنوان. ضع الفصول كملفات ‎.txt‎؛ تُقرأ حسب ترتيب الاسم، لذا رقّمها.';
+
+  @override
+  String get localSourceOptional =>
+      'اختياري: ملف cover.jpg للغلاف، وملف details.json للمؤلف والوصف والتصنيفات.';
+
+  @override
+  String get localSourceImport => 'البحث عن ملفات جديدة';
+
+  @override
+  String get localSourceEmptyTitle => 'لا توجد روايات بعد';
+
+  @override
+  String get extensionUpdatesSection => 'تحديث متوفر';
+
+  @override
+  String get extensionUpdatesUpdateAll => 'تحديث الكل';
+
+  @override
+  String extensionUpdatesDone(int count) {
+    return 'تم تحديث $count إضافة.';
+  }
+
+  @override
+  String extensionUpdatesPartial(int done, int total) {
+    return 'تم تحديث $done من $total — فشل البعض.';
+  }
+
+  @override
+  String browseExtensionsNoMatch(String query) {
+    return 'لا توجد إضافات تطابق “$query”.';
+  }
+
+  @override
+  String get sourceNotResponding => 'لا يستجيب';
+
+  @override
+  String get migrateLeadIn =>
+      'نقل رواية إلى مصدر آخر يحافظ على مكانها في مكتبتك — الفصول المقروءة والعلامات والتصنيفات تنتقل معها. اختر المصدر الذي تنتقل منه.';
+
+  @override
+  String get migrateSourcesInLibrary => 'المصادر في مكتبتك';
+
+  @override
+  String get settingsNavSection => 'التنقل';
+
+  @override
+  String get settingsNavStyle => 'الشكل';
+
+  @override
+  String get navStyleAnchored => 'مثبّت';
+
+  @override
+  String get navStyleAnchoredSubtitle =>
+      'بعرض الشاشة، مستقر على الحافة السفلية';
+
+  @override
+  String get navStyleFloating => 'عائم';
+
+  @override
+  String get navStyleFloatingSubtitle => 'شريط عائم فوق الصفحة';
+
+  @override
+  String get settingsNavLabels => 'التسميات';
+
+  @override
+  String get navLabelsAll => 'كل التبويبات';
+
+  @override
+  String get navLabelsSelected => 'التبويب المحدد فقط';
+
+  @override
+  String get navLabelsNone => 'بدون تسميات';
+
+  @override
+  String get settingsNavTabs => 'التبويبات';
+
+  @override
+  String get settingsNavShowUpdates => 'إظهار التحديثات';
+
+  @override
+  String get settingsNavShowHistory => 'إظهار السجل';
+
+  @override
+  String get settingsNavTabsHint => 'التبويبات المخفية تبقى متاحة من المزيد.';
 }

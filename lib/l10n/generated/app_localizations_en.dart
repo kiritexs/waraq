@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'Novel';
+  String get appName => 'Waraq';
 
   @override
   String get tabLibrary => 'Library';
@@ -207,10 +207,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sourceDetailPluginErrorMessage =>
-      'The plugin failed or returned an unexpected shape. You can disable it for now.';
+      'This source isn\'t responding correctly. You can disable it for now.';
 
   @override
-  String get sourceDetailDisablePlugin => 'Disable plugin';
+  String get sourceDetailDisablePlugin => 'Disable source';
 
   @override
   String get sourceDetailDismiss => 'Dismiss';
@@ -431,17 +431,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chapterSwipeBookmark => 'Bookmark';
 
   @override
-  String get pluginReposSectionTitle => 'Plugin repositories';
+  String get pluginReposSectionTitle => 'Extension repositories';
 
   @override
   String get pluginReposExplainer =>
-      'Add a GitHub raw URL pointing at an `index.min.json` to pull installable plugins.';
+      'Add a GitHub raw URL pointing at an `index.min.json` to pull installable extensions.';
 
   @override
   String get pluginReposAddAction => 'Add repo URL';
 
   @override
-  String get pluginReposAddDialogTitle => 'Add plugin repository';
+  String get pluginReposAddDialogTitle => 'Add extension repository';
 
   @override
   String get pluginReposAddDialogHint =>
@@ -477,17 +477,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginReposRemoveConfirmBody =>
-      'Plugins you already installed from this repo stay installed — they just won\'t receive updates from here anymore.';
+      'Extensions you already installed from this repository stay installed — they just won\'t receive updates from here anymore.';
 
   @override
-  String get pluginReposEmpty => 'No plugin repositories yet.';
+  String get pluginReposEmpty => 'No extension repositories yet.';
 
   @override
   String get availablePluginsSection => 'Available';
 
   @override
   String get availablePluginsEmpty =>
-      'No new plugins to install — add a repository to see plugins listed here.';
+      'No new extensions to install — add a repository to see extensions listed here.';
 
   @override
   String get availablePluginsInstall => 'Install';
@@ -506,7 +506,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get availablePluginsUpdate => 'Update';
 
   @override
-  String get pluginSettingsTitle => 'Plugin settings';
+  String get pluginSettingsTitle => 'Source settings';
 
   @override
   String get pluginSettingsSave => 'Save';
@@ -587,7 +587,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsShowNsfwSourcesSubtitle =>
-      'When OFF, 18+ plugins are hidden from Sources and the Available list. Library novels stay visible.';
+      'When OFF, 18+ sources are hidden from Sources and the Available list. Library novels stay visible.';
 
   @override
   String get themeModeSystem => 'System default';
@@ -873,6 +873,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'This removes every entry from your reading history. Your library and chapter read-state are not affected.';
 
   @override
+  String get historyLoadFailed => 'Couldn\'t load your history.';
+
+  @override
+  String get historyRemove => 'Remove';
+
+  @override
+  String get historyRemoved => 'Removed from history';
+
+  @override
+  String get commonUndo => 'Undo';
+
+  @override
   String get historyGroupToday => 'Today';
 
   @override
@@ -1066,6 +1078,263 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudflareApplying => 'Applying…';
 
   @override
+  String get settingsBackup => 'Backup & restore';
+
+  @override
+  String get settingsBackupSubtitle => 'Export your library, automatic backups';
+
+  @override
+  String get backupManualSection => 'Back up and restore';
+
+  @override
+  String get backupExportAction => 'Export backup';
+
+  @override
+  String get backupExportSubtitle => 'Save a copy you can keep anywhere';
+
+  @override
+  String get backupExportTitle => 'Save backup';
+
+  @override
+  String get backupExportDone => 'Backup saved';
+
+  @override
+  String get backupExportFailed => 'Couldn\'t save the backup.';
+
+  @override
+  String get backupRestoreAction => 'Restore from file';
+
+  @override
+  String get backupRestoreSubtitle => 'Merge a backup into this device';
+
+  @override
+  String get backupRestoreTitle => 'Choose a backup';
+
+  @override
+  String get backupRestoreConfirmTitle => 'Restore this backup?';
+
+  @override
+  String get backupRestoreConfirmBody =>
+      'Your current library is kept. Anything from the backup that is missing here is added, and chapters you have already read stay read.';
+
+  @override
+  String backupRestoreDone(int novels, int chapters) {
+    return 'Restored $novels novels and $chapters chapters';
+  }
+
+  @override
+  String get backupRestoreFailed => 'Couldn\'t read that backup file.';
+
+  @override
+  String get backupMissingPluginsTitle => 'Some sources aren\'t installed';
+
+  @override
+  String backupMissingPluginsBody(String plugins) {
+    return 'Install these sources to read the novels that came with this backup:\n\n$plugins';
+  }
+
+  @override
+  String get backupAutoSection => 'Automatic backups';
+
+  @override
+  String get backupFrequencyOff => 'Off';
+
+  @override
+  String get backupFrequencyDaily => 'Daily';
+
+  @override
+  String get backupFrequencyWeekly => 'Weekly';
+
+  @override
+  String get backupRunNow => 'Back up now';
+
+  @override
+  String get backupNeverRun => 'No automatic backup yet';
+
+  @override
+  String backupLastRun(String when) {
+    return 'Last backup $when';
+  }
+
+  @override
+  String get backupSavedLocal => 'Backup saved on this device';
+
+  @override
+  String backupStoredCopies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count saved copies',
+      one: '1 saved copy',
+      zero: 'No saved copies',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupStoredCopiesSubtitle =>
+      'Older copies are removed automatically';
+
+  @override
+  String get backupContentsSection => 'What\'s included';
+
+  @override
+  String get backupContentsBody =>
+      'Your library, reading progress, bookmarks, categories, history, sources list and settings.\n\nDownloaded chapters and covers are not included - they can be downloaded again, and including them would make backups enormous. Sign-in cookies are never backed up.';
+
+  @override
+  String get backupUninstallWarning =>
+      'Automatic backups are stored inside the app, so they are deleted if you uninstall it. Use Export backup to keep a copy somewhere safe.';
+
+  @override
+  String get commonOk => 'OK';
+
+  @override
+  String browseExtensionEnabled(String name) {
+    return '$name enabled';
+  }
+
+  @override
+  String get browseExtensionUninstall => 'Uninstall';
+
+  @override
+  String browseExtensionUninstallTitle(String name) {
+    return 'Uninstall $name?';
+  }
+
+  @override
+  String get browseExtensionUninstallBody =>
+      'Novels you added from this source stay in your library, but you won\'t be able to read new chapters until you reinstall it.';
+
+  @override
+  String browseExtensionUninstalled(String name) {
+    return '$name uninstalled';
+  }
+
+  @override
+  String get browseDevInstall => 'Install test source (dev)';
+
+  @override
+  String get browseDevInstallDone => 'Test source installed';
+
+  @override
+  String get browseDevInstallFailed => 'Couldn\'t install the test source.';
+
+  @override
+  String get commonRetry => 'Retry';
+
+  @override
+  String get browseExtensionsEmpty => 'No extensions installed yet.';
+
+  @override
+  String get settingsLoadFailed => 'Couldn\'t load these settings.';
+
+  @override
+  String get categoriesLoadFailed => 'Couldn\'t load your categories.';
+
+  @override
+  String get migrateLoadSourcesFailed => 'Couldn\'t load your sources.';
+
+  @override
+  String get migrateLoadNovelsFailed =>
+      'Couldn\'t load novels from this source.';
+
+  @override
+  String get pluginReposLoadFailed => 'Couldn\'t load your repositories.';
+
+  @override
+  String get availablePluginsLoadFailed =>
+      'Couldn\'t load available extensions.';
+
+  @override
+  String get downloadsLocationCurrent => 'Storage folder';
+
+  @override
+  String get downloadsLocationNotSet => 'Choose a folder';
+
+  @override
+  String get downloadsLocationChanged => 'Storage folder updated';
+
+  @override
+  String get downloadsLocationFailed => 'Couldn\'t set that folder.';
+
+  @override
+  String get downloadsRescanAction => 'Find downloaded chapters';
+
+  @override
+  String get downloadsRescanSubtitle =>
+      'Match files already in the folder to your library';
+
+  @override
+  String downloadsRescanDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Found $count downloaded chapters',
+      one: 'Found 1 downloaded chapter',
+      zero: 'No new chapters found',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsRescanFailed => 'Couldn\'t scan the folder.';
+
+  @override
+  String get browseLoadSourcesFailed => 'Couldn\'t load your sources.';
+
+  @override
+  String get browseSourcesEmptyTitle => 'No sources installed';
+
+  @override
+  String get browseSourcesEmptyBody =>
+      'Install a source to discover and read novels.';
+
+  @override
+  String get browseSourcesEmptyCta => 'Browse extensions';
+
+  @override
+  String get browseInstalledSection => 'Installed';
+
+  @override
+  String get browseSearchExtensions => 'Search extensions';
+
+  @override
+  String get browseSearchExtensionsHint => 'Search installed extensions';
+
+  @override
+  String get browseManageExtension => 'Manage extension';
+
+  @override
+  String get browseExtensionDisable => 'Disable';
+
+  @override
+  String get browseExtensionEnable => 'Enable';
+
+  @override
+  String browseExtensionDisabled(String name) {
+    return '$name disabled';
+  }
+
+  @override
+  String get settingsDownloads => 'Downloads';
+
+  @override
+  String get settingsDownloadsSubtitle =>
+      'Storage folder, find downloaded chapters';
+
+  @override
+  String get downloadsLocationSection => 'Storage folder';
+
+  @override
+  String get downloadsLocationNote =>
+      'Chapters are saved as readable text files in this folder, so you can open them anywhere. They stay there if you uninstall the app — use \"Find downloaded chapters\" to reconnect them afterwards.';
+
+  @override
+  String get backupFolderNote =>
+      'Backups are saved in your storage folder, alongside your chapters, so they survive uninstalling the app. On Android you need to choose that folder first.';
+
+  @override
   String get pluginErrorBannerBody =>
       'This source isn\'t responding correctly — it may be broken or out of date.';
 
@@ -1078,4 +1347,538 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginErrorDisabled =>
       'Source disabled. Re-enable it from Browse → Extensions.';
+
+  @override
+  String get readerSettingsReadingSection => 'Reading';
+
+  @override
+  String get readerSettingsKeepScreenOn => 'Keep screen on';
+
+  @override
+  String get readerSettingsKeepScreenOnSubtitle =>
+      'Stop the screen dimming while you read';
+
+  @override
+  String get readerSettingsShowProgress => 'Show progress';
+
+  @override
+  String get readerSettingsShowProgressSubtitle =>
+      'Percentage read, next to the chapter counter';
+
+  @override
+  String get errorDownloadedOnlyMode =>
+      'Downloaded-only mode is on, so nothing was fetched. Turn it off in Settings to load this from the source.';
+
+  @override
+  String get settingsGeneralSection => 'General';
+
+  @override
+  String get settingsIncognitoMode => 'Incognito mode';
+
+  @override
+  String get settingsIncognitoModeSubtitle =>
+      'Do not record history, read progress, or your place in a chapter';
+
+  @override
+  String get settingsDownloadedOnlyMode => 'Downloaded only';
+
+  @override
+  String get settingsDownloadedOnlySubtitle =>
+      'Hide novels with nothing saved, and never fetch from a source';
+
+  @override
+  String get settingsParallelDownloads => 'Simultaneous sources';
+
+  @override
+  String get settingsParallelDownloadsSubtitle =>
+      'How many sources download at once. Never more than one chapter per source.';
+
+  @override
+  String get settingsDownloadAhead => 'Download ahead';
+
+  @override
+  String get settingsDownloadAheadSubtitle =>
+      'Queue the next chapters while you read. Off keeps downloads manual.';
+
+  @override
+  String get settingsDownloadAheadOff => 'Off';
+
+  @override
+  String get moreUpcoming => 'Upcoming';
+
+  @override
+  String get moreUpcomingSubtitle =>
+      'When your library expects its next chapters';
+
+  @override
+  String get upcomingTitle => 'Upcoming';
+
+  @override
+  String get upcomingEmptyTitle => 'Nothing scheduled yet';
+
+  @override
+  String get upcomingEmptyBody =>
+      'Refresh your library and Waraq will work out how often each novel updates.';
+
+  @override
+  String get upcomingBucketOverdue => 'Expected already';
+
+  @override
+  String get upcomingBucketToday => 'Today';
+
+  @override
+  String get upcomingBucketTomorrow => 'Tomorrow';
+
+  @override
+  String get upcomingBucketThisWeek => 'This week';
+
+  @override
+  String get upcomingBucketLater => 'Later';
+
+  @override
+  String upcomingEveryNDays(Object days) {
+    return 'About every $days days';
+  }
+
+  @override
+  String get upcomingEveryDay => 'About every day';
+
+  @override
+  String get upcomingEstimateNote =>
+      'Estimates come from each novel\'s own release history, so they get better as more chapters arrive.';
+
+  @override
+  String get aboutDebugInfo => 'Debug info';
+
+  @override
+  String get aboutDebugInfoSubtitle =>
+      'Copy your versions and installed sources for a bug report';
+
+  @override
+  String get aboutDebugInfoCopied => 'Debug info copied';
+
+  @override
+  String get settingsKeepReadChapters => 'Delete read chapters';
+
+  @override
+  String get settingsKeepReadChaptersSubtitle =>
+      'Free space by removing downloads you have finished. Bookmarked chapters are always kept.';
+
+  @override
+  String get settingsKeepReadChaptersOff => 'Never';
+
+  @override
+  String get settingsKeepReadChaptersImmediate => 'Once read';
+
+  @override
+  String settingsKeepReadChaptersKeep(Object count) {
+    return 'Keep last $count';
+  }
+
+  @override
+  String get errorUntrustedPlugin =>
+      'This source\'s code has changed since you installed it, so it was not run. Reinstall it from Browse to approve the new version.';
+
+  @override
+  String get settingsRevokePluginTrust => 'Revoke source approvals';
+
+  @override
+  String get settingsRevokePluginTrustSubtitle =>
+      'Every installed source must be reinstalled before it runs again';
+
+  @override
+  String get settingsRevokePluginTrustDone => 'Source approvals revoked';
+
+  @override
+  String get settingsSecuritySection => 'Security';
+
+  @override
+  String get moreStats => 'Statistics';
+
+  @override
+  String get moreStatsSubtitle => 'What you have read and how much is saved';
+
+  @override
+  String get statsTitle => 'Statistics';
+
+  @override
+  String get statsLibrarySection => 'Library';
+
+  @override
+  String get statsReadingSection => 'Reading';
+
+  @override
+  String get statsStorageSection => 'Storage';
+
+  @override
+  String get statsNovels => 'Novels';
+
+  @override
+  String get statsSources => 'Sources';
+
+  @override
+  String get statsChapters => 'Chapters';
+
+  @override
+  String get statsChaptersRead => 'Chapters read';
+
+  @override
+  String get statsCompleted => 'Finished novels';
+
+  @override
+  String get statsTimeRead => 'Time spent reading';
+
+  @override
+  String get statsDownloaded => 'Downloaded chapters';
+
+  @override
+  String get statsNoReadingTime => 'Not yet';
+
+  @override
+  String statsHoursMinutes(Object hours, Object minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String statsMinutes(Object minutes) {
+    return '${minutes}m';
+  }
+
+  @override
+  String get libraryFilterDownloaded => 'Downloaded';
+
+  @override
+  String get libraryFilterStarted => 'Started';
+
+  @override
+  String get libraryFilterBookmarked => 'Bookmarked';
+
+  @override
+  String get libraryFilterTriHint => 'Tap to include, tap again to exclude';
+
+  @override
+  String get settingsSecurity => 'Security';
+
+  @override
+  String get settingsSecuritySubtitle =>
+      'Lock the app and hide it from screenshots';
+
+  @override
+  String get settingsAppLock => 'App lock';
+
+  @override
+  String get settingsAppLockSubtitle =>
+      'Require your fingerprint, face, or device PIN to open Waraq';
+
+  @override
+  String get settingsAppLockUnavailable =>
+      'Set up a screen lock on your device first';
+
+  @override
+  String get settingsAppLockNever => 'Never';
+
+  @override
+  String get settingsAppLockImmediately => 'Immediately';
+
+  @override
+  String get settingsAppLockOneMinute => 'After 1 minute';
+
+  @override
+  String get settingsAppLockFiveMinutes => 'After 5 minutes';
+
+  @override
+  String get settingsSecureScreen => 'Hide from screenshots';
+
+  @override
+  String get settingsSecureScreenSubtitle =>
+      'Blocks screenshots, screen recording, and the app switcher preview';
+
+  @override
+  String get appLockPrompt => 'Unlock Waraq';
+
+  @override
+  String get appLockLocked => 'Waraq is locked';
+
+  @override
+  String get appLockUnlockAction => 'Unlock';
+
+  @override
+  String get statsStorageUsed => 'Space used';
+
+  @override
+  String statsBytes(Object bytes) {
+    return '$bytes B';
+  }
+
+  @override
+  String statsKilobytes(Object size) {
+    return '$size KB';
+  }
+
+  @override
+  String statsMegabytes(Object size) {
+    return '$size MB';
+  }
+
+  @override
+  String statsGigabytes(Object size) {
+    return '$size GB';
+  }
+
+  @override
+  String get settingsHideInLibrary => 'Hide novels already in your library';
+
+  @override
+  String get settingsHideInLibrarySubtitle =>
+      'Browse and search results only show what you have not added yet';
+
+  @override
+  String get globalSearchAllInLibrary =>
+      'All results are already in your library';
+
+  @override
+  String downloadsReindexRemoved(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chapters were no longer on disk',
+      one: '1 chapter was no longer on disk',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsReindexNothing => 'Everything already matches';
+
+  @override
+  String downloadsReindexDuplicates(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count duplicate files removed',
+      one: '1 duplicate file removed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsAutoCheck => 'Check downloads folder';
+
+  @override
+  String get settingsAutoCheckSubtitle =>
+      'Notice chapters you added or deleted outside the app';
+
+  @override
+  String get settingsAutoCheckNever => 'Only when I ask';
+
+  @override
+  String get settingsAutoCheckLaunch => 'Every launch';
+
+  @override
+  String get settingsAutoCheckHourly => 'Hourly';
+
+  @override
+  String get settingsAutoCheckDaily => 'Daily';
+
+  @override
+  String get settingsStorageSection => 'Cache and cookies';
+
+  @override
+  String get settingsClearCookies => 'Clear cookies';
+
+  @override
+  String get settingsClearCookiesSubtitle =>
+      'Signs you out of every source. Try this when a source starts failing for no clear reason.';
+
+  @override
+  String get settingsClearWebView => 'Clear browser data';
+
+  @override
+  String get settingsClearWebViewSubtitle =>
+      'The in-app browser keeps its own cookies and cache, separate from the above';
+
+  @override
+  String get settingsClearImageCache => 'Clear image cache';
+
+  @override
+  String get settingsClearImageCacheSubtitle =>
+      'Covers and source icons are re-fetched. Saved library covers are kept.';
+
+  @override
+  String get settingsCleared => 'Cleared';
+
+  @override
+  String get settingsClearFailed => 'Couldn\'t clear that.';
+
+  @override
+  String get moreSectionLibrary => 'Your reading';
+
+  @override
+  String get moreSectionApp => 'App';
+
+  @override
+  String get moreSettingsSubtitle => 'Appearance, reader, downloads, security';
+
+  @override
+  String get bannerDownloadedOnly => 'Downloaded only';
+
+  @override
+  String get bannerIncognito => 'Incognito';
+
+  @override
+  String get bannerReindexing => 'Checking downloads folder…';
+
+  @override
+  String downloadsReindexImported(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count novels restored from files',
+      one: '1 novel restored from files',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get localSourceName => 'My files';
+
+  @override
+  String get settingsLocalScan => 'Import my own novels';
+
+  @override
+  String get settingsLocalScanSubtitle =>
+      'Put a folder of .txt chapters in the local folder and it appears in your library';
+
+  @override
+  String settingsLocalScanDone(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Imported $count novels',
+      one: 'Imported 1 novel',
+      zero: 'No novels found in the local folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseOnThisDevice => 'On this device';
+
+  @override
+  String get browseMyFiles => 'My files';
+
+  @override
+  String get browseMyFilesEmpty =>
+      'Read your own chapters — no extension needed';
+
+  @override
+  String browseMyFilesCount(num chapters, num novels) {
+    String _temp0 = intl.Intl.pluralLogic(
+      novels,
+      locale: localeName,
+      other: '$novels novels',
+      one: '1 novel',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chapters,
+      locale: localeName,
+      other: '$chapters chapters',
+      one: '1 chapter',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get localSourceTitle => 'My files';
+
+  @override
+  String get localSourceHowTo => 'How to add novels';
+
+  @override
+  String get localSourceHowToBody =>
+      'In your storage folder, make a folder called local. Inside it, one folder per novel — its name becomes the title. Put the chapters in as .txt files; they read in name order, so number them.';
+
+  @override
+  String get localSourceOptional =>
+      'Optional: a cover.jpg for the artwork, and a details.json for author, description and genres.';
+
+  @override
+  String get localSourceImport => 'Check for new files';
+
+  @override
+  String get localSourceEmptyTitle => 'No novels yet';
+
+  @override
+  String get extensionUpdatesSection => 'Update available';
+
+  @override
+  String get extensionUpdatesUpdateAll => 'Update all';
+
+  @override
+  String extensionUpdatesDone(int count) {
+    return 'Updated $count extensions.';
+  }
+
+  @override
+  String extensionUpdatesPartial(int done, int total) {
+    return 'Updated $done of $total — some failed.';
+  }
+
+  @override
+  String browseExtensionsNoMatch(String query) {
+    return 'No extensions match “$query”.';
+  }
+
+  @override
+  String get sourceNotResponding => 'Not responding';
+
+  @override
+  String get migrateLeadIn =>
+      'Moving a novel to another source keeps its place in your library — chapters you’ve read, bookmarks and categories all come across. Pick the source you’re moving away from.';
+
+  @override
+  String get migrateSourcesInLibrary => 'Sources in your library';
+
+  @override
+  String get settingsNavSection => 'Navigation';
+
+  @override
+  String get settingsNavStyle => 'Style';
+
+  @override
+  String get navStyleAnchored => 'Anchored';
+
+  @override
+  String get navStyleAnchoredSubtitle =>
+      'Full width, resting on the bottom edge';
+
+  @override
+  String get navStyleFloating => 'Floating';
+
+  @override
+  String get navStyleFloatingSubtitle => 'A pill hovering above the page';
+
+  @override
+  String get settingsNavLabels => 'Labels';
+
+  @override
+  String get navLabelsAll => 'All tabs';
+
+  @override
+  String get navLabelsSelected => 'Selected tab only';
+
+  @override
+  String get navLabelsNone => 'No labels';
+
+  @override
+  String get settingsNavTabs => 'Tabs';
+
+  @override
+  String get settingsNavShowUpdates => 'Show Updates';
+
+  @override
+  String get settingsNavShowHistory => 'Show History';
+
+  @override
+  String get settingsNavTabsHint => 'Hidden tabs stay reachable from More.';
 }

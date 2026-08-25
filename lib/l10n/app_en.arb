@@ -1,1600 +1,1972 @@
 {
-    "@@locale": "en",
-
-    "appName": "Novel",
-    "@appName": {
-        "description": "Brand name shown in the app bar"
-    },
-
-    "tabLibrary": "Library",
-    "@tabLibrary": {
-        "description": "Bottom navigation tab — saved novels (landing screen)"
-    },
-
-    "tabUpdates": "Updates",
-    "@tabUpdates": {
-        "description": "Bottom navigation tab — new chapters detected"
-    },
-
-    "tabHistory": "History",
-    "@tabHistory": {
-        "description": "Bottom navigation tab — recently read"
-    },
-
-    "tabBrowse": "Browse",
-    "@tabBrowse": {
-        "description": "Bottom navigation tab — install plugins, discover sources"
-    },
-
-    "tabMore": "More",
-    "@tabMore": {
-        "description": "Bottom navigation tab — settings, downloads, about"
-    },
-
-    "browseTabSources": "Sources",
-    "@browseTabSources": {
-        "description": "Browse sub-tab — installed plugins (your sources)"
-    },
-
-    "browseTabExtensions": "Extensions",
-    "@browseTabExtensions": {
-        "description": "Browse sub-tab — installable plugins from added repos"
-    },
-
-    "browseTabMigrate": "Migrate",
-    "@browseTabMigrate": {
-        "description": "Browse sub-tab — move library novels between sources"
-    },
-
-    "sourceDetailPopular": "Popular",
-    "@sourceDetailPopular": {
-        "description": "Source Detail inner tab — popular novels from this source"
-    },
-
-    "sourceDetailLatest": "Latest",
-    "@sourceDetailLatest": {
-        "description": "Source Detail inner tab — most recently updated novels"
-    },
-
-    "novelTitleCopied": "Title copied to clipboard",
-    "@novelTitleCopied": {
-        "description": "Confirmation shown after long-pressing a novel's title to copy it"
-    },
-
-    "migrateEmpty": "No sources have library novels yet.",
-    "@migrateEmpty": {
-        "description": "Migrate tab empty state — no source owns any library novels"
-    },
-
-    "migrateSelectSource": "Choose a source to move novels away from.",
-    "@migrateSelectSource": {
-        "description": "Migrate tab subtitle prompting the user to pick a source"
-    },
-
-    "migrateSourceCount": "{count} in library",
-    "@migrateSourceCount": {
-        "description": "Count badge on a Migrate source row",
-        "placeholders": { "count": { "type": "int" } }
-    },
-
-    "migrateNoLibraryHere": "No library novels from this source.",
-    "@migrateNoLibraryHere": {
-        "description": "Shown when a migrate source has no library novels"
-    },
-
-    "migrateSelectedCount": "{count} selected",
-    "@migrateSelectedCount": {
-        "description": "How many novels are selected for migration",
-        "placeholders": { "count": { "type": "int" } }
-    },
-
-    "migrateSelectAll": "All",
-    "@migrateSelectAll": {
-        "description": "Select-all action on the migrate source screen"
-    },
-
-    "migrateClearSelection": "None",
-    "@migrateClearSelection": {
-        "description": "Deselect-all action on the migrate source screen"
-    },
-
-    "migrateToButton": "Migrate to…",
-    "@migrateToButton": {
-        "description": "Button opening the target-source picker"
-    },
-
-    "migratePickTargetTitle": "Migrate to which source?",
-    "@migratePickTargetTitle": {
-        "description": "Title of the target-source picker sheet"
-    },
-
-    "migrateNoTargets": "Install another source to migrate to.",
-    "@migrateNoTargets": {
-        "description": "Shown in the target picker when no other source is installed"
-    },
-
-    "migrateMatchingProgress": "Finding matches… {current}/{total}",
-    "@migrateMatchingProgress": {
-        "description": "Progress while searching the target source for each title",
-        "placeholders": {
-            "current": { "type": "int" },
-            "total": { "type": "int" }
-        }
-    },
-
-    "migrateNoMatch": "No match",
-    "@migrateNoMatch": {
-        "description": "Shown for a novel with no candidate on the target source"
-    },
-
-    "migratePickMatchTitle": "Choose a match",
-    "@migratePickMatchTitle": {
-        "description": "Title of the per-novel match picker sheet"
-    },
-
-    "migrateStartButton": "Migrate {count}",
-    "@migrateStartButton": {
-        "description": "Start-migration button with the count of novels that will move",
-        "placeholders": { "count": { "type": "int" } }
-    },
-
-    "migrateRunningProgress": "Migrating… {current}/{total}",
-    "@migrateRunningProgress": {
-        "description": "Progress while migrations run",
-        "placeholders": {
-            "current": { "type": "int" },
-            "total": { "type": "int" }
-        }
-    },
-
-    "migrateSummaryHeading": "Migration complete",
-    "@migrateSummaryHeading": {
-        "description": "Heading on the migration summary screen"
-    },
-
-    "migrateSummaryMigrated": "{count} migrated",
-    "@migrateSummaryMigrated": {
-        "description": "Summary line — successfully migrated count",
-        "placeholders": { "count": { "type": "int" } }
-    },
-
-    "migrateSummarySkipped": "{count} skipped",
-    "@migrateSummarySkipped": {
-        "description": "Summary line — skipped count",
-        "placeholders": { "count": { "type": "int" } }
-    },
-
-    "migrateSummaryFailed": "{count} failed",
-    "@migrateSummaryFailed": {
-        "description": "Summary line — failed count",
-        "placeholders": { "count": { "type": "int" } }
-    },
-
-    "migrateDone": "Done",
-    "@migrateDone": {
-        "description": "Dismiss button on the migration summary screen"
-    },
-
-    "globalSearchHint": "Search all sources…",
-    "@globalSearchHint": {
-        "description": "Hint text in the global search field"
-    },
-
-    "globalSearchPrompt": "Search across every installed source.",
-    "@globalSearchPrompt": {
-        "description": "Empty-state prompt on global search before a query is entered"
-    },
-
-    "globalSearchNoSources": "No sources installed. Add one from Extensions.",
-    "@globalSearchNoSources": {
-        "description": "Shown on global search when there are no enabled sources"
-    },
-
-    "globalSearchSourceError": "Couldn't load",
-    "@globalSearchSourceError": {
-        "description": "Per-source error line on the global search screen"
-    },
-
-    "globalSearchSourceEmpty": "No results",
-    "@globalSearchSourceEmpty": {
-        "description": "Per-source empty line on the global search screen"
-    },
-
-    "commonClear": "Clear",
-    "@commonClear": {
-        "description": "Generic Clear action (e.g. clear a search field)"
-    },
-
-    "pressBackAgainToExit": "Press back again to exit",
-    "@pressBackAgainToExit": {
-        "description": "Hint shown on the first back-press on the Library tab; a second press within 2s exits the app"
-    },
-
-    "sourceDetailSearch": "Search",
-    "@sourceDetailSearch": {
-        "description": "AppBar action label (and tooltip) on Source Detail — opens the in-place search input"
-    },
-
-    "sourceWebViewOpen": "Open in WebView",
-    "@sourceWebViewOpen": {
-        "description": "Tooltip for the globe AppBar action on Source Detail that opens the site in a WebView to sign in"
-    },
-
-    "sourceWebViewSignedIn": "Signed in — session saved",
-    "@sourceWebViewSignedIn": {
-        "description": "Snackbar after the WebView sign-in captures the site's cookies"
-    },
-
-    "sourceWebViewUnavailable": "Couldn't open this source's site",
-    "@sourceWebViewUnavailable": {
-        "description": "Error snackbar when the source's baseUrl can't be resolved for the WebView"
-    },
-
-    "webViewDone": "Done",
-    "@webViewDone": {
-        "description": "Button in the sign-in WebView that captures cookies and closes"
-    },
-
-    "webViewSignInHint": "Sign in to the site, then tap Done. Your login is saved for this source.",
-    "@webViewSignInHint": {
-        "description": "Hint banner at the top of the sign-in WebView"
-    },
-
-    "sourceDetailFilter": "Filter",
-    "@sourceDetailFilter": {
-        "description": "Source Detail inner tab — applies per-source filters to Popular/Latest results"
-    },
-
-    "sourceDetailFilterEmpty": "This source has no filters.",
-    "@sourceDetailFilterEmpty": {
-        "description": "Empty state shown on the Filter tab for plugins that don't declare any filter schema"
-    },
-
-    "sourceDetailFilterPhaseHint": "Browse the Popular or Latest tab instead.",
-    "@sourceDetailFilterPhaseHint": {
-        "description": "Secondary hint on the Filter tab when the source has no filters"
-    },
-
-    "sourceDetailFilterButton": "Filters",
-    "@sourceDetailFilterButton": {
-        "description": "Button on the Filter tab that opens the filter sheet"
-    },
-
-    "sourceDetailFilterApply": "Apply",
-    "@sourceDetailFilterApply": {
-        "description": "Button in the filter sheet that applies the selected filters"
-    },
-
-    "sourceDetailSearchHint": "Search this source…",
-    "@sourceDetailSearchHint": {
-        "description": "Placeholder text inside the search input on the Search tab"
-    },
-
-    "sourceDetailSearchEmpty": "Type to search this source.",
-    "@sourceDetailSearchEmpty": {
-        "description": "Empty-state shown on the Search tab before the user has typed a query"
-    },
-
-    "sourceDetailEmptyResults": "No novels found.",
-    "@sourceDetailEmptyResults": {
-        "description": "Shown when a Popular/Latest/Search call returns an empty list"
-    },
-
-    "sourceDetailLoadFailed": "Couldn't load novels.",
-    "@sourceDetailLoadFailed": {
-        "description": "Headline of the inline full-screen error when no cached data is available"
-    },
-
-    "sourceDetailRetry": "Retry",
-    "@sourceDetailRetry": {
-        "description": "Retry button on error states and snackbars"
-    },
-
-    "sourceDetailRefreshFailed": "Couldn't refresh — showing previous results.",
-    "@sourceDetailRefreshFailed": {
-        "description": "Snackbar shown when a refresh fails but cached data is still on screen (cache-aware degradation)"
-    },
-
-    "sourceDetailLoadMoreFailed": "Couldn't load more.",
-    "@sourceDetailLoadMoreFailed": {
-        "description": "Snackbar shown when paginated loadMore() fails"
-    },
-
-    "sourceDetailSlowSource": "This source is slow — still waiting…",
-    "@sourceDetailSlowSource": {
-        "description": "Snackbar shown when a first-load fetch hasn't completed after 10 seconds"
-    },
-
-    "sourceDetailPluginErrorTitle": "This source returned bad data",
-    "@sourceDetailPluginErrorTitle": {
-        "description": "Banner title shown when a plugin throws or returns an unexpected shape"
-    },
-
-    "sourceDetailPluginErrorMessage": "The plugin failed or returned an unexpected shape. You can disable it for now.",
-    "@sourceDetailPluginErrorMessage": {
-        "description": "Banner body shown alongside sourceDetailPluginErrorTitle"
-    },
-
-    "sourceDetailDisablePlugin": "Disable plugin",
-    "@sourceDetailDisablePlugin": {
-        "description": "Banner action that disables a misbehaving plugin"
-    },
-
-    "sourceDetailDismiss": "Dismiss",
-    "@sourceDetailDismiss": {
-        "description": "Generic dismiss action on banners"
-    },
-
-    "novelDetailsAddToLibrary": "Add to library",
-    "@novelDetailsAddToLibrary": {
-        "description": "Toggle label / button on Novel Details when the novel is NOT in the library"
-    },
-
-    "novelDetailsInLibrary": "In library",
-    "@novelDetailsInLibrary": {
-        "description": "Toggle label / button on Novel Details when the novel IS in the library"
-    },
-
-    "novelDetailsDescription": "Description",
-    "@novelDetailsDescription": {
-        "description": "Section header on Novel Details for the synopsis paragraph"
-    },
-
-    "novelDetailsChapters": "Chapters",
-    "@novelDetailsChapters": {
-        "description": "Section header on Novel Details introducing the chapter list"
-    },
-
-    "novelDetailsContinue": "Continue",
-    "@novelDetailsContinue": {
-        "description": "Novel Details FAB label when the user has started reading — resumes the in-progress / next-unread chapter"
-    },
-
-    "novelDetailsStartReading": "Start reading",
-    "@novelDetailsStartReading": {
-        "description": "Novel Details FAB label when nothing has been read yet — opens the first chapter"
-    },
-
-    "chapterOptionsTitle": "Chapters",
-    "@chapterOptionsTitle": {
-        "description": "Title of the chapter Filter/Sort/Display sheet"
-    },
-
-    "chapterOptionsTooltip": "Filter, sort & display",
-    "@chapterOptionsTooltip": {
-        "description": "Tooltip on the chapter-list options button that opens the Filter/Sort/Display sheet"
-    },
-
-    "chapterOptionsFilter": "Filter",
-    "@chapterOptionsFilter": {
-        "description": "Tab label — filter chapters"
-    },
-
-    "chapterOptionsSort": "Sort",
-    "@chapterOptionsSort": {
-        "description": "Tab label — sort chapters"
-    },
-
-    "chapterOptionsDisplay": "Display",
-    "@chapterOptionsDisplay": {
-        "description": "Tab label — chapter display mode"
-    },
-
-    "chapterFilterUnread": "Unread",
-    "@chapterFilterUnread": {
-        "description": "Tri-state chapter filter — unread chapters"
-    },
-
-    "chapterFilterDownloaded": "Downloaded",
-    "@chapterFilterDownloaded": {
-        "description": "Tri-state chapter filter — downloaded chapters"
-    },
-
-    "chapterFilterBookmarked": "Bookmarked",
-    "@chapterFilterBookmarked": {
-        "description": "Tri-state chapter filter — bookmarked chapters"
-    },
-
-    "chapterSortBySource": "By source",
-    "@chapterSortBySource": {
-        "description": "Sort chapters by the order the source lists them"
-    },
-
-    "chapterSortByNumber": "By chapter number",
-    "@chapterSortByNumber": {
-        "description": "Sort chapters by chapter number"
-    },
-
-    "chapterDisplaySourceTitle": "Source title",
-    "@chapterDisplaySourceTitle": {
-        "description": "Display chapters using the title scraped from the source"
-    },
-
-    "chapterDisplayChapterNumber": "Chapter number",
-    "@chapterDisplayChapterNumber": {
-        "description": "Display chapters as 'Chapter N'"
-    },
-
-    "chapterNumberLabel": "Chapter {number}",
-    "@chapterNumberLabel": {
-        "description": "Chapter row label in 'Chapter number' display mode",
-        "placeholders": {
-            "number": {
-                "type": "String"
-            }
-        }
-    },
-
-    "chapterSearchTooltip": "Search chapters",
-    "@chapterSearchTooltip": {
-        "description": "Tooltip on the chapter-list search toggle button"
-    },
-
-    "chapterSearchHint": "Search by name or number",
-    "@chapterSearchHint": {
-        "description": "Placeholder in the chapter search field"
-    },
-
-    "chapterSearchNoResults": "No chapters match your search",
-    "@chapterSearchNoResults": {
-        "description": "Shown when the chapter search / filter hides every chapter"
-    },
-
-    "novelDetailsExpand": "Read more",
-    "@novelDetailsExpand": {
-        "description": "Expand-truncated-description affordance"
-    },
-
-    "novelDetailsCollapse": "Show less",
-    "@novelDetailsCollapse": {
-        "description": "Collapse-expanded-description affordance"
-    },
-
-    "novelDetailsLoadFailed": "Couldn't load this novel.",
-    "@novelDetailsLoadFailed": {
-        "description": "Headline of the inline ErrorState on Novel Details when no cached data exists"
-    },
-
-    "novelDetailsRefreshFailed": "Couldn't refresh — showing previous data.",
-    "@novelDetailsRefreshFailed": {
-        "description": "Snackbar shown when a refresh fails but cached novel data is on screen"
-    },
-
-    "novelDetailsNoChapters": "No chapters yet.",
-    "@novelDetailsNoChapters": {
-        "description": "Empty state in the chapter list section when the plugin returns zero chapters"
-    },
-
-    "novelDetailsReaderComing": "Reader coming in Phase 3",
-    "@novelDetailsReaderComing": {
-        "description": "Placeholder SnackBar shown when tapping a chapter row (Phase 4.3); replaced when the Reader lands in Phase 3"
-    },
-
-    "novelStatusOngoing": "Ongoing",
-    "@novelStatusOngoing": {
-        "description": "Novel status badge — work is still being released"
-    },
-
-    "novelStatusCompleted": "Completed",
-    "@novelStatusCompleted": {
-        "description": "Novel status badge — work is finished"
-    },
-
-    "novelStatusHiatus": "Hiatus",
-    "@novelStatusHiatus": {
-        "description": "Novel status badge — work is paused but not finished"
-    },
-
-    "novelStatusUnknown": "Unknown",
-    "@novelStatusUnknown": {
-        "description": "Novel status badge — status couldn't be parsed from the source"
-    },
-
-    "novelStatusLicensed": "Licensed",
-    "@novelStatusLicensed": {
-        "description": "Novel status badge — officially licensed (fan translation usually stops)"
-    },
-
-    "novelStatusPublishingFinished": "Publishing finished",
-    "@novelStatusPublishingFinished": {
-        "description": "Novel status badge — original publication finished (translation may continue)"
-    },
-
-    "novelStatusCancelled": "Cancelled",
-    "@novelStatusCancelled": {
-        "description": "Novel status badge — the work was cancelled / dropped"
-    },
-
-    "chapterActionMarkRead": "Mark as read",
-    "@chapterActionMarkRead": {
-        "description": "Chapter-row long-press menu action that flips isRead=true"
-    },
-
-    "chapterActionMarkUnread": "Mark as unread",
-    "@chapterActionMarkUnread": {
-        "description": "Chapter-row long-press menu action that flips isRead=false"
-    },
-
-    "chapterActionBookmark": "Add bookmark",
-    "@chapterActionBookmark": {
-        "description": "Chapter-row long-press menu action that flips isBookmarked=true"
-    },
-
-    "chapterActionUnbookmark": "Remove bookmark",
-    "@chapterActionUnbookmark": {
-        "description": "Chapter-row long-press menu action that flips isBookmarked=false"
-    },
-
-    "chapterActionMarkPreviousRead": "Mark previous as read",
-    "@chapterActionMarkPreviousRead": {
-        "description": "Chapter-row long-press menu action that marks every chapter ordered before this one as read"
-    },
-
-    "chapterSelectionTitle": "{count, plural, one{1 selected} other{{count} selected}}",
-    "@chapterSelectionTitle": {
-        "description": "Title of the selection-mode AppBar on Novel Details, showing how many chapters are currently selected",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "format": "decimalPattern"
-            }
-        }
-    },
-
-    "chapterSelectionSelectAll": "Select all",
-    "@chapterSelectionSelectAll": {
-        "description": "Overflow menu action in selection mode that selects every chapter in the list"
-    },
-
-    "chapterSelectionInvert": "Invert selection",
-    "@chapterSelectionInvert": {
-        "description": "Overflow menu action in selection mode that flips the selected/unselected state of every chapter"
-    },
-
-    "chapterSelectionExit": "Exit selection",
-    "@chapterSelectionExit": {
-        "description": "Tooltip on the close button of the selection-mode AppBar"
-    },
-
-    "chapterActionDownload": "Download",
-    "@chapterActionDownload": {
-        "description": "Bottom-bar action label / tooltip for the download icon in chapter selection mode"
-    },
-
-    "chapterDownloadQueued": "Cancel download",
-    "@chapterDownloadQueued": {
-        "description": "Tooltip on a chapter row whose download is waiting in the queue"
-    },
-
-    "chapterDownloadDownloading": "Cancel download",
-    "@chapterDownloadDownloading": {
-        "description": "Tooltip on a chapter row that is actively being downloaded"
-    },
-
-    "chapterDownloadRemove": "Remove download",
-    "@chapterDownloadRemove": {
-        "description": "Tooltip on a chapter row whose download is complete; tap to delete the file"
-    },
-
-    "chapterDownloadRemoveConfirmTitle": "Remove downloaded chapter?",
-    "@chapterDownloadRemoveConfirmTitle": {
-        "description": "Title of the adaptive destructive dialog shown before deleting a downloaded chapter's file"
-    },
-
-    "chapterDownloadRemoveConfirmBody": "The downloaded file will be deleted. You can re-download it later if needed.",
-    "@chapterDownloadRemoveConfirmBody": {
-        "description": "Body of the adaptive destructive dialog shown before deleting a downloaded chapter's file"
-    },
-
-    "chapterDownloadRetry": "Retry download",
-    "@chapterDownloadRetry": {
-        "description": "Tooltip on a chapter row whose download failed or was cancelled"
-    },
-
-    "chapterDownloadNextTooltip": "Download next unread",
-    "@chapterDownloadNextTooltip": {
-        "description": "Tooltip on the chapter-list toolbar button that bulk-downloads the next N unread, not-yet-downloaded chapters"
-    },
-
-    "chapterDownloadNextTitle": "Download next unread",
-    "@chapterDownloadNextTitle": {
-        "description": "Title of the sheet that asks how many upcoming unread chapters to download"
-    },
-
-    "chapterDownloadNextCount": "Next {count}",
-    "@chapterDownloadNextCount": {
-        "description": "Preset choice in the download-next sheet — downloads the next {count} unread chapters",
-        "placeholders": { "count": { "type": "int" } }
-    },
-
-    "chapterDownloadNextCustom": "Custom…",
-    "@chapterDownloadNextCustom": {
-        "description": "Choice in the download-next sheet that opens a number field to type a custom count"
-    },
-
-    "chapterDownloadNextCustomTitle": "How many chapters?",
-    "@chapterDownloadNextCustomTitle": {
-        "description": "Title of the dialog that takes a custom download count"
-    },
-
-    "chapterDownloadNextCustomHint": "Number of chapters",
-    "@chapterDownloadNextCustomHint": {
-        "description": "Placeholder inside the custom-count number field"
-    },
-
-    "chapterDownloadNextConfirm": "Download",
-    "@chapterDownloadNextConfirm": {
-        "description": "Confirm button on the custom-count dialog"
-    },
-
-    "chapterDownloadNextNone": "No unread chapters left to download",
-    "@chapterDownloadNextNone": {
-        "description": "Snackbar shown when every chapter is already read, downloaded, or queued"
-    },
-
-    "chapterDownloadNextQueued": "{count, plural, one{Downloading 1 chapter} other{Downloading {count} chapters}}",
-    "@chapterDownloadNextQueued": {
-        "description": "Snackbar confirming how many chapters the download-next action queued",
-        "placeholders": { "count": { "type": "int" } }
-    },
-
-    "commonCancel": "Cancel",
-    "@commonCancel": {
-        "description": "Generic Cancel action reused across dialogs"
-    },
-
-    "chapterSwipeMarkRead": "Mark as read",
-    "@chapterSwipeMarkRead": {
-        "description": "Label rendered as the swipe-right reveal background on a chapter row"
-    },
-
-    "chapterSwipeBookmark": "Bookmark",
-    "@chapterSwipeBookmark": {
-        "description": "Label rendered as the swipe-left reveal background on a chapter row"
-    },
-
-    "pluginReposSectionTitle": "Plugin repositories",
-    "@pluginReposSectionTitle": {
-        "description": "Title of the Plugin repositories section / card on Browse → Extensions"
-    },
-
-    "pluginReposExplainer": "Add a GitHub raw URL pointing at an `index.min.json` to pull installable plugins.",
-    "@pluginReposExplainer": {
-        "description": "Helper text under the Plugin repositories section title"
-    },
-
-    "pluginReposAddAction": "Add repo URL",
-    "@pluginReposAddAction": {
-        "description": "Button + dialog confirm action for adding a new plugin repo"
-    },
-
-    "pluginReposAddDialogTitle": "Add plugin repository",
-    "@pluginReposAddDialogTitle": {
-        "description": "Title of the add-repo modal dialog"
-    },
-
-    "pluginReposAddDialogHint": "https://raw.githubusercontent.com/.../index.min.json",
-    "@pluginReposAddDialogHint": {
-        "description": "Placeholder text inside the add-repo URL TextField"
-    },
-
-    "pluginReposAddFailed": "Couldn't read manifest at that URL.",
-    "@pluginReposAddFailed": {
-        "description": "Error shown in the dialog when the URL fetch / JSON parse fails"
-    },
-
-    "pluginReposCancel": "Cancel",
-    "@pluginReposCancel": {
-        "description": "Generic cancel action on the add-repo dialog and remove-repo confirm"
-    },
-
-    "pluginReposSyncNow": "Sync now",
-    "@pluginReposSyncNow": {
-        "description": "Per-repo button that re-fetches the manifest"
-    },
-
-    "pluginReposSyncing": "Syncing…",
-    "@pluginReposSyncing": {
-        "description": "Snackbar shown while a sync is in flight"
-    },
-
-    "pluginReposSyncFailed": "Sync failed — leaving cached manifest in place.",
-    "@pluginReposSyncFailed": {
-        "description": "Snackbar shown when a sync errors"
-    },
-
-    "pluginReposLastSyncedNever": "Not synced yet",
-    "@pluginReposLastSyncedNever": {
-        "description": "Subtitle on a repo row when lastSyncedAt is null"
-    },
-
-    "pluginReposLastSyncedJust": "Synced just now",
-    "@pluginReposLastSyncedJust": {
-        "description": "Subtitle on a repo row when lastSyncedAt is < 1 minute ago"
-    },
-
-    "pluginReposRemove": "Remove repository",
-    "@pluginReposRemove": {
-        "description": "Per-repo overflow item / destructive button label"
-    },
-
-    "pluginReposRemoveConfirmTitle": "Remove this repository?",
-    "@pluginReposRemoveConfirmTitle": {
-        "description": "Destructive confirm dialog title for removing a repo"
-    },
-
-    "pluginReposRemoveConfirmBody": "Plugins you already installed from this repo stay installed — they just won't receive updates from here anymore.",
-    "@pluginReposRemoveConfirmBody": {
-        "description": "Destructive confirm dialog body for removing a repo"
-    },
-
-    "pluginReposEmpty": "No plugin repositories yet.",
-    "@pluginReposEmpty": {
-        "description": "Placeholder shown in the Plugin repositories section when zero repos are added"
-    },
-
-    "availablePluginsSection": "Available",
-    "@availablePluginsSection": {
-        "description": "Section header for installable plugins from synced repos in Browse → Extensions"
-    },
-
-    "availablePluginsEmpty": "No new plugins to install — add a repository to see plugins listed here.",
-    "@availablePluginsEmpty": {
-        "description": "Placeholder shown when no enabled repo offers any installable plugin (or no repos added)"
-    },
-
-    "availablePluginsInstall": "Install",
-    "@availablePluginsInstall": {
-        "description": "Per-row install button for an available plugin"
-    },
-
-    "availablePluginsInstalling": "Installing…",
-    "@availablePluginsInstalling": {
-        "description": "In-flight install state shown on the row's button"
-    },
-
-    "availablePluginsInstallFailed": "Install failed — checksum mismatch or network error.",
-    "@availablePluginsInstallFailed": {
-        "description": "Snackbar shown when an install fails (sha256 mismatch or HTTP error)"
-    },
-
-    "availablePluginsAlreadyInstalled": "Installed",
-    "@availablePluginsAlreadyInstalled": {
-        "description": "Disabled state label on the install button when the plugin is already at the offered version"
-    },
-
-    "availablePluginsUpdate": "Update",
-    "@availablePluginsUpdate": {
-        "description": "Button label on an Available plugin row when the manifest advertises a newer version than the one installed (Phase 5c)"
-    },
-
-    "pluginSettingsTitle": "Plugin settings",
-    "@pluginSettingsTitle": {
-        "description": "Title of the per-plugin settings sheet"
-    },
-
-    "pluginSettingsSave": "Save",
-    "@pluginSettingsSave": {
-        "description": "Save button on the settings sheet"
-    },
-
-    "pluginSettingsCancel": "Cancel",
-    "@pluginSettingsCancel": {
-        "description": "Cancel button on the settings sheet"
-    },
-
-    "pluginSettingsResetDefaults": "Reset to defaults",
-    "@pluginSettingsResetDefaults": {
-        "description": "Action that restores every field to the plugin's declared default values"
-    },
-
-    "pluginSettingsMenuItem": "Settings",
-    "@pluginSettingsMenuItem": {
-        "description": "Label of the Settings item in the Extensions row overflow menu"
-    },
-
-    "pluginSettingsSaveFailed": "Couldn't save settings — please try again.",
-    "@pluginSettingsSaveFailed": {
-        "description": "Snackbar shown when the settings setMany write fails"
-    },
-
-    "moreSettings": "Settings",
-    "@moreSettings": {
-        "description": "Title of the Settings row on the More screen"
-    },
-
-    "moreAbout": "About",
-    "@moreAbout": {
-        "description": "Title of the About row on the More screen"
-    },
-
-    "moreAboutTagline": "Version, license, source code",
-    "@moreAboutTagline": {
-        "description": "Subtitle of the About row hinting at what the About screen shows"
-    },
-
-    "aboutLicense": "License",
-    "@aboutLicense": {
-        "description": "Row label for the license SPDX identifier on the About screen"
-    },
-
-    "aboutSourceCode": "Source code",
-    "@aboutSourceCode": {
-        "description": "Row label for the GitHub repository URL on the About screen"
-    },
-
-    "aboutCopyright": "Copyright",
-    "@aboutCopyright": {
-        "description": "Row label for the copyright notice on the About screen"
-    },
-
-    "aboutCopiedToClipboard": "Link copied to clipboard",
-    "@aboutCopiedToClipboard": {
-        "description": "Snackbar shown after tapping the Source code row copies the URL"
-    },
-
-    "settingsTitle": "Settings",
-    "@settingsTitle": {
-        "description": "Title of the Settings index screen (pushed from More)"
-    },
-
-    "settingsAppearance": "Appearance",
-    "@settingsAppearance": {
-        "description": "Title of the Settings → Appearance row + sub-screen (theme mode picker)"
-    },
-
-    "settingsAppearanceSubtitle": "Theme, dark mode, AMOLED",
-    "@settingsAppearanceSubtitle": {
-        "description": "Subtitle of the Settings → Appearance row, summarising what it controls"
-    },
-
-    "settingsContent": "Content",
-    "@settingsContent": {
-        "description": "Title of the Settings → Content category (NSFW filter, language defaults)"
-    },
-
-    "settingsContentSubtitle": "NSFW filter, language defaults",
-    "@settingsContentSubtitle": {
-        "description": "Subtitle of the Settings → Content row, summarising what it controls"
-    },
-
-    "settingsAdvanced": "Advanced",
-    "@settingsAdvanced": {
-        "description": "Title of the Settings → Advanced category (network / User-Agent)"
-    },
-
-    "settingsAdvancedSubtitle": "User-Agent, network",
-    "@settingsAdvancedSubtitle": {
-        "description": "Subtitle of the Settings → Advanced row"
-    },
-
-    "settingsUserAgentTitle": "Default User-Agent",
-    "@settingsUserAgentTitle": {
-        "description": "Section header on Settings → Advanced for the User-Agent field"
-    },
-
-    "settingsUserAgentDescription": "Sent with every source request. Some sites (e.g. behind Cloudflare) only respond to a real browser's User-Agent — paste your browser's here if a source keeps failing. Leave it as the default unless you need to change it.",
-    "@settingsUserAgentDescription": {
-        "description": "Explanation shown under the User-Agent field on Settings → Advanced"
-    },
-
-    "settingsUserAgentSave": "Save",
-    "@settingsUserAgentSave": {
-        "description": "Button that saves the custom User-Agent"
-    },
-
-    "settingsUserAgentReset": "Reset to default",
-    "@settingsUserAgentReset": {
-        "description": "Button that clears the custom User-Agent back to the built-in default"
-    },
-
-    "settingsUserAgentSaved": "User-Agent saved",
-    "@settingsUserAgentSaved": {
-        "description": "Confirmation snackbar shown after saving the custom User-Agent"
-    },
-
-    "settingsShowNsfwSources": "Show NSFW sources",
-    "@settingsShowNsfwSources": {
-        "description": "Label of the Show-NSFW-sources toggle in Settings → Content"
-    },
-
-    "settingsShowNsfwSourcesSubtitle": "When OFF, 18+ plugins are hidden from Sources and the Available list. Library novels stay visible.",
-    "@settingsShowNsfwSourcesSubtitle": {
-        "description": "Subtitle explaining what the Show-NSFW-sources toggle does"
-    },
-
-    "themeModeSystem": "System default",
-    "@themeModeSystem": {
-        "description": "Theme-mode picker option that follows the OS light/dark setting"
-    },
-
-    "themeModeSystemSubtitle": "Follow the device's light/dark setting",
-    "@themeModeSystemSubtitle": {
-        "description": "Subtitle hint under the System theme-mode option"
-    },
-
-    "themeModeLight": "Light",
-    "@themeModeLight": {
-        "description": "Theme-mode picker option — light"
-    },
-
-    "themeModeDark": "Dark",
-    "@themeModeDark": {
-        "description": "Theme-mode picker option — Material 3 dark"
-    },
-
-    "themeModeAmoled": "AMOLED Black",
-    "@themeModeAmoled": {
-        "description": "Theme-mode picker option — pure-black dark variant for OLED displays"
-    },
-
-    "themeModeAmoledSubtitle": "Pure-black surfaces — saves power on OLED displays",
-    "@themeModeAmoledSubtitle": {
-        "description": "Subtitle hint under the AMOLED Black theme-mode option"
-    },
-
-    "settingsAppearanceThemeSection": "Theme",
-    "@settingsAppearanceThemeSection": {
-        "description": "Section header above the theme-mode radio group on Settings → Appearance"
-    },
-
-    "settingsAppearanceLanguageSection": "Language",
-    "@settingsAppearanceLanguageSection": {
-        "description": "Section header above the locale picker radio group on Settings → Appearance"
-    },
-
-    "settingsAppearanceReaderSection": "Reader",
-    "@settingsAppearanceReaderSection": {
-        "description": "Section header above the Reader theme preset picker on Settings → Appearance"
-    },
-
-    "readerThemeFollowApp": "Follow app theme",
-    "@readerThemeFollowApp": {
-        "description": "Reader theme preset that inherits whatever the app theme is doing (default)"
-    },
-
-    "readerThemeFollowAppSubtitle": "Use the same colours as the rest of the app",
-    "@readerThemeFollowAppSubtitle": {
-        "description": "Subtitle hint for the Follow app theme reader preset"
-    },
-
-    "readerThemeLight": "Light",
-    "@readerThemeLight": {
-        "description": "Reader theme preset — white background, dark text"
-    },
-
-    "readerThemeSepia": "Sepia",
-    "@readerThemeSepia": {
-        "description": "Reader theme preset — warm cream background, brown text, lowest fatigue"
-    },
-
-    "readerThemeDark": "Dark",
-    "@readerThemeDark": {
-        "description": "Reader theme preset — dark background, light text"
-    },
-
-    "readerThemeAmoled": "AMOLED Black",
-    "@readerThemeAmoled": {
-        "description": "Reader theme preset — pure-black background for OLED screens"
-    },
-
-    "readerSettingsTitle": "Reader settings",
-    "@readerSettingsTitle": {
-        "description": "Title of the modal bottom sheet for Reader font + spacing tuning"
-    },
-
-    "readerSettingsFontSize": "Font size",
-    "@readerSettingsFontSize": {
-        "description": "Slider label for paragraph font size in the Reader settings sheet"
-    },
-
-    "readerSettingsLineHeight": "Line height",
-    "@readerSettingsLineHeight": {
-        "description": "Slider label for paragraph line-height multiplier in the Reader settings sheet"
-    },
-
-    "readerSettingsTypographySection": "Typography",
-    "@readerSettingsTypographySection": {
-        "description": "Section header above the font-size + line-height sliders on Settings → Reader"
-    },
-
-    "settingsReader": "Reader",
-    "@settingsReader": {
-        "description": "Title of the Settings → Reader category (theme preset + font size + line height)"
-    },
-
-    "settingsReaderSubtitle": "Reader theme, font size, line height",
-    "@settingsReaderSubtitle": {
-        "description": "Subtitle of the Settings → Reader row, summarising what it controls"
-    },
-
-    "readerSettingsLayoutSection": "Layout",
-    "@readerSettingsLayoutSection": {
-        "description": "Section header for text alignment + margin controls in the Reader settings sheet"
-    },
-
-    "readerSettingsParagraphSpacing": "Paragraph spacing",
-    "@readerSettingsParagraphSpacing": {
-        "description": "Slider label for em-based paragraph spacing"
-    },
-
-    "readerSettingsTextAlign": "Text alignment",
-    "@readerSettingsTextAlign": {
-        "description": "Segmented-control label for paragraph alignment (start vs justify)"
-    },
-
-    "readerTextAlignStart": "Start",
-    "@readerTextAlignStart": {
-        "description": "Text-align option that flows naturally (left in LTR, right in RTL)"
-    },
-
-    "readerTextAlignJustify": "Justify",
-    "@readerTextAlignJustify": {
-        "description": "Text-align option that evens both edges"
-    },
-
-    "readerSettingsMargin": "Margin",
-    "@readerSettingsMargin": {
-        "description": "Segmented-control label for horizontal page margin"
-    },
-
-    "readerMarginNarrow": "Narrow",
-    "@readerMarginNarrow": {
-        "description": "Horizontal margin preset — minimal padding"
-    },
-
-    "readerMarginNormal": "Normal",
-    "@readerMarginNormal": {
-        "description": "Horizontal margin preset — default padding"
-    },
-
-    "readerMarginWide": "Wide",
-    "@readerMarginWide": {
-        "description": "Horizontal margin preset — generous padding"
-    },
-
-    "readerChaptersTitle": "Chapters",
-    "@readerChaptersTitle": {
-        "description": "Title of the chapters list sheet"
-    },
-
-    "readerChaptersOne": "chapter",
-    "@readerChaptersOne": {
-        "description": "Singular noun used after the chapter count in the chapters sheet header"
-    },
-
-    "readerChaptersMany": "chapters",
-    "@readerChaptersMany": {
-        "description": "Plural noun used after the chapter count in the chapters sheet header"
-    },
-
-    "localeSystem": "System default",
-    "@localeSystem": {
-        "description": "Locale picker option that follows the OS language"
-    },
-
-    "localeSystemSubtitle": "Follow the device's language setting",
-    "@localeSystemSubtitle": {
-        "description": "Subtitle hint under the System locale option"
-    },
-
-    "libraryEmptyTitle": "Your library is empty",
-    "@libraryEmptyTitle": {
-        "description": "Headline of the empty state shown on Library when zero novels have inLibrary=true"
-    },
-
-    "libraryEmptySubtitle": "Add a novel from Browse to start your collection.",
-    "@libraryEmptySubtitle": {
-        "description": "Subtitle of the Library empty state"
-    },
-
-    "libraryBrowseSources": "Browse Sources",
-    "@libraryBrowseSources": {
-        "description": "CTA on the Library empty state that navigates to the Browse tab"
-    },
-
-    "libraryLoadFailed": "Couldn't load your library.",
-    "@libraryLoadFailed": {
-        "description": "Headline of the inline ErrorState on Library when the DB stream errors"
-    },
-
-    "librarySearch": "Search library",
-    "@librarySearch": {
-        "description": "Tooltip on the AppBar search icon on Library"
-    },
-
-    "librarySearchHint": "Search your library",
-    "@librarySearchHint": {
-        "description": "Placeholder text inside the expanded library search field"
-    },
-
-    "librarySearchClose": "Close search",
-    "@librarySearchClose": {
-        "description": "Tooltip on the close-X button of the expanded library search field"
-    },
-
-    "librarySearchNoResults": "No novels match \"{query}\".",
-    "@librarySearchNoResults": {
-        "description": "Empty state when a non-empty search returns zero matching library novels",
-        "placeholders": {
-            "query": { "type": "String" }
-        }
-    },
-
-    "librarySort": "Sort",
-    "@librarySort": {
-        "description": "Tooltip on the AppBar sort icon on Library"
-    },
-
-    "librarySortTitle": "Title",
-    "@librarySortTitle": {
-        "description": "Library sort option — alphabetical by title"
-    },
-
-    "librarySortDateAdded": "Date added",
-    "@librarySortDateAdded": {
-        "description": "Library sort option — most recently added first"
-    },
-
-    "librarySortLastRead": "Last read",
-    "@librarySortLastRead": {
-        "description": "Library sort option — most recently read first"
-    },
-
-    "libraryViewModeSwitchToList": "List view",
-    "@libraryViewModeSwitchToList": {
-        "description": "Tooltip on the view-mode toggle icon when currently in grid mode"
-    },
-
-    "libraryViewModeSwitchToGrid": "Grid view",
-    "@libraryViewModeSwitchToGrid": {
-        "description": "Tooltip on the view-mode toggle icon when currently in list mode"
-    },
-
-    "libraryFilterTitle": "Filter library",
-    "@libraryFilterTitle": {
-        "description": "Title of the library filter sheet"
-    },
-
-    "libraryFilterReadStatus": "Read status",
-    "@libraryFilterReadStatus": {
-        "description": "Section header inside the library filter sheet for the read-status group"
-    },
-
-    "libraryFilterReadAll": "All",
-    "@libraryFilterReadAll": {
-        "description": "Read-status option — no filter"
-    },
-
-    "libraryFilterReadHasUnread": "Has unread",
-    "@libraryFilterReadHasUnread": {
-        "description": "Read-status option — only novels with ≥ 1 unread chapter"
-    },
-
-    "libraryFilterReadAllRead": "All read",
-    "@libraryFilterReadAllRead": {
-        "description": "Read-status option — only novels where every chapter is read"
-    },
-
-    "libraryFilterStatus": "Status",
-    "@libraryFilterStatus": {
-        "description": "Section header for the novel-status multi-select (Ongoing/Completed/…)"
-    },
-
-    "libraryFilterLanguage": "Language",
-    "@libraryFilterLanguage": {
-        "description": "Section header for the language multi-select"
-    },
-
-    "libraryFilterSource": "Source",
-    "@libraryFilterSource": {
-        "description": "Section header for the source-plugin multi-select"
-    },
-
-    "libraryFilterReset": "Reset filters",
-    "@libraryFilterReset": {
-        "description": "Button on the library filter sheet that clears every filter"
-    },
-
-    "libraryFilterNoResults": "No novels match the current filters.",
-    "@libraryFilterNoResults": {
-        "description": "Empty-state copy when the library has novels but every active filter excludes them"
-    },
-
-    "libraryContinueReading": "Continue reading",
-    "@libraryContinueReading": {
-        "description": "Label on the FAB that resumes the most-recently-opened library chapter"
-    },
-
-    "libraryCategoryAll": "All",
-    "@libraryCategoryAll": {
-        "description": "Default tab name for the categories TabBar — shows every library novel"
-    },
-
-    "librarySelectionClose": "Close selection",
-    "@librarySelectionClose": {
-        "description": "Tooltip on the X button that exits library multi-select"
-    },
-
-    "librarySelectionCount": "{count, plural, one{{count} selected} other{{count} selected}}",
-    "@librarySelectionCount": {
-        "description": "AppBar title while in library multi-select",
-        "placeholders": {
-            "count": { "type": "int", "format": "decimalPattern" }
-        }
-    },
-
-    "librarySelectionAll": "Select all",
-    "@librarySelectionAll": {
-        "description": "Tooltip on the select-all action in library multi-select"
-    },
-
-    "librarySelectionInvert": "Invert selection",
-    "@librarySelectionInvert": {
-        "description": "Tooltip on the invert action in library multi-select"
-    },
-
-    "librarySelectionRemove": "Remove from library",
-    "@librarySelectionRemove": {
-        "description": "Tooltip on the Remove action in the library selection bottom bar"
-    },
-
-    "librarySelectionMoveToCategory": "Move to category",
-    "@librarySelectionMoveToCategory": {
-        "description": "Tooltip on the Move-to-category action in the library selection bottom bar"
-    },
-
-    "categoriesTitle": "Categories",
-    "@categoriesTitle": {
-        "description": "Title of the Settings → Categories screen"
-    },
-
-    "categoriesAdd": "Add category",
-    "@categoriesAdd": {
-        "description": "FAB label on the categories screen + dialog title when adding"
-    },
-
-    "categoriesRename": "Rename category",
-    "@categoriesRename": {
-        "description": "Dialog title when renaming an existing category"
-    },
-
-    "categoriesNameHint": "Category name",
-    "@categoriesNameHint": {
-        "description": "Hint text inside the category add/rename dialog TextField"
-    },
-
-    "categoriesDelete": "Delete",
-    "@categoriesDelete": {
-        "description": "Label of the destructive Delete action on a category row"
-    },
-
-    "categoriesDeleteTitle": "Delete \"{name}\"?",
-    "@categoriesDeleteTitle": {
-        "description": "Adaptive-destructive-dialog title when deleting a category",
-        "placeholders": {
-            "name": { "type": "String" }
-        }
-    },
-
-    "categoriesDeleteBody": "Novels in this category stay in your library — they just lose the tag.",
-    "@categoriesDeleteBody": {
-        "description": "Adaptive-destructive-dialog body explaining what category deletion does"
-    },
-
-    "categoriesEmptyTitle": "No categories yet",
-    "@categoriesEmptyTitle": {
-        "description": "Empty-state headline on the categories screen"
-    },
-
-    "categoriesEmptyBody": "Add a category to organise your library — Reading, Plan to read, Finished, etc.",
-    "@categoriesEmptyBody": {
-        "description": "Empty-state subtitle explaining what categories are for"
-    },
-
-    "readerLoadFailed": "Couldn't load this chapter.",
-    "@readerLoadFailed": {
-        "description": "Headline of the inline ErrorState on the Reader when no cached chapter text is available"
-    },
-
-    "readerRefreshFailed": "Couldn't refresh — showing previous text.",
-    "@readerRefreshFailed": {
-        "description": "Snackbar shown when a chapter refresh fails but cached text is on screen"
-    },
-
-    "readerNoContent": "This chapter is empty.",
-    "@readerNoContent": {
-        "description": "Empty state shown when the plugin returns zero paragraphs / empty text"
-    },
-
-    "readerOpenNovel": "Novel page",
-    "@readerOpenNovel": {
-        "description": "Tooltip for the home/novel AppBar action in the Reader that returns to the chapter's novel page"
-    },
-
-    "readerRetry": "Retry",
-    "@readerRetry": {
-        "description": "Retry action on the Reader error state and snackbars"
-    },
-
-    "historyEmptyTitle": "No reading history yet",
-    "@historyEmptyTitle": {
-        "description": "Headline on the History empty state shown when zero chapters have been marked as read"
-    },
-
-    "historyEmptySubtitle": "Open a chapter in your library and the History tab will track it for you.",
-    "@historyEmptySubtitle": {
-        "description": "Subtitle on the History empty state"
-    },
-
-    "historyClearAll": "Clear history",
-    "@historyClearAll": {
-        "description": "AppBar action on the History tab that wipes all entries"
-    },
-
-    "historyClearConfirmTitle": "Clear reading history?",
-    "@historyClearConfirmTitle": {
-        "description": "Destructive confirm dialog title for clearing all history entries"
-    },
-
-    "historyClearConfirmBody": "This removes every entry from your reading history. Your library and chapter read-state are not affected.",
-    "@historyClearConfirmBody": {
-        "description": "Destructive confirm dialog body explaining what Clear history does"
-    },
-
-    "historyGroupToday": "Today",
-    "@historyGroupToday": {
-        "description": "Date-group header on the History feed for entries read today"
-    },
-
-    "historyGroupYesterday": "Yesterday",
-    "@historyGroupYesterday": {
-        "description": "Date-group header on the History feed for entries read yesterday"
-    },
-
-    "historyGroupThisWeek": "Earlier this week",
-    "@historyGroupThisWeek": {
-        "description": "Date-group header for entries from the past 7 days (excluding today/yesterday)"
-    },
-
-    "historyGroupEarlier": "Earlier",
-    "@historyGroupEarlier": {
-        "description": "Date-group header for entries older than 7 days"
-    },
-
-    "updatesEmptyTitle": "No new chapters",
-    "@updatesEmptyTitle": {
-        "description": "Headline on the Updates empty state when no library novels have new chapters"
-    },
-
-    "updatesEmptySubtitle": "Pull to refresh — we'll check your library for new chapters.",
-    "@updatesEmptySubtitle": {
-        "description": "Subtitle on the Updates empty state"
-    },
-
-    "updatesRefreshing": "Checking for updates…",
-    "@updatesRefreshing": {
-        "description": "Snackbar shown when a library-wide updates refresh is in flight"
-    },
-
-    "updatesRefreshFailed": "Some sources didn't respond.",
-    "@updatesRefreshFailed": {
-        "description": "Snackbar shown when at least one source's getNovelDetails call failed during a library-wide refresh"
-    },
-
-    "updatesLoadFailed": "Couldn't load updates.",
-    "@updatesLoadFailed": {
-        "description": "Headline on the Updates inline ErrorState when the DB stream errors"
-    },
-
-    "updatesRefreshedAgo": "Refreshed {ago}",
-    "@updatesRefreshedAgo": {
-        "description": "AppBar subtitle on Updates showing when the last refresh happened. {ago} is a short relative-time chunk like '5m', '3h', '2d', or 'just now'.",
-        "placeholders": {
-            "ago": {
-                "type": "String"
-            }
-        }
-    },
-
-    "updatesRefreshedJustNow": "just now",
-    "@updatesRefreshedJustNow": {
-        "description": "Inserted as {ago} in updatesRefreshedAgo when the last refresh was less than a minute ago."
-    },
-
-    "updatesRefreshedNever": "Pull down or tap refresh to check for updates",
-    "@updatesRefreshedNever": {
-        "description": "AppBar subtitle on Updates before the user has triggered any refresh"
-    },
-
-    "updatesNewBadge": "NEW",
-    "@updatesNewBadge": {
-        "description": "Tiny pill on an Updates row whose chapter dateUpload is newer than the previous refresh watermark"
-    },
-
-    "moreDownloads": "Downloads",
-    "@moreDownloads": {
-        "description": "Row label on the More screen that opens the Downloads Queue inspector"
-    },
-
-    "moreDownloadsSubtitle": "Manage your chapter downloads",
-    "@moreDownloadsSubtitle": {
-        "description": "Secondary copy on the More → Downloads row"
-    },
-
-    "downloadsQueueTitle": "Downloads",
-    "@downloadsQueueTitle": {
-        "description": "AppBar title on the Downloads Queue screen"
-    },
-
-    "downloadsLoadFailed": "Couldn't load downloads.",
-    "@downloadsLoadFailed": {
-        "description": "Inline ErrorState headline when the downloads stream errors"
-    },
-
-    "downloadsEmptyTitle": "No downloads yet",
-    "@downloadsEmptyTitle": {
-        "description": "Empty state heading on the Downloads Queue screen"
-    },
-
-    "downloadsEmptyBody": "Chapters you download for offline reading appear here.",
-    "@downloadsEmptyBody": {
-        "description": "Empty state subtitle on the Downloads Queue screen"
-    },
-
-    "downloadsSectionDownloading": "Downloading",
-    "@downloadsSectionDownloading": {
-        "description": "Section header for chapters currently being downloaded"
-    },
-
-    "downloadsSectionQueued": "Queued",
-    "@downloadsSectionQueued": {
-        "description": "Section header for chapters waiting in the queue"
-    },
-
-    "downloadsSectionFailed": "Failed",
-    "@downloadsSectionFailed": {
-        "description": "Section header for chapters whose download failed"
-    },
-
-    "downloadsSectionCancelled": "Cancelled",
-    "@downloadsSectionCancelled": {
-        "description": "Section header for chapters whose download was cancelled by the user"
-    },
-
-    "downloadsSectionDone": "Completed",
-    "@downloadsSectionDone": {
-        "description": "Section header for chapters whose download finished"
-    },
-
-    "downloadsClearCompleted": "Clear completed",
-    "@downloadsClearCompleted": {
-        "description": "AppBar action on Downloads Queue that removes every `done` download in one batch"
-    },
-
-    "downloadsClearCompletedConfirmTitle": "Clear completed downloads?",
-    "@downloadsClearCompletedConfirmTitle": {
-        "description": "Title of the destructive confirm dialog before clearing all completed downloads"
-    },
-
-    "downloadsClearCompletedConfirmBody": "All completed download files will be deleted. You can re-download chapters later.",
-    "@downloadsClearCompletedConfirmBody": {
-        "description": "Body of the destructive confirm dialog before clearing all completed downloads"
-    },
-
-    "downloadsChapterCount": "{count, plural, one{{count} chapter} other{{count} chapters}}",
-    "@downloadsChapterCount": {
-        "description": "Pluralised chapter count shown under each novel header in the Downloads Queue (e.g. '3 chapters')",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-
-    "downloadsBulkDeleteTooltip": "Delete all downloads for this novel",
-    "@downloadsBulkDeleteTooltip": {
-        "description": "Tooltip on the trailing icon of a Completed-bucket novel row; deletes every downloaded chapter for that novel"
-    },
-
-    "downloadsBulkCancelTooltip": "Cancel all for this novel",
-    "@downloadsBulkCancelTooltip": {
-        "description": "Tooltip on the trailing icon of a Queued/Downloading-bucket novel row; cancels every in-flight or queued chapter for that novel"
-    },
-
-    "downloadsBulkRetryTooltip": "Retry all for this novel",
-    "@downloadsBulkRetryTooltip": {
-        "description": "Tooltip on the trailing icon of a Failed/Cancelled-bucket novel row; re-queues every chapter in that bucket"
-    },
-
-    "downloadsBulkDeleteConfirmTitle": "Delete all downloads?",
-    "@downloadsBulkDeleteConfirmTitle": {
-        "description": "Title of the destructive confirm dialog before deleting every downloaded chapter of one novel"
-    },
-
-    "downloadsBulkDeleteConfirmBody": "Every downloaded chapter for \"{novelTitle}\" will be removed. You can re-download them later.",
-    "@downloadsBulkDeleteConfirmBody": {
-        "description": "Body of the destructive confirm dialog before bulk-deleting one novel's downloads; novelTitle is interpolated.",
-        "placeholders": {
-            "novelTitle": {
-                "type": "String"
-            }
-        }
-    },
-
-    "routeNotFound": "Page not found",
-    "@routeNotFound": {
-        "description": "Fallback screen title for an unmatched route or malformed deep link"
-    },
-
-    "routeNotFoundGoHome": "Go to Library",
-    "@routeNotFoundGoHome": {
-        "description": "Button on the route-not-found screen that returns to the Library tab"
-    },
-
-    "errorNoConnection": "No internet connection. Check your connection and try again.",
-    "@errorNoConnection": {
-        "description": "Shown when a request fails because of a network/connection problem (offline, timeout, host unreachable)."
-    },
-
-    "networkRetrying": "Retrying…",
-    "@networkRetrying": {
-        "description": "Discreet caption shown under a loading spinner while a transient network request is being retried."
-    },
-
-    "cloudflareTitle": "Protected by Cloudflare",
-    "@cloudflareTitle": {
-        "description": "Title of the inline error / sheet shown when a source is gated behind a Cloudflare challenge."
-    },
-    "cloudflareBody": "This source is behind a Cloudflare check. Solve it once in your browser, then paste the clearance below to continue.",
-    "@cloudflareBody": {},
-    "cloudflareSolve": "Solve Cloudflare",
-    "@cloudflareSolve": {
-        "description": "Button that opens the Cloudflare solve sheet."
-    },
-    "cloudflareOpenInBrowser": "Open in browser",
-    "@cloudflareOpenInBrowser": {},
-    "cloudflareStep1": "1. Open the site in your browser and wait for the \"Just a moment…\" check to finish.",
-    "@cloudflareStep1": {},
-    "cloudflareStep2": "2. Open DevTools (F12) → Application → Cookies, and copy the value of the cf_clearance cookie.",
-    "@cloudflareStep2": {},
-    "cloudflareStep3": "3. Paste the cf_clearance value below. The User-Agent is pre-filled to match the app — only change it if you solved in a browser with a different one.",
-    "@cloudflareStep3": {},
-    "cloudflareClearanceLabel": "cf_clearance cookie value",
-    "@cloudflareClearanceLabel": {},
-    "cloudflareUserAgentLabel": "User-Agent",
-    "@cloudflareUserAgentLabel": {},
-    "cloudflareTest": "Test connection",
-    "@cloudflareTest": {},
-    "cloudflareApply": "Save & retry",
-    "@cloudflareApply": {},
-    "cloudflareTestSuccess": "Clearance works — you're through.",
-    "@cloudflareTestSuccess": {},
-    "cloudflareTestStillChallenged": "Still challenged — double-check the cookie and User-Agent match the browser you solved it in.",
-    "@cloudflareTestStillChallenged": {},
-    "cloudflareTestNetworkError": "Couldn't reach the source to test. Check your connection.",
-    "@cloudflareTestNetworkError": {},
-    "cloudflareMissingFields": "Paste both the cf_clearance value and the User-Agent.",
-    "@cloudflareMissingFields": {},
-    "cloudflareCouldNotOpen": "Couldn't open a browser on this device.",
-    "@cloudflareCouldNotOpen": {},
-    "cloudflareWebViewHint": "Complete the check below — this closes automatically once you're through.",
-    "@cloudflareWebViewHint": {
-        "description": "Hint shown above the in-app WebView while the user solves a Cloudflare challenge on mobile."
-    },
-    "cloudflareApplying": "Applying…",
-    "@cloudflareApplying": {
-        "description": "Shown briefly while the extracted clearance is saved after a successful mobile WebView solve."
-    },
-
-    "pluginErrorBannerBody": "This source isn't responding correctly — it may be broken or out of date.",
-    "@pluginErrorBannerBody": {
-        "description": "Persistent banner shown when a plugin throws or returns a malformed result (not a network problem)."
-    },
-    "pluginErrorDisable": "Disable source",
-    "@pluginErrorDisable": {},
-    "pluginErrorDismiss": "Dismiss",
-    "@pluginErrorDismiss": {},
-    "pluginErrorDisabled": "Source disabled. Re-enable it from Browse → Extensions.",
-    "@pluginErrorDisabled": {}
+  "@@locale": "en",
+  "appName": "Waraq",
+  "@appName": {
+    "description": "Brand name shown in the app bar. Latin rendering of the Arabic ورق (\"paper\") — the Arabic locale renders it in Arabic script."
+  },
+  "tabLibrary": "Library",
+  "@tabLibrary": {
+    "description": "Bottom navigation tab — saved novels (landing screen)"
+  },
+  "tabUpdates": "Updates",
+  "@tabUpdates": {
+    "description": "Bottom navigation tab — new chapters detected"
+  },
+  "tabHistory": "History",
+  "@tabHistory": {
+    "description": "Bottom navigation tab — recently read"
+  },
+  "tabBrowse": "Browse",
+  "@tabBrowse": {
+    "description": "Bottom navigation tab — install plugins, discover sources"
+  },
+  "tabMore": "More",
+  "@tabMore": {
+    "description": "Bottom navigation tab — settings, downloads, about"
+  },
+  "browseTabSources": "Sources",
+  "@browseTabSources": {
+    "description": "Browse sub-tab — installed plugins (your sources)"
+  },
+  "browseTabExtensions": "Extensions",
+  "@browseTabExtensions": {
+    "description": "Browse sub-tab — installable plugins from added repos"
+  },
+  "browseTabMigrate": "Migrate",
+  "@browseTabMigrate": {
+    "description": "Browse sub-tab — move library novels between sources"
+  },
+  "sourceDetailPopular": "Popular",
+  "@sourceDetailPopular": {
+    "description": "Source Detail inner tab — popular novels from this source"
+  },
+  "sourceDetailLatest": "Latest",
+  "@sourceDetailLatest": {
+    "description": "Source Detail inner tab — most recently updated novels"
+  },
+  "novelTitleCopied": "Title copied to clipboard",
+  "@novelTitleCopied": {
+    "description": "Confirmation shown after long-pressing a novel's title to copy it"
+  },
+  "migrateEmpty": "No sources have library novels yet.",
+  "@migrateEmpty": {
+    "description": "Migrate tab empty state — no source owns any library novels"
+  },
+  "migrateSelectSource": "Choose a source to move novels away from.",
+  "@migrateSelectSource": {
+    "description": "Migrate tab subtitle prompting the user to pick a source"
+  },
+  "migrateSourceCount": "{count} in library",
+  "@migrateSourceCount": {
+    "description": "Count badge on a Migrate source row",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "migrateNoLibraryHere": "No library novels from this source.",
+  "@migrateNoLibraryHere": {
+    "description": "Shown when a migrate source has no library novels"
+  },
+  "migrateSelectedCount": "{count} selected",
+  "@migrateSelectedCount": {
+    "description": "How many novels are selected for migration",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "migrateSelectAll": "All",
+  "@migrateSelectAll": {
+    "description": "Select-all action on the migrate source screen"
+  },
+  "migrateClearSelection": "None",
+  "@migrateClearSelection": {
+    "description": "Deselect-all action on the migrate source screen"
+  },
+  "migrateToButton": "Migrate to…",
+  "@migrateToButton": {
+    "description": "Button opening the target-source picker"
+  },
+  "migratePickTargetTitle": "Migrate to which source?",
+  "@migratePickTargetTitle": {
+    "description": "Title of the target-source picker sheet"
+  },
+  "migrateNoTargets": "Install another source to migrate to.",
+  "@migrateNoTargets": {
+    "description": "Shown in the target picker when no other source is installed"
+  },
+  "migrateMatchingProgress": "Finding matches… {current}/{total}",
+  "@migrateMatchingProgress": {
+    "description": "Progress while searching the target source for each title",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "migrateNoMatch": "No match",
+  "@migrateNoMatch": {
+    "description": "Shown for a novel with no candidate on the target source"
+  },
+  "migratePickMatchTitle": "Choose a match",
+  "@migratePickMatchTitle": {
+    "description": "Title of the per-novel match picker sheet"
+  },
+  "migrateStartButton": "Migrate {count}",
+  "@migrateStartButton": {
+    "description": "Start-migration button with the count of novels that will move",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "migrateRunningProgress": "Migrating… {current}/{total}",
+  "@migrateRunningProgress": {
+    "description": "Progress while migrations run",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "migrateSummaryHeading": "Migration complete",
+  "@migrateSummaryHeading": {
+    "description": "Heading on the migration summary screen"
+  },
+  "migrateSummaryMigrated": "{count} migrated",
+  "@migrateSummaryMigrated": {
+    "description": "Summary line — successfully migrated count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "migrateSummarySkipped": "{count} skipped",
+  "@migrateSummarySkipped": {
+    "description": "Summary line — skipped count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "migrateSummaryFailed": "{count} failed",
+  "@migrateSummaryFailed": {
+    "description": "Summary line — failed count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "migrateDone": "Done",
+  "@migrateDone": {
+    "description": "Dismiss button on the migration summary screen"
+  },
+  "globalSearchHint": "Search all sources…",
+  "@globalSearchHint": {
+    "description": "Hint text in the global search field"
+  },
+  "globalSearchPrompt": "Search across every installed source.",
+  "@globalSearchPrompt": {
+    "description": "Empty-state prompt on global search before a query is entered"
+  },
+  "globalSearchNoSources": "No sources installed. Add one from Extensions.",
+  "@globalSearchNoSources": {
+    "description": "Shown on global search when there are no enabled sources"
+  },
+  "globalSearchSourceError": "Couldn't load",
+  "@globalSearchSourceError": {
+    "description": "Per-source error line on the global search screen"
+  },
+  "globalSearchSourceEmpty": "No results",
+  "@globalSearchSourceEmpty": {
+    "description": "Per-source empty line on the global search screen"
+  },
+  "commonClear": "Clear",
+  "@commonClear": {
+    "description": "Generic Clear action (e.g. clear a search field)"
+  },
+  "pressBackAgainToExit": "Press back again to exit",
+  "@pressBackAgainToExit": {
+    "description": "Hint shown on the first back-press on the Library tab; a second press within 2s exits the app"
+  },
+  "sourceDetailSearch": "Search",
+  "@sourceDetailSearch": {
+    "description": "AppBar action label (and tooltip) on Source Detail — opens the in-place search input"
+  },
+  "sourceWebViewOpen": "Open in WebView",
+  "@sourceWebViewOpen": {
+    "description": "Tooltip for the globe AppBar action on Source Detail that opens the site in a WebView to sign in"
+  },
+  "sourceWebViewSignedIn": "Signed in — session saved",
+  "@sourceWebViewSignedIn": {
+    "description": "Snackbar after the WebView sign-in captures the site's cookies"
+  },
+  "sourceWebViewUnavailable": "Couldn't open this source's site",
+  "@sourceWebViewUnavailable": {
+    "description": "Error snackbar when the source's baseUrl can't be resolved for the WebView"
+  },
+  "webViewDone": "Done",
+  "@webViewDone": {
+    "description": "Button in the sign-in WebView that captures cookies and closes"
+  },
+  "webViewSignInHint": "Sign in to the site, then tap Done. Your login is saved for this source.",
+  "@webViewSignInHint": {
+    "description": "Hint banner at the top of the sign-in WebView"
+  },
+  "sourceDetailFilter": "Filter",
+  "@sourceDetailFilter": {
+    "description": "Source Detail inner tab — applies per-source filters to Popular/Latest results"
+  },
+  "sourceDetailFilterEmpty": "This source has no filters.",
+  "@sourceDetailFilterEmpty": {
+    "description": "Empty state shown on the Filter tab for plugins that don't declare any filter schema"
+  },
+  "sourceDetailFilterPhaseHint": "Browse the Popular or Latest tab instead.",
+  "@sourceDetailFilterPhaseHint": {
+    "description": "Secondary hint on the Filter tab when the source has no filters"
+  },
+  "sourceDetailFilterButton": "Filters",
+  "@sourceDetailFilterButton": {
+    "description": "Button on the Filter tab that opens the filter sheet"
+  },
+  "sourceDetailFilterApply": "Apply",
+  "@sourceDetailFilterApply": {
+    "description": "Button in the filter sheet that applies the selected filters"
+  },
+  "sourceDetailSearchHint": "Search this source…",
+  "@sourceDetailSearchHint": {
+    "description": "Placeholder text inside the search input on the Search tab"
+  },
+  "sourceDetailSearchEmpty": "Type to search this source.",
+  "@sourceDetailSearchEmpty": {
+    "description": "Empty-state shown on the Search tab before the user has typed a query"
+  },
+  "sourceDetailEmptyResults": "No novels found.",
+  "@sourceDetailEmptyResults": {
+    "description": "Shown when a Popular/Latest/Search call returns an empty list"
+  },
+  "sourceDetailLoadFailed": "Couldn't load novels.",
+  "@sourceDetailLoadFailed": {
+    "description": "Headline of the inline full-screen error when no cached data is available"
+  },
+  "sourceDetailRetry": "Retry",
+  "@sourceDetailRetry": {
+    "description": "Retry button on error states and snackbars"
+  },
+  "sourceDetailRefreshFailed": "Couldn't refresh — showing previous results.",
+  "@sourceDetailRefreshFailed": {
+    "description": "Snackbar shown when a refresh fails but cached data is still on screen (cache-aware degradation)"
+  },
+  "sourceDetailLoadMoreFailed": "Couldn't load more.",
+  "@sourceDetailLoadMoreFailed": {
+    "description": "Snackbar shown when paginated loadMore() fails"
+  },
+  "sourceDetailSlowSource": "This source is slow — still waiting…",
+  "@sourceDetailSlowSource": {
+    "description": "Snackbar shown when a first-load fetch hasn't completed after 10 seconds"
+  },
+  "sourceDetailPluginErrorTitle": "This source returned bad data",
+  "@sourceDetailPluginErrorTitle": {
+    "description": "Banner title shown when a plugin throws or returns an unexpected shape"
+  },
+  "sourceDetailPluginErrorMessage": "This source isn't responding correctly. You can disable it for now.",
+  "@sourceDetailPluginErrorMessage": {
+    "description": "Banner body shown alongside sourceDetailPluginErrorTitle"
+  },
+  "sourceDetailDisablePlugin": "Disable source",
+  "@sourceDetailDisablePlugin": {
+    "description": "Banner action that disables a misbehaving plugin"
+  },
+  "sourceDetailDismiss": "Dismiss",
+  "@sourceDetailDismiss": {
+    "description": "Generic dismiss action on banners"
+  },
+  "novelDetailsAddToLibrary": "Add to library",
+  "@novelDetailsAddToLibrary": {
+    "description": "Toggle label / button on Novel Details when the novel is NOT in the library"
+  },
+  "novelDetailsInLibrary": "In library",
+  "@novelDetailsInLibrary": {
+    "description": "Toggle label / button on Novel Details when the novel IS in the library"
+  },
+  "novelDetailsDescription": "Description",
+  "@novelDetailsDescription": {
+    "description": "Section header on Novel Details for the synopsis paragraph"
+  },
+  "novelDetailsChapters": "Chapters",
+  "@novelDetailsChapters": {
+    "description": "Section header on Novel Details introducing the chapter list"
+  },
+  "novelDetailsContinue": "Continue",
+  "@novelDetailsContinue": {
+    "description": "Novel Details FAB label when the user has started reading — resumes the in-progress / next-unread chapter"
+  },
+  "novelDetailsStartReading": "Start reading",
+  "@novelDetailsStartReading": {
+    "description": "Novel Details FAB label when nothing has been read yet — opens the first chapter"
+  },
+  "chapterOptionsTitle": "Chapters",
+  "@chapterOptionsTitle": {
+    "description": "Title of the chapter Filter/Sort/Display sheet"
+  },
+  "chapterOptionsTooltip": "Filter, sort & display",
+  "@chapterOptionsTooltip": {
+    "description": "Tooltip on the chapter-list options button that opens the Filter/Sort/Display sheet"
+  },
+  "chapterOptionsFilter": "Filter",
+  "@chapterOptionsFilter": {
+    "description": "Tab label — filter chapters"
+  },
+  "chapterOptionsSort": "Sort",
+  "@chapterOptionsSort": {
+    "description": "Tab label — sort chapters"
+  },
+  "chapterOptionsDisplay": "Display",
+  "@chapterOptionsDisplay": {
+    "description": "Tab label — chapter display mode"
+  },
+  "chapterFilterUnread": "Unread",
+  "@chapterFilterUnread": {
+    "description": "Tri-state chapter filter — unread chapters"
+  },
+  "chapterFilterDownloaded": "Downloaded",
+  "@chapterFilterDownloaded": {
+    "description": "Tri-state chapter filter — downloaded chapters"
+  },
+  "chapterFilterBookmarked": "Bookmarked",
+  "@chapterFilterBookmarked": {
+    "description": "Tri-state chapter filter — bookmarked chapters"
+  },
+  "chapterSortBySource": "By source",
+  "@chapterSortBySource": {
+    "description": "Sort chapters by the order the source lists them"
+  },
+  "chapterSortByNumber": "By chapter number",
+  "@chapterSortByNumber": {
+    "description": "Sort chapters by chapter number"
+  },
+  "chapterDisplaySourceTitle": "Source title",
+  "@chapterDisplaySourceTitle": {
+    "description": "Display chapters using the title scraped from the source"
+  },
+  "chapterDisplayChapterNumber": "Chapter number",
+  "@chapterDisplayChapterNumber": {
+    "description": "Display chapters as 'Chapter N'"
+  },
+  "chapterNumberLabel": "Chapter {number}",
+  "@chapterNumberLabel": {
+    "description": "Chapter row label in 'Chapter number' display mode",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "chapterSearchTooltip": "Search chapters",
+  "@chapterSearchTooltip": {
+    "description": "Tooltip on the chapter-list search toggle button"
+  },
+  "chapterSearchHint": "Search by name or number",
+  "@chapterSearchHint": {
+    "description": "Placeholder in the chapter search field"
+  },
+  "chapterSearchNoResults": "No chapters match your search",
+  "@chapterSearchNoResults": {
+    "description": "Shown when the chapter search / filter hides every chapter"
+  },
+  "novelDetailsExpand": "Read more",
+  "@novelDetailsExpand": {
+    "description": "Expand-truncated-description affordance"
+  },
+  "novelDetailsCollapse": "Show less",
+  "@novelDetailsCollapse": {
+    "description": "Collapse-expanded-description affordance"
+  },
+  "novelDetailsLoadFailed": "Couldn't load this novel.",
+  "@novelDetailsLoadFailed": {
+    "description": "Headline of the inline ErrorState on Novel Details when no cached data exists"
+  },
+  "novelDetailsRefreshFailed": "Couldn't refresh — showing previous data.",
+  "@novelDetailsRefreshFailed": {
+    "description": "Snackbar shown when a refresh fails but cached novel data is on screen"
+  },
+  "novelDetailsNoChapters": "No chapters yet.",
+  "@novelDetailsNoChapters": {
+    "description": "Empty state in the chapter list section when the plugin returns zero chapters"
+  },
+  "novelDetailsReaderComing": "Reader coming in Phase 3",
+  "@novelDetailsReaderComing": {
+    "description": "Placeholder SnackBar shown when tapping a chapter row (Phase 4.3); replaced when the Reader lands in Phase 3"
+  },
+  "novelStatusOngoing": "Ongoing",
+  "@novelStatusOngoing": {
+    "description": "Novel status badge — work is still being released"
+  },
+  "novelStatusCompleted": "Completed",
+  "@novelStatusCompleted": {
+    "description": "Novel status badge — work is finished"
+  },
+  "novelStatusHiatus": "Hiatus",
+  "@novelStatusHiatus": {
+    "description": "Novel status badge — work is paused but not finished"
+  },
+  "novelStatusUnknown": "Unknown",
+  "@novelStatusUnknown": {
+    "description": "Novel status badge — status couldn't be parsed from the source"
+  },
+  "novelStatusLicensed": "Licensed",
+  "@novelStatusLicensed": {
+    "description": "Novel status badge — officially licensed (fan translation usually stops)"
+  },
+  "novelStatusPublishingFinished": "Publishing finished",
+  "@novelStatusPublishingFinished": {
+    "description": "Novel status badge — original publication finished (translation may continue)"
+  },
+  "novelStatusCancelled": "Cancelled",
+  "@novelStatusCancelled": {
+    "description": "Novel status badge — the work was cancelled / dropped"
+  },
+  "chapterActionMarkRead": "Mark as read",
+  "@chapterActionMarkRead": {
+    "description": "Chapter-row long-press menu action that flips isRead=true"
+  },
+  "chapterActionMarkUnread": "Mark as unread",
+  "@chapterActionMarkUnread": {
+    "description": "Chapter-row long-press menu action that flips isRead=false"
+  },
+  "chapterActionBookmark": "Add bookmark",
+  "@chapterActionBookmark": {
+    "description": "Chapter-row long-press menu action that flips isBookmarked=true"
+  },
+  "chapterActionUnbookmark": "Remove bookmark",
+  "@chapterActionUnbookmark": {
+    "description": "Chapter-row long-press menu action that flips isBookmarked=false"
+  },
+  "chapterActionMarkPreviousRead": "Mark previous as read",
+  "@chapterActionMarkPreviousRead": {
+    "description": "Chapter-row long-press menu action that marks every chapter ordered before this one as read"
+  },
+  "chapterSelectionTitle": "{count, plural, one{1 selected} other{{count} selected}}",
+  "@chapterSelectionTitle": {
+    "description": "Title of the selection-mode AppBar on Novel Details, showing how many chapters are currently selected",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "chapterSelectionSelectAll": "Select all",
+  "@chapterSelectionSelectAll": {
+    "description": "Overflow menu action in selection mode that selects every chapter in the list"
+  },
+  "chapterSelectionInvert": "Invert selection",
+  "@chapterSelectionInvert": {
+    "description": "Overflow menu action in selection mode that flips the selected/unselected state of every chapter"
+  },
+  "chapterSelectionExit": "Exit selection",
+  "@chapterSelectionExit": {
+    "description": "Tooltip on the close button of the selection-mode AppBar"
+  },
+  "chapterActionDownload": "Download",
+  "@chapterActionDownload": {
+    "description": "Bottom-bar action label / tooltip for the download icon in chapter selection mode"
+  },
+  "chapterDownloadQueued": "Cancel download",
+  "@chapterDownloadQueued": {
+    "description": "Tooltip on a chapter row whose download is waiting in the queue"
+  },
+  "chapterDownloadDownloading": "Cancel download",
+  "@chapterDownloadDownloading": {
+    "description": "Tooltip on a chapter row that is actively being downloaded"
+  },
+  "chapterDownloadRemove": "Remove download",
+  "@chapterDownloadRemove": {
+    "description": "Tooltip on a chapter row whose download is complete; tap to delete the file"
+  },
+  "chapterDownloadRemoveConfirmTitle": "Remove downloaded chapter?",
+  "@chapterDownloadRemoveConfirmTitle": {
+    "description": "Title of the adaptive destructive dialog shown before deleting a downloaded chapter's file"
+  },
+  "chapterDownloadRemoveConfirmBody": "The downloaded file will be deleted. You can re-download it later if needed.",
+  "@chapterDownloadRemoveConfirmBody": {
+    "description": "Body of the adaptive destructive dialog shown before deleting a downloaded chapter's file"
+  },
+  "chapterDownloadRetry": "Retry download",
+  "@chapterDownloadRetry": {
+    "description": "Tooltip on a chapter row whose download failed or was cancelled"
+  },
+  "chapterDownloadNextTooltip": "Download next unread",
+  "@chapterDownloadNextTooltip": {
+    "description": "Tooltip on the chapter-list toolbar button that bulk-downloads the next N unread, not-yet-downloaded chapters"
+  },
+  "chapterDownloadNextTitle": "Download next unread",
+  "@chapterDownloadNextTitle": {
+    "description": "Title of the sheet that asks how many upcoming unread chapters to download"
+  },
+  "chapterDownloadNextCount": "Next {count}",
+  "@chapterDownloadNextCount": {
+    "description": "Preset choice in the download-next sheet — downloads the next {count} unread chapters",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chapterDownloadNextCustom": "Custom…",
+  "@chapterDownloadNextCustom": {
+    "description": "Choice in the download-next sheet that opens a number field to type a custom count"
+  },
+  "chapterDownloadNextCustomTitle": "How many chapters?",
+  "@chapterDownloadNextCustomTitle": {
+    "description": "Title of the dialog that takes a custom download count"
+  },
+  "chapterDownloadNextCustomHint": "Number of chapters",
+  "@chapterDownloadNextCustomHint": {
+    "description": "Placeholder inside the custom-count number field"
+  },
+  "chapterDownloadNextConfirm": "Download",
+  "@chapterDownloadNextConfirm": {
+    "description": "Confirm button on the custom-count dialog"
+  },
+  "chapterDownloadNextNone": "No unread chapters left to download",
+  "@chapterDownloadNextNone": {
+    "description": "Snackbar shown when every chapter is already read, downloaded, or queued"
+  },
+  "chapterDownloadNextQueued": "{count, plural, one{Downloading 1 chapter} other{Downloading {count} chapters}}",
+  "@chapterDownloadNextQueued": {
+    "description": "Snackbar confirming how many chapters the download-next action queued",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonCancel": "Cancel",
+  "@commonCancel": {
+    "description": "Generic Cancel action reused across dialogs"
+  },
+  "chapterSwipeMarkRead": "Mark as read",
+  "@chapterSwipeMarkRead": {
+    "description": "Label rendered as the swipe-right reveal background on a chapter row"
+  },
+  "chapterSwipeBookmark": "Bookmark",
+  "@chapterSwipeBookmark": {
+    "description": "Label rendered as the swipe-left reveal background on a chapter row"
+  },
+  "pluginReposSectionTitle": "Extension repositories",
+  "@pluginReposSectionTitle": {
+    "description": "Title of the Plugin repositories section / card on Browse → Extensions"
+  },
+  "pluginReposExplainer": "Add a GitHub raw URL pointing at an `index.min.json` to pull installable extensions.",
+  "@pluginReposExplainer": {
+    "description": "Helper text under the Plugin repositories section title"
+  },
+  "pluginReposAddAction": "Add repo URL",
+  "@pluginReposAddAction": {
+    "description": "Button + dialog confirm action for adding a new plugin repo"
+  },
+  "pluginReposAddDialogTitle": "Add extension repository",
+  "@pluginReposAddDialogTitle": {
+    "description": "Title of the add-repo modal dialog"
+  },
+  "pluginReposAddDialogHint": "https://raw.githubusercontent.com/.../index.min.json",
+  "@pluginReposAddDialogHint": {
+    "description": "Placeholder text inside the add-repo URL TextField"
+  },
+  "pluginReposAddFailed": "Couldn't read manifest at that URL.",
+  "@pluginReposAddFailed": {
+    "description": "Error shown in the dialog when the URL fetch / JSON parse fails"
+  },
+  "pluginReposCancel": "Cancel",
+  "@pluginReposCancel": {
+    "description": "Generic cancel action on the add-repo dialog and remove-repo confirm"
+  },
+  "pluginReposSyncNow": "Sync now",
+  "@pluginReposSyncNow": {
+    "description": "Per-repo button that re-fetches the manifest"
+  },
+  "pluginReposSyncing": "Syncing…",
+  "@pluginReposSyncing": {
+    "description": "Snackbar shown while a sync is in flight"
+  },
+  "pluginReposSyncFailed": "Sync failed — leaving cached manifest in place.",
+  "@pluginReposSyncFailed": {
+    "description": "Snackbar shown when a sync errors"
+  },
+  "pluginReposLastSyncedNever": "Not synced yet",
+  "@pluginReposLastSyncedNever": {
+    "description": "Subtitle on a repo row when lastSyncedAt is null"
+  },
+  "pluginReposLastSyncedJust": "Synced just now",
+  "@pluginReposLastSyncedJust": {
+    "description": "Subtitle on a repo row when lastSyncedAt is < 1 minute ago"
+  },
+  "pluginReposRemove": "Remove repository",
+  "@pluginReposRemove": {
+    "description": "Per-repo overflow item / destructive button label"
+  },
+  "pluginReposRemoveConfirmTitle": "Remove this repository?",
+  "@pluginReposRemoveConfirmTitle": {
+    "description": "Destructive confirm dialog title for removing a repo"
+  },
+  "pluginReposRemoveConfirmBody": "Extensions you already installed from this repository stay installed — they just won't receive updates from here anymore.",
+  "@pluginReposRemoveConfirmBody": {
+    "description": "Destructive confirm dialog body for removing a repo"
+  },
+  "pluginReposEmpty": "No extension repositories yet.",
+  "@pluginReposEmpty": {
+    "description": "Placeholder shown in the Plugin repositories section when zero repos are added"
+  },
+  "availablePluginsSection": "Available",
+  "@availablePluginsSection": {
+    "description": "Section header for installable plugins from synced repos in Browse → Extensions"
+  },
+  "availablePluginsEmpty": "No new extensions to install — add a repository to see extensions listed here.",
+  "@availablePluginsEmpty": {
+    "description": "Placeholder shown when no enabled repo offers any installable plugin (or no repos added)"
+  },
+  "availablePluginsInstall": "Install",
+  "@availablePluginsInstall": {
+    "description": "Per-row install button for an available plugin"
+  },
+  "availablePluginsInstalling": "Installing…",
+  "@availablePluginsInstalling": {
+    "description": "In-flight install state shown on the row's button"
+  },
+  "availablePluginsInstallFailed": "Install failed — checksum mismatch or network error.",
+  "@availablePluginsInstallFailed": {
+    "description": "Snackbar shown when an install fails (sha256 mismatch or HTTP error)"
+  },
+  "availablePluginsAlreadyInstalled": "Installed",
+  "@availablePluginsAlreadyInstalled": {
+    "description": "Disabled state label on the install button when the plugin is already at the offered version"
+  },
+  "availablePluginsUpdate": "Update",
+  "@availablePluginsUpdate": {
+    "description": "Button label on an Available plugin row when the manifest advertises a newer version than the one installed (Phase 5c)"
+  },
+  "pluginSettingsTitle": "Source settings",
+  "@pluginSettingsTitle": {
+    "description": "Title of the per-plugin settings sheet"
+  },
+  "pluginSettingsSave": "Save",
+  "@pluginSettingsSave": {
+    "description": "Save button on the settings sheet"
+  },
+  "pluginSettingsCancel": "Cancel",
+  "@pluginSettingsCancel": {
+    "description": "Cancel button on the settings sheet"
+  },
+  "pluginSettingsResetDefaults": "Reset to defaults",
+  "@pluginSettingsResetDefaults": {
+    "description": "Action that restores every field to the plugin's declared default values"
+  },
+  "pluginSettingsMenuItem": "Settings",
+  "@pluginSettingsMenuItem": {
+    "description": "Label of the Settings item in the Extensions row overflow menu"
+  },
+  "pluginSettingsSaveFailed": "Couldn't save settings — please try again.",
+  "@pluginSettingsSaveFailed": {
+    "description": "Snackbar shown when the settings setMany write fails"
+  },
+  "moreSettings": "Settings",
+  "@moreSettings": {
+    "description": "Title of the Settings row on the More screen"
+  },
+  "moreAbout": "About",
+  "@moreAbout": {
+    "description": "Title of the About row on the More screen"
+  },
+  "moreAboutTagline": "Version, license, source code",
+  "@moreAboutTagline": {
+    "description": "Subtitle of the About row hinting at what the About screen shows"
+  },
+  "aboutLicense": "License",
+  "@aboutLicense": {
+    "description": "Row label for the license SPDX identifier on the About screen"
+  },
+  "aboutSourceCode": "Source code",
+  "@aboutSourceCode": {
+    "description": "Row label for the GitHub repository URL on the About screen"
+  },
+  "aboutCopyright": "Copyright",
+  "@aboutCopyright": {
+    "description": "Row label for the copyright notice on the About screen"
+  },
+  "aboutCopiedToClipboard": "Link copied to clipboard",
+  "@aboutCopiedToClipboard": {
+    "description": "Snackbar shown after tapping the Source code row copies the URL"
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title of the Settings index screen (pushed from More)"
+  },
+  "settingsAppearance": "Appearance",
+  "@settingsAppearance": {
+    "description": "Title of the Settings → Appearance row + sub-screen (theme mode picker)"
+  },
+  "settingsAppearanceSubtitle": "Theme, dark mode, AMOLED",
+  "@settingsAppearanceSubtitle": {
+    "description": "Subtitle of the Settings → Appearance row, summarising what it controls"
+  },
+  "settingsContent": "Content",
+  "@settingsContent": {
+    "description": "Title of the Settings → Content category (NSFW filter, language defaults)"
+  },
+  "settingsContentSubtitle": "NSFW filter, language defaults",
+  "@settingsContentSubtitle": {
+    "description": "Subtitle of the Settings → Content row, summarising what it controls"
+  },
+  "settingsAdvanced": "Advanced",
+  "@settingsAdvanced": {
+    "description": "Title of the Settings → Advanced category (network / User-Agent)"
+  },
+  "settingsAdvancedSubtitle": "User-Agent, network",
+  "@settingsAdvancedSubtitle": {
+    "description": "Subtitle of the Settings → Advanced row"
+  },
+  "settingsUserAgentTitle": "Default User-Agent",
+  "@settingsUserAgentTitle": {
+    "description": "Section header on Settings → Advanced for the User-Agent field"
+  },
+  "settingsUserAgentDescription": "Sent with every source request. Some sites (e.g. behind Cloudflare) only respond to a real browser's User-Agent — paste your browser's here if a source keeps failing. Leave it as the default unless you need to change it.",
+  "@settingsUserAgentDescription": {
+    "description": "Explanation shown under the User-Agent field on Settings → Advanced"
+  },
+  "settingsUserAgentSave": "Save",
+  "@settingsUserAgentSave": {
+    "description": "Button that saves the custom User-Agent"
+  },
+  "settingsUserAgentReset": "Reset to default",
+  "@settingsUserAgentReset": {
+    "description": "Button that clears the custom User-Agent back to the built-in default"
+  },
+  "settingsUserAgentSaved": "User-Agent saved",
+  "@settingsUserAgentSaved": {
+    "description": "Confirmation snackbar shown after saving the custom User-Agent"
+  },
+  "settingsShowNsfwSources": "Show NSFW sources",
+  "@settingsShowNsfwSources": {
+    "description": "Label of the Show-NSFW-sources toggle in Settings → Content"
+  },
+  "settingsShowNsfwSourcesSubtitle": "When OFF, 18+ sources are hidden from Sources and the Available list. Library novels stay visible.",
+  "@settingsShowNsfwSourcesSubtitle": {
+    "description": "Subtitle explaining what the Show-NSFW-sources toggle does"
+  },
+  "themeModeSystem": "System default",
+  "@themeModeSystem": {
+    "description": "Theme-mode picker option that follows the OS light/dark setting"
+  },
+  "themeModeSystemSubtitle": "Follow the device's light/dark setting",
+  "@themeModeSystemSubtitle": {
+    "description": "Subtitle hint under the System theme-mode option"
+  },
+  "themeModeLight": "Light",
+  "@themeModeLight": {
+    "description": "Theme-mode picker option — light"
+  },
+  "themeModeDark": "Dark",
+  "@themeModeDark": {
+    "description": "Theme-mode picker option — Material 3 dark"
+  },
+  "themeModeAmoled": "AMOLED Black",
+  "@themeModeAmoled": {
+    "description": "Theme-mode picker option — pure-black dark variant for OLED displays"
+  },
+  "themeModeAmoledSubtitle": "Pure-black surfaces — saves power on OLED displays",
+  "@themeModeAmoledSubtitle": {
+    "description": "Subtitle hint under the AMOLED Black theme-mode option"
+  },
+  "settingsAppearanceThemeSection": "Theme",
+  "@settingsAppearanceThemeSection": {
+    "description": "Section header above the theme-mode radio group on Settings → Appearance"
+  },
+  "settingsAppearanceLanguageSection": "Language",
+  "@settingsAppearanceLanguageSection": {
+    "description": "Section header above the locale picker radio group on Settings → Appearance"
+  },
+  "settingsAppearanceReaderSection": "Reader",
+  "@settingsAppearanceReaderSection": {
+    "description": "Section header above the Reader theme preset picker on Settings → Appearance"
+  },
+  "readerThemeFollowApp": "Follow app theme",
+  "@readerThemeFollowApp": {
+    "description": "Reader theme preset that inherits whatever the app theme is doing (default)"
+  },
+  "readerThemeFollowAppSubtitle": "Use the same colours as the rest of the app",
+  "@readerThemeFollowAppSubtitle": {
+    "description": "Subtitle hint for the Follow app theme reader preset"
+  },
+  "readerThemeLight": "Light",
+  "@readerThemeLight": {
+    "description": "Reader theme preset — white background, dark text"
+  },
+  "readerThemeSepia": "Sepia",
+  "@readerThemeSepia": {
+    "description": "Reader theme preset — warm cream background, brown text, lowest fatigue"
+  },
+  "readerThemeDark": "Dark",
+  "@readerThemeDark": {
+    "description": "Reader theme preset — dark background, light text"
+  },
+  "readerThemeAmoled": "AMOLED Black",
+  "@readerThemeAmoled": {
+    "description": "Reader theme preset — pure-black background for OLED screens"
+  },
+  "readerSettingsTitle": "Reader settings",
+  "@readerSettingsTitle": {
+    "description": "Title of the modal bottom sheet for Reader font + spacing tuning"
+  },
+  "readerSettingsFontSize": "Font size",
+  "@readerSettingsFontSize": {
+    "description": "Slider label for paragraph font size in the Reader settings sheet"
+  },
+  "readerSettingsLineHeight": "Line height",
+  "@readerSettingsLineHeight": {
+    "description": "Slider label for paragraph line-height multiplier in the Reader settings sheet"
+  },
+  "readerSettingsTypographySection": "Typography",
+  "@readerSettingsTypographySection": {
+    "description": "Section header above the font-size + line-height sliders on Settings → Reader"
+  },
+  "settingsReader": "Reader",
+  "@settingsReader": {
+    "description": "Title of the Settings → Reader category (theme preset + font size + line height)"
+  },
+  "settingsReaderSubtitle": "Reader theme, font size, line height",
+  "@settingsReaderSubtitle": {
+    "description": "Subtitle of the Settings → Reader row, summarising what it controls"
+  },
+  "readerSettingsLayoutSection": "Layout",
+  "@readerSettingsLayoutSection": {
+    "description": "Section header for text alignment + margin controls in the Reader settings sheet"
+  },
+  "readerSettingsParagraphSpacing": "Paragraph spacing",
+  "@readerSettingsParagraphSpacing": {
+    "description": "Slider label for em-based paragraph spacing"
+  },
+  "readerSettingsTextAlign": "Text alignment",
+  "@readerSettingsTextAlign": {
+    "description": "Segmented-control label for paragraph alignment (start vs justify)"
+  },
+  "readerTextAlignStart": "Start",
+  "@readerTextAlignStart": {
+    "description": "Text-align option that flows naturally (left in LTR, right in RTL)"
+  },
+  "readerTextAlignJustify": "Justify",
+  "@readerTextAlignJustify": {
+    "description": "Text-align option that evens both edges"
+  },
+  "readerSettingsMargin": "Margin",
+  "@readerSettingsMargin": {
+    "description": "Segmented-control label for horizontal page margin"
+  },
+  "readerMarginNarrow": "Narrow",
+  "@readerMarginNarrow": {
+    "description": "Horizontal margin preset — minimal padding"
+  },
+  "readerMarginNormal": "Normal",
+  "@readerMarginNormal": {
+    "description": "Horizontal margin preset — default padding"
+  },
+  "readerMarginWide": "Wide",
+  "@readerMarginWide": {
+    "description": "Horizontal margin preset — generous padding"
+  },
+  "readerChaptersTitle": "Chapters",
+  "@readerChaptersTitle": {
+    "description": "Title of the chapters list sheet"
+  },
+  "readerChaptersOne": "chapter",
+  "@readerChaptersOne": {
+    "description": "Singular noun used after the chapter count in the chapters sheet header"
+  },
+  "readerChaptersMany": "chapters",
+  "@readerChaptersMany": {
+    "description": "Plural noun used after the chapter count in the chapters sheet header"
+  },
+  "localeSystem": "System default",
+  "@localeSystem": {
+    "description": "Locale picker option that follows the OS language"
+  },
+  "localeSystemSubtitle": "Follow the device's language setting",
+  "@localeSystemSubtitle": {
+    "description": "Subtitle hint under the System locale option"
+  },
+  "libraryEmptyTitle": "Your library is empty",
+  "@libraryEmptyTitle": {
+    "description": "Headline of the empty state shown on Library when zero novels have inLibrary=true"
+  },
+  "libraryEmptySubtitle": "Add a novel from Browse to start your collection.",
+  "@libraryEmptySubtitle": {
+    "description": "Subtitle of the Library empty state"
+  },
+  "libraryBrowseSources": "Browse Sources",
+  "@libraryBrowseSources": {
+    "description": "CTA on the Library empty state that navigates to the Browse tab"
+  },
+  "libraryLoadFailed": "Couldn't load your library.",
+  "@libraryLoadFailed": {
+    "description": "Headline of the inline ErrorState on Library when the DB stream errors"
+  },
+  "librarySearch": "Search library",
+  "@librarySearch": {
+    "description": "Tooltip on the AppBar search icon on Library"
+  },
+  "librarySearchHint": "Search your library",
+  "@librarySearchHint": {
+    "description": "Placeholder text inside the expanded library search field"
+  },
+  "librarySearchClose": "Close search",
+  "@librarySearchClose": {
+    "description": "Tooltip on the close-X button of the expanded library search field"
+  },
+  "librarySearchNoResults": "No novels match \"{query}\".",
+  "@librarySearchNoResults": {
+    "description": "Empty state when a non-empty search returns zero matching library novels",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "librarySort": "Sort",
+  "@librarySort": {
+    "description": "Tooltip on the AppBar sort icon on Library"
+  },
+  "librarySortTitle": "Title",
+  "@librarySortTitle": {
+    "description": "Library sort option — alphabetical by title"
+  },
+  "librarySortDateAdded": "Date added",
+  "@librarySortDateAdded": {
+    "description": "Library sort option — most recently added first"
+  },
+  "librarySortLastRead": "Last read",
+  "@librarySortLastRead": {
+    "description": "Library sort option — most recently read first"
+  },
+  "libraryViewModeSwitchToList": "List view",
+  "@libraryViewModeSwitchToList": {
+    "description": "Tooltip on the view-mode toggle icon when currently in grid mode"
+  },
+  "libraryViewModeSwitchToGrid": "Grid view",
+  "@libraryViewModeSwitchToGrid": {
+    "description": "Tooltip on the view-mode toggle icon when currently in list mode"
+  },
+  "libraryFilterTitle": "Filter library",
+  "@libraryFilterTitle": {
+    "description": "Title of the library filter sheet"
+  },
+  "libraryFilterReadStatus": "Read status",
+  "@libraryFilterReadStatus": {
+    "description": "Section header inside the library filter sheet for the read-status group"
+  },
+  "libraryFilterReadAll": "All",
+  "@libraryFilterReadAll": {
+    "description": "Read-status option — no filter"
+  },
+  "libraryFilterReadHasUnread": "Has unread",
+  "@libraryFilterReadHasUnread": {
+    "description": "Read-status option — only novels with ≥ 1 unread chapter"
+  },
+  "libraryFilterReadAllRead": "All read",
+  "@libraryFilterReadAllRead": {
+    "description": "Read-status option — only novels where every chapter is read"
+  },
+  "libraryFilterStatus": "Status",
+  "@libraryFilterStatus": {
+    "description": "Section header for the novel-status multi-select (Ongoing/Completed/…)"
+  },
+  "libraryFilterLanguage": "Language",
+  "@libraryFilterLanguage": {
+    "description": "Section header for the language multi-select"
+  },
+  "libraryFilterSource": "Source",
+  "@libraryFilterSource": {
+    "description": "Section header for the source-plugin multi-select"
+  },
+  "libraryFilterReset": "Reset filters",
+  "@libraryFilterReset": {
+    "description": "Button on the library filter sheet that clears every filter"
+  },
+  "libraryFilterNoResults": "No novels match the current filters.",
+  "@libraryFilterNoResults": {
+    "description": "Empty-state copy when the library has novels but every active filter excludes them"
+  },
+  "libraryContinueReading": "Continue reading",
+  "@libraryContinueReading": {
+    "description": "Label on the FAB that resumes the most-recently-opened library chapter"
+  },
+  "libraryCategoryAll": "All",
+  "@libraryCategoryAll": {
+    "description": "Default tab name for the categories TabBar — shows every library novel"
+  },
+  "librarySelectionClose": "Close selection",
+  "@librarySelectionClose": {
+    "description": "Tooltip on the X button that exits library multi-select"
+  },
+  "librarySelectionCount": "{count, plural, one{{count} selected} other{{count} selected}}",
+  "@librarySelectionCount": {
+    "description": "AppBar title while in library multi-select",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "librarySelectionAll": "Select all",
+  "@librarySelectionAll": {
+    "description": "Tooltip on the select-all action in library multi-select"
+  },
+  "librarySelectionInvert": "Invert selection",
+  "@librarySelectionInvert": {
+    "description": "Tooltip on the invert action in library multi-select"
+  },
+  "librarySelectionRemove": "Remove from library",
+  "@librarySelectionRemove": {
+    "description": "Tooltip on the Remove action in the library selection bottom bar"
+  },
+  "librarySelectionMoveToCategory": "Move to category",
+  "@librarySelectionMoveToCategory": {
+    "description": "Tooltip on the Move-to-category action in the library selection bottom bar"
+  },
+  "categoriesTitle": "Categories",
+  "@categoriesTitle": {
+    "description": "Title of the Settings → Categories screen"
+  },
+  "categoriesAdd": "Add category",
+  "@categoriesAdd": {
+    "description": "FAB label on the categories screen + dialog title when adding"
+  },
+  "categoriesRename": "Rename category",
+  "@categoriesRename": {
+    "description": "Dialog title when renaming an existing category"
+  },
+  "categoriesNameHint": "Category name",
+  "@categoriesNameHint": {
+    "description": "Hint text inside the category add/rename dialog TextField"
+  },
+  "categoriesDelete": "Delete",
+  "@categoriesDelete": {
+    "description": "Label of the destructive Delete action on a category row"
+  },
+  "categoriesDeleteTitle": "Delete \"{name}\"?",
+  "@categoriesDeleteTitle": {
+    "description": "Adaptive-destructive-dialog title when deleting a category",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "categoriesDeleteBody": "Novels in this category stay in your library — they just lose the tag.",
+  "@categoriesDeleteBody": {
+    "description": "Adaptive-destructive-dialog body explaining what category deletion does"
+  },
+  "categoriesEmptyTitle": "No categories yet",
+  "@categoriesEmptyTitle": {
+    "description": "Empty-state headline on the categories screen"
+  },
+  "categoriesEmptyBody": "Add a category to organise your library — Reading, Plan to read, Finished, etc.",
+  "@categoriesEmptyBody": {
+    "description": "Empty-state subtitle explaining what categories are for"
+  },
+  "readerLoadFailed": "Couldn't load this chapter.",
+  "@readerLoadFailed": {
+    "description": "Headline of the inline ErrorState on the Reader when no cached chapter text is available"
+  },
+  "readerRefreshFailed": "Couldn't refresh — showing previous text.",
+  "@readerRefreshFailed": {
+    "description": "Snackbar shown when a chapter refresh fails but cached text is on screen"
+  },
+  "readerNoContent": "This chapter is empty.",
+  "@readerNoContent": {
+    "description": "Empty state shown when the plugin returns zero paragraphs / empty text"
+  },
+  "readerOpenNovel": "Novel page",
+  "@readerOpenNovel": {
+    "description": "Tooltip for the home/novel AppBar action in the Reader that returns to the chapter's novel page"
+  },
+  "readerRetry": "Retry",
+  "@readerRetry": {
+    "description": "Retry action on the Reader error state and snackbars"
+  },
+  "historyEmptyTitle": "No reading history yet",
+  "@historyEmptyTitle": {
+    "description": "Headline on the History empty state shown when zero chapters have been marked as read"
+  },
+  "historyEmptySubtitle": "Open a chapter in your library and the History tab will track it for you.",
+  "@historyEmptySubtitle": {
+    "description": "Subtitle on the History empty state"
+  },
+  "historyClearAll": "Clear history",
+  "@historyClearAll": {
+    "description": "AppBar action on the History tab that wipes all entries"
+  },
+  "historyClearConfirmTitle": "Clear reading history?",
+  "@historyClearConfirmTitle": {
+    "description": "Destructive confirm dialog title for clearing all history entries"
+  },
+  "historyClearConfirmBody": "This removes every entry from your reading history. Your library and chapter read-state are not affected.",
+  "@historyClearConfirmBody": {
+    "description": "Destructive confirm dialog body explaining what Clear history does"
+  },
+  "historyLoadFailed": "Couldn't load your history.",
+  "@historyLoadFailed": {
+    "description": "Headline of the inline ErrorState on History when the DB stream errors"
+  },
+  "historyRemove": "Remove",
+  "@historyRemove": {
+    "description": "Swipe-to-remove reveal label behind a single History row"
+  },
+  "historyRemoved": "Removed from history",
+  "@historyRemoved": {
+    "description": "Snackbar shown after swiping a single History entry away"
+  },
+  "commonUndo": "Undo",
+  "@commonUndo": {
+    "description": "Generic Undo action (e.g. undo removing a History entry)"
+  },
+  "historyGroupToday": "Today",
+  "@historyGroupToday": {
+    "description": "Date-group header on the History feed for entries read today"
+  },
+  "historyGroupYesterday": "Yesterday",
+  "@historyGroupYesterday": {
+    "description": "Date-group header on the History feed for entries read yesterday"
+  },
+  "historyGroupThisWeek": "Earlier this week",
+  "@historyGroupThisWeek": {
+    "description": "Date-group header for entries from the past 7 days (excluding today/yesterday)"
+  },
+  "historyGroupEarlier": "Earlier",
+  "@historyGroupEarlier": {
+    "description": "Date-group header for entries older than 7 days"
+  },
+  "updatesEmptyTitle": "No new chapters",
+  "@updatesEmptyTitle": {
+    "description": "Headline on the Updates empty state when no library novels have new chapters"
+  },
+  "updatesEmptySubtitle": "Pull to refresh — we'll check your library for new chapters.",
+  "@updatesEmptySubtitle": {
+    "description": "Subtitle on the Updates empty state"
+  },
+  "updatesRefreshing": "Checking for updates…",
+  "@updatesRefreshing": {
+    "description": "Snackbar shown when a library-wide updates refresh is in flight"
+  },
+  "updatesRefreshFailed": "Some sources didn't respond.",
+  "@updatesRefreshFailed": {
+    "description": "Snackbar shown when at least one source's getNovelDetails call failed during a library-wide refresh"
+  },
+  "updatesLoadFailed": "Couldn't load updates.",
+  "@updatesLoadFailed": {
+    "description": "Headline on the Updates inline ErrorState when the DB stream errors"
+  },
+  "updatesRefreshedAgo": "Refreshed {ago}",
+  "@updatesRefreshedAgo": {
+    "description": "AppBar subtitle on Updates showing when the last refresh happened. {ago} is a short relative-time chunk like '5m', '3h', '2d', or 'just now'.",
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesRefreshedJustNow": "just now",
+  "@updatesRefreshedJustNow": {
+    "description": "Inserted as {ago} in updatesRefreshedAgo when the last refresh was less than a minute ago."
+  },
+  "updatesRefreshedNever": "Pull down or tap refresh to check for updates",
+  "@updatesRefreshedNever": {
+    "description": "AppBar subtitle on Updates before the user has triggered any refresh"
+  },
+  "updatesNewBadge": "NEW",
+  "@updatesNewBadge": {
+    "description": "Tiny pill on an Updates row whose chapter dateUpload is newer than the previous refresh watermark"
+  },
+  "moreDownloads": "Downloads",
+  "@moreDownloads": {
+    "description": "Row label on the More screen that opens the Downloads Queue inspector"
+  },
+  "moreDownloadsSubtitle": "Manage your chapter downloads",
+  "@moreDownloadsSubtitle": {
+    "description": "Secondary copy on the More → Downloads row"
+  },
+  "downloadsQueueTitle": "Downloads",
+  "@downloadsQueueTitle": {
+    "description": "AppBar title on the Downloads Queue screen"
+  },
+  "downloadsLoadFailed": "Couldn't load downloads.",
+  "@downloadsLoadFailed": {
+    "description": "Inline ErrorState headline when the downloads stream errors"
+  },
+  "downloadsEmptyTitle": "No downloads yet",
+  "@downloadsEmptyTitle": {
+    "description": "Empty state heading on the Downloads Queue screen"
+  },
+  "downloadsEmptyBody": "Chapters you download for offline reading appear here.",
+  "@downloadsEmptyBody": {
+    "description": "Empty state subtitle on the Downloads Queue screen"
+  },
+  "downloadsSectionDownloading": "Downloading",
+  "@downloadsSectionDownloading": {
+    "description": "Section header for chapters currently being downloaded"
+  },
+  "downloadsSectionQueued": "Queued",
+  "@downloadsSectionQueued": {
+    "description": "Section header for chapters waiting in the queue"
+  },
+  "downloadsSectionFailed": "Failed",
+  "@downloadsSectionFailed": {
+    "description": "Section header for chapters whose download failed"
+  },
+  "downloadsSectionCancelled": "Cancelled",
+  "@downloadsSectionCancelled": {
+    "description": "Section header for chapters whose download was cancelled by the user"
+  },
+  "downloadsSectionDone": "Completed",
+  "@downloadsSectionDone": {
+    "description": "Section header for chapters whose download finished"
+  },
+  "downloadsClearCompleted": "Clear completed",
+  "@downloadsClearCompleted": {
+    "description": "AppBar action on Downloads Queue that removes every `done` download in one batch"
+  },
+  "downloadsClearCompletedConfirmTitle": "Clear completed downloads?",
+  "@downloadsClearCompletedConfirmTitle": {
+    "description": "Title of the destructive confirm dialog before clearing all completed downloads"
+  },
+  "downloadsClearCompletedConfirmBody": "All completed download files will be deleted. You can re-download chapters later.",
+  "@downloadsClearCompletedConfirmBody": {
+    "description": "Body of the destructive confirm dialog before clearing all completed downloads"
+  },
+  "downloadsChapterCount": "{count, plural, one{{count} chapter} other{{count} chapters}}",
+  "@downloadsChapterCount": {
+    "description": "Pluralised chapter count shown under each novel header in the Downloads Queue (e.g. '3 chapters')",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsBulkDeleteTooltip": "Delete all downloads for this novel",
+  "@downloadsBulkDeleteTooltip": {
+    "description": "Tooltip on the trailing icon of a Completed-bucket novel row; deletes every downloaded chapter for that novel"
+  },
+  "downloadsBulkCancelTooltip": "Cancel all for this novel",
+  "@downloadsBulkCancelTooltip": {
+    "description": "Tooltip on the trailing icon of a Queued/Downloading-bucket novel row; cancels every in-flight or queued chapter for that novel"
+  },
+  "downloadsBulkRetryTooltip": "Retry all for this novel",
+  "@downloadsBulkRetryTooltip": {
+    "description": "Tooltip on the trailing icon of a Failed/Cancelled-bucket novel row; re-queues every chapter in that bucket"
+  },
+  "downloadsBulkDeleteConfirmTitle": "Delete all downloads?",
+  "@downloadsBulkDeleteConfirmTitle": {
+    "description": "Title of the destructive confirm dialog before deleting every downloaded chapter of one novel"
+  },
+  "downloadsBulkDeleteConfirmBody": "Every downloaded chapter for \"{novelTitle}\" will be removed. You can re-download them later.",
+  "@downloadsBulkDeleteConfirmBody": {
+    "description": "Body of the destructive confirm dialog before bulk-deleting one novel's downloads; novelTitle is interpolated.",
+    "placeholders": {
+      "novelTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "routeNotFound": "Page not found",
+  "@routeNotFound": {
+    "description": "Fallback screen title for an unmatched route or malformed deep link"
+  },
+  "routeNotFoundGoHome": "Go to Library",
+  "@routeNotFoundGoHome": {
+    "description": "Button on the route-not-found screen that returns to the Library tab"
+  },
+  "errorNoConnection": "No internet connection. Check your connection and try again.",
+  "@errorNoConnection": {
+    "description": "Shown when a request fails because of a network/connection problem (offline, timeout, host unreachable)."
+  },
+  "networkRetrying": "Retrying…",
+  "@networkRetrying": {
+    "description": "Discreet caption shown under a loading spinner while a transient network request is being retried."
+  },
+  "cloudflareTitle": "Protected by Cloudflare",
+  "@cloudflareTitle": {
+    "description": "Title of the inline error / sheet shown when a source is gated behind a Cloudflare challenge."
+  },
+  "cloudflareBody": "This source is behind a Cloudflare check. Solve it once in your browser, then paste the clearance below to continue.",
+  "@cloudflareBody": {},
+  "cloudflareSolve": "Solve Cloudflare",
+  "@cloudflareSolve": {
+    "description": "Button that opens the Cloudflare solve sheet."
+  },
+  "cloudflareOpenInBrowser": "Open in browser",
+  "@cloudflareOpenInBrowser": {},
+  "cloudflareStep1": "1. Open the site in your browser and wait for the \"Just a moment…\" check to finish.",
+  "@cloudflareStep1": {},
+  "cloudflareStep2": "2. Open DevTools (F12) → Application → Cookies, and copy the value of the cf_clearance cookie.",
+  "@cloudflareStep2": {},
+  "cloudflareStep3": "3. Paste the cf_clearance value below. The User-Agent is pre-filled to match the app — only change it if you solved in a browser with a different one.",
+  "@cloudflareStep3": {},
+  "cloudflareClearanceLabel": "cf_clearance cookie value",
+  "@cloudflareClearanceLabel": {},
+  "cloudflareUserAgentLabel": "User-Agent",
+  "@cloudflareUserAgentLabel": {},
+  "cloudflareTest": "Test connection",
+  "@cloudflareTest": {},
+  "cloudflareApply": "Save & retry",
+  "@cloudflareApply": {},
+  "cloudflareTestSuccess": "Clearance works — you're through.",
+  "@cloudflareTestSuccess": {},
+  "cloudflareTestStillChallenged": "Still challenged — double-check the cookie and User-Agent match the browser you solved it in.",
+  "@cloudflareTestStillChallenged": {},
+  "cloudflareTestNetworkError": "Couldn't reach the source to test. Check your connection.",
+  "@cloudflareTestNetworkError": {},
+  "cloudflareMissingFields": "Paste both the cf_clearance value and the User-Agent.",
+  "@cloudflareMissingFields": {},
+  "cloudflareCouldNotOpen": "Couldn't open a browser on this device.",
+  "@cloudflareCouldNotOpen": {},
+  "cloudflareWebViewHint": "Complete the check below — this closes automatically once you're through.",
+  "@cloudflareWebViewHint": {
+    "description": "Hint shown above the in-app WebView while the user solves a Cloudflare challenge on mobile."
+  },
+  "cloudflareApplying": "Applying…",
+  "@cloudflareApplying": {
+    "description": "Shown briefly while the extracted clearance is saved after a successful mobile WebView solve."
+  },
+  "settingsBackup": "Backup & restore",
+  "@settingsBackup": {
+    "description": "Title of the Settings -> Backup screen and its row"
+  },
+  "settingsBackupSubtitle": "Export your library, automatic backups",
+  "@settingsBackupSubtitle": {
+    "description": "Subtitle of the Settings -> Backup row"
+  },
+  "backupManualSection": "Back up and restore",
+  "@backupManualSection": {
+    "description": "Section header for the manual export/import actions"
+  },
+  "backupExportAction": "Export backup",
+  "@backupExportAction": {
+    "description": "Action that writes a backup file to a location the user picks"
+  },
+  "backupExportSubtitle": "Save a copy you can keep anywhere",
+  "@backupExportSubtitle": {
+    "description": "Subtitle of the export row"
+  },
+  "backupExportTitle": "Save backup",
+  "@backupExportTitle": {
+    "description": "Title of the system save-file dialog"
+  },
+  "backupExportDone": "Backup saved",
+  "@backupExportDone": {
+    "description": "Snackbar after a successful export"
+  },
+  "backupExportFailed": "Couldn't save the backup.",
+  "@backupExportFailed": {
+    "description": "Snackbar when an export fails"
+  },
+  "backupRestoreAction": "Restore from file",
+  "@backupRestoreAction": {
+    "description": "Action that imports a backup file"
+  },
+  "backupRestoreSubtitle": "Merge a backup into this device",
+  "@backupRestoreSubtitle": {
+    "description": "Subtitle of the restore row"
+  },
+  "backupRestoreTitle": "Choose a backup",
+  "@backupRestoreTitle": {
+    "description": "Title of the system open-file dialog"
+  },
+  "backupRestoreConfirmTitle": "Restore this backup?",
+  "@backupRestoreConfirmTitle": {
+    "description": "Confirm dialog title before restoring"
+  },
+  "backupRestoreConfirmBody": "Your current library is kept. Anything from the backup that is missing here is added, and chapters you have already read stay read.",
+  "@backupRestoreConfirmBody": {
+    "description": "Confirm dialog body explaining that restore merges and never deletes"
+  },
+  "backupRestoreDone": "Restored {novels} novels and {chapters} chapters",
+  "@backupRestoreDone": {
+    "description": "Snackbar summarising a restore",
+    "placeholders": {
+      "novels": {
+        "type": "int"
+      },
+      "chapters": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoreFailed": "Couldn't read that backup file.",
+  "@backupRestoreFailed": {
+    "description": "Snackbar when a restore fails"
+  },
+  "backupMissingPluginsTitle": "Some sources aren't installed",
+  "@backupMissingPluginsTitle": {
+    "description": "Dialog title listing plugins the restored library needs"
+  },
+  "backupMissingPluginsBody": "Install these sources to read the novels that came with this backup:\n\n{plugins}",
+  "@backupMissingPluginsBody": {
+    "description": "Dialog body listing the missing plugin ids",
+    "placeholders": {
+      "plugins": {
+        "type": "String"
+      }
+    }
+  },
+  "backupAutoSection": "Automatic backups",
+  "@backupAutoSection": {
+    "description": "Section header for the auto-backup frequency picker"
+  },
+  "backupFrequencyOff": "Off",
+  "@backupFrequencyOff": {
+    "description": "Auto-backup frequency option - disabled"
+  },
+  "backupFrequencyDaily": "Daily",
+  "@backupFrequencyDaily": {
+    "description": "Auto-backup frequency option - once a day"
+  },
+  "backupFrequencyWeekly": "Weekly",
+  "@backupFrequencyWeekly": {
+    "description": "Auto-backup frequency option - once a week"
+  },
+  "backupRunNow": "Back up now",
+  "@backupRunNow": {
+    "description": "Action that writes an automatic backup immediately"
+  },
+  "backupNeverRun": "No automatic backup yet",
+  "@backupNeverRun": {
+    "description": "Subtitle when no automatic backup has run"
+  },
+  "backupLastRun": "Last backup {when}",
+  "@backupLastRun": {
+    "description": "Subtitle showing when the last automatic backup ran",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "backupSavedLocal": "Backup saved on this device",
+  "@backupSavedLocal": {
+    "description": "Snackbar after an automatic backup runs"
+  },
+  "backupStoredCopies": "{count, plural, =0{No saved copies} one{1 saved copy} other{{count} saved copies}}",
+  "@backupStoredCopies": {
+    "description": "How many automatic backups are currently stored",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupStoredCopiesSubtitle": "Older copies are removed automatically",
+  "@backupStoredCopiesSubtitle": {
+    "description": "Explains backup rotation"
+  },
+  "backupContentsSection": "What's included",
+  "@backupContentsSection": {
+    "description": "Section header for the backup contents explainer"
+  },
+  "backupContentsBody": "Your library, reading progress, bookmarks, categories, history, sources list and settings.\n\nDownloaded chapters and covers are not included - they can be downloaded again, and including them would make backups enormous. Sign-in cookies are never backed up.",
+  "@backupContentsBody": {
+    "description": "Explains exactly what a backup contains and what it omits"
+  },
+  "backupUninstallWarning": "Automatic backups are stored inside the app, so they are deleted if you uninstall it. Use Export backup to keep a copy somewhere safe.",
+  "@backupUninstallWarning": {
+    "description": "Warns that app-internal automatic backups do not survive uninstall"
+  },
+  "commonOk": "OK",
+  "@commonOk": {
+    "description": "Generic acknowledge action"
+  },
+  "browseExtensionEnabled": "{name} enabled",
+  "@browseExtensionEnabled": {
+    "description": "Snackbar after enabling a source",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "browseExtensionUninstall": "Uninstall",
+  "@browseExtensionUninstall": {
+    "description": "Overflow action + confirm button that removes a source"
+  },
+  "browseExtensionUninstallTitle": "Uninstall {name}?",
+  "@browseExtensionUninstallTitle": {
+    "description": "Confirm dialog title before uninstalling a source",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "browseExtensionUninstallBody": "Novels you added from this source stay in your library, but you won't be able to read new chapters until you reinstall it.",
+  "@browseExtensionUninstallBody": {
+    "description": "Confirm dialog body explaining what uninstalling a source does"
+  },
+  "browseExtensionUninstalled": "{name} uninstalled",
+  "@browseExtensionUninstalled": {
+    "description": "Snackbar after uninstalling a source",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "browseDevInstall": "Install test source (dev)",
+  "@browseDevInstall": {
+    "description": "Debug-only button that installs the bundled test plugin"
+  },
+  "browseDevInstallDone": "Test source installed",
+  "@browseDevInstallDone": {
+    "description": "Snackbar after the dev test source installs"
+  },
+  "browseDevInstallFailed": "Couldn't install the test source.",
+  "@browseDevInstallFailed": {
+    "description": "Snackbar when the dev test source fails to install"
+  },
+  "commonRetry": "Retry",
+  "@commonRetry": {
+    "description": "Generic retry action, used by the shared error state"
+  },
+  "browseExtensionsEmpty": "No extensions installed yet.",
+  "@browseExtensionsEmpty": {
+    "description": "Shown in the Extensions list when nothing is installed"
+  },
+  "settingsLoadFailed": "Couldn't load these settings.",
+  "@settingsLoadFailed": {
+    "description": "Inline error when a settings screen's stream fails"
+  },
+  "categoriesLoadFailed": "Couldn't load your categories.",
+  "@categoriesLoadFailed": {
+    "description": "Inline error when the categories stream fails"
+  },
+  "migrateLoadSourcesFailed": "Couldn't load your sources.",
+  "@migrateLoadSourcesFailed": {
+    "description": "Inline error when Migrate can't read the plugin list"
+  },
+  "migrateLoadNovelsFailed": "Couldn't load novels from this source.",
+  "@migrateLoadNovelsFailed": {
+    "description": "Inline error when Migrate can't read a source's library novels"
+  },
+  "pluginReposLoadFailed": "Couldn't load your repositories.",
+  "@pluginReposLoadFailed": {
+    "description": "Inline error when the plugin-repos stream fails"
+  },
+  "availablePluginsLoadFailed": "Couldn't load available extensions.",
+  "@availablePluginsLoadFailed": {
+    "description": "Inline error when the available-plugins aggregation fails"
+  },
+  "downloadsLocationCurrent": "Storage folder",
+  "@downloadsLocationCurrent": {
+    "description": "Row title showing where chapters and backups are kept"
+  },
+  "downloadsLocationNotSet": "Choose a folder",
+  "@downloadsLocationNotSet": {
+    "description": "Row title when no storage folder has been chosen yet"
+  },
+  "downloadsLocationChanged": "Storage folder updated",
+  "@downloadsLocationChanged": {
+    "description": "Snackbar after picking a storage folder"
+  },
+  "downloadsLocationFailed": "Couldn't set that folder.",
+  "@downloadsLocationFailed": {
+    "description": "Snackbar when picking a storage folder fails"
+  },
+  "downloadsRescanAction": "Find downloaded chapters",
+  "@downloadsRescanAction": {
+    "description": "Action that re-attaches chapter files already in the storage folder"
+  },
+  "downloadsRescanSubtitle": "Match files already in the folder to your library",
+  "@downloadsRescanSubtitle": {
+    "description": "Subtitle of the rescan row"
+  },
+  "downloadsRescanDone": "{count, plural, =0{No new chapters found} one{Found 1 downloaded chapter} other{Found {count} downloaded chapters}}",
+  "@downloadsRescanDone": {
+    "description": "Snackbar reporting how many chapter files were re-attached",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsRescanFailed": "Couldn't scan the folder.",
+  "@downloadsRescanFailed": {
+    "description": "Snackbar when the rescan fails"
+  },
+  "browseLoadSourcesFailed": "Couldn't load your sources.",
+  "@browseLoadSourcesFailed": {
+    "description": "Inline error when the installed-sources query fails on Browse"
+  },
+  "browseSourcesEmptyTitle": "No sources installed",
+  "@browseSourcesEmptyTitle": {
+    "description": "Empty-state headline on Browse -> Sources"
+  },
+  "browseSourcesEmptyBody": "Install a source to discover and read novels.",
+  "@browseSourcesEmptyBody": {
+    "description": "Empty-state subtitle on Browse -> Sources"
+  },
+  "browseSourcesEmptyCta": "Browse extensions",
+  "@browseSourcesEmptyCta": {
+    "description": "Empty-state button that switches to the Extensions tab"
+  },
+  "browseInstalledSection": "Installed",
+  "@browseInstalledSection": {
+    "description": "Section header above the installed-extensions list"
+  },
+  "browseSearchExtensions": "Search extensions",
+  "@browseSearchExtensions": {
+    "description": "Tooltip on the Extensions search toggle"
+  },
+  "browseSearchExtensionsHint": "Search installed extensions",
+  "@browseSearchExtensionsHint": {
+    "description": "Placeholder in the Extensions search field"
+  },
+  "browseManageExtension": "Manage extension",
+  "@browseManageExtension": {
+    "description": "Tooltip on the per-extension overflow menu"
+  },
+  "browseExtensionDisable": "Disable",
+  "@browseExtensionDisable": {
+    "description": "Overflow action that hides a source without uninstalling it"
+  },
+  "browseExtensionEnable": "Enable",
+  "@browseExtensionEnable": {
+    "description": "Overflow action that re-enables a disabled source"
+  },
+  "browseExtensionDisabled": "{name} disabled",
+  "@browseExtensionDisabled": {
+    "description": "Snackbar after disabling a source",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDownloads": "Downloads",
+  "@settingsDownloads": {
+    "description": "Title of the Settings -> Downloads screen and its row"
+  },
+  "settingsDownloadsSubtitle": "Storage folder, find downloaded chapters",
+  "@settingsDownloadsSubtitle": {
+    "description": "Subtitle of the Settings -> Downloads row"
+  },
+  "downloadsLocationSection": "Storage folder",
+  "@downloadsLocationSection": {
+    "description": "Section header for the storage-folder picker"
+  },
+  "downloadsLocationNote": "Chapters are saved as readable text files in this folder, so you can open them anywhere. They stay there if you uninstall the app — use \"Find downloaded chapters\" to reconnect them afterwards.",
+  "@downloadsLocationNote": {
+    "description": "Explains the storage folder and that files survive uninstall"
+  },
+  "backupFolderNote": "Backups are saved in your storage folder, alongside your chapters, so they survive uninstalling the app. On Android you need to choose that folder first.",
+  "@backupFolderNote": {
+    "description": "Explains where automatic backups are written and that a folder must be chosen"
+  },
+  "pluginErrorBannerBody": "This source isn't responding correctly — it may be broken or out of date.",
+  "@pluginErrorBannerBody": {
+    "description": "Persistent banner shown when a plugin throws or returns a malformed result (not a network problem)."
+  },
+  "pluginErrorDisable": "Disable source",
+  "@pluginErrorDisable": {},
+  "pluginErrorDismiss": "Dismiss",
+  "@pluginErrorDismiss": {},
+  "pluginErrorDisabled": "Source disabled. Re-enable it from Browse → Extensions.",
+  "@pluginErrorDisabled": {},
+  "readerSettingsReadingSection": "Reading",
+  "@readerSettingsReadingSection": {
+    "description": "Section header for reader behaviour toggles"
+  },
+  "readerSettingsKeepScreenOn": "Keep screen on",
+  "readerSettingsKeepScreenOnSubtitle": "Stop the screen dimming while you read",
+  "readerSettingsShowProgress": "Show progress",
+  "readerSettingsShowProgressSubtitle": "Percentage read, next to the chapter counter",
+  "errorDownloadedOnlyMode": "Downloaded-only mode is on, so nothing was fetched. Turn it off in Settings to load this from the source.",
+  "@errorDownloadedOnlyMode": {
+    "description": "Shown when a source fetch is refused because downloaded-only mode is enabled"
+  },
+  "settingsGeneralSection": "General",
+  "settingsIncognitoMode": "Incognito mode",
+  "settingsIncognitoModeSubtitle": "Do not record history, read progress, or your place in a chapter",
+  "settingsDownloadedOnlyMode": "Downloaded only",
+  "settingsDownloadedOnlySubtitle": "Hide novels with nothing saved, and never fetch from a source",
+  "settingsParallelDownloads": "Simultaneous sources",
+  "settingsParallelDownloadsSubtitle": "How many sources download at once. Never more than one chapter per source.",
+  "settingsDownloadAhead": "Download ahead",
+  "settingsDownloadAheadSubtitle": "Queue the next chapters while you read. Off keeps downloads manual.",
+  "settingsDownloadAheadOff": "Off",
+  "moreUpcoming": "Upcoming",
+  "moreUpcomingSubtitle": "When your library expects its next chapters",
+  "upcomingTitle": "Upcoming",
+  "upcomingEmptyTitle": "Nothing scheduled yet",
+  "upcomingEmptyBody": "Refresh your library and Waraq will work out how often each novel updates.",
+  "upcomingBucketOverdue": "Expected already",
+  "upcomingBucketToday": "Today",
+  "upcomingBucketTomorrow": "Tomorrow",
+  "upcomingBucketThisWeek": "This week",
+  "upcomingBucketLater": "Later",
+  "upcomingEveryNDays": "About every {days} days",
+  "@upcomingEveryNDays": {
+    "description": "Estimated release cadence. {days} is a number."
+  },
+  "upcomingEveryDay": "About every day",
+  "upcomingEstimateNote": "Estimates come from each novel's own release history, so they get better as more chapters arrive.",
+  "aboutDebugInfo": "Debug info",
+  "aboutDebugInfoSubtitle": "Copy your versions and installed sources for a bug report",
+  "aboutDebugInfoCopied": "Debug info copied",
+  "settingsKeepReadChapters": "Delete read chapters",
+  "settingsKeepReadChaptersSubtitle": "Free space by removing downloads you have finished. Bookmarked chapters are always kept.",
+  "settingsKeepReadChaptersOff": "Never",
+  "settingsKeepReadChaptersImmediate": "Once read",
+  "settingsKeepReadChaptersKeep": "Keep last {count}",
+  "@settingsKeepReadChaptersKeep": {
+    "description": "Keep the last N read chapters before deleting older ones. {count} is a number."
+  },
+  "errorUntrustedPlugin": "This source's code has changed since you installed it, so it was not run. Reinstall it from Browse to approve the new version.",
+  "@errorUntrustedPlugin": {
+    "description": "Shown when stored plugin code no longer matches what was installed"
+  },
+  "settingsRevokePluginTrust": "Revoke source approvals",
+  "settingsRevokePluginTrustSubtitle": "Every installed source must be reinstalled before it runs again",
+  "settingsRevokePluginTrustDone": "Source approvals revoked",
+  "settingsSecuritySection": "Security",
+  "moreStats": "Statistics",
+  "moreStatsSubtitle": "What you have read and how much is saved",
+  "statsTitle": "Statistics",
+  "statsLibrarySection": "Library",
+  "statsReadingSection": "Reading",
+  "statsStorageSection": "Storage",
+  "statsNovels": "Novels",
+  "statsSources": "Sources",
+  "statsChapters": "Chapters",
+  "statsChaptersRead": "Chapters read",
+  "statsCompleted": "Finished novels",
+  "statsTimeRead": "Time spent reading",
+  "statsDownloaded": "Downloaded chapters",
+  "statsNoReadingTime": "Not yet",
+  "statsHoursMinutes": "{hours}h {minutes}m",
+  "@statsHoursMinutes": {
+    "description": "Duration. {hours} and {minutes} are numbers."
+  },
+  "statsMinutes": "{minutes}m",
+  "@statsMinutes": {
+    "description": "Duration under an hour. {minutes} is a number."
+  },
+  "libraryFilterDownloaded": "Downloaded",
+  "libraryFilterStarted": "Started",
+  "libraryFilterBookmarked": "Bookmarked",
+  "libraryFilterTriHint": "Tap to include, tap again to exclude",
+  "settingsSecurity": "Security",
+  "settingsSecuritySubtitle": "Lock the app and hide it from screenshots",
+  "settingsAppLock": "App lock",
+  "settingsAppLockSubtitle": "Require your fingerprint, face, or device PIN to open Waraq",
+  "settingsAppLockUnavailable": "Set up a screen lock on your device first",
+  "settingsAppLockNever": "Never",
+  "settingsAppLockImmediately": "Immediately",
+  "settingsAppLockOneMinute": "After 1 minute",
+  "settingsAppLockFiveMinutes": "After 5 minutes",
+  "settingsSecureScreen": "Hide from screenshots",
+  "settingsSecureScreenSubtitle": "Blocks screenshots, screen recording, and the app switcher preview",
+  "appLockPrompt": "Unlock Waraq",
+  "appLockLocked": "Waraq is locked",
+  "appLockUnlockAction": "Unlock",
+  "statsStorageUsed": "Space used",
+  "statsBytes": "{bytes} B",
+  "@statsBytes": {
+    "description": "Size in bytes. {bytes} is a number."
+  },
+  "statsKilobytes": "{size} KB",
+  "@statsKilobytes": {
+    "description": "Size in kilobytes. {size} is a formatted number."
+  },
+  "statsMegabytes": "{size} MB",
+  "@statsMegabytes": {
+    "description": "Size in megabytes. {size} is a formatted number."
+  },
+  "statsGigabytes": "{size} GB",
+  "@statsGigabytes": {
+    "description": "Size in gigabytes. {size} is a formatted number."
+  },
+  "settingsHideInLibrary": "Hide novels already in your library",
+  "settingsHideInLibrarySubtitle": "Browse and search results only show what you have not added yet",
+  "globalSearchAllInLibrary": "All results are already in your library",
+  "downloadsReindexRemoved": "{count, plural, one{1 chapter was no longer on disk} other{{count} chapters were no longer on disk}}",
+  "@downloadsReindexRemoved": {
+    "description": "Part of the reindex snackbar: how many download records were dropped because the file was gone. {count} is a number."
+  },
+  "downloadsReindexNothing": "Everything already matches",
+  "downloadsReindexDuplicates": "{count, plural, one{1 duplicate file removed} other{{count} duplicate files removed}}",
+  "@downloadsReindexDuplicates": {
+    "description": "Part of the reindex snackbar: duplicate chapter files cleaned up. {count} is a number."
+  },
+  "settingsAutoCheck": "Check downloads folder",
+  "settingsAutoCheckSubtitle": "Notice chapters you added or deleted outside the app",
+  "settingsAutoCheckNever": "Only when I ask",
+  "settingsAutoCheckLaunch": "Every launch",
+  "settingsAutoCheckHourly": "Hourly",
+  "settingsAutoCheckDaily": "Daily",
+  "settingsStorageSection": "Cache and cookies",
+  "settingsClearCookies": "Clear cookies",
+  "settingsClearCookiesSubtitle": "Signs you out of every source. Try this when a source starts failing for no clear reason.",
+  "settingsClearWebView": "Clear browser data",
+  "settingsClearWebViewSubtitle": "The in-app browser keeps its own cookies and cache, separate from the above",
+  "settingsClearImageCache": "Clear image cache",
+  "settingsClearImageCacheSubtitle": "Covers and source icons are re-fetched. Saved library covers are kept.",
+  "settingsCleared": "Cleared",
+  "settingsClearFailed": "Couldn't clear that.",
+  "moreSectionLibrary": "Your reading",
+  "moreSectionApp": "App",
+  "moreSettingsSubtitle": "Appearance, reader, downloads, security",
+  "bannerDownloadedOnly": "Downloaded only",
+  "bannerIncognito": "Incognito",
+  "bannerReindexing": "Checking downloads folder…",
+  "downloadsReindexImported": "{count, plural, one{1 novel restored from files} other{{count} novels restored from files}}",
+  "@downloadsReindexImported": {
+    "description": "Part of the reindex snackbar: novels rebuilt from a chapters folder. {count} is a number."
+  },
+  "localSourceName": "My files",
+  "settingsLocalScan": "Import my own novels",
+  "settingsLocalScanSubtitle": "Put a folder of .txt chapters in the local folder and it appears in your library",
+  "settingsLocalScanDone": "{count, plural, =0{No novels found in the local folder} one{Imported 1 novel} other{Imported {count} novels}}",
+  "@settingsLocalScanDone": {
+    "description": "Snackbar after scanning the local folder. {count} is a number."
+  },
+  "browseOnThisDevice": "On this device",
+  "browseMyFiles": "My files",
+  "browseMyFilesEmpty": "Read your own chapters — no extension needed",
+  "browseMyFilesCount": "{novels, plural, one{1 novel} other{{novels} novels}} · {chapters, plural, one{1 chapter} other{{chapters} chapters}}",
+  "@browseMyFilesCount": {
+    "description": "Subtitle on the My files row. Both placeholders are numbers."
+  },
+  "localSourceTitle": "My files",
+  "localSourceHowTo": "How to add novels",
+  "localSourceHowToBody": "In your storage folder, make a folder called local. Inside it, one folder per novel — its name becomes the title. Put the chapters in as .txt files; they read in name order, so number them.",
+  "localSourceOptional": "Optional: a cover.jpg for the artwork, and a details.json for author, description and genres.",
+  "localSourceImport": "Check for new files",
+  "localSourceEmptyTitle": "No novels yet",
+  "extensionUpdatesSection": "Update available",
+  "@extensionUpdatesSection": {
+    "description": "Header above the list of installed extensions that have a newer version in a repo."
+  },
+  "extensionUpdatesUpdateAll": "Update all",
+  "@extensionUpdatesUpdateAll": {
+    "description": "Button that updates every extension with a pending update."
+  },
+  "extensionUpdatesDone": "Updated {count} extensions.",
+  "@extensionUpdatesDone": {
+    "description": "Snackbar after Update all succeeds for every extension.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "extensionUpdatesPartial": "Updated {done} of {total} — some failed.",
+  "@extensionUpdatesPartial": {
+    "description": "Snackbar after Update all when at least one extension failed.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "browseExtensionsNoMatch": "No extensions match “{query}”.",
+  "@browseExtensionsNoMatch": {
+    "description": "Empty state when the installed-extension search matches nothing.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "sourceNotResponding": "Not responding",
+  "@sourceNotResponding": {
+    "description": "Badge on a source that failed for every library novel on the last refresh."
+  },
+  "migrateLeadIn": "Moving a novel to another source keeps its place in your library — chapters you’ve read, bookmarks and categories all come across. Pick the source you’re moving away from.",
+  "@migrateLeadIn": {
+    "description": "Explanatory text at the top of Browse > Migrate."
+  },
+  "migrateSourcesInLibrary": "Sources in your library",
+  "@migrateSourcesInLibrary": {
+    "description": "Section header above the source list on Browse > Migrate."
+  },
+  "settingsNavSection": "Navigation",
+  "@settingsNavSection": {
+    "description": "Section header for the bottom-navigation settings."
+  },
+  "settingsNavStyle": "Style",
+  "@settingsNavStyle": {
+    "description": "Sub-header above the nav container shape picker."
+  },
+  "navStyleAnchored": "Anchored",
+  "@navStyleAnchored": {
+    "description": "Nav style: full-width bar attached to the bottom edge."
+  },
+  "navStyleAnchoredSubtitle": "Full width, resting on the bottom edge",
+  "@navStyleAnchoredSubtitle": {
+    "description": "Explains the anchored nav style."
+  },
+  "navStyleFloating": "Floating",
+  "@navStyleFloating": {
+    "description": "Nav style: inset floating pill."
+  },
+  "navStyleFloatingSubtitle": "A pill hovering above the page",
+  "@navStyleFloatingSubtitle": {
+    "description": "Explains the floating nav style."
+  },
+  "settingsNavLabels": "Labels",
+  "@settingsNavLabels": {
+    "description": "Sub-header above the nav label-density picker."
+  },
+  "navLabelsAll": "All tabs",
+  "@navLabelsAll": {
+    "description": "Label mode: every destination named."
+  },
+  "navLabelsSelected": "Selected tab only",
+  "@navLabelsSelected": {
+    "description": "Label mode: only the current destination named."
+  },
+  "navLabelsNone": "No labels",
+  "@navLabelsNone": {
+    "description": "Label mode: icons only."
+  },
+  "settingsNavTabs": "Tabs",
+  "@settingsNavTabs": {
+    "description": "Sub-header above the show/hide tab switches."
+  },
+  "settingsNavShowUpdates": "Show Updates",
+  "@settingsNavShowUpdates": {
+    "description": "Switch that shows or hides the Updates tab."
+  },
+  "settingsNavShowHistory": "Show History",
+  "@settingsNavShowHistory": {
+    "description": "Switch that shows or hides the History tab."
+  },
+  "settingsNavTabsHint": "Hidden tabs stay reachable from More.",
+  "@settingsNavTabsHint": {
+    "description": "Reassurance that hiding a tab does not lose the screen."
+  }
 }
