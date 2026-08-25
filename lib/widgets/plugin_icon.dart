@@ -14,6 +14,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -82,6 +83,15 @@ class _PluginIconState extends ConsumerState<PluginIcon> {
 
     final id = widget.pluginId;
     if (id != null) {
+      // `initState`'s cache attempt runs BEFORE this build kicks off the
+      // storage provider, so it's a no-op on first mount (store still null).
+      // Re-attempt the save the moment the service resolves — otherwise the
+      // icon is only ever persisted by the one-shot backfill, and a plugin
+      // installed after that ran would never get cached (→ works online via
+      // the network fallback, glyph offline).
+      ref.listen(pluginIconStorageProvider, (_, next) {
+        if (next.hasValue) _cacheIfNeeded();
+      });
       // `valueOrNull` stays null until the service finishes init (or forever
       // in widget tests where path_provider is absent) — both degrade to the
       // network path below.
@@ -143,18 +153,26 @@ class _PluginIconState extends ConsumerState<PluginIcon> {
       borderRadius: radius,
       child: Opacity(
         opacity: widget.enabled ? 1 : 0.4,
-        child: Image.network(
-          u,
+        // `CachedNetworkImage` (not `Image.network`) is what makes icons
+        // survive OFFLINE: flutter_cache_manager writes every fetched icon to
+        // a disk cache, so a later render — including with no network —
+        // serves the file without a request, exactly like NovelCover's covers.
+        // Plain `Image.network` only fills the in-memory cache, so it dropped
+        // to the glyph on every cold start / offline session. The permanent
+        // `Image.file` tier above still wins first for installed plugins.
+        child: CachedNetworkImage(
+          imageUrl: u,
           width: widget.size,
           height: widget.size,
           fit: BoxFit.cover,
-          gaplessPlayback: true,
-          // Show the fallback glyph while the network image loads and if it
-          // fails (repo offline / 404 / non-image) — never a broken-image
-          // box or a layout jump.
-          loadingBuilder: (ctx, child, progress) =>
-              progress == null ? child : fallback,
-          errorBuilder: (_, _, _) => fallback,
+          // Same glyph while loading, on error, and on an offline cache miss
+          // — no size jump, never a broken-image box (mirrors the old
+          // loadingBuilder / errorBuilder behaviour).
+          placeholder: (_, _) => fallback,
+          errorWidget: (_, _, _) => fallback,
+          // Decode small — the icon paints at `size` logical px; ~3× covers
+          // hi-DPI. The disk cache keeps full resolution regardless.
+          memCacheWidth: (widget.size * 3).round(),
         ),
       ),
     );

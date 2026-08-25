@@ -5,6 +5,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// Shows a destructive confirmation dialog. Returns:
 /// - `true`  when the user confirms the destructive action,
 /// - `false` when the user cancels,
@@ -14,8 +16,11 @@ Future<bool?> showAdaptiveDestructiveDialog({
   required String title,
   required String message,
   required String destructiveLabel,
-  String cancelLabel = 'Cancel',
+  String? cancelLabel,
 }) {
+  // Localized by default: this one string sat in English on EVERY
+  // destructive dialog in the app, including the Arabic locale.
+  final cancel = cancelLabel ?? AppLocalizations.of(context).commonCancel;
   if (Theme.of(context).platform == TargetPlatform.iOS) {
     return showCupertinoDialog<bool>(
       context: context,
@@ -26,7 +31,7 @@ Future<bool?> showAdaptiveDestructiveDialog({
           CupertinoDialogAction(
             isDefaultAction: true,
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(cancelLabel),
+            child: Text(cancel),
           ),
           CupertinoDialogAction(
             isDestructiveAction: true,
@@ -45,7 +50,7 @@ Future<bool?> showAdaptiveDestructiveDialog({
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(cancelLabel),
+          child: Text(cancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(

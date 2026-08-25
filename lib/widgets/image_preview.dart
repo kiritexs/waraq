@@ -48,6 +48,16 @@ Future<void> showCoverPreview(
   );
 }
 
+/// Max decode width for the full-screen preview, in physical pixels.
+///
+/// Cover URLs come from untrusted plugin-scraped pages, and this view used
+/// to decode at FULL resolution "so zooming stays crisp" — which means a
+/// source serving a 20000x20000 image allocates gigabytes and OOM-kills
+/// the app (a decoded bitmap is 4 bytes per pixel regardless of how small
+/// the compressed file is). 1600 px stays sharp through the viewer's 5x
+/// zoom on any realistic screen while capping a single decode at ~14 MB.
+const int _kPreviewDecodeWidth = 1600;
+
 class _CoverPreviewScreen extends ConsumerWidget {
   const _CoverPreviewScreen({
     this.novelId,
@@ -119,6 +129,8 @@ class _CoverPreviewScreen extends ConsumerWidget {
         return Image.file(
           File(localPath),
           fit: BoxFit.contain,
+          // Bounded decode — see [_kPreviewDecodeWidth].
+          cacheWidth: _kPreviewDecodeWidth,
           // Corrupt/partial local file → try the network instead.
           errorBuilder: (_, _, _) => _networkImage(),
         );
@@ -132,7 +144,8 @@ class _CoverPreviewScreen extends ConsumerWidget {
     return CachedNetworkImage(
       imageUrl: coverUrl!,
       fit: BoxFit.contain,
-      // Full-resolution decode (no memCacheWidth) so zooming stays crisp.
+      // Bounded decode — see [_kPreviewDecodeWidth].
+      memCacheWidth: _kPreviewDecodeWidth,
       placeholder: (_, _) => const Center(
         child: SizedBox(
           width: 32,

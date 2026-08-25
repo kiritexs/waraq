@@ -5,6 +5,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../l10n/generated/app_localizations.dart';
+
 import '../core/theme/spacing.dart';
 
 class ErrorState extends StatelessWidget {
@@ -40,7 +42,11 @@ class ErrorState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 64, color: scheme.outline),
+            Icon(
+              icon,
+              size: 64,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               message,
@@ -63,7 +69,9 @@ class ErrorState extends StatelessWidget {
               const SizedBox(height: AppSpacing.lg),
               FilledButton.icon(
                 icon: const Icon(Icons.refresh),
-                label: Text(retryLabel ?? 'Retry'),
+                label: Text(
+                  retryLabel ?? AppLocalizations.of(context).commonRetry,
+                ),
                 onPressed: onRetry,
               ),
             ],
@@ -96,7 +104,11 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 56, color: scheme.outline),
+            Icon(
+              icon,
+              size: 56,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               message,
