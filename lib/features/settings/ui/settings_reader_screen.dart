@@ -17,6 +17,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/error_state.dart';
 
 class SettingsReaderScreen extends ConsumerWidget {
   const SettingsReaderScreen({super.key});
@@ -31,7 +32,12 @@ class SettingsReaderScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(t.settingsReader)),
       body: presetAsync.when(
         loading: () => const Center(child: AdaptiveProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => ErrorState(
+          message: t.settingsLoadFailed,
+          details: e.toString(),
+          retryLabel: t.commonRetry,
+          onRetry: () => ref.invalidate(readerThemePresetProvider),
+        ),
         data: (currentPreset) {
           final svc = ref.read(appSettingsServiceProvider);
           final fontSize = fontSizeAsync.valueOrNull ?? 18;
@@ -248,7 +254,7 @@ class _ReaderSliderRow extends StatelessWidget {
               trackHeight: 3,
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
             ),
-            child: Slider(
+            child: AdaptiveSlider(
               value: value.clamp(min, max),
               min: min,
               max: max,

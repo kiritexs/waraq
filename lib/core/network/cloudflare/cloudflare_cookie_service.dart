@@ -68,7 +68,10 @@ class CloudflareCookieService {
     // every path under that host.
     final base = Uri(scheme: url.scheme, host: host, path: '/');
     await _cookieJar.saveFromResponse(base, [cookie]);
-    await CloudflareStore.instance.save(host, stripSurroundingQuotes(userAgent));
+    await CloudflareStore.instance.save(
+      host,
+      stripSurroundingQuotes(userAgent),
+    );
     log.i('[cloudflare] applied clearance for $host');
   }
 

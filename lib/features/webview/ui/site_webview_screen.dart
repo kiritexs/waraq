@@ -26,6 +26,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/network_providers.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/adaptive/adaptive.dart';
 
 /// Opens [url] for an interactive sign-in and returns `true` if a session
 /// (cookies) was captured. On platforms without an in-app WebView
@@ -166,7 +167,7 @@ class _SiteWebViewScreenState extends ConsumerState<SiteWebViewScreen> {
                 if (_saving)
                   ColoredBox(
                     color: scheme.surface.withValues(alpha: 0.85),
-                    child: const Center(child: CircularProgressIndicator()),
+                    child: const Center(child: AdaptiveProgressIndicator()),
                   ),
               ],
             ),

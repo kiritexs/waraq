@@ -37,7 +37,11 @@ class CloudflareErrorState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.shield_outlined, size: 64, color: scheme.outline),
+            Icon(
+              Icons.shield_outlined,
+              size: 64,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               t.cloudflareTitle,

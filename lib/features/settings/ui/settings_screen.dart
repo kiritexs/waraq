@@ -56,6 +56,27 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => context.push('/more/settings/categories'),
               ),
               AppListRow(
+                title: t.settingsDownloads,
+                subtitle: t.settingsDownloadsSubtitle,
+                leadingIcon: Icons.download_outlined,
+                trailing: const _Chevron(),
+                onTap: () => context.push('/more/settings/downloads'),
+              ),
+              AppListRow(
+                title: t.settingsBackup,
+                subtitle: t.settingsBackupSubtitle,
+                leadingIcon: Icons.backup_outlined,
+                trailing: const _Chevron(),
+                onTap: () => context.push('/more/settings/backup'),
+              ),
+              AppListRow(
+                title: t.settingsSecurity,
+                subtitle: t.settingsSecuritySubtitle,
+                leadingIcon: Icons.lock_outline,
+                trailing: const _Chevron(),
+                onTap: () => context.push('/more/settings/security'),
+              ),
+              AppListRow(
                 title: t.settingsAdvanced,
                 subtitle: t.settingsAdvancedSubtitle,
                 leadingIcon: Icons.tune,

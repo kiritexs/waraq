@@ -31,7 +31,7 @@ Future<void> initDesktopWindow() async {
     size: Size(1120, 760),
     minimumSize: Size(480, 600),
     center: true,
-    title: 'Novel',
+    title: 'Waraq',
     // Hide the OS caption but keep the resize border (NOT fully frameless):
     // the custom bar owns move/min/max/close, the border still handles
     // edge-resize + OS window snapping.

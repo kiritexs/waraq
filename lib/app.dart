@@ -8,13 +8,23 @@
 // Phase 5c (now): `themeMode` + AMOLED dark variant resolved from
 // the user's `app_theme_mode` setting (Settings → Appearance).
 
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/database/database_provider.dart';
+import 'core/plugins/plugin_trust_service.dart';
+import 'core/security/app_lock_gate.dart';
+import 'features/downloads/data/download_service.dart';
+import 'widgets/app_state_banners.dart';
+import 'features/downloads/data/reindex_status.dart';
+import 'features/local_source/data/local_library_service.dart';
 import 'core/router/app_router.dart';
+import 'features/backup/data/auto_backup_service.dart';
 import 'core/settings/app_settings_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/window/desktop_window.dart';
@@ -45,17 +55,82 @@ class NovelApp extends ConsumerStatefulWidget {
   ConsumerState<NovelApp> createState() => _NovelAppState();
 }
 
-class _NovelAppState extends ConsumerState<NovelApp> {
+class _NovelAppState extends ConsumerState<NovelApp>
+    with WidgetsBindingObserver {
   late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
     _router = createAppRouter();
+    WidgetsBinding.instance.addObserver(this);
+    // Automatic backup, checked once per launch. Deferred past the first
+    // frame so it never delays startup, and `runIfDue` is a no-op unless
+    // the user turned it on AND the interval has elapsed. Failures are
+    // swallowed inside the service — a backup must never break app start.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(autoBackupServiceProvider).runIfDue());
+      // Adopt whatever plugins are already installed as trusted. MUST
+      // run before the user can reach Browse: without it, turning on
+      // plugin-code verification would refuse to run every plugin an
+      // existing user already had, which is a broken app, not a
+      // security feature. Idempotent — only fills in missing records.
+      unawaited(
+        PluginTrustService(
+          ref.read(databaseProvider),
+        ).backfillExisting().catchError((Object _) => 0),
+      );
+      unawaited(_sweepDownloads());
+
+      // Apply FLAG_SECURE before anything sensitive can be drawn.
+      unawaited(() async {
+        final settings = ref.read(appSettingsServiceProvider);
+        final secure = await settings.getSecureScreen();
+        if (secure) {
+          await ref.read(appLockServiceProvider).setSecureScreen(true);
+        }
+      }());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // RESUME matters more than cold start for this. The real sequence is
+    // "leave the app, delete files in a file manager, come back" — a
+    // startup-only sweep would not notice until the app was killed and
+    // relaunched, which on Android may be days.
+    if (state == AppLifecycleState.resumed) unawaited(_sweepDownloads());
+  }
+
+  /// Reconciles the download table against the folder on disk, subject
+  /// to the user's chosen frequency.
+  ///
+  /// Chapters live somewhere the user can empty from a file manager, so
+  /// without this a deleted chapter keeps claiming to be downloaded —
+  /// and can't be re-downloaded, because the queue skips rows already
+  /// marked done. Silent by design: a background correctness sweep must
+  /// never surface an error, and its progress is communicated by the
+  /// banner rather than a dialog.
+  Future<void> _sweepDownloads() async {
+    try {
+      final service = await ref.read(downloadServiceProvider.future);
+      await ref.read(reindexStatusProvider.notifier).track(() async {
+        // The user's own folder first: a novel imported from `local/`
+        // needs its rows to exist before the download reconcile runs,
+        // or its files would look like orphans for one whole sweep.
+        final local = await ref.read(localLibraryServiceProvider.future);
+        await local.scan();
+        return service.reindexIfStale();
+      });
+    } catch (_) {
+      // Intentionally swallowed.
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _router.dispose();
     super.dispose();
   }
@@ -90,7 +165,10 @@ class _NovelAppState extends ConsumerState<NovelApp> {
         Widget content = child ?? const SizedBox.shrink();
         if (isDesktopPlatform && desktopWindowReady) {
           content = Column(
-            children: [const WindowTitleBar(), Expanded(child: content)],
+            children: [
+              const WindowTitleBar(),
+              Expanded(child: content),
+            ],
           );
         }
         // Transparent system bars for the edge-to-edge (full-screen) look,
@@ -110,7 +188,11 @@ class _NovelAppState extends ConsumerState<NovelApp> {
             systemNavigationBarIconBrightness: iconBrightness,
             systemNavigationBarContrastEnforced: false,
           ),
-          child: content,
+          // The lock cover sits ABOVE the desktop title bar and every
+          // route — anything rendered below it would be visible in the
+          // app-switcher thumbnail, which is one of the things the lock
+          // is for.
+          child: AppLockGate(child: AppStateBanners(child: content)),
         );
       },
       routerConfig: _router,

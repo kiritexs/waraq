@@ -17,15 +17,21 @@ import '../../features/migrate/ui/migrate_run_screen.dart';
 import '../../features/migrate/ui/migrate_source_screen.dart';
 import '../../features/more/ui/about_screen.dart';
 import '../../features/more/ui/more_screen.dart';
+import '../../features/local_source/ui/local_source_screen.dart';
+import '../../features/stats/ui/stats_screen.dart';
+import '../../features/upcoming/ui/upcoming_screen.dart';
 import '../../features/novel_details/ui/novel_details_screen.dart';
 import '../../features/reader/ui/reader_screen.dart';
 import '../../features/search/ui/global_search_screen.dart';
 import '../../features/settings/ui/settings_advanced_screen.dart';
+import '../../features/settings/ui/settings_security_screen.dart';
 import '../../features/settings/ui/settings_appearance_screen.dart';
 import '../../features/settings/ui/settings_content_screen.dart';
 import '../../features/settings/ui/settings_reader_screen.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import '../../features/updates/ui/updates_screen.dart';
+import '../../features/backup/ui/settings_backup_screen.dart';
+import '../../features/downloads/ui/settings_downloads_screen.dart';
 import '../../widgets/adaptive_shell_scaffold.dart';
 import '../../widgets/route_error_screen.dart';
 
@@ -101,11 +107,28 @@ GoRouter createAppRouter() {
             builder: (_, _) => const SettingsCategoriesScreen(),
           ),
           GoRoute(
+            path: 'security',
+            builder: (_, _) => const SettingsSecurityScreen(),
+          ),
+          GoRoute(
             path: 'advanced',
             builder: (_, _) => const SettingsAdvancedScreen(),
           ),
+          GoRoute(
+            path: 'backup',
+            builder: (_, _) => const SettingsBackupScreen(),
+          ),
+          GoRoute(
+            path: 'downloads',
+            builder: (_, _) => const SettingsDownloadsScreen(),
+          ),
         ],
       ),
+      GoRoute(
+        path: '/more/upcoming',
+        builder: (_, _) => const UpcomingScreen(),
+      ),
+      GoRoute(path: '/more/stats', builder: (_, _) => const StatsScreen()),
       GoRoute(path: '/more/about', builder: (_, _) => const AboutScreen()),
       GoRoute(
         path: '/more/downloads',
@@ -115,6 +138,10 @@ GoRouter createAppRouter() {
       // the bottom nav is hidden while the user is browsing inside a
       // source — focused experience with a back arrow exit. Same
       // convention as Novel Details + Reader + Settings.
+      GoRoute(
+        path: '/browse/local',
+        builder: (_, _) => const LocalSourceScreen(),
+      ),
       GoRoute(
         path: '/browse/source/:pluginId',
         builder: (_, state) =>

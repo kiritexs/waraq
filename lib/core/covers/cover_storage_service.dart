@@ -39,6 +39,7 @@ import '../database/database_provider.dart';
 import '../network/network_providers.dart';
 import '../network/url_guard.dart';
 import '../utils/logger.dart';
+import '../network/guarded_fetch.dart';
 
 /// Resolves the on-disk directory where covers are written. Injected
 /// via the constructor so tests hand in a `Directory.systemTemp`.
@@ -132,20 +133,42 @@ class CoverStorageService {
     // any other plugin-driven fetch.
     if (pluginUrlRejectionReason(coverUrl) != null) return;
     try {
-      final resp = await _dio.get<List<int>>(
+      // Guarded: the URL comes from a plugin-scraped page, and the guard
+      // must be re-run on every redirect hop (a 302 used to slip past it).
+      final resp = await guardedFetch<List<int>>(
+        _dio,
         coverUrl,
         options: Options(
           responseType: ResponseType.bytes,
           extra: {if (sourceId != null) 'pluginId': sourceId},
         ),
       );
-      final bytes = resp.data;
-      if (bytes == null || bytes.isEmpty || bytes.length > _maxCoverBytes) {
-        return;
-      }
+      await saveCoverBytes(novelId: novelId, bytes: resp.data);
+    } catch (e) {
+      log.w('[covers] failed to save cover for novel $novelId: $e');
+    }
+  }
+
+  /// Persists already-in-hand cover bytes.
+  ///
+  /// Split out from [saveCover] so callers that ALREADY have the image
+  /// — a local novel's `cover.jpg`, read through the storage abstraction
+  /// — don't have to invent a URL for it. On Android that file is a
+  /// `content://` document the image widgets cannot open directly, so
+  /// copying it here is what makes local covers render at all.
+  Future<void> saveCoverBytes({
+    required int novelId,
+    required List<int>? bytes,
+  }) async {
+    final dir = _dir;
+    if (dir == null) return;
+    if (bytes == null || bytes.isEmpty || bytes.length > _maxCoverBytes) {
+      return;
+    }
+    try {
       final file = File(p.join(dir.path, '$novelId'));
-      // Unique tmp name per write so two concurrent saveCover calls for
-      // the SAME novelId (e.g. add-to-library + a details refresh firing
+      // Unique tmp name per write so two concurrent saves for the SAME
+      // novelId (e.g. add-to-library + a details refresh firing
       // together) don't clobber each other's temp file mid-write.
       final tmp = File('${file.path}.${_tmpSeq++}.tmp');
       await tmp.writeAsBytes(bytes, flush: true);
@@ -163,7 +186,7 @@ class CoverStorageService {
       _evict(file);
       revision.value++;
     } catch (e) {
-      log.w('[covers] failed to save cover for novel $novelId: $e');
+      log.w('[covers] failed to write cover bytes for novel $novelId: $e');
     }
   }
 

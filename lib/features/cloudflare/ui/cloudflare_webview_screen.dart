@@ -34,6 +34,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/network_providers.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/adaptive/adaptive.dart';
 
 class CloudflareWebViewScreen extends ConsumerStatefulWidget {
   const CloudflareWebViewScreen({super.key, required this.url});
@@ -180,7 +181,7 @@ class _CloudflareWebViewScreenState
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const CircularProgressIndicator(),
+                          AdaptiveProgressIndicator(),
                           const SizedBox(height: AppSpacing.md),
                           Text(t.cloudflareApplying),
                         ],

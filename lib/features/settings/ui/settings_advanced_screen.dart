@@ -10,11 +10,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database_provider.dart';
+import '../../../core/network/network_providers.dart';
 import '../../../core/network/user_agent.dart';
+import '../../../core/storage/cache_maintenance.dart';
+import '../../../core/plugins/plugin_trust_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/app_snack_bar.dart';
 
 class SettingsAdvancedScreen extends ConsumerStatefulWidget {
   const SettingsAdvancedScreen({super.key});
@@ -119,8 +125,123 @@ class _SettingsAdvancedScreenState
               ),
             ],
           ),
+
+          const SizedBox(height: AppSpacing.xl),
+          AppSectionHeader(t.settingsStorageSection),
+          AppPanel(
+            children: [
+              AppListRow(
+                title: t.settingsClearCookies,
+                subtitle: t.settingsClearCookiesSubtitle,
+                leadingIcon: Icons.cookie_outlined,
+                onTap: () => _confirmAndClear(
+                  title: t.settingsClearCookies,
+                  message: t.settingsClearCookiesSubtitle,
+                  action: (m) => m.clearCookies(),
+                ),
+              ),
+              AppListRow(
+                title: t.settingsClearWebView,
+                subtitle: t.settingsClearWebViewSubtitle,
+                leadingIcon: Icons.public_off_outlined,
+                onTap: () => _confirmAndClear(
+                  title: t.settingsClearWebView,
+                  message: t.settingsClearWebViewSubtitle,
+                  action: (m) => m.clearWebViewData(),
+                ),
+              ),
+              AppListRow(
+                title: t.settingsClearImageCache,
+                subtitle: t.settingsClearImageCacheSubtitle,
+                leadingIcon: Icons.image_not_supported_outlined,
+                // No confirm: images re-fetch on their own, so the worst
+                // case is a moment of blank covers. Reserving the dialog
+                // for the two that actually sign you out keeps it
+                // meaningful.
+                onTap: () => _clear((m) => m.clearImageCache()),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: AppSpacing.xl),
+          AppSectionHeader(t.settingsSecuritySection),
+          AppPanel(
+            children: [
+              AppListRow(
+                title: t.settingsRevokePluginTrust,
+                subtitle: t.settingsRevokePluginTrustSubtitle,
+                leadingIcon: Icons.gpp_maybe_outlined,
+                destructive: true,
+                onTap: _revokePluginTrust,
+              ),
+            ],
+          ),
         ],
       ),
+    );
+  }
+
+  /// Runs a clear and reports the outcome honestly — a failure says so
+  /// rather than showing "Cleared" over something that didn't happen.
+  Future<void> _clear(
+    Future<ClearOutcome> Function(CacheMaintenance) action,
+  ) async {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final jar = await ref.read(cookieJarProvider.future);
+      final outcome = await action(CacheMaintenance(cookieJar: jar));
+      if (!mounted) return;
+      if (outcome.ok) {
+        messenger.showSnackBar(SnackBar(content: Text(t.settingsCleared)));
+      } else {
+        messenger.showErrorSnackBar(
+          SnackBar(content: Text(t.settingsClearFailed)),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      messenger.showErrorSnackBar(
+        SnackBar(content: Text(t.settingsClearFailed)),
+      );
+    }
+  }
+
+  /// Confirms first, for the clears that sign the user out of sources.
+  Future<void> _confirmAndClear({
+    required String title,
+    required String message,
+    required Future<ClearOutcome> Function(CacheMaintenance) action,
+  }) async {
+    final confirmed = await showAdaptiveDestructiveDialog(
+      context: context,
+      title: title,
+      message: message,
+      destructiveLabel: title,
+    );
+    if (confirmed != true || !mounted) return;
+    await _clear(action);
+  }
+
+  /// Clears every recorded source approval.
+  ///
+  /// Destructive in the "you will have work to do" sense rather than the
+  /// data-loss sense — nothing is deleted, but every installed source
+  /// stops running until it is reinstalled. That is a big enough
+  /// consequence to confirm first.
+  Future<void> _revokePluginTrust() async {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showAdaptiveDestructiveDialog(
+      context: context,
+      title: t.settingsRevokePluginTrust,
+      message: t.settingsRevokePluginTrustSubtitle,
+      destructiveLabel: t.settingsRevokePluginTrust,
+    );
+    if (confirmed != true || !mounted) return;
+    await PluginTrustService(ref.read(databaseProvider)).revokeAll();
+    messenger.showSnackBar(
+      SnackBar(content: Text(t.settingsRevokePluginTrustDone)),
     );
   }
 }

@@ -5,6 +5,11 @@
 // when the user taps it. Repainted 2026-05-18 — the screen now uses
 // a bare `Switch` inside the trailing slot of an `AppListRow`
 // (custom widget) instead of `SwitchListTile`.
+//
+// The screen now hosts THREE switches (incognito, downloaded-only,
+// NSFW), so every lookup below is scoped to its own row rather than
+// `find.byType(Switch)` — an unscoped finder would silently start
+// asserting against whichever switch happens to be first.
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +38,20 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// The Switch inside the row whose title is [label]. Scoped on purpose:
+/// this screen has several, and a bare `find.byType(Switch)` would
+/// break (or worse, quietly test the wrong one) every time a row is
+/// added.
+Finder _switchFor(String label) => find.descendant(
+  of: find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == 'AppListRow',
+    ),
+  ),
+  matching: find.byType(Switch),
+);
+
 void main() {
   testWidgets('toggle defaults to off (NSFW hidden) on a fresh DB', (
     tester,
@@ -43,8 +62,10 @@ void main() {
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
 
-    final sw = tester.widget<Switch>(find.byType(Switch));
-    expect(sw.value, isFalse);
+    expect(
+      tester.widget<Switch>(_switchFor('Show NSFW sources')).value,
+      isFalse,
+    );
 
     await _settle(tester);
   });
@@ -67,8 +88,70 @@ void main() {
     final svc = AppSettingsService(db);
     expect(await svc.getShowNsfwSources(), isTrue);
 
-    final sw = tester.widget<Switch>(find.byType(Switch));
-    expect(sw.value, isTrue);
+    expect(
+      tester.widget<Switch>(_switchFor('Show NSFW sources')).value,
+      isTrue,
+    );
+
+    await _settle(tester);
+  });
+
+  testWidgets('incognito and downloaded-only both default to off', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+
+    // Both change app-wide behaviour, so an accidental default of ON
+    // would be a surprising and hard-to-diagnose state to land in.
+    expect(tester.widget<Switch>(_switchFor('Incognito mode')).value, isFalse);
+    expect(tester.widget<Switch>(_switchFor('Downloaded only')).value, isFalse);
+
+    await _settle(tester);
+  });
+
+  testWidgets('hide-in-library defaults off and persists when tapped', (
+    tester,
+  ) async {
+    // Default OFF matters: the in-library badge already marks these, and
+    // hiding them by default would make every source look emptier than
+    // it is the first time someone opens it.
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+
+    const label = 'Hide novels already in your library';
+    expect(tester.widget<Switch>(_switchFor(label)).value, isFalse);
+
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+
+    expect(await AppSettingsService(db).getHideInLibraryResults(), isTrue);
+    expect(tester.widget<Switch>(_switchFor(label)).value, isTrue);
+
+    await _settle(tester);
+  });
+
+  testWidgets('tapping downloaded-only persists it', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Downloaded only'));
+    await tester.pumpAndSettle();
+
+    expect(await AppSettingsService(db).getDownloadedOnlyMode(), isTrue);
+    expect(tester.widget<Switch>(_switchFor('Downloaded only')).value, isTrue);
+    // The other modes must be untouched — these three share a panel but
+    // not their state.
+    expect(await AppSettingsService(db).getIncognitoMode(), isFalse);
+    expect(await AppSettingsService(db).getShowNsfwSources(), isFalse);
 
     await _settle(tester);
   });
