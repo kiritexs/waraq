@@ -26,6 +26,7 @@ import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_settings_schema.dart';
 import '../../../core/plugins/plugin_settings_service.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/logger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_snack_bar.dart';
@@ -68,10 +69,22 @@ class _PluginSettingsSheetState extends ConsumerState<_PluginSettingsSheet> {
   }
 
   Future<void> _load() async {
-    final schema = await extractSettingsSchema(widget.plugin.jsCode);
-    final persisted = await ref
-        .read(pluginSettingsServiceProvider)
-        .getMany(widget.plugin.id);
+    // Two awaits, so two chances for the sheet to be dismissed underneath
+    // us — an unguarded setState here throws on a disposed State. And any
+    // throw used to leave `_schema` null forever, i.e. a sheet that spins
+    // for eternity with no error and no way to tell what happened; the
+    // catch resolves it to "no settings" instead.
+    List<SettingSchema> schema = const [];
+    Map<String, String> persisted = const {};
+    try {
+      schema = await extractSettingsSchema(widget.plugin.jsCode);
+      persisted = await ref
+          .read(pluginSettingsServiceProvider)
+          .getMany(widget.plugin.id);
+    } catch (e) {
+      log.w('[plugin-settings] could not load schema: $e');
+    }
+    if (!mounted) return;
     setState(() {
       _schema = schema;
       _values = {
@@ -233,7 +246,7 @@ class _SettingField extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (entry.type) {
       case SettingType.boolean:
-        return SwitchListTile(
+        return SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
           title: Text(entry.label),
           value: value == 'true',

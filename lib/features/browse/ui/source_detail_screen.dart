@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/settings/app_settings_service.dart';
 import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_filters_schema.dart';
 import '../../../core/plugins/plugin_providers.dart';
@@ -47,6 +48,7 @@ import '../../library/data/library_providers.dart';
 import '../../novel_details/data/novel_lookup_service.dart';
 import '../../webview/ui/site_webview_screen.dart';
 import '../data/source_list_notifier.dart';
+import '../../../widgets/adaptive/adaptive.dart';
 
 /// One-shot lookup of a plugin by id — used to populate the AppBar title
 /// without subscribing to the entire installed-plugins stream.
@@ -121,9 +123,7 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
     final saved = await openSiteWebView(context, uri);
     if (!mounted) return;
     if (saved == true) {
-      messenger?.showSnackBar(
-        SnackBar(content: Text(t.sourceWebViewSignedIn)),
-      );
+      messenger?.showSnackBar(SnackBar(content: Text(t.sourceWebViewSignedIn)));
     }
   }
 
@@ -522,7 +522,18 @@ class _NovelGrid extends ConsumerWidget {
     final libraryUrls =
         ref.watch(inLibraryNovelUrlsProvider(sourceId)).valueOrNull ??
         const <String>{};
-    return RefreshIndicator(
+    final hideInLibrary =
+        ref.watch(hideInLibraryResultsProvider).valueOrNull ?? false;
+    // Filtered here rather than in the notifier so paging, caching and
+    // the "slow source" notice all keep working on the FULL result set —
+    // hiding a few cards must not look like a source returning less.
+    final items = hideInLibrary
+        ? [
+            for (final i in this.items)
+              if (!libraryUrls.contains(i.url)) i,
+          ]
+        : this.items;
+    return RefreshIndicator.adaptive(
       onRefresh: onRefresh,
       child: CustomScrollView(
         controller: scrollController,
@@ -631,7 +642,7 @@ class _FilterTabState extends ConsumerState<_FilterTab> {
       loading: () => const Center(
         child: Padding(
           padding: EdgeInsets.all(AppSpacing.xl),
-          child: CircularProgressIndicator(),
+          child: AdaptiveProgressIndicator(),
         ),
       ),
       error: (_, _) => _FilterEmpty(),
@@ -703,7 +714,11 @@ class _FilterEmpty extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.tune_outlined, size: 64, color: scheme.outline),
+            Icon(
+              Icons.tune_outlined,
+              size: 64,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               t.sourceDetailFilterEmpty,
@@ -809,7 +824,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
     final textStyle = Theme.of(context).textTheme.labelLarge;
     switch (f.type) {
       case FilterType.boolean:
-        return SwitchListTile(
+        return SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
           title: Text(f.label),
           value: _v[f.key] == true,

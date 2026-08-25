@@ -17,6 +17,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../data/plugin_repo_providers.dart';
+import '../../../widgets/error_state.dart';
 
 class PluginReposSection extends ConsumerWidget {
   const PluginReposSection({super.key});
@@ -37,9 +38,9 @@ class PluginReposSection extends ConsumerWidget {
               Expanded(
                 child: Text(
                   t.pluginReposSectionTitle,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(color: scheme.outline),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               IconButton(
@@ -71,7 +72,12 @@ class PluginReposSection extends ConsumerWidget {
           ),
           error: (e, _) => Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Text('Failed to read plugin repos: $e'),
+            child: ErrorState(
+              message: t.pluginReposLoadFailed,
+              details: e.toString(),
+              retryLabel: t.commonRetry,
+              onRetry: () => ref.invalidate(pluginReposStreamProvider),
+            ),
           ),
           data: (repos) {
             if (repos.isEmpty) {

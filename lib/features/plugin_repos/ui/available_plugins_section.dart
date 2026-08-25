@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/plugins/plugin_icon_storage_service.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
@@ -72,7 +73,7 @@ class AvailablePluginsSection extends ConsumerWidget {
             t.availablePluginsSection,
             style: Theme.of(
               context,
-            ).textTheme.titleSmall?.copyWith(color: scheme.outline),
+            ).textTheme.titleSmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -88,13 +89,19 @@ class AvailablePluginsSection extends ConsumerWidget {
               // sync failed for connection reasons — far more useful
               // than a raw stack-trace-ish string.
               connectionErrorMessage(context, e) ??
-                  'Failed to load available plugins: $e',
+                  t.availablePluginsLoadFailed,
             ),
           ),
           data: (plugins) {
-            final visible = showNsfw
-                ? plugins
-                : plugins.where((p) => !p.entry.nsfw).toList(growable: false);
+            final pending = ref.watch(pendingPluginUpdatesProvider);
+            final pendingIds = {for (final p in pending) p.entry.id};
+            final visible = plugins
+                .where((p) => showNsfw || !p.entry.nsfw)
+                // Anything with a pending update is rendered by
+                // `PluginUpdatesSection` above; listing it twice would
+                // give the same plugin two Update buttons.
+                .where((p) => !pendingIds.contains(p.entry.id))
+                .toList(growable: false);
             if (visible.isEmpty) {
               return Padding(
                 padding: const EdgeInsets.symmetric(
@@ -122,6 +129,131 @@ class AvailablePluginsSection extends ConsumerWidget {
   }
 }
 
+/// Every installed plugin that a repo advertises a newer version of.
+///
+/// Derived rather than fetched: both inputs are already live streams,
+/// so the section empties itself the moment the last update is applied
+/// — no invalidation, no stale badge.
+final pendingPluginUpdatesProvider = Provider<List<AvailablePlugin>>((ref) {
+  final available =
+      ref.watch(availablePluginsProvider).valueOrNull ??
+      const <AvailablePlugin>[];
+  final installed =
+      ref.watch(_installedPluginsStreamProvider).valueOrNull ??
+      const <PluginEntity>[];
+  final versionById = {for (final p in installed) p.id: p.version};
+
+  return [
+    for (final a in available)
+      if (resolveAvailableRowState(
+            installedVersion: versionById[a.entry.id],
+            manifestVersion: a.entry.version,
+          ) ==
+          AvailableRowState.updateAvailable)
+        a,
+  ];
+});
+
+/// "Update available" — the one section on Extensions that is a to-do
+/// list rather than a catalogue.
+///
+/// It renders nothing at all when empty. A permanently visible
+/// "0 updates" header trains the user to stop reading the top of the
+/// screen, which is exactly where the actionable item appears.
+class PluginUpdatesSection extends ConsumerStatefulWidget {
+  const PluginUpdatesSection({super.key});
+
+  @override
+  ConsumerState<PluginUpdatesSection> createState() =>
+      _PluginUpdatesSectionState();
+}
+
+class _PluginUpdatesSectionState extends ConsumerState<PluginUpdatesSection> {
+  bool _updatingAll = false;
+
+  Future<void> _updateAll(List<AvailablePlugin> pending) async {
+    if (_updatingAll) return;
+    setState(() => _updatingAll = true);
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    var done = 0;
+    try {
+      // Sequential on purpose: each install writes the plugins table and
+      // fetches JS. Firing a dozen at once on a phone hotspot is how you
+      // turn "update all" into "half of them failed".
+      for (final plugin in pending) {
+        try {
+          await installAvailablePlugin(ref, plugin);
+          done++;
+        } catch (_) {
+          // Keep going — one dead repo shouldn't strand the rest.
+        }
+      }
+      if (!mounted) return;
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            done == pending.length
+                ? t.extensionUpdatesDone(done)
+                : t.extensionUpdatesPartial(done, pending.length),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _updatingAll = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final showNsfw = ref.watch(showNsfwSourcesProvider).valueOrNull ?? false;
+    final pending = ref
+        .watch(pendingPluginUpdatesProvider)
+        .where((p) => showNsfw || !p.entry.nsfw)
+        .toList(growable: false);
+
+    if (pending.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${t.extensionUpdatesSection} (${pending.length})',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (pending.length > 1)
+                TextButton(
+                  onPressed: _updatingAll ? null : () => _updateAll(pending),
+                  child: _updatingAll
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: AdaptiveProgressIndicator(),
+                        )
+                      : Text(t.extensionUpdatesUpdateAll),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        for (final plugin in pending) _AvailablePluginRow(plugin: plugin),
+        const SizedBox(height: AppSpacing.xl),
+      ],
+    );
+  }
+}
+
 class _AvailablePluginRow extends ConsumerStatefulWidget {
   const _AvailablePluginRow({required this.plugin});
 
@@ -130,6 +262,41 @@ class _AvailablePluginRow extends ConsumerStatefulWidget {
   @override
   ConsumerState<_AvailablePluginRow> createState() =>
       _AvailablePluginRowState();
+}
+
+/// Installs (or updates) one available plugin and persists its icon.
+///
+/// Lifted out of the row's State so "Update all" runs the identical
+/// path a single Update button does — two implementations of install
+/// would drift, and the icon-refresh step is exactly the kind of thing
+/// a second copy forgets.
+Future<void> installAvailablePlugin(
+  WidgetRef ref,
+  AvailablePlugin plugin,
+) async {
+  final service = await ref.read(pluginRepoServiceProvider.future);
+  await service.installFromAvailable(plugin);
+  // Eagerly persist the icon to the permanent app-docs store the moment
+  // the plugin is installed — the analog of saving a cover at
+  // add-to-library. `overwrite: true` refreshes it on an update whose
+  // icon URL changed. Best-effort in its OWN try so a failed icon save
+  // never reports the (successful) install as failed; the
+  // CachedNetworkImage tier already guarantees offline rendering after
+  // one view, so this only strengthens the permanent copy.
+  try {
+    final iconUrl = plugin.resolvedIconUrl;
+    if (iconUrl != null && iconUrl.isNotEmpty) {
+      final store = await ref.read(pluginIconStorageProvider.future);
+      await store.saveIcon(
+        id: plugin.entry.id,
+        iconUrl: iconUrl,
+        overwrite: true,
+      );
+    }
+  } catch (_) {
+    // Icon persistence is best-effort — offline rendering is covered by
+    // the CachedNetworkImage disk cache regardless.
+  }
 }
 
 class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
@@ -141,8 +308,7 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
-      final service = await ref.read(pluginRepoServiceProvider.future);
-      await service.installFromAvailable(widget.plugin);
+      await installAvailablePlugin(ref, widget.plugin);
     } catch (e) {
       // Surface a connection-aware message — a generic
       // "install failed" snackbar in the middle of a network outage
