@@ -1,0 +1,552 @@
+// Backup / restore of the user's data.
+//
+// WHAT'S IN A BACKUP
+// ------------------
+// Everything the user would be upset to lose and cannot re-derive:
+// their library, per-chapter reading state, categories, reading history,
+// plugin repositories, which plugins were installed, app settings and
+// per-plugin settings.
+//
+// WHAT'S DELIBERATELY OUT
+// -----------------------
+//   * Chapter bodies / downloaded files — gigabytes, and re-downloadable.
+//     Relocating or exporting those is a separate feature; keeping them
+//     out is what lets a data backup stay small enough to run daily.
+//   * Covers + plugin icons — re-downloadable art, same reasoning.
+//   * Plugin `jsCode` — large, and a restored copy would be a frozen,
+//     possibly-stale fork of the real plugin. We back up the manifest
+//     coordinates (id / version / repoUrl) so a restore can tell the user
+//     exactly what to reinstall, from the source of truth.
+//   * Cookies, including Cloudflare `cf_clearance` — these are LIVE
+//     SESSION CREDENTIALS. Writing them into a plaintext file the user
+//     copies to cloud storage would be a credential leak, so the backup
+//     format has no place to put them by construction.
+//
+// FORMAT
+// ------
+// A ZIP (the `archive` dependency is already present) containing a single
+// `backup.json`. ZIP rather than bare gzipped JSON because it is
+// extensible: covers or other blobs can be added as extra entries later
+// without a format break, and it stays inspectable with any unzip tool.
+//
+// RESTORE IDENTITY
+// ----------------
+// Row ids are autoincrement and meaningless across devices, so nothing is
+// keyed by id. Restore merges on the NATURAL keys the schema already
+// enforces as unique: novels `(sourceId, url)`, chapters `(novelId, url)`,
+// repos `url`, settings `key`, plugin settings `(pluginId, key)`.
+// Chapters nest inside their novel in the JSON, so no id mapping is ever
+// needed. Merging is additive and never deletes the user's existing data.
+
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/database/database.dart';
+import '../../../core/database/database_provider.dart';
+
+/// Bumped only on a BREAKING change to the JSON shape. Restore refuses a
+/// backup newer than it understands rather than silently dropping fields.
+const int kBackupFormatVersion = 1;
+
+/// Name of the JSON entry inside the ZIP.
+const String kBackupEntryName = 'backup.json';
+
+/// File extension for a Waraq backup.
+const String kBackupExtension = 'waraq';
+
+/// Outcome of a restore — drives the summary shown to the user.
+class RestoreSummary {
+  const RestoreSummary({
+    required this.novels,
+    required this.chapters,
+    required this.categories,
+    required this.history,
+    required this.repos,
+    required this.settings,
+    required this.missingPlugins,
+  });
+
+  final int novels;
+  final int chapters;
+  final int categories;
+  final int history;
+  final int repos;
+  final int settings;
+
+  /// Plugin ids referenced by the backup that aren't installed here — the
+  /// user needs to reinstall these for the restored novels to be readable.
+  final List<String> missingPlugins;
+}
+
+/// Thrown when a file isn't a Waraq backup, or is a newer format.
+class BackupFormatException implements Exception {
+  BackupFormatException(this.message);
+  final String message;
+  @override
+  String toString() => 'BackupFormatException: $message';
+}
+
+class BackupService {
+  BackupService(this._db);
+
+  final AppDatabase _db;
+
+  // ─── Export ────────────────────────────────────────────────────────
+
+  /// Serialises the user's data to a `.waraq` ZIP and returns its bytes.
+  Future<List<int>> exportToBytes() async {
+    final json = await buildBackupJson();
+    final encoded = utf8.encode(jsonEncode(json));
+    final archive = Archive()
+      ..addFile(ArchiveFile(kBackupEntryName, encoded.length, encoded));
+    final zip = ZipEncoder().encode(archive);
+    if (zip == null) {
+      throw BackupFormatException('Could not encode the backup archive');
+    }
+    return zip;
+  }
+
+  /// The backup document as a plain JSON map. Split out from
+  /// [exportToBytes] so tests can assert the content without unzipping.
+  Future<Map<String, dynamic>> buildBackupJson() async {
+    final novels = await _db.select(_db.novels).get();
+    final chapters = await _db.select(_db.chapters).get();
+    final categories = await _db.select(_db.categories).get();
+    final novelCategories = await _db.select(_db.novelCategories).get();
+    final history = await _db.select(_db.historyEntries).get();
+    final repos = await _db.select(_db.pluginRepos).get();
+    final plugins = await _db.select(_db.plugins).get();
+    final settings = await _db.select(_db.appSettings).get();
+    final pluginSettings = await _db.select(_db.pluginSettings).get();
+
+    // Group by owner so the JSON needs no id references.
+    final chaptersByNovel = <int, List<ChapterEntity>>{};
+    for (final c in chapters) {
+      chaptersByNovel.putIfAbsent(c.novelId, () => []).add(c);
+    }
+    final categoryNameById = {for (final c in categories) c.id: c.name};
+    final categoriesByNovel = <int, List<String>>{};
+    for (final link in novelCategories) {
+      final name = categoryNameById[link.categoryId];
+      if (name != null) {
+        categoriesByNovel.putIfAbsent(link.novelId, () => []).add(name);
+      }
+    }
+    // History keyed by (novel natural key + chapter url) — see the header.
+    final novelById = {for (final n in novels) n.id: n};
+    final chapterById = {for (final c in chapters) c.id: c};
+
+    return {
+      'formatVersion': kBackupFormatVersion,
+      'createdAt': DateTime.now().toIso8601String(),
+      'schemaVersion': _db.schemaVersion,
+      'novels': [
+        for (final n in novels)
+          {
+            'sourceId': n.sourceId,
+            'url': n.url,
+            'title': n.title,
+            'author': n.author,
+            'artist': n.artist,
+            'coverUrl': n.coverUrl,
+            'description': n.description,
+            'language': n.language,
+            'status': n.status,
+            'genres': n.genres,
+            'inLibrary': n.inLibrary,
+            'dateAdded': n.dateAdded?.toIso8601String(),
+            'dateAddedToLibrary': n.dateAddedToLibrary?.toIso8601String(),
+            'lastUpdateCheck': n.lastUpdateCheck?.toIso8601String(),
+            'isManga': n.isManga,
+            'chapterPrefs': n.chapterPrefs,
+            'categories': categoriesByNovel[n.id] ?? const <String>[],
+            'chapters': [
+              for (final c in chaptersByNovel[n.id] ?? const <ChapterEntity>[])
+                {
+                  'url': c.url,
+                  'name': c.name,
+                  'chapterNumber': c.chapterNumber,
+                  'dateUpload': c.dateUpload?.toIso8601String(),
+                  'isRead': c.isRead,
+                  'isBookmarked': c.isBookmarked,
+                  'scrollPosition': c.scrollPosition,
+                  'lastReadAt': c.lastReadAt?.toIso8601String(),
+                  'sourceOrder': c.sourceOrder,
+                  'dateFetch': c.dateFetch?.toIso8601String(),
+                },
+            ],
+          },
+      ],
+      'categories': [
+        for (final c in categories) {'name': c.name, 'sortOrder': c.sortOrder},
+      ],
+      'history': [
+        for (final h in history)
+          if (chapterById[h.chapterId] != null &&
+              novelById[chapterById[h.chapterId]!.novelId] != null)
+            {
+              'sourceId':
+                  novelById[chapterById[h.chapterId]!.novelId]!.sourceId,
+              'novelUrl': novelById[chapterById[h.chapterId]!.novelId]!.url,
+              'chapterUrl': chapterById[h.chapterId]!.url,
+              'readAt': h.readAt.toIso8601String(),
+              'readingDurationMs': h.readingDurationMs,
+            },
+      ],
+      'repos': [
+        for (final r in repos)
+          {'name': r.name, 'url': r.url, 'enabled': r.enabled},
+      ],
+      // Manifest coordinates only — never `jsCode`. See the header.
+      'plugins': [
+        for (final p in plugins)
+          {
+            'id': p.id,
+            'name': p.name,
+            'language': p.language,
+            'version': p.version,
+            'repoUrl': p.repoUrl,
+            'isNsfw': p.isNsfw,
+            'enabled': p.enabled,
+          },
+      ],
+      'settings': {for (final s in settings) s.key: s.value},
+      'pluginSettings': {
+        for (final ps in pluginSettings)
+          ps.pluginId: {
+            for (final other in pluginSettings)
+              if (other.pluginId == ps.pluginId) other.key: other.value,
+          },
+      },
+    };
+  }
+
+  // ─── Import ────────────────────────────────────────────────────────
+
+  /// Reads a `.waraq` ZIP and merges it into the database.
+  ///
+  /// [restoreSettings] is opt-out so a user can move their library to a
+  /// device without also overwriting that device's theme / reader prefs.
+  Future<RestoreSummary> restoreFromBytes(
+    List<int> bytes, {
+    bool restoreSettings = true,
+  }) async {
+    final Map<String, dynamic> json;
+    try {
+      final archive = ZipDecoder().decodeBytes(bytes);
+      final entry = archive.files.firstWhere(
+        (f) => f.name == kBackupEntryName,
+        orElse: () => throw BackupFormatException(
+          'Not a Waraq backup — no $kBackupEntryName inside',
+        ),
+      );
+      json =
+          jsonDecode(utf8.decode(entry.content as List<int>))
+              as Map<String, dynamic>;
+    } on BackupFormatException {
+      rethrow;
+    } catch (e) {
+      throw BackupFormatException('Could not read this backup file ($e)');
+    }
+    return restoreFromJson(json, restoreSettings: restoreSettings);
+  }
+
+  /// Merge entry point. Split out from [restoreFromBytes] so tests can
+  /// exercise the merge without zipping.
+  Future<RestoreSummary> restoreFromJson(
+    Map<String, dynamic> json, {
+    bool restoreSettings = true,
+  }) async {
+    final version = (json['formatVersion'] as num?)?.toInt() ?? 0;
+    if (version > kBackupFormatVersion) {
+      throw BackupFormatException(
+        'This backup was made by a newer version of the app '
+        '(format $version, this build understands $kBackupFormatVersion). '
+        'Update the app and try again.',
+      );
+    }
+
+    var novelCount = 0;
+    var chapterCount = 0;
+    var categoryCount = 0;
+    var historyCount = 0;
+    var repoCount = 0;
+    var settingCount = 0;
+
+    // One transaction: a half-applied restore is worse than none.
+    await _db.transaction(() async {
+      // ── Categories (by name) ──
+      final categoryIdByName = <String, int>{};
+      for (final raw in (json['categories'] as List? ?? const [])) {
+        final m = raw as Map<String, dynamic>;
+        final name = m['name'] as String?;
+        if (name == null || name.isEmpty) continue;
+        final existing = await (_db.select(
+          _db.categories,
+        )..where((t) => t.name.equals(name))).getSingleOrNull();
+        if (existing != null) {
+          categoryIdByName[name] = existing.id;
+        } else {
+          categoryIdByName[name] = await _db
+              .into(_db.categories)
+              .insert(
+                CategoriesCompanion.insert(
+                  name: name,
+                  sortOrder: Value((m['sortOrder'] as num?)?.toInt() ?? 0),
+                ),
+              );
+          categoryCount++;
+        }
+      }
+
+      // ── Novels + their chapters ──
+      // novelId lookup for the history pass, keyed by (sourceId, url).
+      final novelIdByKey = <String, int>{};
+      for (final raw in (json['novels'] as List? ?? const [])) {
+        final m = raw as Map<String, dynamic>;
+        final sourceId = m['sourceId'] as String?;
+        final url = m['url'] as String?;
+        if (sourceId == null || url == null) continue;
+
+        final existing =
+            await (_db.select(_db.novels)..where(
+                  (t) => t.sourceId.equals(sourceId) & t.url.equals(url),
+                ))
+                .getSingleOrNull();
+        final int novelId;
+        if (existing == null) {
+          novelId = await _db
+              .into(_db.novels)
+              .insert(
+                NovelsCompanion.insert(
+                  sourceId: sourceId,
+                  url: url,
+                  title: (m['title'] as String?) ?? url,
+                ),
+              );
+          novelCount++;
+        } else {
+          novelId = existing.id;
+        }
+        novelIdByKey['$sourceId\u0000$url'] = novelId;
+
+        await (_db.update(
+          _db.novels,
+        )..where((t) => t.id.equals(novelId))).write(
+          NovelsCompanion(
+            title: Value((m['title'] as String?) ?? url),
+            author: Value(m['author'] as String?),
+            artist: Value(m['artist'] as String?),
+            coverUrl: Value(m['coverUrl'] as String?),
+            description: Value(m['description'] as String?),
+            language: Value(m['language'] as String?),
+            status: Value(m['status'] as String?),
+            genres: Value(m['genres'] as String?),
+            // OR-merge: a novel already in this device's library stays
+            // in it even if the backup predates the add.
+            inLibrary: Value(
+              (m['inLibrary'] as bool? ?? false) ||
+                  (existing?.inLibrary ?? false),
+            ),
+            dateAdded: Value(_date(m['dateAdded'])),
+            dateAddedToLibrary: Value(_date(m['dateAddedToLibrary'])),
+            lastUpdateCheck: Value(_date(m['lastUpdateCheck'])),
+            isManga: Value(m['isManga'] as bool? ?? false),
+            chapterPrefs: Value(m['chapterPrefs'] as String?),
+          ),
+        );
+
+        // Category links.
+        for (final name in (m['categories'] as List? ?? const [])) {
+          final catId = categoryIdByName[name as String];
+          if (catId == null) continue;
+          await _db
+              .into(_db.novelCategories)
+              .insert(
+                NovelCategoriesCompanion.insert(
+                  novelId: novelId,
+                  categoryId: catId,
+                ),
+                mode: InsertMode.insertOrIgnore,
+              );
+        }
+
+        // Chapters, keyed by (novelId, url).
+        for (final rawCh in (m['chapters'] as List? ?? const [])) {
+          final c = rawCh as Map<String, dynamic>;
+          final chUrl = c['url'] as String?;
+          if (chUrl == null) continue;
+          final existingCh =
+              await (_db.select(_db.chapters)..where(
+                    (t) => t.novelId.equals(novelId) & t.url.equals(chUrl),
+                  ))
+                  .getSingleOrNull();
+          final int chapterId;
+          if (existingCh == null) {
+            chapterId = await _db
+                .into(_db.chapters)
+                .insert(
+                  ChaptersCompanion.insert(
+                    novelId: novelId,
+                    url: chUrl,
+                    name: (c['name'] as String?) ?? chUrl,
+                  ),
+                );
+            chapterCount++;
+          } else {
+            chapterId = existingCh.id;
+          }
+          // Reading state is OR-merged so restoring an OLDER backup can
+          // never un-read a chapter you've since finished.
+          await (_db.update(
+            _db.chapters,
+          )..where((t) => t.id.equals(chapterId))).write(
+            ChaptersCompanion(
+              name: Value((c['name'] as String?) ?? chUrl),
+              chapterNumber: Value((c['chapterNumber'] as num?)?.toDouble()),
+              dateUpload: Value(_date(c['dateUpload'])),
+              isRead: Value(
+                (c['isRead'] as bool? ?? false) ||
+                    (existingCh?.isRead ?? false),
+              ),
+              isBookmarked: Value(
+                (c['isBookmarked'] as bool? ?? false) ||
+                    (existingCh?.isBookmarked ?? false),
+              ),
+              scrollPosition: Value(
+                ((c['scrollPosition'] as num?)?.toDouble() ?? 0) >
+                        (existingCh?.scrollPosition ?? 0)
+                    ? (c['scrollPosition'] as num).toDouble()
+                    : (existingCh?.scrollPosition ?? 0),
+              ),
+              lastReadAt: Value(_date(c['lastReadAt'])),
+              sourceOrder: Value((c['sourceOrder'] as num?)?.toInt()),
+              dateFetch: Value(_date(c['dateFetch'])),
+            ),
+          );
+        }
+      }
+
+      // ── History ──
+      for (final raw in (json['history'] as List? ?? const [])) {
+        final m = raw as Map<String, dynamic>;
+        final novelId = novelIdByKey['${m['sourceId']}\u0000${m['novelUrl']}'];
+        final chUrl = m['chapterUrl'] as String?;
+        final readAt = _date(m['readAt']);
+        if (novelId == null || chUrl == null || readAt == null) continue;
+        final ch =
+            await (_db.select(_db.chapters)..where(
+                  (t) => t.novelId.equals(novelId) & t.url.equals(chUrl),
+                ))
+                .getSingleOrNull();
+        if (ch == null) continue;
+        // Skip an entry we already have for the same chapter + instant.
+        final dupe =
+            await (_db.select(_db.historyEntries)..where(
+                  (t) => t.chapterId.equals(ch.id) & t.readAt.equals(readAt),
+                ))
+                .getSingleOrNull();
+        if (dupe != null) continue;
+        await _db
+            .into(_db.historyEntries)
+            .insert(
+              HistoryEntriesCompanion.insert(
+                chapterId: ch.id,
+                readAt: readAt,
+                readingDurationMs: Value(
+                  (m['readingDurationMs'] as num?)?.toInt(),
+                ),
+              ),
+            );
+        historyCount++;
+      }
+
+      // ── Plugin repositories (by url) ──
+      for (final raw in (json['repos'] as List? ?? const [])) {
+        final m = raw as Map<String, dynamic>;
+        final url = m['url'] as String?;
+        if (url == null || url.isEmpty) continue;
+        final existing = await (_db.select(
+          _db.pluginRepos,
+        )..where((t) => t.url.equals(url))).getSingleOrNull();
+        if (existing != null) continue;
+        await _db
+            .into(_db.pluginRepos)
+            .insert(
+              PluginReposCompanion.insert(
+                url: url,
+                name: Value(m['name'] as String?),
+                enabled: Value(m['enabled'] as bool? ?? true),
+              ),
+            );
+        repoCount++;
+      }
+
+      // ── Settings ──
+      if (restoreSettings) {
+        final settings = json['settings'] as Map<String, dynamic>? ?? const {};
+        for (final e in settings.entries) {
+          await _db
+              .into(_db.appSettings)
+              .insertOnConflictUpdate(
+                AppSettingsCompanion.insert(key: e.key, value: '${e.value}'),
+              );
+          settingCount++;
+        }
+        // Per-plugin settings only apply to plugins that exist here; the
+        // FK would reject the rest.
+        final byPlugin =
+            json['pluginSettings'] as Map<String, dynamic>? ?? const {};
+        for (final entry in byPlugin.entries) {
+          final installed = await (_db.select(
+            _db.plugins,
+          )..where((t) => t.id.equals(entry.key))).getSingleOrNull();
+          if (installed == null) continue;
+          final values = entry.value as Map<String, dynamic>? ?? const {};
+          for (final kv in values.entries) {
+            await _db
+                .into(_db.pluginSettings)
+                .insertOnConflictUpdate(
+                  PluginSettingsCompanion.insert(
+                    pluginId: entry.key,
+                    key: kv.key,
+                    value: '${kv.value}',
+                  ),
+                );
+          }
+        }
+      }
+    });
+
+    // Which plugins does this backup's library need that aren't here?
+    final installed = {
+      for (final p in await _db.select(_db.plugins).get()) p.id,
+    };
+    final needed = <String>{
+      for (final raw in (json['novels'] as List? ?? const []))
+        if ((raw as Map<String, dynamic>)['sourceId'] != null)
+          raw['sourceId'] as String,
+    };
+    final missing = needed.difference(installed).toList()..sort();
+
+    return RestoreSummary(
+      novels: novelCount,
+      chapters: chapterCount,
+      categories: categoryCount,
+      history: historyCount,
+      repos: repoCount,
+      settings: settingCount,
+      missingPlugins: missing,
+    );
+  }
+
+  static DateTime? _date(Object? v) =>
+      v is String ? DateTime.tryParse(v) : null;
+}
+
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(ref.watch(databaseProvider)),
+);
