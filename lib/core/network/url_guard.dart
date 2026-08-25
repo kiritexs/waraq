@@ -11,6 +11,8 @@
 // Host analysis is best-effort literal-IP / name matching (no DNS
 // resolution here); redirects must be re-validated by the caller.
 
+import 'dart:io';
+
 /// Max bytes accepted for a single plugin HTTP response body. Bodies are
 /// buffered as String, so an unbounded/hostile endpoint could otherwise
 /// exhaust memory. 16 MB is far above any real novel page/chapter/manifest.
@@ -44,8 +46,33 @@ bool _isBlockedHost(String host) {
       ? host.substring(1, host.length - 1)
       : host;
   if (v6.contains(':')) {
+    // Parse to RAW BYTES rather than matching the text. A string compare
+    // against '::1' only catches ONE of the many legal spellings of IPv6
+    // loopback — `[0:0:0:0:0:0:0:1]`, `[::0001]` and `[::1.0.0.0]`-style
+    // forms all denote the same address and previously sailed straight
+    // through to localhost. Byte inspection is spelling-independent.
+    final parsed = InternetAddress.tryParse(v6);
+    if (parsed != null && parsed.type == InternetAddressType.IPv6) {
+      final b = parsed.rawAddress; // 16 bytes
+      // ::1 (loopback) and :: (unspecified) — all-zero except a final 1.
+      final leadingZero = b.take(15).every((x) => x == 0);
+      if (leadingZero && (b[15] == 1 || b[15] == 0)) return true;
+      // IPv4-mapped ::ffff:a.b.c.d and IPv4-compatible ::a.b.c.d — reuse
+      // the v4 rules on the embedded octets.
+      final v4Mapped =
+          b.take(10).every((x) => x == 0) && b[10] == 0xFF && b[11] == 0xFF;
+      final v4Compat = b.take(12).every((x) => x == 0);
+      if (v4Mapped || v4Compat) {
+        return _isBlockedIpv4([b[12], b[13], b[14], b[15]]);
+      }
+      if ((b[0] & 0xFE) == 0xFC) return true; // fc00::/7 unique-local
+      if (b[0] == 0xFE && (b[1] & 0xC0) == 0x80) return true; // fe80::/10
+      return false;
+    }
+    // Unparseable as IPv6 — fall back to the conservative text checks so a
+    // malformed-but-routable literal isn't waved through.
     final lower = v6.toLowerCase();
-    if (lower == '::1') return true; // loopback
+    if (lower == '::1' || lower == '::') return true;
     if (lower.startsWith('fc') || lower.startsWith('fd')) return true; // ULA
     if (lower.startsWith('fe8') ||
         lower.startsWith('fe9') ||
@@ -53,15 +80,13 @@ bool _isBlockedHost(String host) {
         lower.startsWith('feb')) {
       return true; // link-local fe80::/10
     }
-    // IPv4-mapped / embedded IPv4 (e.g. ::ffff:127.0.0.1, ::ffff:169.254…)
-    // — the dangerous octets live in the trailing dotted segment.
     final lastColon = lower.lastIndexOf(':');
     final tail = lastColon >= 0 ? lower.substring(lastColon + 1) : lower;
     if (tail.contains('.')) {
       final o = _parseDottedIpv4(tail);
       if (o != null) return _isBlockedIpv4(o);
     }
-    return false;
+    return true; // unknown IPv6-ish shape → refuse rather than allow
   }
 
   // Whole-host integer / hex IPv4 (e.g. 2130706433, 0x7f000001) — these

@@ -19,6 +19,8 @@ import 'package:flutter/widgets.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../network/cloudflare/cloudflare_exception.dart';
+import '../plugins/plugin_service.dart';
+import '../plugins/plugin_trust_service.dart';
 
 /// Substrings (lowercased) that mark an error string as
 /// network/connection-related. Ordered by approximate hit-rate to make
@@ -60,10 +62,28 @@ bool isConnectionError(Object? error) {
   return false;
 }
 
+/// Returns a localized message when [error] is one the user caused by a
+/// setting rather than one the source caused, or `null` otherwise.
+///
+/// Checked BEFORE the connection needles: downloaded-only mode is a
+/// deliberate choice, and reporting it as "no internet connection"
+/// would send the user hunting for a problem that isn't there.
+String? settingsErrorMessage(BuildContext context, Object? error) {
+  final t = AppLocalizations.of(context);
+  if (error is DownloadedOnlyModeException) return t.errorDownloadedOnlyMode;
+  // Not a connection problem and not the source misbehaving — the code
+  // on disk changed. Saying so plainly is the only way the user can act
+  // on it (reinstall), which a generic "source failed" would not be.
+  if (error is UntrustedPluginException) return t.errorUntrustedPlugin;
+  return null;
+}
+
 /// Returns a localized "no internet connection" message when [error]
 /// looks like a network/connection failure, or `null` otherwise (so
 /// the caller falls back to its own feature-specific message).
 String? connectionErrorMessage(BuildContext context, Object? error) {
+  final fromSettings = settingsErrorMessage(context, error);
+  if (fromSettings != null) return fromSettings;
   return isConnectionError(error)
       ? AppLocalizations.of(context).errorNoConnection
       : null;
