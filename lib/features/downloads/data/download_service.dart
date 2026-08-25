@@ -1,39 +1,48 @@
 // Per-chapter download queue (v1).
 //
 // Persists state to the `downloads` Drift table (schema column `status`
-// stores [DownloadStatus.key]) and writes the chapter body — serialised
-// JSON of whatever `PluginService.getChapter` returned — to a file
-// under `<appDocs>/chapters/<chapterId>.txt`.
+// stores [DownloadStatus.key]) and writes the chapter as READABLE TEXT
+// through a [ChapterStore] — into the folder the user chose, under
+// `chapters/<source>/<novel>/0001 - Title.txt`. See `chapter_store.dart`
+// for why it is prose under a human name rather than the raw plugin
+// envelope named by a database id.
 //
-// Single-concurrency worker loop:
+// Worker loop — serial per source, parallel across sources:
 //   1. `enqueue(chapterId)` upserts the row to `queued`, then calls
-//      [_kick] which starts the worker if it's idle.
-//   2. The worker picks the next `queued` row (oldest first by
-//      `queuedAt`), flips it to `downloading`, invokes the plugin,
-//      writes the file, flips to `done`. Failure flips to `failed`
-//      with the exception message captured in `error`.
-//   3. Loop repeats until no more queued rows remain.
+//      [_kick] which starts the scheduler if it's idle.
+//   2. The scheduler finds every source with queued work and drains up
+//      to `parallelSourceLimit` of them CONCURRENTLY. Within one source
+//      the rows are processed one at a time — that is the part sites
+//      care about, and it also mirrors the plugin worker, which
+//      serializes calls per runtime anyway.
+//   3. Each row flips `queued` → `downloading`, invokes the plugin,
+//      writes the file, flips to `done`. Three attempts are made with a
+//      2s/4s backoff before the row flips to `failed` with the
+//      exception message captured in `error`.
+//   4. Repeats until no more queued rows remain.
 //
-// Retry / cancel are explicit user actions — the worker doesn't
-// auto-retry. UI affordances live on chapter rows in Novel Details.
+// Beyond those three automatic attempts, retry / cancel are explicit
+// user actions. UI affordances live on chapter rows in Novel Details.
 //
-// `path_provider` is wrapped behind a factory so tests can inject a
-// temp directory instead of touching the user's appDocs path.
+// The store is injected behind a factory so tests can hand in a
+// `LocalChapterStore` over a temp directory.
 
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_service.dart';
+import '../../../core/settings/app_settings_service.dart';
+import '../../../core/utils/chapter_body.dart';
 import '../../reader/data/reader_notifier.dart';
+import '../../local_source/data/local_library_service.dart';
+import 'chapter_store.dart';
+import 'storage_location_service.dart';
 
 /// Persisted enum-as-string for `downloads.status`.
 ///
@@ -63,16 +72,10 @@ enum DownloadStatus {
   String get key => name;
 }
 
-/// Resolves the on-disk directory where chapter files are written.
-/// Injected via the provider so tests can hand in a `Directory.systemTemp`.
-typedef DownloadsDirectoryProvider = Future<Directory> Function();
-
-Future<Directory> _defaultChaptersDir() async {
-  final docs = await getApplicationDocumentsDirectory();
-  final dir = Directory('${docs.path}/chapters');
-  if (!await dir.exists()) await dir.create(recursive: true);
-  return dir;
-}
+/// Resolves the active [ChapterStore]. Injected so tests can hand in a
+/// `LocalChapterStore` over a temp directory instead of touching the
+/// user's real location.
+typedef ChapterStoreProvider = Future<ChapterStore> Function();
 
 /// Synchronously fetches a previously-loaded chapter body for
 /// [chapterId] from in-memory state if present, or returns `null` to
@@ -87,22 +90,58 @@ typedef ChapterBodyCacheLookup = Map<String, dynamic>? Function(int chapterId);
 /// [downloadServiceProvider] to `Ref.invalidate(readerProvider(id))`.
 typedef ChapterCacheInvalidator = void Function(int chapterId);
 
+/// What a reindex changed: files adopted, and rows dropped because
+/// their file was gone.
+typedef ReindexResult = ({
+  int attached,
+  int removed,
+  int duplicatesDeleted,
+  int novelsImported,
+});
+
+/// Last path/URI segment, decoded enough to read a file name out of a
+/// `content://` URI or a filesystem path.
+String _lastPathSegment(String locator) {
+  final decoded = Uri.decodeFull(locator);
+  final cut = decoded.lastIndexOf(RegExp(r'[/\:]'));
+  return cut < 0 ? decoded : decoded.substring(cut + 1);
+}
+
+/// How long to wait before re-attempting a failed fetch, given the
+/// zero-based attempt that just failed. Injected so tests can collapse
+/// the wait to zero instead of really sleeping through the schedule.
+typedef RetryBackoff = Duration Function(int attempt);
+
+/// 2s, 4s, 8s ... — Mihon's `(2 shl attempt).seconds`.
+Duration defaultRetryBackoff(int attempt) =>
+    Duration(seconds: 2 << attempt.clamp(0, 4));
+
 class DownloadService {
   DownloadService({
     required AppDatabase db,
     required PluginService plugins,
-    DownloadsDirectoryProvider? directoryProvider,
+    required ChapterStoreProvider storeProvider,
     ChapterBodyCacheLookup? cachedChapterBody,
     ChapterCacheInvalidator? invalidateChapterCache,
+    RetryBackoff? retryBackoff,
   }) : _db = db,
        _plugins = plugins,
-       _directoryProvider = directoryProvider ?? _defaultChaptersDir,
+       _storeProvider = storeProvider,
        _cachedChapterBody = cachedChapterBody,
-       _invalidateChapterCache = invalidateChapterCache;
+       _invalidateChapterCache = invalidateChapterCache,
+       _retryBackoff = retryBackoff ?? defaultRetryBackoff {
+    // Resume the queue on construction. `queued` rows persist across app
+    // restarts, but nothing used to re-start the worker loop for them — so
+    // anything still queued when the app was killed sat there forever,
+    // showing a Cancel button and never progressing. `_kick` is idempotent
+    // (guarded by `_workerRunning`) and `_process` CLAIMS each row with a
+    // conditional update, so this can't double-fetch.
+    unawaited(_kick());
+  }
 
   final AppDatabase _db;
   final PluginService _plugins;
-  final DownloadsDirectoryProvider _directoryProvider;
+  final ChapterStoreProvider _storeProvider;
 
   /// Returns the chapter body if it's already sitting in memory (e.g.
   /// the user just read it) so a download triggered right after doesn't
@@ -115,6 +154,8 @@ class DownloadService {
   /// the user opened while it was still on disk would keep rendering
   /// from the cached state even after the download was removed.
   final ChapterCacheInvalidator? _invalidateChapterCache;
+
+  final RetryBackoff _retryBackoff;
 
   bool _workerRunning = false;
 
@@ -201,7 +242,7 @@ class DownloadService {
     if (row == null) return;
     await _upsertStatus(chapterId, DownloadStatus.cancelled, clearError: true);
     if (row.localPath != null) {
-      await _safeDelete(row.localPath!);
+      await (await _storeProvider()).deleteChapter(row.localPath!);
     }
     // Always drop the reader's cached body — the user has expressed
     // intent that this chapter's download should not exist. The reader
@@ -230,7 +271,13 @@ class DownloadService {
   Future<void> remove(int chapterId) async {
     final row = await _row(chapterId);
     if (row != null) {
-      if (row.localPath != null) await _safeDelete(row.localPath!);
+      // For a LOCAL novel the "download" IS the user's own file, so the
+      // row goes but the file stays. (The next local scan re-links it,
+      // which is the honest outcome: you cannot un-download a book you
+      // put in the folder yourself.)
+      if (row.localPath != null && !await _isLocalChapter(chapterId)) {
+        await (await _storeProvider()).deleteChapter(row.localPath!);
+      }
       await (_db.delete(
         _db.downloads,
       )..where((t) => t.chapterId.equals(chapterId))).go();
@@ -261,24 +308,104 @@ class DownloadService {
 
   // ─── Worker loop ───────────────────────────────────────────────────
 
-  /// Picks `queued` rows one at a time and processes each. Idempotent
-  /// — only one loop is active at any moment thanks to [_workerRunning].
+  /// Drains the queue, one download per source but several sources at
+  /// once. Idempotent — only one scheduler is active at any moment
+  /// thanks to [_workerRunning].
+  ///
+  /// WHY PER-SOURCE RATHER THAN A FLAT LIMIT
+  /// ---------------------------------------
+  /// This used to take one `queued` row at a time, globally. Downloading
+  /// 40 chapters spread over 4 sources therefore took four times longer
+  /// than it needed to — and bought no politeness, because the four
+  /// sites were never the bottleneck for each other.
+  ///
+  /// Mihon's model, adopted here: never two downloads against the SAME
+  /// source (that is the part sites care about), but up to
+  /// `parallelSourceLimit` sources concurrently. It also happens to
+  /// match what the plugin worker already does — it serializes calls per
+  /// runtime and runs different plugins in parallel — so a source's
+  /// downloads were already going to queue up behind each other inside
+  /// the worker regardless.
   Future<void> _kick() async {
     if (_workerRunning) return;
     _workerRunning = true;
     try {
       while (true) {
-        final next =
-            await (_db.select(_db.downloads)
-                  ..where((t) => t.status.equals(DownloadStatus.queued.key))
-                  ..orderBy([(t) => OrderingTerm.asc(t.queuedAt)])
-                  ..limit(1))
-                .getSingleOrNull();
-        if (next == null) break;
-        await _process(next);
+        final sources = await _queuedSourceIds();
+        if (sources.isEmpty) break;
+        final limit = await _parallelSourceLimit();
+        // Each source drains SERIALLY in its own future; the slice of
+        // sources runs concurrently. Failures are contained per source
+        // (`_process` swallows and marks the row), so one dead site
+        // can't abort the others.
+        await Future.wait(sources.take(limit).map(_drainSource));
       }
     } finally {
       _workerRunning = false;
+    }
+  }
+
+  /// Distinct source ids that currently have at least one `queued` row,
+  /// oldest queue time first so the ordering the user created is kept.
+  Future<List<String>> _queuedSourceIds() async {
+    final rows =
+        await (_db.select(_db.downloads).join([
+                innerJoin(
+                  _db.chapters,
+                  _db.chapters.id.equalsExp(_db.downloads.chapterId),
+                ),
+                innerJoin(
+                  _db.novels,
+                  _db.novels.id.equalsExp(_db.chapters.novelId),
+                ),
+              ])
+              ..where(_db.downloads.status.equals(DownloadStatus.queued.key))
+              ..orderBy([OrderingTerm.asc(_db.downloads.queuedAt)]))
+            .get();
+    final seen = <String>{};
+    for (final r in rows) {
+      seen.add(r.readTable(_db.novels).sourceId);
+    }
+    return seen.toList(growable: false);
+  }
+
+  /// Processes every queued row for one source, one after another.
+  Future<void> _drainSource(String sourceId) async {
+    while (true) {
+      final next = await _nextQueuedFor(sourceId);
+      if (next == null) return;
+      await _process(next);
+    }
+  }
+
+  Future<DownloadEntity?> _nextQueuedFor(String sourceId) async {
+    final row =
+        await (_db.select(_db.downloads).join([
+                innerJoin(
+                  _db.chapters,
+                  _db.chapters.id.equalsExp(_db.downloads.chapterId),
+                ),
+                innerJoin(
+                  _db.novels,
+                  _db.novels.id.equalsExp(_db.chapters.novelId),
+                ),
+              ])
+              ..where(
+                _db.downloads.status.equals(DownloadStatus.queued.key) &
+                    _db.novels.sourceId.equals(sourceId),
+              )
+              ..orderBy([OrderingTerm.asc(_db.downloads.queuedAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    return row?.readTable(_db.downloads);
+  }
+
+  Future<int> _parallelSourceLimit() async {
+    try {
+      return await AppSettingsService(_db).getParallelSourceLimit();
+    } catch (_) {
+      // A settings read must never be able to stall the queue.
+      return 3;
     }
   }
 
@@ -321,7 +448,10 @@ class DownloadService {
       // null and we fall back to the normal plugin fetch path.
       final cached = _cachedChapterBody?.call(row.chapterId);
       final body =
-          cached ?? await _plugins.getChapter(novel.sourceId, chapter.url);
+          cached ??
+          await _fetchWithRetry(row.chapterId, novel.sourceId, chapter.url);
+      // Null means the user cancelled during a backoff wait.
+      if (body == null) return;
 
       // Re-check cancellation after the (slow) fetch.
       final stillLive = await _row(row.chapterId);
@@ -330,14 +460,31 @@ class DownloadService {
         return;
       }
 
-      // Atomic write: write a temp file then rename it into place, so a
-      // crash mid-write can never leave a truncated `.txt` that later
-      // reads as a valid (but corrupt) download.
-      final dir = await _directoryProvider();
-      final file = File('${dir.path}/${row.chapterId}.txt');
-      final tmp = File('${file.path}.tmp');
-      await tmp.writeAsString(jsonEncode(body));
-      await tmp.rename(file.path);
+      // Store READABLE PROSE under a human name, not the raw plugin
+      // envelope under a database id. Three reasons: the user can open and
+      // read the file, it lives in a folder they chose, and the per-novel
+      // `index.json` lets a rescan re-attach these files after a reinstall
+      // (the old `<chapterId>.txt` name was a local autoincrement id, so
+      // the app could not recognise its own files). Round-trips through
+      // the same normalizer the reader uses, so what you export is exactly
+      // what you read.
+      final store = await _storeProvider();
+      if (!store.isReady) {
+        throw StateError('No storage folder chosen for downloads');
+      }
+      final text = paragraphsFromChapterBody(body).join('\n\n');
+      final locator = await store.writeChapter(
+        ChapterRef(
+          sourceId: novel.sourceId,
+          novelUrl: novel.url,
+          novelTitle: novel.title,
+          chapterUrl: chapter.url,
+          chapterName: chapter.name,
+          order: chapter.sourceOrder ?? row.chapterId,
+        ),
+        text,
+      );
+      if (locator == null) throw StateError('Could not write the chapter file');
 
       // Commit `done` with a CONDITIONAL update — only if the row is
       // still `downloading`. If the user cancelled in the gap (status
@@ -352,20 +499,156 @@ class DownloadService {
               .write(
                 DownloadsCompanion(
                   status: const Value('done'),
-                  localPath: Value(file.path),
+                  localPath: Value(locator),
                   completedAt: Value(DateTime.now()),
                   attempts: Value(row.attempts + 1),
                   error: const Value(null),
                 ),
               );
       if (updated == 0) {
-        await _safeDelete(file.path);
+        await store.deleteChapter(locator);
       }
     } catch (e, st) {
       if (kDebugMode) {
         debugPrint('Download failed for chapter ${row.chapterId}: $e\n$st');
       }
       await _markFailed(row.chapterId, e.toString());
+    }
+  }
+
+  // ─── Auto-delete after reading ─────────────────────────────────────
+
+  /// Deletes downloads for chapters the user has finished, keeping a
+  /// sliding window of the most recent ones.
+  ///
+  /// This is what makes unlimited downloading safe — without it a
+  /// completionist's library grows forever. But it DELETES FILES THE
+  /// USER ASKED FOR, so it is deliberately hedged:
+  ///
+  ///   * off by default (`keepReadChapters` is -1)
+  ///   * bookmarked chapters are NEVER deleted, whatever the window —
+  ///     a bookmark is the user saying "keep this"
+  ///   * only chapters BEFORE the current one in reading order are
+  ///     considered, so going back a chapter can't delete what you are
+  ///     about to re-read
+  ///   * only rows in the `done` state are touched; a queued or
+  ///     in-flight download is left alone
+  ///
+  /// Returns how many downloads were removed.
+  Future<int> pruneReadDownloads({
+    required int novelId,
+    required int currentChapterId,
+  }) async {
+    final keep = await _keepReadChapters();
+    if (keep < 0) return 0;
+
+    final siblings =
+        await (_db.select(_db.chapters)
+              ..where((t) => t.novelId.equals(novelId))
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.sourceOrder),
+                (t) => OrderingTerm.asc(t.id),
+              ]))
+            .get();
+    final currentIndex = siblings.indexWhere((c) => c.id == currentChapterId);
+    if (currentIndex < 0) return 0;
+
+    // With keep = 0 the chapter just finished is itself eligible; with
+    // keep = N the N most recent read chapters up to and including it
+    // are spared.
+    final lastKeptIndex = currentIndex - keep;
+    if (lastKeptIndex < 0) return 0;
+
+    // Never auto-delete a LOCAL novel: those files are the user's only
+    // copy, put there by hand. "Free up space" must not mean "delete the
+    // books you imported".
+    final novel = await (_db.select(
+      _db.novels,
+    )..where((t) => t.id.equals(novelId))).getSingleOrNull();
+    if (novel == null || novel.sourceId == kLocalSourceId) return 0;
+
+    final candidates = <int>[
+      for (var i = 0; i <= lastKeptIndex; i++)
+        if (siblings[i].isRead && !siblings[i].isBookmarked) siblings[i].id,
+    ];
+    if (candidates.isEmpty) return 0;
+
+    final rows = await (_db.select(
+      _db.downloads,
+    )..where((t) => t.chapterId.isIn(candidates))).get();
+
+    var removed = 0;
+    for (final row in rows) {
+      if (DownloadStatus.fromKey(row.status) != DownloadStatus.done) continue;
+      await remove(row.chapterId);
+      removed++;
+    }
+    return removed;
+  }
+
+  /// Whether this chapter belongs to a novel imported from the user's
+  /// own `local/` folder.
+  Future<bool> _isLocalChapter(int chapterId) async {
+    final rows = await (_db.select(_db.chapters).join([
+      innerJoin(_db.novels, _db.novels.id.equalsExp(_db.chapters.novelId)),
+    ])..where(_db.chapters.id.equals(chapterId))).get();
+    if (rows.isEmpty) return false;
+    return rows.first.readTable(_db.novels).sourceId == kLocalSourceId;
+  }
+
+  Future<int> _keepReadChapters() async {
+    try {
+      return await AppSettingsService(_db).getKeepReadChapters();
+    } catch (_) {
+      // Unreadable setting must mean "keep everything", never "delete".
+      return -1;
+    }
+  }
+
+  // ─── Fetch with backoff ────────────────────────────────────────────
+
+  /// Total attempts for one download before the row is marked `failed`.
+  static const int _maxFetchAttempts = 3;
+
+  /// Fetches the chapter body, retrying a failed attempt after a short
+  /// wait.
+  ///
+  /// Scraped sources fail transiently all the time — a timeout, a 503, a
+  /// dropped connection. Before this, a single blip marked the row
+  /// `failed` and the user had to notice and tap Retry. Three attempts
+  /// at 2s then 4s (Mihon's schedule) turns most of those into
+  /// successes the user never sees.
+  ///
+  /// Deliberately an IN-FLIGHT retry rather than a re-queue: it holds
+  /// this source's serial slot for a few extra seconds, but every other
+  /// source keeps downloading, and it needs no timer, no extra column,
+  /// and no way to leave a row queued-but-never-picked-up.
+  ///
+  /// Returns null when the user cancelled while we were waiting — the
+  /// caller treats that as "stop, quietly".
+  Future<Map<String, dynamic>?> _fetchWithRetry(
+    int chapterId,
+    String sourceId,
+    String chapterUrl,
+  ) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await _plugins.getChapter(sourceId, chapterUrl);
+      } catch (e) {
+        if (attempt >= _maxFetchAttempts - 1) rethrow;
+        if (kDebugMode) {
+          debugPrint(
+            'Download attempt ${attempt + 1} failed for chapter '
+            '$chapterId ($e) — retrying',
+          );
+        }
+        await Future<void>.delayed(_retryBackoff(attempt));
+        // Cancelling during the wait must not be undone by the retry.
+        final live = await _row(chapterId);
+        if (live == null || live.status == DownloadStatus.cancelled.key) {
+          return null;
+        }
+      }
     }
   }
 
@@ -407,13 +690,17 @@ class DownloadService {
 
   Future<void> _markFailed(int chapterId, String error) async {
     final row = await _row(chapterId);
+    // No row at all means the user REMOVED this download while the fetch
+    // was still in flight. The insert below would resurrect it as a
+    // `failed` row the user never asked for — a deleted download
+    // reappearing in the queue with an error. Nothing to mark; bail.
+    if (row == null) return;
     // Don't overwrite a user cancellation (or an already-complete
     // download) with `failed`: when the user cancels mid-flight the
     // in-flight fetch still runs to completion and may throw on the way
     // out — that exception must not revive the row to `failed`.
-    if (row != null &&
-        (row.status == DownloadStatus.cancelled.key ||
-            row.status == DownloadStatus.done.key)) {
+    if (row.status == DownloadStatus.cancelled.key ||
+        row.status == DownloadStatus.done.key) {
       return;
     }
     await _db
@@ -428,21 +715,314 @@ class DownloadService {
             (_) => DownloadsCompanion(
               status: const Value('failed'),
               error: Value(error),
-              attempts: Value((row?.attempts ?? 0) + 1),
+              attempts: Value(row.attempts + 1),
             ),
             target: [_db.downloads.chapterId],
           ),
         );
   }
 
-  Future<void> _safeDelete(String path) async {
+  /// Re-attaches chapter files already sitting in the storage folder to
+  /// this device's database.
+  ///
+  /// This is what makes downloads survive a reinstall. Each novel folder
+  /// carries an `index.json` of natural keys (`sourceId` + novel URL +
+  /// chapter URL), so a file written on another install — where the local
+  /// autoincrement ids were completely different — can still be matched to
+  /// the right chapter row here. Only chapters the user actually has in
+  /// their library are matched; a file for a novel they never added is
+  /// left alone rather than conjuring rows for it.
+  ///
+  /// Returns how many downloads were newly attached.
+  /// Reconciles the download table against what is actually on disk.
+  ///
+  /// Runs BOTH directions, which is the whole point:
+  ///
+  ///   * files present but untracked  -> attach (a reinstall, a restored
+  ///     backup, or chapters copied in from another device)
+  ///   * rows marked `done` whose file is GONE -> drop
+  ///
+  /// The second half exists because the chapters live in a folder the
+  /// user owns and can empty from a file manager at any time. Without
+  /// it, a deleted chapter still shows as downloaded, still refuses to
+  /// re-download (the queue skips `done` rows), and fails to open
+  /// offline. Mihon carries a whole `DownloadCache` for the same reason:
+  /// "we don't have any control over the filesystem and the user can
+  /// delete the folders at any time without the app noticing."
+  ///
+  /// Matching is on DERIVED KEYS rather than the stored locator string:
+  /// a `content://` URI written by SAF is not guaranteed to be byte-
+  /// identical to the one a later directory listing reports, and a
+  /// string mismatch here would delete a row whose file is fine.
+  ///
+  /// Returns null when the folder could not be READ at all — the caller
+  /// must not treat that as "everything is gone".
+  Future<ReindexResult?> reindexStorage() async {
+    final store = await _storeProvider();
+    if (!store.isReady) return null;
+
+    final List<DetectedChapter> found;
     try {
-      final f = File(path);
-      if (await f.exists()) await f.delete();
-    } catch (_) {
-      // Don't fail cancellation just because cleanup couldn't reach
-      // the file — the row is already in the right state.
+      found = await store.scan();
+    } catch (e) {
+      // A revoked SAF grant or an unreadable folder. Pruning here would
+      // erase the user's entire download index over a permission blip.
+      if (kDebugMode) debugPrint('Reindex aborted, folder unreadable: $e');
+      return null;
     }
+
+    final novels = await _db.select(_db.novels).get();
+    final novelById = {for (final n in novels) n.id: n};
+    final novelIdByKey = {
+      for (final n in novels)
+        '${sanitizeFileName(n.sourceId)}|${shortKey(n.url)}': n.id,
+    };
+    final chapters = await _db.select(_db.chapters).get();
+    final chapterById = {for (final c in chapters) c.id: c};
+    final chapterIdByKey = {
+      for (final c in chapters) '${c.novelId}|${shortKey(c.url)}': c.id,
+    };
+
+    final downloads = await _db.select(_db.downloads).get();
+    final tracked = {for (final d in downloads) d.chapterId};
+
+    // ── Import: folders whose novel isn't in the database at all ──
+    //
+    // Without this, "auto-detect downloaded chapters" only works when
+    // the rows already exist — after a backup restore, say. Copy a
+    // chapters folder over from another phone and the scan FINDS every
+    // file and then silently drops it, because there is nothing to
+    // attach it to.
+    //
+    // `index.json` is what closes that gap: it carries the sourceId,
+    // novel URL and title, plus every file's chapter URL — exactly
+    // enough to rebuild the rows. This is the purpose that earns the
+    // manifest its place, since detection itself never reads it.
+    //
+    // Only folders WE wrote can be imported (nothing else has an
+    // index), so this restores our own data rather than inventing
+    // library entries out of arbitrary files.
+    var imported = 0;
+    final unknownFolders = <String, DetectedChapter>{};
+    for (final f in found) {
+      final key = '${f.sourceDir}|${f.novelKey}';
+      if (novelIdByKey.containsKey(key)) continue;
+      unknownFolders.putIfAbsent(key, () => f);
+    }
+    for (final entry in unknownFolders.entries) {
+      final raw = await store.readNovelIndex(entry.value.novelDirLocator);
+      if (raw == null) continue;
+      final index = decodeChapterIndex(raw);
+      if (index == null || index.chapters.isEmpty) continue;
+      final newNovelId = await _importFromIndex(index);
+      if (newNovelId == null) continue;
+      // Make the freshly-created rows visible to the passes below.
+      novelIdByKey[entry.key] = newNovelId;
+      for (final url in index.chapters.values) {
+        final id = await _chapterIdFor(newNovelId, url);
+        if (id != null) chapterIdByKey['$newNovelId|${shortKey(url)}'] = id;
+      }
+      imported++;
+    }
+
+    // ── Forward: adopt files we aren't tracking ──
+    var attached = 0;
+    for (final f in found) {
+      final novelId = novelIdByKey['${f.sourceDir}|${f.novelKey}'];
+      if (novelId == null) continue;
+      final chapterId = chapterIdByKey['$novelId|${f.chapterKey}'];
+      if (chapterId == null || tracked.contains(chapterId)) continue;
+      await _db
+          .into(_db.downloads)
+          .insert(
+            DownloadsCompanion.insert(
+              chapterId: chapterId,
+              status: DownloadStatus.done.key,
+              localPath: Value(f.locator),
+              completedAt: Value(DateTime.now()),
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+      attached++;
+    }
+
+    // ── Duplicates: one chapter, several files ──
+    //
+    // Cleanup for the missing-`overwrite` bug: SAF answered "create
+    // `X.txt`" when `X.txt` already existed by inventing `X (1).txt`, so
+    // every re-download left the previous copy behind. Those extras are
+    // provably ours (same derived key, and a name only Android
+    // generates), so removing them is safe — and they are pure waste,
+    // since nothing can reach them.
+    var deduped = 0;
+    final byKey = <String, List<DetectedChapter>>{};
+    for (final f in found) {
+      byKey
+          .putIfAbsent('${f.sourceDir}|${f.novelKey}|${f.chapterKey}', () => [])
+          .add(f);
+    }
+    for (final group in byKey.values) {
+      if (group.length < 2) continue;
+      // Keep the one the DB points at if we can tell, else the first
+      // non-duplicate-looking name — never delete the only real file.
+      final keep = group.firstWhere(
+        (f) => !isSafDuplicateName(_lastPathSegment(f.locator)),
+        orElse: () => group.first,
+      );
+      for (final f in group) {
+        if (identical(f, keep)) continue;
+        await store.deleteChapter(f.locator);
+        deduped++;
+      }
+    }
+
+    // ── Reverse: drop rows whose file is no longer there ──
+    final onDisk = {
+      for (final f in found) '${f.sourceDir}|${f.novelKey}|${f.chapterKey}',
+    };
+    final stale = <int>[];
+    for (final d in downloads) {
+      // ONLY completed rows claim a file. A queued or in-flight one has
+      // no file yet by definition, and deleting it would cancel work the
+      // user asked for.
+      if (DownloadStatus.fromKey(d.status) != DownloadStatus.done) continue;
+      final chapter = chapterById[d.chapterId];
+      if (chapter == null) continue;
+      final novel = novelById[chapter.novelId];
+      if (novel == null) continue;
+      // LOCAL NOVELS ARE NOT DOWNLOADS. Their files live under `local/`,
+      // not `chapters/`, so the scan above never sees them and every one
+      // would look like a vanished file — pruning would silently unlink
+      // the user's own imported books on the next sweep.
+      if (novel.sourceId == kLocalSourceId) continue;
+      final key =
+          '${sanitizeFileName(novel.sourceId)}|${shortKey(novel.url)}'
+          '|${shortKey(chapter.url)}';
+      if (!onDisk.contains(key)) stale.add(d.chapterId);
+    }
+
+    if (stale.isNotEmpty) {
+      await (_db.delete(
+        _db.downloads,
+      )..where((t) => t.chapterId.isIn(stale))).go();
+      // Drop any in-memory body too, or a chapter the user is currently
+      // reading keeps rendering from a file that no longer exists.
+      for (final id in stale) {
+        _invalidateChapterCache?.call(id);
+      }
+    }
+
+    return (
+      attached: attached,
+      removed: stale.length,
+      duplicatesDeleted: deduped,
+      novelsImported: imported,
+    );
+  }
+
+  /// Runs a reindex if the user's chosen schedule says one is due.
+  ///
+  /// Called at startup. Deliberately fire-and-forget and completely
+  /// silent: it is a background correctness sweep, and neither its
+  /// findings nor its failures are worth interrupting the user for. The
+  /// manual "Find downloaded chapters" action is the loud version.
+  Future<ReindexResult?> reindexIfStale({DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    try {
+      final settings = AppSettingsService(_db);
+      final frequency = await settings.getDownloadCheckFrequency();
+      final interval = frequency.interval;
+      // Null interval = the user turned automatic checking off entirely.
+      if (interval == null) return null;
+      final last = await settings.getLastReindexAt();
+      if (last != null && at.difference(last) < interval) return null;
+
+      final result = await reindexStorage();
+      // Only stamp on a REAL run. A null result means the folder could
+      // not be read (or none is configured), and stamping would then
+      // suppress the next hour of attempts over a transient failure.
+      if (result != null) await settings.stampReindexNow(at);
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Back-compat wrapper — returns just the attached count.
+  Future<int> rescanStorage() async => (await reindexStorage())?.attached ?? 0;
+
+  /// Recreates a novel and its chapters from a folder's `index.json`.
+  ///
+  /// Marked `inLibrary` because someone who downloaded a novel plainly
+  /// had it in their library — leaving it out would hide the very
+  /// chapters this exists to recover.
+  Future<int?> _importFromIndex(ChapterIndex index) async {
+    try {
+      return await _db.transaction(() async {
+        final novelId = await _db
+            .into(_db.novels)
+            .insert(
+              NovelsCompanion.insert(
+                sourceId: index.sourceId,
+                url: index.novelUrl,
+                title: index.novelTitle.isEmpty
+                    ? index.novelUrl
+                    : index.novelTitle,
+                inLibrary: const Value(true),
+                dateAdded: Value(DateTime.now()),
+                dateAddedToLibrary: Value(DateTime.now()),
+              ),
+              mode: InsertMode.insertOrIgnore,
+            );
+        if (novelId == 0) return null;
+
+        // Chapter NAMES are recovered from the file names, which is all
+        // the manifest records; a later refresh from the source replaces
+        // them with the real ones. `sourceOrder` follows the numeric
+        // prefix so reading order survives until then.
+        final fileNames = index.chapters.keys.toList()..sort();
+        for (var i = 0; i < fileNames.length; i++) {
+          await _db
+              .into(_db.chapters)
+              .insert(
+                ChaptersCompanion.insert(
+                  novelId: novelId,
+                  url: index.chapters[fileNames[i]]!,
+                  name: chapterNameFromFileName(fileNames[i]),
+                  sourceOrder: Value(i),
+                ),
+                mode: InsertMode.insertOrIgnore,
+              );
+        }
+        return novelId;
+      });
+    } catch (e) {
+      if (kDebugMode) debugPrint('Import from index failed: $e');
+      return null;
+    }
+  }
+
+  Future<int?> _chapterIdFor(int novelId, String url) async {
+    final row =
+        await (_db.select(_db.chapters)
+              ..where((t) => t.novelId.equals(novelId) & t.url.equals(url)))
+            .getSingleOrNull();
+    return row?.id;
+  }
+
+  /// Forgets a single download whose file has gone missing.
+  ///
+  /// The cheap, incremental counterpart to [reindexStorage]: the reader
+  /// calls this the moment it tries to open a downloaded chapter and
+  /// finds nothing there, so the UI self-corrects as you use the app
+  /// instead of waiting for a full reindex.
+  Future<void> forgetMissing(int chapterId) async {
+    final row = await _row(chapterId);
+    if (row == null) return;
+    if (DownloadStatus.fromKey(row.status) != DownloadStatus.done) return;
+    await (_db.delete(
+      _db.downloads,
+    )..where((t) => t.chapterId.equals(chapterId))).go();
   }
 }
 
@@ -452,6 +1032,9 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
   return DownloadService(
     db: db,
     plugins: plugins,
+    // Resolve the store lazily on every use so a folder the user picks
+    // (or re-picks) mid-session takes effect without a restart.
+    storeProvider: () => ref.read(chapterStoreProvider.future),
     // Probe the reader's cached body via `Ref.exists` so we don't
     // accidentally trigger a fresh reader build (which would call
     // PluginService.getChapter via the network) just to check the

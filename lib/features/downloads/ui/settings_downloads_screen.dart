@@ -1,0 +1,456 @@
+// Settings → Downloads.
+//
+// One thing to configure and one action:
+//   1. WHERE chapters (and backups) are kept — a folder the user picks.
+//   2. "Find downloaded chapters" — re-attach files already in that folder
+//      to this device's library, which is what makes downloads survive a
+//      reinstall (each novel folder carries an `index.json` of natural
+//      keys, so files written by a previous install still match).
+//
+// On Android the folder MUST be chosen before anything can be downloaded:
+// there is no writable, user-visible default there. Desktop defaults to
+// `<Documents>/Waraq`, and iOS has exactly one possible location (the
+// app's Documents folder, browsable in the Files app), so the picker is
+// hidden there.
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/settings/app_settings_service.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_panel.dart';
+import '../../../widgets/app_snack_bar.dart';
+import '../data/download_service.dart';
+import '../data/reindex_status.dart';
+import '../../local_source/data/local_library_service.dart';
+import '../data/storage_location_service.dart';
+
+class SettingsDownloadsScreen extends ConsumerStatefulWidget {
+  const SettingsDownloadsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsDownloadsScreen> createState() =>
+      _SettingsDownloadsScreenState();
+}
+
+class _SettingsDownloadsScreenState
+    extends ConsumerState<SettingsDownloadsScreen> {
+  String _location = '';
+  bool _configured = false;
+  bool _busy = false;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final store = await ref.read(chapterStoreProvider.future);
+    if (!mounted) return;
+    setState(() {
+      _location = store.displayLocation;
+      _configured = store.isReady;
+      _loaded = true;
+    });
+  }
+
+  Future<void> _pickFolder() async {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _busy = true);
+    try {
+      final service = ref.read(storageLocationServiceProvider)
+        // Desktop uses the native directory dialog; Android goes through
+        // SAF inside the service itself.
+        ..localDirectoryPicker = () => FilePicker.platform.getDirectoryPath(
+          dialogTitle: t.downloadsLocationSection,
+        );
+      final picked = await service.pick();
+      if (!mounted) return;
+      if (picked == null) return; // cancelled
+      // The store is derived from the saved root, so it must be rebuilt.
+      ref.invalidate(chapterStoreProvider);
+      messenger?.showSnackBar(
+        SnackBar(content: Text(t.downloadsLocationChanged)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      messenger?.showErrorSnackBar(
+        SnackBar(content: Text(t.downloadsLocationFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+      await _load();
+    }
+  }
+
+  /// Imports novels the user placed in the `local/` folder themselves.
+  Future<void> _scanLocal() async {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _busy = true);
+    try {
+      final service = await ref.read(localLibraryServiceProvider.future);
+      final result = await ref
+          .read(reindexStatusProvider.notifier)
+          .track(service.scan);
+      if (!mounted) return;
+      messenger?.showSnackBar(
+        SnackBar(content: Text(t.settingsLocalScanDone(result.novels))),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      messenger?.showErrorSnackBar(
+        SnackBar(content: Text(t.downloadsRescanFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _rescan() async {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _busy = true);
+    try {
+      final service = await ref.read(downloadServiceProvider.future);
+      // Through the tracker so the top-of-app banner reflects a manual
+      // reindex too — otherwise a long SAF walk looks like a frozen
+      // settings screen.
+      final result = await ref
+          .read(reindexStatusProvider.notifier)
+          .track(service.reindexStorage);
+      if (!mounted) return;
+      if (result == null) {
+        // The folder could not be READ. Reporting "0 found" would imply
+        // an empty folder and invite the user to re-download everything.
+        messenger?.showErrorSnackBar(
+          SnackBar(content: Text(t.downloadsRescanFailed)),
+        );
+        return;
+      }
+      // Both halves are worth reporting: the second tells the user why a
+      // chapter they thought was saved just stopped being marked as such.
+      final parts = <String>[
+        if (result.novelsImported > 0)
+          t.downloadsReindexImported(result.novelsImported),
+        if (result.attached > 0) t.downloadsRescanDone(result.attached),
+        if (result.removed > 0) t.downloadsReindexRemoved(result.removed),
+        if (result.duplicatesDeleted > 0)
+          t.downloadsReindexDuplicates(result.duplicatesDeleted),
+      ];
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            parts.isEmpty ? t.downloadsReindexNothing : parts.join(' · '),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      messenger?.showErrorSnackBar(
+        SnackBar(content: Text(t.downloadsRescanFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static String _autoCheckLabel(AppLocalizations t, DownloadCheckFrequency f) =>
+      switch (f) {
+        DownloadCheckFrequency.never => t.settingsAutoCheckNever,
+        DownloadCheckFrequency.everyLaunch => t.settingsAutoCheckLaunch,
+        DownloadCheckFrequency.hourly => t.settingsAutoCheckHourly,
+        DownloadCheckFrequency.daily => t.settingsAutoCheckDaily,
+      };
+
+  Future<void> _pickAutoCheck(
+    BuildContext context,
+    DownloadCheckFrequency current,
+  ) async {
+    final t = AppLocalizations.of(context);
+    final picked = await showModalBottomSheet<DownloadCheckFrequency>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final f in DownloadCheckFrequency.values)
+              RadioListTile<DownloadCheckFrequency>(
+                value: f,
+                groupValue: current,
+                title: Text(_autoCheckLabel(t, f)),
+                onChanged: (v) => Navigator.of(ctx).pop(v),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    await ref
+        .read(appSettingsServiceProvider)
+        .setDownloadCheckFrequency(picked);
+  }
+
+  static String _keepReadLabel(AppLocalizations t, int value) =>
+      switch (value) {
+        < 0 => t.settingsKeepReadChaptersOff,
+        0 => t.settingsKeepReadChaptersImmediate,
+        _ => t.settingsKeepReadChaptersKeep(value),
+      };
+
+  /// Offered as a short list rather than a stepper: the meaningful
+  /// values are few, and "Never" is a state rather than a quantity, so
+  /// stepping from -1 to 0 to 1 would read as nonsense.
+  Future<void> _pickKeepRead(BuildContext context, int current) async {
+    final t = AppLocalizations.of(context);
+    const options = [-1, 0, 1, 2, 5, 10];
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final v in options)
+              RadioListTile<int>(
+                value: v,
+                groupValue: current,
+                title: Text(_keepReadLabel(t, v)),
+                onChanged: (picked) => Navigator.of(ctx).pop(picked),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    await ref.read(appSettingsServiceProvider).setKeepReadChapters(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final canPick = ref.read(storageLocationServiceProvider).supportsPicker;
+    final parallelLimit =
+        ref.watch(parallelSourceLimitProvider).valueOrNull ?? 3;
+    final downloadAhead = ref.watch(downloadAheadProvider).valueOrNull ?? 0;
+    final keepRead = ref.watch(keepReadChaptersProvider).valueOrNull ?? -1;
+    final autoCheck =
+        ref.watch(downloadCheckFrequencyProvider).valueOrNull ??
+        DownloadCheckFrequency.hourly;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(t.settingsDownloads)),
+      body: !_loaded
+          ? const Center(child: AdaptiveProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
+              children: [
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: AppSpacing.md),
+                    child: LinearProgressIndicator(),
+                  ),
+
+                AppSectionHeader(t.downloadsLocationSection),
+                AppPanel(
+                  children: [
+                    AppListRow(
+                      title: _configured
+                          ? t.downloadsLocationCurrent
+                          : t.downloadsLocationNotSet,
+                      subtitle: _configured ? _location : null,
+                      leadingIcon: Icons.folder_outlined,
+                      trailing: canPick
+                          ? const Icon(Icons.chevron_right)
+                          : null,
+                      onTap: (_busy || !canPick) ? null : _pickFolder,
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: AppSpacing.lg),
+                AppPanel(
+                  children: [
+                    AppListRow(
+                      title: t.settingsDownloadAhead,
+                      subtitle: t.settingsDownloadAheadSubtitle,
+                      leadingIcon: Icons.fast_forward_outlined,
+                      trailing: _StepperControl(
+                        value: downloadAhead,
+                        min: 0,
+                        max: 10,
+                        zeroLabel: t.settingsDownloadAheadOff,
+                        onChanged: (v) => ref
+                            .read(appSettingsServiceProvider)
+                            .setDownloadAhead(v),
+                      ),
+                    ),
+                    AppListRow(
+                      title: t.settingsParallelDownloads,
+                      subtitle: t.settingsParallelDownloadsSubtitle,
+                      leadingIcon: Icons.dynamic_feed_outlined,
+                      trailing: _StepperControl(
+                        value: parallelLimit,
+                        min: 1,
+                        max: 5,
+                        onChanged: (v) => ref
+                            .read(appSettingsServiceProvider)
+                            .setParallelSourceLimit(v),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: AppSpacing.lg),
+                AppPanel(
+                  children: [
+                    AppListRow(
+                      title: t.settingsKeepReadChapters,
+                      subtitle: t.settingsKeepReadChaptersSubtitle,
+                      leadingIcon: Icons.auto_delete_outlined,
+                      trailing: Text(
+                        _keepReadLabel(t, keepRead),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      onTap: _busy
+                          ? null
+                          : () => _pickKeepRead(context, keepRead),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: AppSpacing.lg),
+                AppPanel(
+                  children: [
+                    AppListRow(
+                      title: t.settingsAutoCheck,
+                      subtitle: t.settingsAutoCheckSubtitle,
+                      leadingIcon: Icons.published_with_changes_outlined,
+                      trailing: Text(
+                        _autoCheckLabel(t, autoCheck),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      onTap: _busy
+                          ? null
+                          : () => _pickAutoCheck(context, autoCheck),
+                    ),
+                    AppListRow(
+                      title: t.settingsLocalScan,
+                      subtitle: t.settingsLocalScanSubtitle,
+                      leadingIcon: Icons.folder_special_outlined,
+                      onTap: (_busy || !_configured) ? null : _scanLocal,
+                    ),
+                    AppListRow(
+                      title: t.downloadsRescanAction,
+                      subtitle: t.downloadsRescanSubtitle,
+                      leadingIcon: Icons.search,
+                      onTap: (_busy || !_configured) ? null : _rescan,
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: AppSpacing.md),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          t.downloadsLocationNote,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                height: 1.5,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Compact `−  N  +` control for a small integer range.
+///
+/// Chosen over a Slider because the range is five discrete values: a
+/// slider implies a continuum and is fiddly to land exactly on 3.
+class _StepperControl extends StatelessWidget {
+  const _StepperControl({
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.zeroLabel,
+  });
+
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  /// Shown instead of "0" when the value is zero. A bare 0 reads as a
+  /// quantity; "Off" reads as the state it actually is.
+  final String? zeroLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.remove),
+          iconSize: 18,
+          visualDensity: VisualDensity.compact,
+          onPressed: value > min ? () => onChanged(value - 1) : null,
+        ),
+        SizedBox(
+          width: value == 0 && zeroLabel != null ? 34 : 20,
+          child: Text(
+            value == 0 && zeroLabel != null ? zeroLabel! : '$value',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: scheme.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.add),
+          iconSize: 18,
+          visualDensity: VisualDensity.compact,
+          onPressed: value < max ? () => onChanged(value + 1) : null,
+        ),
+      ],
+    );
+  }
+}

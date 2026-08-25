@@ -551,7 +551,7 @@ class _DownloadsEmptyState extends StatelessWidget {
             Icon(
               Icons.cloud_download_outlined,
               size: 64,
-              color: scheme.outline,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
