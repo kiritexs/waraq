@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
 import '../database/database.dart';
+import 'plugin_trust_service.dart';
 
 /// Thrown when the supplied JS code doesn't match the expected sha256
 /// checksum from the repo's `index.min.json`. Aborts the install — we
@@ -74,6 +75,14 @@ class PluginInstaller {
             installedAt: Value(DateTime.now()),
           ),
         );
+
+    // Installing IS the act of approving this code — the user tapped
+    // Install or Update — so trust is recorded here rather than through
+    // a second prompt. What the gate then catches is the stored code
+    // changing WITHOUT one of those actions.
+    await PluginTrustService(
+      _db,
+    ).trust(id: id, version: version, jsCode: jsCode);
   }
 
   /// Removes a plugin from the DB. Library novels added via this plugin
@@ -81,6 +90,10 @@ class PluginInstaller {
   /// data). See ARCHITECTURE.md §5.
   Future<void> uninstall(String id) async {
     await (_db.delete(_db.plugins)..where((t) => t.id.equals(id))).go();
+    // Don't leave trust records for plugins that no longer exist —
+    // otherwise a reinstall of a DIFFERENT build under the same id would
+    // silently inherit the old approval.
+    await PluginTrustService(_db).forget(id);
   }
 
   /// Soft enable/disable. Disabled plugins stay installed but are

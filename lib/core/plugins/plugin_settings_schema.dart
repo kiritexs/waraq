@@ -24,7 +24,7 @@
 
 import 'dart:convert';
 
-import '../js_engine/js_runtime.dart';
+import 'sandboxed_eval.dart';
 
 /// Supported field types — keep in sync with ARCHITECTURE.md §22.2.
 enum SettingType { text, password, boolean, select, integer }
@@ -119,22 +119,19 @@ List<SettingSchema> parseSettingsSchema(List<dynamic>? raw) {
 /// require Dio or DB access. Returns an empty list if the plugin
 /// declares nothing, or if evaluation errors out.
 Future<List<SettingSchema>> extractSettingsSchema(String jsCode) async {
-  final runtime = JsRuntime();
+  // Runs in a THROWAWAY ISOLATE with a hard deadline — reading a declared
+  // schema executes the plugin's entire top-level source, and this used to
+  // happen synchronously on the main isolate, where a runaway plugin froze
+  // the UI permanently AND made itself un-uninstallable. See
+  // `sandboxed_eval.dart`.
+  final raw = await evaluateSandboxed(
+    jsCode,
+    'JSON.stringify(((globalThis.module || {}).exports || {}).settings || [])',
+  );
+  if (raw == null) return const [];
   try {
-    await runtime.evaluateOrThrow('globalThis.module = { exports: {} };');
-    final loaded = runtime.evaluate(jsCode);
-    if (loaded.isError) return const [];
-    final stringified = runtime.evaluate(
-      'JSON.stringify(((globalThis.module || {}).exports || {}).settings || [])',
-    );
-    if (stringified.isError) return const [];
-    try {
-      final list = jsonDecode(stringified.stringResult) as List;
-      return parseSettingsSchema(list);
-    } catch (_) {
-      return const [];
-    }
-  } finally {
-    runtime.dispose();
+    return parseSettingsSchema(jsonDecode(raw) as List);
+  } catch (_) {
+    return const [];
   }
 }

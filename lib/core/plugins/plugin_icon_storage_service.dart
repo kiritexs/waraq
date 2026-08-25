@@ -38,6 +38,7 @@ import '../database/database_provider.dart';
 import '../network/network_providers.dart';
 import '../network/url_guard.dart';
 import '../utils/logger.dart';
+import '../network/guarded_fetch.dart';
 
 /// Resolves the on-disk directory where icons are written. Injected via
 /// the constructor so tests can hand in a `Directory.systemTemp`.
@@ -133,10 +134,17 @@ class PluginIconStorageService {
     if (_inFlight.contains(key)) return;
     // Icon URLs come from plugin repo manifests — same SSRF rules as any
     // other plugin-driven fetch.
-    if (pluginUrlRejectionReason(iconUrl) != null) return;
+    final rejection = pluginUrlRejectionReason(iconUrl);
+    if (rejection != null) {
+      log.w('[plugin-icons] $id: URL rejected — $rejection ($iconUrl)');
+      return;
+    }
     _inFlight.add(key);
     try {
-      final resp = await _dio.get<List<int>>(
+      // Guarded: manifest icon URLs are attacker-influenced, and the
+      // guard must be re-run on every redirect hop.
+      final resp = await guardedFetch<List<int>>(
+        _dio,
         iconUrl,
         options: Options(
           responseType: ResponseType.bytes,
@@ -144,7 +152,17 @@ class PluginIconStorageService {
         ),
       );
       final bytes = resp.data;
-      if (bytes == null || bytes.isEmpty || bytes.length > _maxIconBytes) {
+      // Content-type is logged so a mis-served icon (e.g. an HTML error /
+      // redirect page arriving as `text/html`) is diagnosable — those bytes
+      // save fine but `Image.file` can't decode them, which reads as "works
+      // online, glyph offline".
+      final contentType = resp.headers.value('content-type');
+      if (bytes == null || bytes.isEmpty) {
+        log.w('[plugin-icons] $id: empty response (ct=$contentType) $iconUrl');
+        return;
+      }
+      if (bytes.length > _maxIconBytes) {
+        log.w('[plugin-icons] $id: body too large (${bytes.length} B)');
         return;
       }
       final file = File(p.join(dir.path, key));
@@ -161,6 +179,7 @@ class PluginIconStorageService {
       // keep serving the OLD bytes — evict so new art renders.
       _evict(file);
       revision.value++;
+      log.d('[plugin-icons] saved $id (${bytes.length} B, ct=$contentType)');
     } catch (e) {
       log.w('[plugin-icons] failed to save icon for $id: $e');
     } finally {
@@ -221,12 +240,20 @@ Future<void> _backfillPluginIcons(
 ) async {
   try {
     final plugins = await db.select(db.plugins).get();
-    for (final plugin in plugins) {
-      final url = plugin.iconPath;
-      if (url == null || url.isEmpty || service.hasIcon(plugin.id)) continue;
-      await service.saveIcon(id: plugin.id, iconUrl: url);
+    final needing = [
+      for (final plugin in plugins)
+        if ((plugin.iconPath ?? '').isNotEmpty && !service.hasIcon(plugin.id))
+          plugin,
+    ];
+    log.d(
+      '[plugin-icons] backfill: ${plugins.length} installed, '
+      '${needing.length} need caching',
+    );
+    for (final plugin in needing) {
+      await service.saveIcon(id: plugin.id, iconUrl: plugin.iconPath!);
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
+    log.d('[plugin-icons] backfill done');
   } catch (e) {
     log.w('[plugin-icons] backfill aborted: $e');
   }

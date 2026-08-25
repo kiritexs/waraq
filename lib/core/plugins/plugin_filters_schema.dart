@@ -26,7 +26,7 @@
 
 import 'dart:convert';
 
-import '../js_engine/js_runtime.dart';
+import 'sandboxed_eval.dart';
 
 /// Supported filter control types.
 enum FilterType { select, multiselect, boolean, text }
@@ -124,22 +124,19 @@ List<FilterSchema> parseFiltersSchema(List<dynamic>? raw) {
 /// filter declaration must be a static array. Returns an empty list when
 /// the plugin declares nothing or evaluation fails.
 Future<List<FilterSchema>> extractFiltersSchema(String jsCode) async {
-  final runtime = JsRuntime();
+  // Runs in a THROWAWAY ISOLATE with a hard deadline — reading a declared
+  // schema executes the plugin's entire top-level source, and this used to
+  // happen synchronously on the main isolate, where a runaway plugin froze
+  // the UI permanently AND made itself un-uninstallable. See
+  // `sandboxed_eval.dart`.
+  final raw = await evaluateSandboxed(
+    jsCode,
+    'JSON.stringify(((globalThis.module || {}).exports || {}).filters || [])',
+  );
+  if (raw == null) return const [];
   try {
-    await runtime.evaluateOrThrow('globalThis.module = { exports: {} };');
-    final loaded = runtime.evaluate(jsCode);
-    if (loaded.isError) return const [];
-    final stringified = runtime.evaluate(
-      'JSON.stringify(((globalThis.module || {}).exports || {}).filters || [])',
-    );
-    if (stringified.isError) return const [];
-    try {
-      final list = jsonDecode(stringified.stringResult) as List;
-      return parseFiltersSchema(list);
-    } catch (_) {
-      return const [];
-    }
-  } finally {
-    runtime.dispose();
+    return parseFiltersSchema(jsonDecode(raw) as List);
+  } catch (_) {
+    return const [];
   }
 }

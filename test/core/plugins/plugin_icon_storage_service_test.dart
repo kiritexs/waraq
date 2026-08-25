@@ -27,8 +27,9 @@ Dio _fakeDio(List<int> bytes) {
   final dio = Dio();
   dio.interceptors.add(
     InterceptorsWrapper(
-      onRequest: (options, handler) =>
-          handler.resolve(Response(requestOptions: options, data: bytes)),
+      onRequest: (options, handler) => handler.resolve(
+        Response(requestOptions: options, statusCode: 200, data: bytes),
+      ),
     ),
   );
   return dio;

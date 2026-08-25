@@ -49,8 +49,15 @@ import '../network/url_guard.dart';
 import '../utils/logger.dart';
 import 'plugin_service.dart' show PluginException;
 import 'plugin_settings_service.dart';
+import '../network/guarded_fetch.dart';
 
 // ─── Main-side proxy ───────────────────────────────────────────────
+
+/// Wall-clock ceiling for a single plugin method call. Sources are
+/// scraped over the network from phones on bad connections, so this is
+/// deliberately generous — it exists to turn "hangs forever" into a real
+/// error, not to enforce a performance budget.
+const Duration kPluginInvokeTimeout = Duration(seconds: 90);
 
 /// Thin proxy around the worker isolate. PluginService delegates
 /// every `_invoke` call here.
@@ -83,11 +90,29 @@ class PluginWorker {
     _readyCompleter = Completer<void>();
     _fromWorker = ReceivePort();
     _fromWorker!.listen(_handleFromWorker);
-    _isolate = await Isolate.spawn(
-      _pluginWorkerEntryPoint,
-      _fromWorker!.sendPort,
-      debugName: 'plugin-worker',
-    );
+    try {
+      _isolate = await Isolate.spawn(
+        _pluginWorkerEntryPoint,
+        _fromWorker!.sendPort,
+        debugName: 'plugin-worker',
+      );
+    } catch (e) {
+      // A failed spawn used to leave `_readyCompleter` pending FOREVER, so
+      // every later plugin call awaited a handshake that could never
+      // arrive — the app looked alive but no source ever loaded, silently.
+      // Tear the half-built state down so the next call retries cleanly.
+      _fromWorker?.close();
+      _fromWorker = null;
+      final completer = _readyCompleter!;
+      _readyCompleter = null;
+      completer.completeError(
+        PluginException(
+          pluginId: '<worker>',
+          message: 'Could not start the plugin engine: $e',
+        ),
+      );
+      rethrow;
+    }
     return _readyCompleter!.future;
   }
 
@@ -113,7 +138,23 @@ class PluginWorker {
       'args': args,
       'settings': settings,
     });
-    return completer.future;
+    // Bound every plugin call. Nothing in this codebase used to time out,
+    // so a plugin that never replied (an unresolved Promise, a source that
+    // accepts the connection then goes silent) left the caller's spinner
+    // turning forever with no error and no way back. Generous enough for a
+    // genuinely slow source; the pending entry is dropped either way so
+    // `_invocations` can't grow without bound.
+    return completer.future
+        .timeout(
+          kPluginInvokeTimeout,
+          onTimeout: () => throw PluginException(
+            pluginId: pluginId,
+            message:
+                'This source took longer than '
+                '${kPluginInvokeTimeout.inSeconds}s to respond.',
+          ),
+        )
+        .whenComplete(() => _invocations.remove(reqId));
   }
 
   /// Tear down the worker isolate. After this, `invoke` will respawn
@@ -210,17 +251,6 @@ class PluginWorker {
       switch (method) {
         case 'request':
           final url = (args['url'] as String?) ?? '';
-          // SSRF guard — untrusted plugin code must not reach file://,
-          // localhost, the LAN, or cloud-metadata endpoints.
-          final rejection = pluginUrlRejectionReason(url);
-          if (rejection != null) {
-            _toWorker?.send({
-              'kind': 'hostResponse',
-              'reqId': reqId,
-              'error': rejection,
-            });
-            break;
-          }
           final opts =
               (args['opts'] as Map?)?.cast<String, dynamic>() ?? const {};
           final reqMethod = (opts['method'] as String?)?.toUpperCase() ?? 'GET';
@@ -228,16 +258,31 @@ class PluginWorker {
             (opts['headers'] as Map?)?.cast<String, dynamic>(),
           );
           final body = opts['body'];
-          final response = await _dio.request<String>(
-            url,
-            data: body,
-            options: Options(
-              method: reqMethod,
-              headers: headers,
-              extra: {'pluginId': pluginId},
-              validateStatus: (s) => s != null && s < 600,
-            ),
-          );
+          // SSRF guard, re-run on EVERY redirect hop — untrusted plugin
+          // code must not reach file://, localhost, the LAN, or
+          // cloud-metadata, and a 302 used to slip past the one-shot
+          // check because Dio followed it below the interceptor chain.
+          final Response<String> response;
+          try {
+            response = await guardedFetch<String>(
+              _dio,
+              url,
+              data: body,
+              options: Options(
+                method: reqMethod,
+                headers: headers,
+                extra: {'pluginId': pluginId},
+                validateStatus: (s) => s != null && s < 600,
+              ),
+            );
+          } on BlockedRedirectException catch (e) {
+            _toWorker?.send({
+              'kind': 'hostResponse',
+              'reqId': reqId,
+              'error': e.reason,
+            });
+            break;
+          }
           final data = response.data ?? '';
           if (data.length > kMaxPluginResponseBytes) {
             _toWorker?.send({

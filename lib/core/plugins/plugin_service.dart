@@ -16,9 +16,12 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 
 import '../database/database.dart';
+import '../settings/app_settings_service.dart';
+import 'plugin_base_url.dart';
 import 'plugin_filters_schema.dart';
 import 'plugin_settings_schema.dart';
 import 'plugin_settings_service.dart';
+import 'plugin_trust_service.dart';
 import 'plugin_worker.dart';
 
 /// Thrown for any plugin invocation failure — bad source, bad method,
@@ -40,6 +43,19 @@ class PluginException implements Exception {
 /// a long-lived [PluginWorker] isolate. The main isolate only handles:
 ///   - DB reads for plugin metadata + persisted settings
 ///   - Host-API bridges (Dio fetches, settings writes) on demand
+/// Thrown instead of performing a source fetch while downloaded-only
+/// mode is on. A distinct type (not a `PluginException`) so the UI can
+/// say "this is a setting you chose" rather than "the source failed" —
+/// blaming the source for a deliberate user setting is the kind of
+/// error message that generates bug reports.
+class DownloadedOnlyModeException implements Exception {
+  const DownloadedOnlyModeException();
+
+  @override
+  String toString() =>
+      'DownloadedOnlyModeException: downloaded-only mode is on';
+}
+
 class PluginService {
   PluginService({
     required AppDatabase db,
@@ -51,6 +67,7 @@ class PluginService {
        _worker = PluginWorker(dio: dio, settings: settingsService);
 
   final AppDatabase _db;
+  late final PluginTrustService _trust = PluginTrustService(_db);
   // Kept for parity with the previous constructor — used now only as
   // the source of truth handed to the worker. Direct Dio usage moved
   // off main as part of the off-isolate refactor.
@@ -145,9 +162,9 @@ class PluginService {
 
   /// The source's declared `baseUrl` (its site root), read from the plugin
   /// source. Powers the global "Open in WebView / sign in" action so the
-  /// user can authenticate on the real site. Regex over the JS literal —
-  /// every plugin declares `baseUrl: '<url>'`; returns null if it's absent
-  /// or computed dynamically (the caller degrades gracefully).
+  /// user can authenticate on the real site. See `baseUrlFromJs` for why
+  /// this is a regex; null when the plugin computes it dynamically (the
+  /// caller degrades gracefully).
   Future<String?> getBaseUrl(String pluginId) async {
     final plugin =
         await (_db.select(_db.plugins)
@@ -155,10 +172,7 @@ class PluginService {
               ..limit(1))
             .getSingleOrNull();
     if (plugin == null) return null;
-    final m = RegExp(
-      r'''baseUrl\s*:\s*['"]([^'"]+)['"]''',
-    ).firstMatch(plugin.jsCode);
-    return m?.group(1);
+    return baseUrlFromJs(plugin.jsCode);
   }
 
   /// Returns: `{title, author, description, coverUrl, status, genres,
@@ -216,17 +230,45 @@ class PluginService {
 
   /// Looks up the plugin row + settings on the main isolate, then
   /// ships the actual JS work to the [PluginWorker] isolate.
+  /// Read fresh per call rather than cached: the user can flip the
+  /// switch while a screen is open, and the next fetch should respect
+  /// it. A settings read failing must not block fetching, so the safe
+  /// default is "not restricted".
+  Future<bool> _downloadedOnlyModeOn() async {
+    try {
+      return await AppSettingsService(_db).getDownloadedOnlyMode();
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<dynamic> _invoke(
     String pluginId,
     String method,
     List<dynamic> args,
   ) async {
+    // Downloaded-only mode is enforced HERE rather than at each call
+    // site because this is the single chokepoint every plugin method
+    // passes through — so no future feature can accidentally reach the
+    // network behind the user's back. Reading from disk is unaffected:
+    // the reader tries a downloaded file before it ever calls a plugin,
+    // so a saved chapter still opens normally.
+    if (await _downloadedOnlyModeOn()) {
+      throw const DownloadedOnlyModeException();
+    }
     final plugin =
         await (_db.select(_db.plugins)
               ..where((t) => t.id.equals(pluginId))
               ..limit(1))
             .getSingleOrNull();
 
+    if (plugin != null && !await _trust.isTrusted(plugin)) {
+      // The stored JS is not the build that was installed. Refuse to run
+      // it rather than asking — by the time we could ask, deciding
+      // requires reading the code, which is not a question to put to a
+      // user mid-tap. Reinstalling from the repo restores trust.
+      throw UntrustedPluginException(pluginId);
+    }
     if (plugin == null) {
       throw PluginException(
         pluginId: pluginId,

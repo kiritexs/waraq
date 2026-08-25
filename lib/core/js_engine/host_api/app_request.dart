@@ -19,6 +19,7 @@ import 'package:dio/dio.dart';
 
 import '../../network/url_guard.dart';
 import '../js_runtime.dart';
+import '../../network/guarded_fetch.dart';
 
 /// JS bootstrap injected before plugin code. Defines `app.request`
 /// (returns a Promise) plus the internal `__appReqResolve` /
@@ -84,15 +85,10 @@ Future<void> setupAppRequest(
     final body = opts['body'];
 
     try {
-      // SSRF guard — reject file://, localhost, private/link-local hosts.
-      final rejection = pluginUrlRejectionReason(url);
-      if (rejection != null) {
-        runtime.evaluate(
-          '__appReqReject(${jsonEncode(id)}, ${jsonEncode(rejection)});',
-        );
-        return;
-      }
-      final response = await dio.request<String>(
+      // SSRF guard, re-run on EVERY redirect hop — a one-shot check on
+      // the initial URL was bypassable via a 302 to localhost/LAN.
+      final response = await guardedFetch<String>(
+        dio,
         url,
         data: body,
         options: Options(
