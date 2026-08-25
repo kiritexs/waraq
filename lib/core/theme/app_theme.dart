@@ -19,12 +19,19 @@
 
 import 'package:flutter/material.dart';
 
+import '../platform/platform_style.dart';
 import 'app_palette.dart';
 import 'app_typography.dart';
 import 'theme_tokens.dart';
 
-ThemeData buildLightTheme() => _build(AppPalette.light());
-ThemeData buildDarkTheme() => _build(AppPalette.dark());
+// `platform` selects the TYPE SCALE (system font + 17pt on iOS) and is
+// also handed to ThemeData so `Theme.of(context).platform` — which every
+// adaptive widget branches on — stays consistent with it. Defaults to the
+// real running platform; tests pass it explicitly.
+ThemeData buildLightTheme({TargetPlatform? platform}) =>
+    _build(AppPalette.light(), platform: platform);
+ThemeData buildDarkTheme({TargetPlatform? platform}) =>
+    _build(AppPalette.dark(), platform: platform);
 
 /// AMOLED variant — dark scheme with pure-black surfaces. Saves OLED
 /// power; the indigo accent still pops against absolute black.
@@ -35,7 +42,7 @@ ThemeData buildDarkTheme() => _build(AppPalette.dark());
 /// component themes at construction time; copyWith-ing only the
 /// top-level colorScheme afterwards left those chrome surfaces at the
 /// dark grey, so the AppBar band wasn't actually black.
-ThemeData buildAmoledTheme() {
+ThemeData buildAmoledTheme({TargetPlatform? platform}) {
   final dark = AppPalette.dark();
   final amoled = dark.copyWith(
     surface: Colors.black,
@@ -47,13 +54,15 @@ ThemeData buildAmoledTheme() {
     surfaceContainerHigh: const Color(0xFF0A0A0A),
     surfaceContainerHighest: const Color(0xFF0A0A0A),
   );
-  return _build(amoled);
+  return _build(amoled, platform: platform);
 }
 
-ThemeData _build(ColorScheme scheme) {
-  final textTheme = AppTypography.build(scheme);
+ThemeData _build(ColorScheme scheme, {TargetPlatform? platform}) {
+  final resolved = platform ?? stylePlatform;
+  final textTheme = AppTypography.build(scheme, platform: resolved);
   return ThemeData(
     useMaterial3: true,
+    platform: resolved,
     brightness: scheme.brightness,
     colorScheme: scheme,
     textTheme: textTheme,

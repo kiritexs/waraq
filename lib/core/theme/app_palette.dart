@@ -57,7 +57,12 @@ class AppPalette {
   // ─── Accent: indigo ─────────────────────────────────────────────────
   // Single hue. Slightly brighter in dark mode for contrast against
   // the near-black surface.
-  static const Color indigo = Color(0xFF6366F1); // light primary
+  // indigo-600, not indigo-500. #6366F1 measured 4.47:1 for white-on-accent
+  // (every FilledButton) and 4.21:1 for accent-as-text — both under the
+  // WCAG AA 4.5:1 floor. One step down the same Tailwind ramp clears it at
+  // 6.29:1 and 5.93:1 with the hue identity intact, and lands nearer iOS
+  // systemIndigo. Dark mode's indigoBright already passes on near-black.
+  static const Color indigo = Color(0xFF4F46E5); // light primary
   static const Color indigoBright = Color(0xFF818CF8); // dark primary
   static const Color indigoContainerLight = Color(0xFFEEF2FF); // indigo-50
   static const Color indigoContainerDark = Color(0xFF1E1B4B); // indigo-950
