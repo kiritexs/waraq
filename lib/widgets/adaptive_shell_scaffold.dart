@@ -1,35 +1,62 @@
 // AdaptiveShellScaffold — responsive nav scaffold.
 // See ARCHITECTURE.md §16.2 for the breakpoint contract.
 //
-//   < 600 dp        : _FloatingBottomNav — custom pill-shaped nav floating
-//                     above the body with shadow + rounded corners.
-//                     Replaced Material 3's `NavigationBar` 2026-05-18
-//                     because the default felt too plain.
+//   < 600 dp        : _AppBottomNav — equal-width slots in a container
+//                     whose SHAPE is a user setting (see
+//                     `core/settings/nav_preferences.dart`).
 //   600 – 840 dp    : NavigationRail collapsed (icons only)
 //   > 840 dp        : NavigationRail extended (icons + labels)
+//
+// WHY THE TILES NO LONGER GROW
+// ----------------------------
+// The nav used to give the selected destination a tile that expanded to
+// fit its label while the other four stayed icon-only. That is the
+// Salomon pattern, and with five destinations it means the whole bar
+// re-flows by roughly 90 logical pixels on every tap: the weight sits
+// left on Library and right on More, and the four inactive icons get
+// shoved around in between. It reads as unstable, and it was the thing
+// that actually felt wrong about the bar.
+//
+// Every slot is now `Expanded` — one fifth of the width each, fixed. The
+// selection is an indigo pill BEHIND THE ICON only, which travels
+// between slots without moving anything. That single change is also what
+// makes two container shapes cheap: both render identical tiles, so the
+// touch target, the label cap, the RTL behaviour and the text-scaler
+// clamp are solved once.
 
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback, SystemNavigator;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/settings/app_settings_service.dart';
+import '../core/settings/nav_preferences.dart';
 import '../core/theme/spacing.dart';
 import '../core/theme/theme_tokens.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_icon.dart';
+import 'nav_badges.dart';
 
-class AdaptiveShellScaffold extends StatefulWidget {
+/// Widest an active nav label may render, in logical pixels.
+///
+/// Fits "Library"/"Updates"/"History" and their Arabic equivalents at
+/// the default text size; anything longer ellipsises rather than
+/// stealing width from the other four tabs.
+const double _kMaxNavLabelWidth = 84;
+
+class AdaptiveShellScaffold extends ConsumerStatefulWidget {
   const AdaptiveShellScaffold({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  State<AdaptiveShellScaffold> createState() => _AdaptiveShellScaffoldState();
+  ConsumerState<AdaptiveShellScaffold> createState() =>
+      _AdaptiveShellScaffoldState();
 }
 
-class _AdaptiveShellScaffoldState extends State<AdaptiveShellScaffold> {
+class _AdaptiveShellScaffoldState extends ConsumerState<AdaptiveShellScaffold> {
   // Window in which a second back-press on the Library tab confirms exit.
   static const Duration _kExitWindow = Duration(seconds: 2);
 
@@ -42,13 +69,15 @@ class _AdaptiveShellScaffoldState extends State<AdaptiveShellScaffold> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final destinations = _buildDestinations(context);
+    final prefs = ref.watch(navPreferencesProvider);
+    final destinations = _buildDestinations(context, prefs);
 
     final Widget layout = width < 600
         ? _BottomNavLayout(
             navigationShell: _shell,
             destinations: destinations,
             onSelected: _onDestinationSelected,
+            prefs: prefs,
           )
         : _RailLayout(
             navigationShell: _shell,
@@ -138,30 +167,49 @@ class _AdaptiveShellScaffoldState extends State<AdaptiveShellScaffold> {
       );
   }
 
-  static List<_NavDest> _buildDestinations(BuildContext context) {
+  /// The destinations to SHOW, each carrying the branch it selects.
+  ///
+  /// Hiding a tab removes the button, never the branch — the router
+  /// still has five, `/updates` and `/history` still resolve, and More
+  /// grows a row for whichever is hidden. Decoupling the display index
+  /// from the branch index is what makes that safe: with a filtered
+  /// list, position 2 is no longer branch 2.
+  static List<_NavDest> _buildDestinations(
+    BuildContext context,
+    NavPreferences prefs,
+  ) {
     final t = AppLocalizations.of(context);
     return [
       _NavDest(
+        branch: 0,
         label: t.tabLibrary,
         icon: AppIcons.libraryOutlined,
         selectedIcon: AppIcons.librarySelected,
       ),
+      if (prefs.showUpdates)
+        _NavDest(
+          branch: 1,
+          label: t.tabUpdates,
+          icon: AppIcons.updatesOutlined,
+          selectedIcon: AppIcons.updatesSelected,
+          badge: NavBadge.updates,
+        ),
+      if (prefs.showHistory)
+        _NavDest(
+          branch: 2,
+          label: t.tabHistory,
+          icon: AppIcons.historyOutlined,
+          selectedIcon: AppIcons.historySelected,
+        ),
       _NavDest(
-        label: t.tabUpdates,
-        icon: AppIcons.updatesOutlined,
-        selectedIcon: AppIcons.updatesSelected,
-      ),
-      _NavDest(
-        label: t.tabHistory,
-        icon: AppIcons.historyOutlined,
-        selectedIcon: AppIcons.historySelected,
-      ),
-      _NavDest(
+        branch: 3,
         label: t.tabBrowse,
         icon: AppIcons.browseOutlined,
         selectedIcon: AppIcons.browseSelected,
+        badge: NavBadge.extensionUpdates,
       ),
       _NavDest(
+        branch: 4,
         label: t.tabMore,
         icon: AppIcons.moreOutlined,
         selectedIcon: AppIcons.moreSelected,
@@ -172,13 +220,23 @@ class _AdaptiveShellScaffoldState extends State<AdaptiveShellScaffold> {
 
 class _NavDest {
   const _NavDest({
+    required this.branch,
     required this.label,
     required this.icon,
     required this.selectedIcon,
+    this.badge,
   });
+
+  /// Index of the `StatefulShellRoute` branch this selects. NOT the
+  /// position in the visible list — those diverge as soon as a tab is
+  /// hidden.
+  final int branch;
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// Which count, if any, rides on this destination.
+  final NavBadge? badge;
 }
 
 class _BottomNavLayout extends StatelessWidget {
@@ -186,217 +244,282 @@ class _BottomNavLayout extends StatelessWidget {
     required this.navigationShell,
     required this.destinations,
     required this.onSelected,
+    required this.prefs,
   });
 
   final StatefulNavigationShell navigationShell;
   final List<_NavDest> destinations;
   final ValueChanged<int> onSelected;
+  final NavPreferences prefs;
 
   @override
   Widget build(BuildContext context) {
-    // Floating nav, done the idiomatic way: a TRANSPARENT
-    // `bottomNavigationBar` + `extendBody: true`. The body fills the FULL
-    // height and content scrolls BEHIND the translucent pill (true floating
-    // — no reserved blank strip), while Flutter itself exposes the pill's
-    // height (incl. the safe-area inset the pill's own SafeArea adds) as
-    // `MediaQuery.padding.bottom` in the body — no manual `viewPaddingOf`
-    // math. Branch screens add `MediaQuery.paddingOf(context).bottom` to
-    // their scroll padding so the last row still clears the nav.
+    // Content scrolls BEHIND the bar in both styles. For the anchored
+    // style that is not just an aesthetic choice: its top corners are
+    // rounded, and a rounded corner with nothing passing behind it is
+    // two unexplained notches. `extendBody` is what makes the shape
+    // read as deliberate.
+    //
+    // Flutter reports the bar's height (including the safe-area inset it
+    // adds) as `MediaQuery.padding.bottom` inside the body, so branch
+    // screens keep clearing it with their existing scroll padding — no
+    // manual `viewPadding` maths at any call site.
+    final nav = _AppBottomNav(
+      destinations: destinations,
+      currentBranch: navigationShell.currentIndex,
+      onSelected: onSelected,
+      prefs: prefs,
+    );
+
     return Scaffold(
       extendBody: true,
       body: navigationShell,
-      // Transparent slot — the pill draws its own frosted surface, and the
-      // side gutters + area below it let the body show through (floating).
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            0,
-            AppSpacing.lg,
-            AppSpacing.md,
-          ),
-          child: _FloatingBottomNav(
-            destinations: destinations,
-            currentIndex: navigationShell.currentIndex,
-            onSelected: onSelected,
+      bottomNavigationBar: switch (prefs.style) {
+        // Anchored: the bar OWNS the safe-area inset (it paints down to
+        // the screen edge and pads its contents up), so no SafeArea
+        // wrapper — one would leave a strip of page showing beneath it.
+        NavStyle.anchored => nav,
+        // Floating: the pill sits above the inset, with gutters.
+        NavStyle.floating => SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.md,
+            ),
+            child: nav,
           ),
         ),
-      ),
+      },
     );
   }
 }
 
-/// Custom pill-shaped bottom nav, Salomon-style.
+/// The bottom bar: equal-width slots in one of two containers.
 ///
-/// Tiles self-size — the selected tile grows to fit `[icon, label]`
-/// while the rest stay icon-only. The transition is driven by a single
-/// `TweenAnimationBuilder<double>` per tile so the pill background,
-/// glyph colour, and label width/opacity all interpolate together on
-/// the same curve.  A `lightImpact` haptic fires on every tap so the
-/// switch feels tactile.
-///
-/// The nav bar itself sits inside a `BackdropFilter` blur so content
-/// scrolling beneath it bleeds through subtly — gives a "frosted
-/// glass" floating panel feel without leaning on cliched glassmorphism.
-class _FloatingBottomNav extends StatelessWidget {
-  const _FloatingBottomNav({
+/// The two styles differ ONLY in the container — gutters, corner radius,
+/// which way the shadow falls, and whether the safe-area inset is inside
+/// or outside. Every tile below is identical between them, which is the
+/// whole reason offering both is cheap rather than twice the work.
+class _AppBottomNav extends StatelessWidget {
+  const _AppBottomNav({
     required this.destinations,
-    required this.currentIndex,
+    required this.currentBranch,
     required this.onSelected,
+    required this.prefs,
   });
 
   final List<_NavDest> destinations;
-  final int currentIndex;
+  final int currentBranch;
   final ValueChanged<int> onSelected;
+  final NavPreferences prefs;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
+    final anchored = prefs.style == NavStyle.anchored;
+
+    final radius = anchored
+        // `bottomSheet`, not a new number: this IS a surface attached to
+        // an edge, and the app already owns that shape.
+        ? const BorderRadius.vertical(
+            top: Radius.circular(AppRadius.bottomSheet),
+          )
+        : BorderRadius.circular(AppRadius.nav);
+
+    final row = Row(
+      children: [
+        for (final d in destinations)
+          Expanded(
+            child: _NavTile(
+              destination: d,
+              selected: d.branch == currentBranch,
+              labels: prefs.labels,
+              onTap: () {
+                if (d.branch != currentBranch) HapticFeedback.lightImpact();
+                onSelected(d.branch);
+              },
+            ),
+          ),
+      ],
+    );
+
+    return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.nav),
+        color: scheme.surfaceContainerHigh,
+        borderRadius: radius,
+        border: anchored
+            // A single hairline along the top edge only — the other
+            // three sides are against the screen.
+            ? Border(top: BorderSide(color: scheme.outlineVariant, width: 0.6))
+            : Border.all(color: scheme.outlineVariant, width: 0.6),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.08),
-            blurRadius: 28,
-            spreadRadius: -6,
-            offset: const Offset(0, 12),
+            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.09),
+            blurRadius: anchored ? 20 : 28,
+            spreadRadius: anchored ? -10 : -6,
+            // Anchored lifts UPWARD off the content; floating casts down.
+            offset: Offset(0, anchored ? -6 : 12),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.nav),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            // Translucent surface — the BackdropFilter behind gives
-            // depth without going full glassmorphism.
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh.withValues(alpha: 0.88),
-              borderRadius: BorderRadius.circular(AppRadius.nav),
-              border: Border.all(color: scheme.outlineVariant, width: 0.6),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                for (var i = 0; i < destinations.length; i++)
-                  _FloatingNavTile(
-                    destination: destinations[i],
-                    selected: i == currentIndex,
-                    onTap: () {
-                      if (i == currentIndex) return;
-                      HapticFeedback.lightImpact();
-                      onSelected(i);
-                    },
-                  ),
-              ],
-            ),
-          ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          6,
+          anchored ? 10 : 6,
+          6,
+          // The anchored bar swallows the gesture inset itself.
+          (anchored ? 10 : 6) + (anchored ? _safeBottom(context) : 0),
         ),
+        child: row,
       ),
     );
   }
+
+  static double _safeBottom(BuildContext context) =>
+      MediaQuery.viewPaddingOf(context).bottom;
 }
 
-/// One destination tile. Self-sizes: icon-only when inactive, icon +
-/// label when active. The entire selected→unselected transition runs
-/// off a single 0→1 tween so colour, padding, background alpha, label
-/// width-factor and label opacity all advance on the same frame.
-class _FloatingNavTile extends StatelessWidget {
-  const _FloatingNavTile({
+/// One destination. Fixed width (its parent `Expanded` decides), so
+/// selecting it never moves any sibling.
+class _NavTile extends ConsumerWidget {
+  const _NavTile({
     required this.destination,
     required this.selected,
+    required this.labels,
     required this.onTap,
   });
 
   final _NavDest destination;
   final bool selected;
+  final NavLabels labels;
   final VoidCallback onTap;
 
-  // Slightly longer than the default 200ms so the width animation has
-  // room to breathe.  easeOutCubic decelerates at the end — feels
-  // settled rather than springy (no overshoot).
-  static const Duration _duration = Duration(milliseconds: 380);
+  static const Duration _duration = Duration(milliseconds: 260);
   static const Curve _curve = Curves.easeOutCubic;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final selectedColor = scheme.onPrimaryContainer;
-    final unselectedColor = scheme.onSurfaceVariant;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
+    final count = destination.badge == null
+        ? 0
+        : watchNavBadgeCount(ref, destination.badge!);
+
+    // Labels-off still needs the name spoken, and a bare glyph needs it
+    // even more than a labelled one.
+    final showLabel =
+        labels == NavLabels.all ||
+        (labels == NavLabels.selectedOnly && selected);
+
+    // Clamp only the nav's own type. The bar is fixed-height chrome, and
+    // unbounded scaling overflowed it by ~43px at 2.0x; body copy
+    // elsewhere still scales freely.
+    final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.3);
+
     return Semantics(
       selected: selected,
       button: true,
       label: destination.label,
       child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 0.0, end: selected ? 1.0 : 0.0),
+        tween: Tween<double>(begin: 0, end: selected ? 1 : 0),
         duration: _duration,
         curve: _curve,
         builder: (context, t, _) {
-          final color = Color.lerp(unselectedColor, selectedColor, t)!;
-          return Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(99),
-              splashFactory: NoSplash.splashFactory,
-              highlightColor: Colors.transparent,
-              hoverColor: scheme.primaryContainer.withValues(alpha: 0.25),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  // Horizontal padding grows with selection so the pill
-                  // visibly inflates as the label slides in. Base kept at
-                  // 10 (was 12) so the five tiles + the active label fit
-                  // the pill without a sub-pixel right overflow on locales
-                  // with longer tab names (e.g. Arabic).
-                  horizontal: 10 + 4 * t,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: t),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _AnimatedNavIcon(
-                      outlined: destination.icon,
-                      filled: destination.selectedIcon,
-                      color: color,
-                      t: t,
-                    ),
-                    // Width-clipped reveal — `widthFactor: t` grows the
-                    // child's allocated horizontal space from 0 to its
-                    // natural width, opacity fades in over the same `t`.
-                    ClipRect(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: t,
-                        heightFactor: 1.0,
-                        child: Padding(
-                          padding: EdgeInsets.only(left: 8 * t),
-                          child: Opacity(
-                            opacity: t,
-                            child: Text(
-                              destination.label,
-                              style: text.labelLarge?.copyWith(
-                                color: color,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.1,
+          final color = Color.lerp(
+            scheme.onSurfaceVariant,
+            scheme.onPrimaryContainer,
+            t,
+          )!;
+          return InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
+            hoverColor: scheme.primary.withValues(alpha: 0.06),
+            child: Padding(
+              // 8 + 26 (puck) + label row keeps the tile at or above the
+              // 48dp Android / 44pt iOS minimum in every label mode —
+              // icon-only included, which is the tight one.
+              padding: EdgeInsets.symmetric(vertical: showLabel ? 7 : 13),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // The travelling pill. Sized in logical pixels
+                      // rather than wrapping the icon, so it is the same
+                      // width under every locale — a pill that resized
+                      // per glyph would reintroduce the wobble this
+                      // redesign removed.
+                      //
+                      // The selected one LIFTS. The box keeps a constant
+                      // 56x32 so the row's height never changes; only a
+                      // transform and a shadow vary, which is what lets
+                      // the active destination sit visibly higher than
+                      // its neighbours without moving any of them.
+                      Transform.translate(
+                        offset: Offset(0, -3 * t),
+                        child: Container(
+                          width: 56,
+                          height: 32,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer.withValues(alpha: t),
+                            borderRadius: BorderRadius.circular(99),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: (isDark ? 0.45 : 0.14) * t,
+                                ),
+                                blurRadius: 10 * t,
+                                offset: Offset(0, 4 * t),
                               ),
-                              maxLines: 1,
-                              softWrap: false,
-                            ),
+                            ],
+                          ),
+                          child: _AnimatedNavIcon(
+                            outlined: destination.icon,
+                            filled: destination.selectedIcon,
+                            color: color,
+                            t: t,
                           ),
                         ),
                       ),
+                      if (count > 0)
+                        PositionedDirectional(
+                          top: -2,
+                          end: 2,
+                          child: NavBadgeDot(count: count),
+                        ),
+                    ],
+                  ),
+                  if (showLabel) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      destination.label,
+                      maxLines: 1,
+                      softWrap: false,
+                      // Ellipsis, not fade: a truncated label is a
+                      // deliberate cut the user can read as one, where a
+                      // faded edge reads as a rendering glitch.
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      textScaler: TextScaler.linear(scale),
+                      style: text.labelSmall?.copyWith(
+                        color: color,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        letterSpacing: -0.1,
+                      ),
                     ),
                   ],
-                ),
+                ],
               ),
             ),
           );
@@ -419,14 +542,26 @@ class _RailLayout extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final bool extended;
 
+  int? get _selectedIndex {
+    for (var i = 0; i < destinations.length; i++) {
+      if (destinations[i].branch == navigationShell.currentIndex) return i;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Row(
         children: [
           NavigationRail(
-            selectedIndex: navigationShell.currentIndex,
-            onDestinationSelected: onSelected,
+            // The rail indexes its own visible list, while the shell
+            // indexes branches — and they diverge the moment a tab is
+            // hidden. `null` when the current branch has no visible
+            // destination (you can reach a hidden tab from More), which
+            // the rail renders as nothing selected.
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: (i) => onSelected(destinations[i].branch),
             extended: extended,
             labelType: extended ? null : NavigationRailLabelType.none,
             destinations: [

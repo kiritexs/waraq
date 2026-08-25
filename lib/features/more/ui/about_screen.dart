@@ -7,8 +7,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database_provider.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/debug_info.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_panel.dart';
@@ -22,11 +25,11 @@ class _AboutFacts {
   static const String copyright = '© 2026 Novel Reader contributors';
 }
 
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -90,6 +93,28 @@ class AboutScreen extends StatelessWidget {
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(t.aboutCopiedToClipboard)),
+                    );
+                  },
+                ),
+                AppListRow(
+                  title: t.aboutDebugInfo,
+                  subtitle: t.aboutDebugInfoSubtitle,
+                  leadingIcon: Icons.bug_report_outlined,
+                  trailing: Icon(
+                    AppIcons.copy,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final info = await buildDebugInfo(
+                      db: ref.read(databaseProvider),
+                      appVersion: _AboutFacts.version,
+                    );
+                    await Clipboard.setData(ClipboardData(text: info));
+                    if (!context.mounted) return;
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(t.aboutDebugInfoCopied)),
                     );
                   },
                 ),
