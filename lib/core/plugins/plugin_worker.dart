@@ -442,10 +442,21 @@ class _PooledRuntime {
 
   Future<void> _previousCall = Future.value();
 
+  /// When this runtime was last handed out. Drives LRU eviction.
+  DateTime lastUsed = DateTime.now();
+
+  /// Calls queued or running. A runtime with work outstanding must
+  /// never be evicted — disposing it mid-flight is exactly the
+  /// [disposedMidFlight] failure, and here it would be self-inflicted.
+  int inFlight = 0;
+
+  bool get isBusy => inFlight > 0;
+
   /// Serializer — only one JS invocation in flight per plugin runtime.
   Future<T> run<T>(Future<T> Function() body) {
     final prior = _previousCall;
     final completer = Completer<T>();
+    inFlight++;
     _previousCall = completer.future.then((_) {}, onError: (_) {});
     Future<void>(() async {
       try {
@@ -454,11 +465,27 @@ class _PooledRuntime {
         completer.complete(result);
       } catch (e, st) {
         completer.completeError(e, st);
+      } finally {
+        inFlight--;
       }
     });
     return completer.future;
   }
 }
+
+/// How many plugin runtimes stay resident.
+///
+/// The pool used to be unbounded — one entry per plugin, evicted only
+/// when that plugin's source changed. A global search fans out to EVERY
+/// installed source at once, so a user with thirty extensions ended up
+/// with thirty live QuickJS runtimes, each holding a JS heap and
+/// compiled bytecode, for the rest of the worker's life. One search was
+/// enough to get there, and nothing ever gave the memory back.
+///
+/// Six keeps the sources someone actually reads from warm — re-creating
+/// a runtime costs a compile, so evicting too eagerly would make every
+/// page load slower — while putting a ceiling on the worst case.
+const int kMaxPooledRuntimes = 6;
 
 // Pending host-API call completers (worker-side). Keyed by the
 // request id we send to main. (The DOM handle registry is now
@@ -646,6 +673,49 @@ Future<void> _handleInvoke(
   }
 }
 
+/// Disposes least-recently-used runtimes until the pool is back under
+/// [kMaxPooledRuntimes], leaving room for the one about to be added.
+///
+/// Busy runtimes are never candidates: a global search has every source
+/// in flight at once, and evicting one of those would dispose a runtime
+/// mid-invocation and fail a search the user is watching. If everything
+/// is busy the pool is allowed to exceed its bound for the duration —
+/// a temporary overshoot is much cheaper than a wrong answer.
+void _evictColdRuntimes(Map<String, _PooledRuntime> pool) {
+  final doomed = runtimeEvictionCandidates([
+    for (final e in pool.entries)
+      (key: e.key, lastUsed: e.value.lastUsed, busy: e.value.isBusy),
+  ]);
+  for (final key in doomed) {
+    try {
+      pool.remove(key)?.runtime.dispose();
+    } catch (_) {}
+  }
+}
+
+/// One pool entry, as far as the eviction policy is concerned.
+typedef PoolEntry = ({String key, DateTime lastUsed, bool busy});
+
+/// Which entries to drop to make room for one more.
+///
+/// Pure, and separated from the pool it acts on, because the policy is
+/// the part worth testing and the thing it acts on is a QuickJS runtime
+/// that cannot be constructed in a unit test.
+List<String> runtimeEvictionCandidates(List<PoolEntry> entries) {
+  if (entries.length < kMaxPooledRuntimes) return const [];
+  final idle = entries.where((e) => !e.busy).toList()
+    ..sort((a, b) => a.lastUsed.compareTo(b.lastUsed));
+  // +1 because the caller is about to add an entry.
+  var over = entries.length - kMaxPooledRuntimes + 1;
+  final out = <String>[];
+  for (final e in idle) {
+    if (over <= 0) break;
+    out.add(e.key);
+    over--;
+  }
+  return out;
+}
+
 Future<_PooledRuntime> _acquireWorkerRuntime(
   Map<String, _PooledRuntime> pool, {
   required String pluginId,
@@ -658,11 +728,15 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
   // we dispose the stale runtime and rebuild.
   final cached = pool[pluginId];
   if (cached != null) {
-    if (cached.jsCode == jsCode) return cached;
+    if (cached.jsCode == jsCode) {
+      cached.lastUsed = DateTime.now();
+      return cached;
+    }
     try {
       pool.remove(pluginId)?.runtime.dispose();
     } catch (_) {}
   }
+  _evictColdRuntimes(pool);
 
   final runtime = getJavascriptRuntime();
   final pooled = _PooledRuntime(

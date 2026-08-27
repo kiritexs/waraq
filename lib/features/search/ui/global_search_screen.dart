@@ -16,12 +16,15 @@
 // `NovelLookupService.findOrCreate` (same as Source Detail) then opens the
 // full-screen Novel Details route.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/plugins/plugin_providers.dart';
+import '../../../core/plugins/plugin_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/utils/error_messages.dart';
@@ -58,6 +61,13 @@ List<NovelCardItem> _mapResults(List<Map<String, dynamic>> raw) => raw
     )
     .where((r) => r.url.isNotEmpty)
     .toList(growable: false);
+
+/// Sources searched at once.
+///
+/// Higher than the download limit on purpose: the user is WAITING here,
+/// and a search that trickles in one source at a time reads as broken.
+/// Low enough that the runtime pool is not blown out by a single query.
+const int kSearchConcurrency = 4;
 
 class GlobalSearchScreen extends ConsumerStatefulWidget {
   const GlobalSearchScreen({super.key, this.initialQuery});
@@ -151,22 +161,46 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     final service = await ref.read(pluginServiceProvider.future);
     if (!mounted || token != _token) return;
 
-    // Fire every source in parallel; update each as it resolves so fast
-    // sources render immediately and results-bearing ones float up.
-    for (final s in visible) {
-      service
-          .search(s.id, query, 1)
-          .then((rawResults) {
-            if (!mounted || token != _token) return;
-            setState(() {
-              _states[s.id] = _SourceSearchState.data(_mapResults(rawResults));
-            });
-          })
-          .catchError((Object e) {
-            if (!mounted || token != _token) return;
-            setState(() => _states[s.id] = _SourceSearchState.failed(e));
+    // Fan out, but only [kSearchConcurrency] at a time. Firing every
+    // source at once meant a user with thirty extensions issued thirty
+    // simultaneous requests AND spun up thirty QuickJS runtimes to parse
+    // the replies — on a phone, from one keystroke. Each still updates
+    // the moment it resolves, so fast sources render immediately and the
+    // screen fills progressively either way.
+    unawaited(_fanOut(visible, query, token, service));
+  }
+
+  /// Runs the per-source searches with a bounded number in flight.
+  Future<void> _fanOut(
+    List<PluginEntity> visible,
+    String query,
+    int token,
+    PluginService service,
+  ) async {
+    final queue = List<PluginEntity>.from(visible);
+    Future<void> worker() async {
+      while (queue.isNotEmpty) {
+        // A newer query supersedes this one — stop rather than finish
+        // work whose results are already discarded.
+        if (!mounted || token != _token) return;
+        final s = queue.removeAt(0);
+        try {
+          final rawResults = await service.search(s.id, query, 1);
+          if (!mounted || token != _token) return;
+          setState(() {
+            _states[s.id] = _SourceSearchState.data(_mapResults(rawResults));
           });
+        } catch (e) {
+          if (!mounted || token != _token) return;
+          setState(() => _states[s.id] = _SourceSearchState.failed(e));
+        }
+      }
     }
+
+    await Future.wait([
+      for (var i = 0; i < kSearchConcurrency && i < visible.length; i++)
+        worker(),
+    ]);
   }
 
   void _clear() {
