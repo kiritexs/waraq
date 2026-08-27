@@ -2094,4 +2094,24 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get settingsAutoUpdateNote =>
       'أندرويد هو من يقرّر توقيت الفحص في الخلفية بالضبط، لذا قد يتأخر عن المدة التي تختارها.';
+
+  @override
+  String get settingsCleanupDatabase => 'تنظيف قاعدة البيانات';
+
+  @override
+  String get settingsCleanupDatabaseSubtitle =>
+      'إزالة الروايات التي تصفّحتها فقط';
+
+  @override
+  String get settingsCleanupNothing => 'لا شيء للتنظيف.';
+
+  @override
+  String settingsCleanupConfirm(int novels, int chapters) {
+    return 'إزالة $novels رواية و$chapters فصلًا محفوظًا؟ كل ما قرأته أو نزّلته أو له سجل يبقى كما هو.';
+  }
+
+  @override
+  String settingsCleanupDone(int novels) {
+    return 'تمت إزالة $novels رواية.';
+  }
 }

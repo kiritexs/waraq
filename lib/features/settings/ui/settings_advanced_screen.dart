@@ -18,6 +18,7 @@ import '../../../core/plugins/plugin_trust_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/storage/database_cleanup.dart';
 import '../../onboarding/data/onboarding_service.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
@@ -165,6 +166,12 @@ class _SettingsAdvancedScreenState
                 ),
               ),
               AppListRow(
+                title: t.settingsCleanupDatabase,
+                subtitle: t.settingsCleanupDatabaseSubtitle,
+                leadingIcon: Icons.cleaning_services_outlined,
+                onTap: _cleanupDatabase,
+              ),
+              AppListRow(
                 title: t.settingsClearImageCache,
                 subtitle: t.settingsClearImageCacheSubtitle,
                 leadingIcon: Icons.image_not_supported_outlined,
@@ -222,6 +229,42 @@ class _SettingsAdvancedScreenState
   }
 
   /// Confirms first, for the clears that sign the user out of sources.
+  /// Removes novels that were only ever browsed.
+  ///
+  /// Counts FIRST and puts the real numbers in the dialog. A destructive
+  /// confirm that says "some items" is one the user cannot make an
+  /// informed decision about — and if there is nothing to remove, the
+  /// honest response is to say so rather than open a dialog about
+  /// deleting nothing.
+  Future<void> _cleanupDatabase() async {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final service = ref.read(databaseCleanupProvider);
+
+    final preview = await service.preview();
+    if (!mounted) return;
+    if (preview.novels == 0) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(t.settingsCleanupNothing)),
+      );
+      return;
+    }
+
+    final confirmed = await showAdaptiveDestructiveDialog(
+      context: context,
+      title: t.settingsCleanupDatabase,
+      message: t.settingsCleanupConfirm(preview.novels, preview.chapters),
+      destructiveLabel: t.settingsCleanupDatabase,
+    );
+    if (confirmed != true || !mounted) return;
+
+    final removed = await service.run();
+    if (!mounted) return;
+    messenger?.showSnackBar(
+      SnackBar(content: Text(t.settingsCleanupDone(removed.novels))),
+    );
+  }
+
   Future<void> _confirmAndClear({
     required String title,
     required String message,

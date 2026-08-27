@@ -3685,6 +3685,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Android decides exactly when a background check runs, so it may be later than the interval you pick.'**
   String get settingsAutoUpdateNote;
+
+  /// Settings row that removes non-library novels.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up database'**
+  String get settingsCleanupDatabase;
+
+  /// Explains what the cleanup removes.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove novels you only browsed'**
+  String get settingsCleanupDatabaseSubtitle;
+
+  /// Shown when there is nothing to remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to clean up.'**
+  String get settingsCleanupNothing;
+
+  /// Confirmation before a destructive cleanup.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {novels} novels and {chapters} saved chapters? Anything you\'ve read, downloaded or have history for is kept.'**
+  String settingsCleanupConfirm(int novels, int chapters);
+
+  /// Result snackbar after a cleanup.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {novels} novels.'**
+  String settingsCleanupDone(int novels);
 }
 
 class _AppLocalizationsDelegate

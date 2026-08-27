@@ -2208,5 +2208,38 @@
   "settingsAutoUpdateNote": "Android decides exactly when a background check runs, so it may be later than the interval you pick.",
   "@settingsAutoUpdateNote": {
     "description": "Explains that the OS controls background timing."
+  },
+  "settingsCleanupDatabase": "Clean up database",
+  "@settingsCleanupDatabase": {
+    "description": "Settings row that removes non-library novels."
+  },
+  "settingsCleanupDatabaseSubtitle": "Remove novels you only browsed",
+  "@settingsCleanupDatabaseSubtitle": {
+    "description": "Explains what the cleanup removes."
+  },
+  "settingsCleanupNothing": "Nothing to clean up.",
+  "@settingsCleanupNothing": {
+    "description": "Shown when there is nothing to remove."
+  },
+  "settingsCleanupConfirm": "Remove {novels} novels and {chapters} saved chapters? Anything you've read, downloaded or have history for is kept.",
+  "@settingsCleanupConfirm": {
+    "description": "Confirmation before a destructive cleanup.",
+    "placeholders": {
+      "novels": {
+        "type": "int"
+      },
+      "chapters": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsCleanupDone": "Removed {novels} novels.",
+  "@settingsCleanupDone": {
+    "description": "Result snackbar after a cleanup.",
+    "placeholders": {
+      "novels": {
+        "type": "int"
+      }
+    }
   }
 }

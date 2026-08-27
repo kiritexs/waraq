@@ -983,5 +983,38 @@
   "settingsAutoUpdateNote": "أندرويد هو من يقرّر توقيت الفحص في الخلفية بالضبط، لذا قد يتأخر عن المدة التي تختارها.",
   "@settingsAutoUpdateNote": {
     "description": "Explains that the OS controls background timing."
+  },
+  "settingsCleanupDatabase": "تنظيف قاعدة البيانات",
+  "@settingsCleanupDatabase": {
+    "description": "Settings row that removes non-library novels."
+  },
+  "settingsCleanupDatabaseSubtitle": "إزالة الروايات التي تصفّحتها فقط",
+  "@settingsCleanupDatabaseSubtitle": {
+    "description": "Explains what the cleanup removes."
+  },
+  "settingsCleanupNothing": "لا شيء للتنظيف.",
+  "@settingsCleanupNothing": {
+    "description": "Shown when there is nothing to remove."
+  },
+  "settingsCleanupConfirm": "إزالة {novels} رواية و{chapters} فصلًا محفوظًا؟ كل ما قرأته أو نزّلته أو له سجل يبقى كما هو.",
+  "@settingsCleanupConfirm": {
+    "description": "Confirmation before a destructive cleanup.",
+    "placeholders": {
+      "novels": {
+        "type": "int"
+      },
+      "chapters": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsCleanupDone": "تمت إزالة {novels} رواية.",
+  "@settingsCleanupDone": {
+    "description": "Result snackbar after a cleanup.",
+    "placeholders": {
+      "novels": {
+        "type": "int"
+      }
+    }
   }
 }

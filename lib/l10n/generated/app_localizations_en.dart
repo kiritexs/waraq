@@ -2077,4 +2077,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAutoUpdateNote =>
       'Android decides exactly when a background check runs, so it may be later than the interval you pick.';
+
+  @override
+  String get settingsCleanupDatabase => 'Clean up database';
+
+  @override
+  String get settingsCleanupDatabaseSubtitle =>
+      'Remove novels you only browsed';
+
+  @override
+  String get settingsCleanupNothing => 'Nothing to clean up.';
+
+  @override
+  String settingsCleanupConfirm(int novels, int chapters) {
+    return 'Remove $novels novels and $chapters saved chapters? Anything you\'ve read, downloaded or have history for is kept.';
+  }
+
+  @override
+  String settingsCleanupDone(int novels) {
+    return 'Removed $novels novels.';
+  }
 }
