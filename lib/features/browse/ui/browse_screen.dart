@@ -12,6 +12,7 @@
 // Tab order pairs Sources & Extensions ("what I have" vs "what I can
 // install"); Migrate sits on the right. See ARCHITECTURE.md §16.9.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -626,6 +627,19 @@ class _DevInstallCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // DEBUG ONLY. This shipped visible in release builds: a
+    // tertiary-coloured "Install test source (dev)" card sitting on
+    // Browse > Extensions for every user, whose own copy says it would
+    // be removed before v1. Worse, its button is useless there —
+    // `TestFixtureInterceptor` short-circuits `example-novels.test` to
+    // bundled HTML only in debug, so in release the install reaches for
+    // a domain that does not resolve and fails with a network error
+    // about a source the user never chose.
+    //
+    // Gated rather than deleted: it is genuinely useful for exercising
+    // the read flow end-to-end without a real source.
+    if (!kDebugMode) return const SizedBox.shrink();
+
     final scheme = Theme.of(context).colorScheme;
     return Card(
       color: scheme.tertiaryContainer,

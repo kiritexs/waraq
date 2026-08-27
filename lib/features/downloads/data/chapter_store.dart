@@ -355,7 +355,52 @@ String sanitizeFileName(String raw) {
     'LPT9',
   };
   if (reserved.contains(name.toUpperCase())) name = '_$name';
-  if (name.length > 80) name = name.substring(0, 80).trim();
+  name = _truncateForFileName(name);
   name = name.replaceAll(RegExp(r'[. ]+$'), '');
   return name.isEmpty ? 'untitled' : name;
+}
+
+/// Longest a sanitized name may be, in UTF-8 BYTES.
+///
+/// Filesystems cap on bytes, not characters: ext4 and most Android
+/// volumes stop at 255 per component, and the full name also carries a
+/// `0001 - ` prefix, a ` [key]` suffix and `.txt`. 180 leaves room for
+/// all of that with margin.
+const int _kMaxNameBytes = 180;
+
+/// Longest in CHARACTERS, so a name stays readable in a file browser
+/// even when every character is a single byte.
+const int _kMaxNameChars = 80;
+
+/// Truncates on a RUNE boundary, under both a character and a byte cap.
+///
+/// `substring` counts UTF-16 code units, so cutting at a fixed index can
+/// land in the middle of a surrogate pair and leave an unpaired
+/// surrogate in the name. That is not a cosmetic problem: the string
+/// then crosses a platform channel to SAF, or reaches `Directory.create`
+/// on Windows, and the write fails — so a novel whose title happens to
+/// carry an emoji past the cut point simply cannot be downloaded, with
+/// an error that points nowhere near the title.
+///
+/// Bytes matter separately: 80 emoji are 320 UTF-8 bytes and would blow
+/// past a 255-byte component limit while being only 80 "characters".
+String _truncateForFileName(String name) {
+  if (name.length <= _kMaxNameChars &&
+      utf8.encode(name).length <= _kMaxNameBytes) {
+    return name;
+  }
+  final buffer = StringBuffer();
+  var chars = 0;
+  var bytes = 0;
+  for (final rune in name.runes) {
+    final piece = String.fromCharCode(rune);
+    final pieceBytes = utf8.encode(piece).length;
+    if (chars + 1 > _kMaxNameChars || bytes + pieceBytes > _kMaxNameBytes) {
+      break;
+    }
+    buffer.write(piece);
+    chars++;
+    bytes += pieceBytes;
+  }
+  return buffer.toString().trim();
 }

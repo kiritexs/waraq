@@ -260,6 +260,17 @@ class BackupService {
     Map<String, dynamic> json, {
     bool restoreSettings = true,
   }) async {
+    // A file that carries none of our top-level keys is not a backup,
+    // and treating it as an empty one is the worst answer: the restore
+    // "succeeds", reports zero of everything, and the user is left
+    // wondering whether their library was just wiped. Say what happened
+    // instead.
+    const known = ['formatVersion', 'novels', 'categories', 'history', 'repos'];
+    if (!known.any(json.containsKey)) {
+      throw BackupFormatException(
+        "This file doesn't look like a Waraq backup.",
+      );
+    }
     final version = (json['formatVersion'] as num?)?.toInt() ?? 0;
     if (version > kBackupFormatVersion) {
       throw BackupFormatException(
@@ -281,7 +292,13 @@ class BackupService {
       // ── Categories (by name) ──
       final categoryIdByName = <String, int>{};
       for (final raw in (json['categories'] as List? ?? const [])) {
-        final m = raw as Map<String, dynamic>;
+        // A single malformed entry skips itself. Aborting the
+        // whole restore over one bad row would lose everything
+        // else in a file the user may have no other copy of —
+        // and skipping is still deterministic, so it is not the
+        // half-applied restore the transaction exists to prevent.
+        if (raw is! Map<String, dynamic>) continue;
+        final m = raw;
         final name = m['name'] as String?;
         if (name == null || name.isEmpty) continue;
         final existing = await (_db.select(
@@ -306,7 +323,13 @@ class BackupService {
       // novelId lookup for the history pass, keyed by (sourceId, url).
       final novelIdByKey = <String, int>{};
       for (final raw in (json['novels'] as List? ?? const [])) {
-        final m = raw as Map<String, dynamic>;
+        // A single malformed entry skips itself. Aborting the
+        // whole restore over one bad row would lose everything
+        // else in a file the user may have no other copy of —
+        // and skipping is still deterministic, so it is not the
+        // half-applied restore the transaction exists to prevent.
+        if (raw is! Map<String, dynamic>) continue;
+        final m = raw;
         final sourceId = m['sourceId'] as String?;
         final url = m['url'] as String?;
         if (sourceId == null || url == null) continue;
@@ -376,7 +399,10 @@ class BackupService {
 
         // Chapters, keyed by (novelId, url).
         for (final rawCh in (m['chapters'] as List? ?? const [])) {
-          final c = rawCh as Map<String, dynamic>;
+          // One bad chapter must not cost the user the novel it belongs
+          // to, let alone the rest of the library.
+          if (rawCh is! Map<String, dynamic>) continue;
+          final c = rawCh;
           final chUrl = c['url'] as String?;
           if (chUrl == null) continue;
           final existingCh =
@@ -432,7 +458,13 @@ class BackupService {
 
       // ── History ──
       for (final raw in (json['history'] as List? ?? const [])) {
-        final m = raw as Map<String, dynamic>;
+        // A single malformed entry skips itself. Aborting the
+        // whole restore over one bad row would lose everything
+        // else in a file the user may have no other copy of —
+        // and skipping is still deterministic, so it is not the
+        // half-applied restore the transaction exists to prevent.
+        if (raw is! Map<String, dynamic>) continue;
+        final m = raw;
         final novelId = novelIdByKey['${m['sourceId']}\u0000${m['novelUrl']}'];
         final chUrl = m['chapterUrl'] as String?;
         final readAt = _date(m['readAt']);
@@ -466,7 +498,13 @@ class BackupService {
 
       // ── Plugin repositories (by url) ──
       for (final raw in (json['repos'] as List? ?? const [])) {
-        final m = raw as Map<String, dynamic>;
+        // A single malformed entry skips itself. Aborting the
+        // whole restore over one bad row would lose everything
+        // else in a file the user may have no other copy of —
+        // and skipping is still deterministic, so it is not the
+        // half-applied restore the transaction exists to prevent.
+        if (raw is! Map<String, dynamic>) continue;
+        final m = raw;
         final url = m['url'] as String?;
         if (url == null || url.isEmpty) continue;
         final existing = await (_db.select(
@@ -526,8 +564,11 @@ class BackupService {
       for (final p in await _db.select(_db.plugins).get()) p.id,
     };
     final needed = <String>{
+      // Same tolerance as the restore loop itself. This runs AFTER the
+      // transaction has committed, so a cast throwing here would report
+      // a restore that actually succeeded as a failure.
       for (final raw in (json['novels'] as List? ?? const []))
-        if ((raw as Map<String, dynamic>)['sourceId'] != null)
+        if (raw is Map<String, dynamic> && raw['sourceId'] is String)
           raw['sourceId'] as String,
     };
     final missing = needed.difference(installed).toList()..sort();
