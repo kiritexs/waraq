@@ -881,6 +881,19 @@ class DownloadService {
 
     final downloads = await _db.select(_db.downloads).get();
     final tracked = {for (final d in downloads) d.chapterId};
+    // Locators already claimed by SOME download row.
+    //
+    // Chapter ids are not enough on their own. Migrating a novel to
+    // another source moves its download rows onto the TARGET chapters
+    // while the files stay in the old novel's folder — so the old
+    // chapters end up untracked with their files still on disk, and the
+    // forward pass below would adopt each file a SECOND time. Two rows
+    // then point at one file, and deleting either download removes the
+    // file out from under the other.
+    final trackedPaths = {
+      for (final d in downloads)
+        if (d.localPath != null) d.localPath!,
+    };
 
     // ── Import: folders whose novel isn't in the database at all ──
     //
@@ -928,6 +941,8 @@ class DownloadService {
       if (novelId == null) continue;
       final chapterId = chapterIdByKey['$novelId|${f.chapterKey}'];
       if (chapterId == null || tracked.contains(chapterId)) continue;
+      // A file that some other chapter already owns is not an orphan.
+      if (trackedPaths.contains(f.locator)) continue;
       await _db
           .into(_db.downloads)
           .insert(
@@ -976,12 +991,32 @@ class DownloadService {
     final onDisk = {
       for (final f in found) '${f.sourceDir}|${f.novelKey}|${f.chapterKey}',
     };
+    // The locators the scan actually saw.
+    //
+    // The derived-key check below asks "is there a file filed under this
+    // chapter's novel?" — which is the wrong question after a MIGRATION.
+    // Migrating moves the download row onto the target novel's chapter
+    // while the file stays under the OLD novel's folder, so the row's
+    // chapter derives a key that matches nothing and the row was pruned.
+    // Every downloaded chapter of a migrated novel therefore
+    // disappeared on the next reindex — which runs automatically at
+    // startup and on resume, so no user action was needed beyond
+    // migrating, and the files were left orphaned on disk.
+    //
+    // A locator that the scan just saw is positive evidence the file is
+    // there. Matching can produce false NEGATIVES (a SAF listing need
+    // not return a byte-identical URI), in which case we simply fall
+    // through to the key check as before — it cannot produce a false
+    // positive, so this is strictly safer than what it replaces.
+    final onDiskLocators = {for (final f in found) f.locator};
     final stale = <int>[];
     for (final d in downloads) {
       // ONLY completed rows claim a file. A queued or in-flight one has
       // no file yet by definition, and deleting it would cancel work the
       // user asked for.
       if (DownloadStatus.fromKey(d.status) != DownloadStatus.done) continue;
+      final path = d.localPath;
+      if (path != null && onDiskLocators.contains(path)) continue;
       final chapter = chapterById[d.chapterId];
       if (chapter == null) continue;
       final novel = novelById[chapter.novelId];
