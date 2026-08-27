@@ -18,6 +18,7 @@ import '../../utils/logger.dart';
 import '../user_agent.dart';
 import 'cloudflare_detector.dart';
 import 'cloudflare_store.dart';
+import '../guarded_fetch.dart';
 
 /// Outcome of a verification fetch after applying a clearance.
 enum CloudflareTestResult {
@@ -115,7 +116,12 @@ class CloudflareCookieService {
   /// exactly as a real plugin request would exercise them.
   Future<CloudflareTestResult> testConnection(Uri url) async {
     try {
-      final response = await _dio.get<String>(
+      // Guarded like any other plugin-influenced URL: this comes from a
+      // plugin's declared `baseUrl`, so a hostile or broken plugin could
+      // otherwise get the app to hit loopback the moment the user taps
+      // "Test connection".
+      final response = await guardedFetch<String>(
+        _dio,
         url.toString(),
         options: Options(
           // Accept any status so a challenge 403/503 returns a Response
