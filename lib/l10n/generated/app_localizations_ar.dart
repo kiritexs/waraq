@@ -1901,4 +1901,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsNavTabsHint => 'التبويبات المخفية تبقى متاحة من المزيد.';
+
+  @override
+  String get browseManageRepos => 'مستودعات الإضافات';
+
+  @override
+  String get settingsExtensionRepos => 'مستودعات الإضافات';
+
+  @override
+  String get settingsExtensionReposSubtitle => 'من أين تُثبَّت الإضافات';
 }

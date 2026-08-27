@@ -1968,5 +1968,17 @@
   "settingsNavTabsHint": "Hidden tabs stay reachable from More.",
   "@settingsNavTabsHint": {
     "description": "Reassurance that hiding a tab does not lose the screen."
+  },
+  "browseManageRepos": "Extension repositories",
+  "@browseManageRepos": {
+    "description": "Tooltip on the app-bar icon that opens extension repositories."
+  },
+  "settingsExtensionRepos": "Extension repositories",
+  "@settingsExtensionRepos": {
+    "description": "Settings row that opens extension repositories."
+  },
+  "settingsExtensionReposSubtitle": "Where extensions are installed from",
+  "@settingsExtensionReposSubtitle": {
+    "description": "Subtitle for the extension repositories settings row."
   }
 }

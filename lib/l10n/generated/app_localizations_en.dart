@@ -1881,4 +1881,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsNavTabsHint => 'Hidden tabs stay reachable from More.';
+
+  @override
+  String get browseManageRepos => 'Extension repositories';
+
+  @override
+  String get settingsExtensionRepos => 'Extension repositories';
+
+  @override
+  String get settingsExtensionReposSubtitle =>
+      'Where extensions are installed from';
 }

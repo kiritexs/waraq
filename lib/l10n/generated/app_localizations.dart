@@ -3337,6 +3337,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hidden tabs stay reachable from More.'**
   String get settingsNavTabsHint;
+
+  /// Tooltip on the app-bar icon that opens extension repositories.
+  ///
+  /// In en, this message translates to:
+  /// **'Extension repositories'**
+  String get browseManageRepos;
+
+  /// Settings row that opens extension repositories.
+  ///
+  /// In en, this message translates to:
+  /// **'Extension repositories'**
+  String get settingsExtensionRepos;
+
+  /// Subtitle for the extension repositories settings row.
+  ///
+  /// In en, this message translates to:
+  /// **'Where extensions are installed from'**
+  String get settingsExtensionReposSubtitle;
 }
 
 class _AppLocalizationsDelegate

@@ -31,6 +31,7 @@ import '../../features/settings/ui/settings_reader_screen.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import '../../features/updates/ui/updates_screen.dart';
 import '../../features/backup/ui/settings_backup_screen.dart';
+import '../../features/plugin_repos/ui/extension_repos_screen.dart';
 import '../../features/downloads/ui/settings_downloads_screen.dart';
 import '../../widgets/adaptive_shell_scaffold.dart';
 import '../../widgets/route_error_screen.dart';
@@ -121,6 +122,10 @@ GoRouter createAppRouter() {
           GoRoute(
             path: 'downloads',
             builder: (_, _) => const SettingsDownloadsScreen(),
+          ),
+          GoRoute(
+            path: 'extension-repos',
+            builder: (_, _) => const ExtensionReposScreen(),
           ),
         ],
       ),

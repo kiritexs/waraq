@@ -743,5 +743,17 @@
   "settingsNavTabsHint": "التبويبات المخفية تبقى متاحة من المزيد.",
   "@settingsNavTabsHint": {
     "description": "Reassurance that hiding a tab does not lose the screen."
+  },
+  "browseManageRepos": "مستودعات الإضافات",
+  "@browseManageRepos": {
+    "description": "Tooltip on the app-bar icon that opens extension repositories."
+  },
+  "settingsExtensionRepos": "مستودعات الإضافات",
+  "@settingsExtensionRepos": {
+    "description": "Settings row that opens extension repositories."
+  },
+  "settingsExtensionReposSubtitle": "من أين تُثبَّت الإضافات",
+  "@settingsExtensionReposSubtitle": {
+    "description": "Subtitle for the extension repositories settings row."
   }
 }

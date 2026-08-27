@@ -36,7 +36,6 @@ import '../../../widgets/source_health_badge.dart';
 import '../../local_source/data/local_novels_provider.dart';
 import '../../migrate/ui/migrate_sources_tab.dart';
 import '../../plugin_repos/ui/available_plugins_section.dart';
-import '../../plugin_repos/ui/plugin_repos_section.dart';
 import '../../plugin_repos/ui/plugin_settings_sheet.dart';
 
 // Tab index constants — keep in sync with [TabBar] order below.
@@ -88,6 +87,14 @@ class BrowseScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text(t.tabBrowse),
           actions: [
+            // Repositories belong to the Extensions tab only. Showing
+            // the icon on Sources and Migrate would make it read as a
+            // screen-level action and offer a destination that has
+            // nothing to do with what is on screen.
+            Builder(
+              builder: (ctx) =>
+                  _RepoAction(controller: DefaultTabController.of(ctx)),
+            ),
             IconButton(
               icon: const Icon(Icons.search),
               tooltip: t.sourceDetailSearch,
@@ -129,6 +136,74 @@ class BrowseScreen extends ConsumerWidget {
 }
 
 // ─── Sources tab — browse-only ──────────────────────────────────────
+
+/// App-bar shortcut to extension repositories, shown only while the
+/// Extensions tab is selected.
+///
+/// Watches the controller's ANIMATION rather than its index so it
+/// appears mid-swipe, at the same moment the tab it belongs to starts
+/// arriving — reacting only on settle makes it pop in a beat late,
+/// which reads as a glitch.
+class _RepoAction extends StatefulWidget {
+  const _RepoAction({required this.controller});
+
+  final TabController controller;
+
+  @override
+  State<_RepoAction> createState() => _RepoActionState();
+}
+
+class _RepoActionState extends State<_RepoAction> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.animation?.addListener(_onTick);
+  }
+
+  @override
+  void didUpdateWidget(_RepoAction old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.animation?.removeListener(_onTick);
+      widget.controller.animation?.addListener(_onTick);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.animation?.removeListener(_onTick);
+    super.dispose();
+  }
+
+  void _onTick() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final pos =
+        widget.controller.animation?.value ??
+        widget.controller.index.toDouble();
+    // Fade with distance from the Extensions tab, so a half-completed
+    // swipe shows a half-faded icon instead of a hard cut.
+    final visible = (1 - (pos - _kExtensionsIndex).abs()).clamp(0.0, 1.0);
+    if (visible == 0) return const SizedBox.shrink();
+
+    return Opacity(
+      opacity: visible,
+      child: IconButton(
+        icon: const Icon(Icons.inventory_2_outlined),
+        tooltip: t.browseManageRepos,
+        // Ignore taps while it is mostly transparent — a control the
+        // user can barely see should not be one they can hit.
+        onPressed: visible < 0.5
+            ? null
+            : () => context.push('/more/settings/extension-repos'),
+      ),
+    );
+  }
+}
 
 class _SourcesTab extends ConsumerWidget {
   const _SourcesTab();
@@ -424,12 +499,10 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
         const SizedBox(height: AppSpacing.lg),
         // Pending updates lead — the only actionable item on the page.
         const PluginUpdatesSection(),
-        const PluginReposSection(),
-        const SizedBox(height: AppSpacing.xl),
-        const _DevInstallCard(),
-        const SizedBox(height: AppSpacing.xl),
-        const AvailablePluginsSection(),
-        const SizedBox(height: AppSpacing.xl),
+        // INSTALLED above AVAILABLE. What you already have is what you
+        // came to check on, search through and manage; the catalogue is
+        // for the rarer trip. The previous order made the list of things
+        // you don't have the first thing on the screen.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           child: Text(
@@ -485,6 +558,10 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
             );
           },
         ),
+        const SizedBox(height: AppSpacing.xl),
+        const AvailablePluginsSection(),
+        const SizedBox(height: AppSpacing.xl),
+        const _DevInstallCard(),
       ],
     );
   }
