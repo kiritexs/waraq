@@ -19,6 +19,7 @@ import 'package:go_router/go_router.dart';
 import 'core/database/database_provider.dart';
 import 'core/plugins/plugin_trust_service.dart';
 import 'core/security/app_lock_gate.dart';
+import 'features/onboarding/ui/onboarding_gate.dart';
 import 'features/downloads/data/download_service.dart';
 import 'widgets/app_state_banners.dart';
 import 'features/downloads/data/reindex_status.dart';
@@ -192,7 +193,13 @@ class _NovelAppState extends ConsumerState<NovelApp>
           // route — anything rendered below it would be visible in the
           // app-switcher thumbnail, which is one of the things the lock
           // is for.
-          child: AppLockGate(child: AppStateBanners(child: content)),
+          //
+          // First-run setup sits INSIDE the lock (nothing renders above
+          // the cover) and OUTSIDE the banners, which describe states of
+          // an app the user has not finished setting up yet.
+          child: AppLockGate(
+            child: OnboardingGate(child: AppStateBanners(child: content)),
+          ),
         );
       },
       routerConfig: _router,

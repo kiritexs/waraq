@@ -755,5 +755,117 @@
   "settingsExtensionReposSubtitle": "من أين تُثبَّت الإضافات",
   "@settingsExtensionReposSubtitle": {
     "description": "Subtitle for the extension repositories settings row."
+  },
+  "onboardingWelcomeTitle": "مرحبًا بك في ورق",
+  "@onboardingWelcomeTitle": {
+    "description": "Heading on the first-run setup screen."
+  },
+  "onboardingWelcomeBody": "قارئ للروايات الإلكترونية، بمصادر تختارها أنت. أربع خطوات قصيرة وتبدأ القراءة.",
+  "@onboardingWelcomeBody": {
+    "description": "Subtitle on the first-run setup screen."
+  },
+  "onboardingNext": "التالي",
+  "@onboardingNext": {
+    "description": "Advances to the next setup step."
+  },
+  "onboardingBack": "رجوع",
+  "@onboardingBack": {
+    "description": "Returns to the previous setup step."
+  },
+  "onboardingFinish": "ابدأ القراءة",
+  "@onboardingFinish": {
+    "description": "Completes first-run setup and opens the app."
+  },
+  "onboardingStepOf": "الخطوة {current} من {total}",
+  "@onboardingStepOf": {
+    "description": "Progress readout, e.g. Step 2 of 4.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingLanguageTitle": "اختر لغتك",
+  "@onboardingLanguageTitle": {
+    "description": "Heading of the language step."
+  },
+  "onboardingLanguageBody": "هذا يغيّر التطبيق لا الروايات التي تقرأها. العربية تعرض الواجهة كاملة من اليمين إلى اليسار.",
+  "@onboardingLanguageBody": {
+    "description": "Explains what the language choice affects."
+  },
+  "onboardingThemeTitle": "اختر المظهر",
+  "@onboardingThemeTitle": {
+    "description": "Heading of the theme step."
+  },
+  "onboardingThemeBody": "يمكنك تغييره في أي وقت من الإعدادات، مع ألوان منفصلة للقارئ نفسه.",
+  "@onboardingThemeBody": {
+    "description": "Explains that the theme can be changed later."
+  },
+  "onboardingStorageTitle": "اختر مكان الملفات",
+  "@onboardingStorageTitle": {
+    "description": "Heading of the storage step."
+  },
+  "onboardingStorageBodyAndroid": "الفصول المنزّلة والنسخ الاحتياطية والروايات التي تضيفها بنفسك تُحفظ في مجلد تختاره. يطلب أندرويد منك منح الإذن للوصول إليه — لا يستطيع ورق القراءة أو الكتابة في أي مكان آخر.",
+  "@onboardingStorageBodyAndroid": {
+    "description": "Explains the folder grant on Android."
+  },
+  "onboardingStorageBodyDesktop": "الفصول المنزّلة والنسخ الاحتياطية والروايات التي تضيفها بنفسك تُحفظ هنا. يمكنك نقلها لاحقًا من الإعدادات.",
+  "@onboardingStorageBodyDesktop": {
+    "description": "Explains the default folder off Android."
+  },
+  "onboardingStorageChoose": "اختر مجلدًا",
+  "@onboardingStorageChoose": {
+    "description": "Opens the system folder picker."
+  },
+  "onboardingStorageChange": "تغيير المجلد",
+  "@onboardingStorageChange": {
+    "description": "Opens the folder picker when one is already set."
+  },
+  "onboardingStorageChosen": "تم تحديد المجلد",
+  "@onboardingStorageChosen": {
+    "description": "Confirmation that a folder is now set."
+  },
+  "onboardingStorageSkip": "أعدّه لاحقًا",
+  "@onboardingStorageSkip": {
+    "description": "Proceeds without choosing a folder."
+  },
+  "onboardingStorageSkipNote": "التنزيل والنسخ الاحتياطي وملفاتك الخاصة تبقى غير متاحة حتى تختار مجلدًا.",
+  "@onboardingStorageSkipNote": {
+    "description": "Names what stops working if the folder step is skipped."
+  },
+  "onboardingStorageFailed": "تعذّر فتح منتقي المجلدات على هذا الجهاز.",
+  "@onboardingStorageFailed": {
+    "description": "Error when no folder picker is available."
+  },
+  "onboardingSourcesTitle": "أضف مصدرًا",
+  "@onboardingSourcesTitle": {
+    "description": "Heading of the sources step."
+  },
+  "onboardingSourcesBody": "يأتي ورق بلا مصادر. تأتي الإضافات من مستودعات — رابط لقائمة يتولّاها شخص ما. أضف واحدًا الآن، أو استعد نسخة احتياطية تحتوي مصادرك.",
+  "@onboardingSourcesBody": {
+    "description": "Explains that sources come from repositories."
+  },
+  "onboardingSourcesAddRepo": "أضف مستودعًا",
+  "@onboardingSourcesAddRepo": {
+    "description": "Opens the add-repository dialog."
+  },
+  "onboardingSourcesRestore": "استعادة نسخة احتياطية",
+  "@onboardingSourcesRestore": {
+    "description": "Opens backup restore."
+  },
+  "onboardingSourcesLater": "يمكنك فعل أيٍّ من هذين لاحقًا من التصفح أو الإعدادات.",
+  "@onboardingSourcesLater": {
+    "description": "Reassurance that the sources step is optional."
+  },
+  "settingsRunSetupAgain": "إعادة تشغيل الإعداد الأولي",
+  "@settingsRunSetupAgain": {
+    "description": "Settings row that replays first-run setup."
+  },
+  "settingsRunSetupAgainSubtitle": "اللغة والمظهر والمجلد والمصادر",
+  "@settingsRunSetupAgainSubtitle": {
+    "description": "Subtitle for the replay-setup row."
   }
 }

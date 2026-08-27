@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel/app.dart';
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import 'support/onboarded.dart';
 
 void main() {
   testWidgets('NovelApp boots and lands on Library', (
@@ -23,6 +24,7 @@ void main() {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
 
+    await seedOnboarded(db);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],

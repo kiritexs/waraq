@@ -26,10 +26,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:novel/app.dart';
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import 'support/onboarded.dart';
 
 Future<void> _pumpApp(WidgetTester tester) async {
   final db = AppDatabase.forTesting(NativeDatabase.memory());
   addTearDown(db.close);
+  await seedOnboarded(db);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],

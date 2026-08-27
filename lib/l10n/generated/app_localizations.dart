@@ -3355,6 +3355,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Where extensions are installed from'**
   String get settingsExtensionReposSubtitle;
+
+  /// Heading on the first-run setup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Waraq'**
+  String get onboardingWelcomeTitle;
+
+  /// Subtitle on the first-run setup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'A reader for web novels, with sources you choose. Four short steps and you\'re reading.'**
+  String get onboardingWelcomeBody;
+
+  /// Advances to the next setup step.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get onboardingNext;
+
+  /// Returns to the previous setup step.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get onboardingBack;
+
+  /// Completes first-run setup and opens the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Start reading'**
+  String get onboardingFinish;
+
+  /// Progress readout, e.g. Step 2 of 4.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}'**
+  String onboardingStepOf(int current, int total);
+
+  /// Heading of the language step.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your language'**
+  String get onboardingLanguageTitle;
+
+  /// Explains what the language choice affects.
+  ///
+  /// In en, this message translates to:
+  /// **'This changes the app, not the novels you read. Arabic lays the whole interface out right-to-left.'**
+  String get onboardingLanguageBody;
+
+  /// Heading of the theme step.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a look'**
+  String get onboardingThemeTitle;
+
+  /// Explains that the theme can be changed later.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this any time in Settings, along with separate colours for the reader itself.'**
+  String get onboardingThemeBody;
+
+  /// Heading of the storage step.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where files go'**
+  String get onboardingStorageTitle;
+
+  /// Explains the folder grant on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded chapters, backups and any novels you add yourself live in a folder you pick. Android asks you to grant access to it — Waraq cannot read or write anywhere else.'**
+  String get onboardingStorageBodyAndroid;
+
+  /// Explains the default folder off Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded chapters, backups and novels you add yourself live here. You can move this later in Settings.'**
+  String get onboardingStorageBodyDesktop;
+
+  /// Opens the system folder picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get onboardingStorageChoose;
+
+  /// Opens the folder picker when one is already set.
+  ///
+  /// In en, this message translates to:
+  /// **'Change folder'**
+  String get onboardingStorageChange;
+
+  /// Confirmation that a folder is now set.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder set'**
+  String get onboardingStorageChosen;
+
+  /// Proceeds without choosing a folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Set this up later'**
+  String get onboardingStorageSkip;
+
+  /// Names what stops working if the folder step is skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads, backups and your own files stay unavailable until you choose a folder.'**
+  String get onboardingStorageSkipNote;
+
+  /// Error when no folder picker is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the folder picker on this device.'**
+  String get onboardingStorageFailed;
+
+  /// Heading of the sources step.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a source'**
+  String get onboardingSourcesTitle;
+
+  /// Explains that sources come from repositories.
+  ///
+  /// In en, this message translates to:
+  /// **'Waraq ships with no sources. Extensions come from repositories — a link to a list someone maintains. Add one now, or restore a backup that already has yours.'**
+  String get onboardingSourcesBody;
+
+  /// Opens the add-repository dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a repository'**
+  String get onboardingSourcesAddRepo;
+
+  /// Opens backup restore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a backup'**
+  String get onboardingSourcesRestore;
+
+  /// Reassurance that the sources step is optional.
+  ///
+  /// In en, this message translates to:
+  /// **'You can do either of these later from Browse or Settings.'**
+  String get onboardingSourcesLater;
+
+  /// Settings row that replays first-run setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Run first-time setup again'**
+  String get settingsRunSetupAgain;
+
+  /// Subtitle for the replay-setup row.
+  ///
+  /// In en, this message translates to:
+  /// **'Language, theme, folder and sources'**
+  String get settingsRunSetupAgainSubtitle;
 }
 
 class _AppLocalizationsDelegate

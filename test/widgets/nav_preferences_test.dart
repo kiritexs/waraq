@@ -23,6 +23,7 @@ import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/core/settings/nav_preferences.dart';
 import 'package:novel/widgets/nav_badges.dart';
+import '../support/onboarded.dart';
 
 void main() {
   late AppDatabase db;
@@ -42,6 +43,7 @@ void main() {
     tester.view.physicalSize = const Size(1200, 2700);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
+    await seedOnboarded(db);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],

@@ -1910,4 +1910,93 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsExtensionReposSubtitle => 'من أين تُثبَّت الإضافات';
+
+  @override
+  String get onboardingWelcomeTitle => 'مرحبًا بك في ورق';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'قارئ للروايات الإلكترونية، بمصادر تختارها أنت. أربع خطوات قصيرة وتبدأ القراءة.';
+
+  @override
+  String get onboardingNext => 'التالي';
+
+  @override
+  String get onboardingBack => 'رجوع';
+
+  @override
+  String get onboardingFinish => 'ابدأ القراءة';
+
+  @override
+  String onboardingStepOf(int current, int total) {
+    return 'الخطوة $current من $total';
+  }
+
+  @override
+  String get onboardingLanguageTitle => 'اختر لغتك';
+
+  @override
+  String get onboardingLanguageBody =>
+      'هذا يغيّر التطبيق لا الروايات التي تقرأها. العربية تعرض الواجهة كاملة من اليمين إلى اليسار.';
+
+  @override
+  String get onboardingThemeTitle => 'اختر المظهر';
+
+  @override
+  String get onboardingThemeBody =>
+      'يمكنك تغييره في أي وقت من الإعدادات، مع ألوان منفصلة للقارئ نفسه.';
+
+  @override
+  String get onboardingStorageTitle => 'اختر مكان الملفات';
+
+  @override
+  String get onboardingStorageBodyAndroid =>
+      'الفصول المنزّلة والنسخ الاحتياطية والروايات التي تضيفها بنفسك تُحفظ في مجلد تختاره. يطلب أندرويد منك منح الإذن للوصول إليه — لا يستطيع ورق القراءة أو الكتابة في أي مكان آخر.';
+
+  @override
+  String get onboardingStorageBodyDesktop =>
+      'الفصول المنزّلة والنسخ الاحتياطية والروايات التي تضيفها بنفسك تُحفظ هنا. يمكنك نقلها لاحقًا من الإعدادات.';
+
+  @override
+  String get onboardingStorageChoose => 'اختر مجلدًا';
+
+  @override
+  String get onboardingStorageChange => 'تغيير المجلد';
+
+  @override
+  String get onboardingStorageChosen => 'تم تحديد المجلد';
+
+  @override
+  String get onboardingStorageSkip => 'أعدّه لاحقًا';
+
+  @override
+  String get onboardingStorageSkipNote =>
+      'التنزيل والنسخ الاحتياطي وملفاتك الخاصة تبقى غير متاحة حتى تختار مجلدًا.';
+
+  @override
+  String get onboardingStorageFailed =>
+      'تعذّر فتح منتقي المجلدات على هذا الجهاز.';
+
+  @override
+  String get onboardingSourcesTitle => 'أضف مصدرًا';
+
+  @override
+  String get onboardingSourcesBody =>
+      'يأتي ورق بلا مصادر. تأتي الإضافات من مستودعات — رابط لقائمة يتولّاها شخص ما. أضف واحدًا الآن، أو استعد نسخة احتياطية تحتوي مصادرك.';
+
+  @override
+  String get onboardingSourcesAddRepo => 'أضف مستودعًا';
+
+  @override
+  String get onboardingSourcesRestore => 'استعادة نسخة احتياطية';
+
+  @override
+  String get onboardingSourcesLater =>
+      'يمكنك فعل أيٍّ من هذين لاحقًا من التصفح أو الإعدادات.';
+
+  @override
+  String get settingsRunSetupAgain => 'إعادة تشغيل الإعداد الأولي';
+
+  @override
+  String get settingsRunSetupAgainSubtitle => 'اللغة والمظهر والمجلد والمصادر';
 }

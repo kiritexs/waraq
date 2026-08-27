@@ -23,6 +23,7 @@ import 'package:novel/app.dart';
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/features/plugin_repos/ui/plugin_repos_section.dart';
+import '../../support/onboarded.dart';
 
 void main() {
   late AppDatabase db;
@@ -43,6 +44,7 @@ void main() {
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
+    await seedOnboarded(db);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],
@@ -119,6 +121,7 @@ void main() {
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
+    await seedOnboarded(db);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],

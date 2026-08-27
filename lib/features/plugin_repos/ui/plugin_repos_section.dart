@@ -46,7 +46,7 @@ class PluginReposSection extends ConsumerWidget {
               IconButton(
                 icon: const Icon(Icons.add_link),
                 tooltip: t.pluginReposAddAction,
-                onPressed: () => _showAddRepoDialog(context, ref),
+                onPressed: () => showAddRepoDialog(context, ref),
               ),
             ],
           ),
@@ -241,7 +241,12 @@ enum _RepoAction { sync, remove }
 
 // ─── Add-repo dialog ──────────────────────────────────────────────
 
-Future<void> _showAddRepoDialog(BuildContext context, WidgetRef ref) async {
+/// Opens the add-repository dialog.
+///
+/// Public because first-run setup needs the same dialog: a second
+/// implementation would be a second place for URL validation and the
+/// duplicate check to drift.
+Future<void> showAddRepoDialog(BuildContext context, WidgetRef ref) async {
   await showDialog<void>(
     context: context,
     builder: (_) => _AddRepoDialog(parentRef: ref),

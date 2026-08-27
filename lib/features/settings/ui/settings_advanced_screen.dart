@@ -18,6 +18,7 @@ import '../../../core/plugins/plugin_trust_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../onboarding/data/onboarding_service.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/app_snack_bar.dart';
@@ -127,6 +128,19 @@ class _SettingsAdvancedScreenState
           ),
 
           const SizedBox(height: AppSpacing.xl),
+          AppPanel(
+            children: [
+              AppListRow(
+                title: t.settingsRunSetupAgain,
+                subtitle: t.settingsRunSetupAgainSubtitle,
+                leadingIcon: Icons.restart_alt,
+                // No confirm dialog: this destroys nothing. It clears a
+                // single flag, and the flow it replays is four screens
+                // the user can walk straight back out of.
+                onTap: () => ref.read(onboardingServiceProvider).reset(),
+              ),
+            ],
+          ),
           AppSectionHeader(t.settingsStorageSection),
           AppPanel(
             children: [

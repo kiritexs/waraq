@@ -1,0 +1,30 @@
+// One step of first-run setup.
+//
+// A step owns its own copy and its own gating rule. `canAdvance` is a
+// PROVIDER rather than a getter so a step whose completeness depends on
+// stored state — the storage folder — reports it live: the user leaves
+// for the system picker, comes back, and the button is already enabled
+// without the flow having to know that happened.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../l10n/generated/app_localizations.dart';
+
+abstract class OnboardingStep {
+  const OnboardingStep();
+
+  String title(AppLocalizations t);
+
+  String body(AppLocalizations t);
+
+  /// Whether the primary button is enabled on this step. Most steps
+  /// return a constant true — a step that cannot be completed wrongly
+  /// should not be blocking anyone.
+  ProviderListenable<bool> get canAdvance => alwaysAdvance;
+
+  Widget build(BuildContext context);
+}
+
+/// Shared constant for the steps that never block.
+final alwaysAdvance = Provider<bool>((ref) => true);

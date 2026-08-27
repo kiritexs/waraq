@@ -1891,4 +1891,94 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsExtensionReposSubtitle =>
       'Where extensions are installed from';
+
+  @override
+  String get onboardingWelcomeTitle => 'Welcome to Waraq';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'A reader for web novels, with sources you choose. Four short steps and you\'re reading.';
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingBack => 'Back';
+
+  @override
+  String get onboardingFinish => 'Start reading';
+
+  @override
+  String onboardingStepOf(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get onboardingLanguageTitle => 'Choose your language';
+
+  @override
+  String get onboardingLanguageBody =>
+      'This changes the app, not the novels you read. Arabic lays the whole interface out right-to-left.';
+
+  @override
+  String get onboardingThemeTitle => 'Pick a look';
+
+  @override
+  String get onboardingThemeBody =>
+      'You can change this any time in Settings, along with separate colours for the reader itself.';
+
+  @override
+  String get onboardingStorageTitle => 'Choose where files go';
+
+  @override
+  String get onboardingStorageBodyAndroid =>
+      'Downloaded chapters, backups and any novels you add yourself live in a folder you pick. Android asks you to grant access to it — Waraq cannot read or write anywhere else.';
+
+  @override
+  String get onboardingStorageBodyDesktop =>
+      'Downloaded chapters, backups and novels you add yourself live here. You can move this later in Settings.';
+
+  @override
+  String get onboardingStorageChoose => 'Choose folder';
+
+  @override
+  String get onboardingStorageChange => 'Change folder';
+
+  @override
+  String get onboardingStorageChosen => 'Folder set';
+
+  @override
+  String get onboardingStorageSkip => 'Set this up later';
+
+  @override
+  String get onboardingStorageSkipNote =>
+      'Downloads, backups and your own files stay unavailable until you choose a folder.';
+
+  @override
+  String get onboardingStorageFailed =>
+      'Couldn\'t open the folder picker on this device.';
+
+  @override
+  String get onboardingSourcesTitle => 'Add a source';
+
+  @override
+  String get onboardingSourcesBody =>
+      'Waraq ships with no sources. Extensions come from repositories — a link to a list someone maintains. Add one now, or restore a backup that already has yours.';
+
+  @override
+  String get onboardingSourcesAddRepo => 'Add a repository';
+
+  @override
+  String get onboardingSourcesRestore => 'Restore a backup';
+
+  @override
+  String get onboardingSourcesLater =>
+      'You can do either of these later from Browse or Settings.';
+
+  @override
+  String get settingsRunSetupAgain => 'Run first-time setup again';
+
+  @override
+  String get settingsRunSetupAgainSubtitle =>
+      'Language, theme, folder and sources';
 }

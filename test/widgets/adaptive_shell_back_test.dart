@@ -17,8 +17,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel/app.dart';
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import '../support/onboarded.dart';
 
 Future<void> _pumpApp(WidgetTester tester, AppDatabase db) async {
+  await seedOnboarded(db);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],

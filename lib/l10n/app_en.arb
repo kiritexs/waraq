@@ -1980,5 +1980,117 @@
   "settingsExtensionReposSubtitle": "Where extensions are installed from",
   "@settingsExtensionReposSubtitle": {
     "description": "Subtitle for the extension repositories settings row."
+  },
+  "onboardingWelcomeTitle": "Welcome to Waraq",
+  "@onboardingWelcomeTitle": {
+    "description": "Heading on the first-run setup screen."
+  },
+  "onboardingWelcomeBody": "A reader for web novels, with sources you choose. Four short steps and you're reading.",
+  "@onboardingWelcomeBody": {
+    "description": "Subtitle on the first-run setup screen."
+  },
+  "onboardingNext": "Next",
+  "@onboardingNext": {
+    "description": "Advances to the next setup step."
+  },
+  "onboardingBack": "Back",
+  "@onboardingBack": {
+    "description": "Returns to the previous setup step."
+  },
+  "onboardingFinish": "Start reading",
+  "@onboardingFinish": {
+    "description": "Completes first-run setup and opens the app."
+  },
+  "onboardingStepOf": "Step {current} of {total}",
+  "@onboardingStepOf": {
+    "description": "Progress readout, e.g. Step 2 of 4.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingLanguageTitle": "Choose your language",
+  "@onboardingLanguageTitle": {
+    "description": "Heading of the language step."
+  },
+  "onboardingLanguageBody": "This changes the app, not the novels you read. Arabic lays the whole interface out right-to-left.",
+  "@onboardingLanguageBody": {
+    "description": "Explains what the language choice affects."
+  },
+  "onboardingThemeTitle": "Pick a look",
+  "@onboardingThemeTitle": {
+    "description": "Heading of the theme step."
+  },
+  "onboardingThemeBody": "You can change this any time in Settings, along with separate colours for the reader itself.",
+  "@onboardingThemeBody": {
+    "description": "Explains that the theme can be changed later."
+  },
+  "onboardingStorageTitle": "Choose where files go",
+  "@onboardingStorageTitle": {
+    "description": "Heading of the storage step."
+  },
+  "onboardingStorageBodyAndroid": "Downloaded chapters, backups and any novels you add yourself live in a folder you pick. Android asks you to grant access to it — Waraq cannot read or write anywhere else.",
+  "@onboardingStorageBodyAndroid": {
+    "description": "Explains the folder grant on Android."
+  },
+  "onboardingStorageBodyDesktop": "Downloaded chapters, backups and novels you add yourself live here. You can move this later in Settings.",
+  "@onboardingStorageBodyDesktop": {
+    "description": "Explains the default folder off Android."
+  },
+  "onboardingStorageChoose": "Choose folder",
+  "@onboardingStorageChoose": {
+    "description": "Opens the system folder picker."
+  },
+  "onboardingStorageChange": "Change folder",
+  "@onboardingStorageChange": {
+    "description": "Opens the folder picker when one is already set."
+  },
+  "onboardingStorageChosen": "Folder set",
+  "@onboardingStorageChosen": {
+    "description": "Confirmation that a folder is now set."
+  },
+  "onboardingStorageSkip": "Set this up later",
+  "@onboardingStorageSkip": {
+    "description": "Proceeds without choosing a folder."
+  },
+  "onboardingStorageSkipNote": "Downloads, backups and your own files stay unavailable until you choose a folder.",
+  "@onboardingStorageSkipNote": {
+    "description": "Names what stops working if the folder step is skipped."
+  },
+  "onboardingStorageFailed": "Couldn't open the folder picker on this device.",
+  "@onboardingStorageFailed": {
+    "description": "Error when no folder picker is available."
+  },
+  "onboardingSourcesTitle": "Add a source",
+  "@onboardingSourcesTitle": {
+    "description": "Heading of the sources step."
+  },
+  "onboardingSourcesBody": "Waraq ships with no sources. Extensions come from repositories — a link to a list someone maintains. Add one now, or restore a backup that already has yours.",
+  "@onboardingSourcesBody": {
+    "description": "Explains that sources come from repositories."
+  },
+  "onboardingSourcesAddRepo": "Add a repository",
+  "@onboardingSourcesAddRepo": {
+    "description": "Opens the add-repository dialog."
+  },
+  "onboardingSourcesRestore": "Restore a backup",
+  "@onboardingSourcesRestore": {
+    "description": "Opens backup restore."
+  },
+  "onboardingSourcesLater": "You can do either of these later from Browse or Settings.",
+  "@onboardingSourcesLater": {
+    "description": "Reassurance that the sources step is optional."
+  },
+  "settingsRunSetupAgain": "Run first-time setup again",
+  "@settingsRunSetupAgain": {
+    "description": "Settings row that replays first-run setup."
+  },
+  "settingsRunSetupAgainSubtitle": "Language, theme, folder and sources",
+  "@settingsRunSetupAgainSubtitle": {
+    "description": "Subtitle for the replay-setup row."
   }
 }
