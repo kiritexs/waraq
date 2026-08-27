@@ -84,6 +84,16 @@ class _NovelAppState extends ConsumerState<NovelApp>
           ref.read(databaseProvider),
         ).backfillExisting().catchError((Object _) => 0),
       );
+      // Orphaned `downloading` rows, recovered ONCE here rather than on
+      // every database open — the background library check opens its
+      // own connection, and doing this there would fail live downloads
+      // in the foreground app.
+      unawaited(
+        ref
+            .read(databaseProvider)
+            .recoverInterruptedDownloads()
+            .catchError((Object _) => 0),
+      );
       unawaited(_sweepDownloads());
 
       // Apply FLAG_SECURE before anything sensitive can be drawn.

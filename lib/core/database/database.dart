@@ -325,19 +325,41 @@ class AppDatabase extends _$AppDatabase {
       }
     },
     beforeOpen: (details) async {
-      // Enforce foreign keys (off by default in SQLite).
+      // Enforce foreign keys (off by default in SQLite, and PER
+      // CONNECTION — this has to run on every open, including the
+      // background worker's).
       await customStatement('PRAGMA foreign_keys = ON');
-      // Recover downloads orphaned by an app kill mid-fetch: a row stuck
-      // at `downloading` would otherwise show a permanent spinner (the
-      // worker only ever picks up `queued` rows). Reset them to `failed`
-      // so the user sees the interruption and can retry.
-      await customStatement(
-        "UPDATE downloads SET status = 'failed', "
-        "error = 'Interrupted (app closed during download)' "
-        "WHERE status = 'downloading'",
-      );
     },
   );
+
+  /// Resets downloads orphaned by an app kill mid-fetch.
+  ///
+  /// A row stuck at `downloading` shows a permanent spinner, because the
+  /// worker only ever picks up `queued` rows. Marking it `failed` lets
+  /// the user see the interruption and retry.
+  ///
+  /// EXPLICIT, and not in `beforeOpen`, because `beforeOpen` runs on
+  /// every connection to this file — and there is a second one now. The
+  /// background library check opens its own `AppDatabase`, and while
+  /// the app is in the foreground downloading, that open would have
+  /// marked every LIVE download as "Interrupted (app closed during
+  /// download)" out from under a worker that was still running.
+  ///
+  /// Gating on a timestamp instead was the obvious alternative and does
+  /// not work: `queuedAt` is when the row was ENQUEUED, and a chapter
+  /// deep in a long queue starts downloading hours later, so any
+  /// staleness window wide enough to be safe is too wide to recover
+  /// anything promptly.
+  ///
+  /// Call this once, from app startup only.
+  Future<int> recoverInterruptedDownloads() async {
+    return customUpdate(
+      "UPDATE downloads SET status = 'failed', "
+      "error = 'Interrupted (app closed during download)' "
+      "WHERE status = 'downloading'",
+      updates: {downloads},
+    );
+  }
 
   /// Performance indexes for the hot query paths. SQLite already creates
   /// implicit indexes for the unique keys (`{sourceId,url}`,

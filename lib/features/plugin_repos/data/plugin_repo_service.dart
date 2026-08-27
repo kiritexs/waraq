@@ -26,6 +26,8 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/network/guarded_fetch.dart';
+import '../../../core/network/url_guard.dart';
 import '../../../core/plugins/plugin_installer.dart';
 
 /// One plugin entry as advertised by an `index.min.json` manifest.
@@ -272,7 +274,14 @@ class PluginRepoService {
     final iconUrl = plugin.entry.iconUrl == null
         ? null
         : _resolveUrl(plugin.repoUrl, plugin.entry.iconUrl!);
-    final response = await _dio.get<String>(
+    // GUARDED. `codeUrl` comes from the manifest, not from the user —
+    // whoever controls a repo controls this string, so it gets the same
+    // treatment as any URL untrusted plugin JS hands us: no non-http
+    // schemes, no loopback / private / link-local hosts, redirects
+    // re-validated per hop, and a response-size cap (the body is
+    // buffered as a String, so an endless endpoint is an OOM otherwise).
+    final response = await guardedFetch<String>(
+      _dio,
       codeUrl,
       options: Options(responseType: ResponseType.plain),
     );
@@ -296,8 +305,29 @@ class PluginRepoService {
   Future<RepoManifest> _fetchManifest(String url) async {
     Map<String, dynamic> json;
     try {
-      final response = await _dio.get<String>(url);
-      json = jsonDecode(response.data ?? '{}') as Map<String, dynamic>;
+      // NOT `guardedFetch`: this URL is the one the USER typed, and
+      // self-hosting a repo on a LAN address is a legitimate thing to
+      // do — the guard's private-host rule exists to stop third-party
+      // JS reaching the LAN, which is a different situation. The size
+      // cap still applies, because an endless response is an OOM
+      // regardless of who chose the address.
+      final response = await _dio.get<String>(
+        url,
+        options: Options(
+          receiveTimeout: const Duration(seconds: 30),
+          maxRedirects: kMaxGuardedRedirects,
+        ),
+      );
+      final body = response.data ?? '{}';
+      if (body.length > kMaxPluginResponseBytes) {
+        throw PluginRepoInvalidException(
+          url,
+          StateError(
+            'Manifest is larger than the ${kMaxPluginResponseBytes ~/ (1024 * 1024)} MB limit',
+          ),
+        );
+      }
+      json = jsonDecode(body) as Map<String, dynamic>;
     } catch (e) {
       throw PluginRepoInvalidException(url, e);
     }

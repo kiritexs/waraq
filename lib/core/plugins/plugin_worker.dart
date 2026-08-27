@@ -79,6 +79,10 @@ class PluginWorker {
   ReceivePort? _fromWorker;
   Completer<void>? _readyCompleter;
 
+  /// Incremented on every dispose, so an in-flight spawn can tell that
+  /// the worker it is building has already been thrown away.
+  int _generation = 0;
+
   // Pending main-side completers for invocations.
   final Map<int, Completer<dynamic>> _invocations = {};
   int _invocationSeq = 0;
@@ -87,13 +91,18 @@ class PluginWorker {
   /// instant.
   Future<void> _ensureStarted() async {
     if (_readyCompleter != null) return _readyCompleter!.future;
-    _readyCompleter = Completer<void>();
-    _fromWorker = ReceivePort();
-    _fromWorker!.listen(_handleFromWorker);
+    final completer = _readyCompleter = Completer<void>();
+    // Which startup this is. `dispose()` bumps it, so a spawn that
+    // returns AFTER a dispose can tell that its isolate is already
+    // unwanted instead of installing itself over the torn-down state.
+    final generation = ++_generation;
+    final port = _fromWorker = ReceivePort();
+    port.listen(_handleFromWorker);
+    Isolate spawned;
     try {
-      _isolate = await Isolate.spawn(
+      spawned = await Isolate.spawn(
         _pluginWorkerEntryPoint,
-        _fromWorker!.sendPort,
+        port.sendPort,
         debugName: 'plugin-worker',
       );
     } catch (e) {
@@ -101,19 +110,40 @@ class PluginWorker {
       // every later plugin call awaited a handshake that could never
       // arrive — the app looked alive but no source ever loaded, silently.
       // Tear the half-built state down so the next call retries cleanly.
-      _fromWorker?.close();
-      _fromWorker = null;
-      final completer = _readyCompleter!;
-      _readyCompleter = null;
-      completer.completeError(
-        PluginException(
-          pluginId: '<worker>',
-          message: 'Could not start the plugin engine: $e',
-        ),
-      );
+      if (_generation == generation) {
+        _fromWorker?.close();
+        _fromWorker = null;
+        _readyCompleter = null;
+      }
+      if (!completer.isCompleted) {
+        completer.completeError(
+          PluginException(
+            pluginId: '<worker>',
+            message: 'Could not start the plugin engine: $e',
+          ),
+        );
+        // Same reason as in `dispose`: the rethrow below is what the
+        // caller actually sees, so this completer's own error has no
+        // listener and would be reported as unhandled.
+        completer.future.ignore();
+      }
       rethrow;
     }
-    return _readyCompleter!.future;
+    if (_generation != generation) {
+      // Disposed while we were spawning. Kill the isolate we just
+      // created rather than leaving it running with nothing holding a
+      // reference to it — a leaked plugin worker keeps a whole QuickJS
+      // runtime alive for the life of the process.
+      spawned.kill(priority: Isolate.immediate);
+      // `dispose` already completed this completer with an error, and
+      // awaiting it below propagates that to the caller.
+      return completer.future;
+    }
+    _isolate = spawned;
+    // NOT `_readyCompleter!` — dispose may have nulled the field while
+    // this was in flight, and the null-check operator would crash the
+    // caller instead of failing it cleanly.
+    return completer.future;
   }
 
   /// Send a method invocation to the worker. Returns the JSON-decoded
@@ -126,10 +156,22 @@ class PluginWorker {
     required Map<String, String> settings,
   }) async {
     await _ensureStarted();
+    // The worker can be disposed while the handshake is in flight.
+    // `_toWorker!` here used to throw a raw "Null check operator used on
+    // a null value" out of a plugin call — a crash rather than a
+    // failure, in a path the user reaches by navigating away from a
+    // source page while it is still loading.
+    final port = _toWorker;
+    if (port == null) {
+      throw PluginException(
+        pluginId: pluginId,
+        message: 'The plugin engine was shut down before this call ran.',
+      );
+    }
     final reqId = ++_invocationSeq;
     final completer = Completer<dynamic>();
     _invocations[reqId] = completer;
-    _toWorker!.send({
+    port.send({
       'kind': 'invoke',
       'reqId': reqId,
       'pluginId': pluginId,
@@ -160,6 +202,7 @@ class PluginWorker {
   /// Tear down the worker isolate. After this, `invoke` will respawn
   /// on next use.
   void dispose() {
+    _generation++;
     try {
       _toWorker?.send({'kind': 'shutdown'});
     } catch (_) {}
@@ -168,7 +211,27 @@ class PluginWorker {
     _fromWorker?.close();
     _fromWorker = null;
     _toWorker = null;
+    // FAIL the handshake rather than orphaning it. Nulling the field
+    // left anything awaiting `_ensureStarted` waiting forever — and
+    // that wait is not covered by the invocation timeout, which is only
+    // applied after the handshake resolves. The symptom was a spinner
+    // that never stopped and never errored.
+    final pendingStart = _readyCompleter;
     _readyCompleter = null;
+    if (pendingStart != null && !pendingStart.isCompleted) {
+      pendingStart.completeError(
+        PluginException(
+          pluginId: '<worker>',
+          message: 'The plugin engine was shut down while starting.',
+        ),
+      );
+      // Nobody is listening YET — `_ensureStarted` only returns this
+      // future after the spawn await resumes, so completing it with an
+      // error here surfaces as an UNHANDLED async error before the
+      // caller ever gets a chance to catch it. `ignore()` marks it
+      // handled without stopping the real listener from receiving it.
+      pendingStart.future.ignore();
+    }
     // Fail any pending invocations.
     for (final c in _invocations.values) {
       if (!c.isCompleted) {
