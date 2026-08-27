@@ -1981,4 +1981,100 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsRunSetupAgainSubtitle =>
       'Language, theme, folder and sources';
+
+  @override
+  String get onboardingNotificationsTitle => 'Stay notified';
+
+  @override
+  String get onboardingNotificationsBody =>
+      'Waraq can tell you when new chapters arrive for novels in your library, and when downloads finish. Nothing else.';
+
+  @override
+  String get onboardingNotificationsAllow => 'Allow notifications';
+
+  @override
+  String get onboardingNotificationsGranted => 'Notifications allowed';
+
+  @override
+  String get onboardingNotificationsDenied =>
+      'Not allowed — you can turn these on later in Android settings.';
+
+  @override
+  String get onboardingNotificationsWhatFor => 'What you\'ll get';
+
+  @override
+  String get onboardingNotificationsNewChapters =>
+      'New chapters in your library';
+
+  @override
+  String get onboardingNotificationsProgress => 'Update and download progress';
+
+  @override
+  String get onboardingNotificationsSkip => 'No thanks';
+
+  @override
+  String get settingsNotifications => 'Notifications';
+
+  @override
+  String get settingsNotificationsSubtitle =>
+      'New chapters, downloads, background checks';
+
+  @override
+  String get settingsNotificationsBlocked =>
+      'Notifications are turned off for Waraq in Android settings.';
+
+  @override
+  String get settingsNotifyNewChapters => 'New chapters';
+
+  @override
+  String get settingsNotifyNewChaptersSubtitle =>
+      'When a library novel gains chapters';
+
+  @override
+  String get settingsNotifyDownloads => 'Downloads';
+
+  @override
+  String get settingsNotifyDownloadsSubtitle => 'When downloads finish or fail';
+
+  @override
+  String get settingsAutoUpdate => 'Check library automatically';
+
+  @override
+  String get settingsAutoUpdateSubtitle =>
+      'How often Waraq looks for new chapters';
+
+  @override
+  String get autoUpdateNever => 'Never';
+
+  @override
+  String get autoUpdateEvery12h => 'Every 12 hours';
+
+  @override
+  String get autoUpdateDaily => 'Daily';
+
+  @override
+  String get autoUpdateEvery2Days => 'Every 2 days';
+
+  @override
+  String get autoUpdateWeekly => 'Weekly';
+
+  @override
+  String get settingsAutoUpdateRestrictions => 'Only when';
+
+  @override
+  String get settingsAutoUpdateWifi => 'On Wi-Fi';
+
+  @override
+  String get settingsAutoUpdateWifiSubtitle => 'Never check over mobile data';
+
+  @override
+  String get settingsAutoUpdateCharging => 'Charging';
+
+  @override
+  String get settingsAutoUpdateChargingSubtitle =>
+      'Wait until the device is plugged in';
+
+  @override
+  String get settingsAutoUpdateNote =>
+      'Android decides exactly when a background check runs, so it may be later than the interval you pick.';
 }

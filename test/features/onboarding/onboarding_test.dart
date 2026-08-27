@@ -51,21 +51,41 @@ void main() {
 
   /// Walks to the end and finishes.
   ///
+  /// Step-count agnostic on purpose: the flow has already gained a step
+  /// once, and a helper that taps Next a fixed number of times fails
+  /// the next time it does — in a way that looks like the feature
+  /// broke rather than like the test needs a number changed.
+  ///
   /// Widget tests report `defaultTargetPlatform` as android, so this
-  /// exercises the ANDROID path — including the storage step actually
-  /// blocking, which is why the deferral is tapped here rather than
-  /// three plain Nexts.
+  /// walks the ANDROID path, storage block included.
   Future<void> completeFlow(WidgetTester tester) async {
-    await tester.tap(find.text('Next')); // language -> theme
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Next')); // theme -> storage
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Set this up later'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Next')); // storage -> sources
-    await tester.pumpAndSettle();
+    for (var guard = 0; guard < 10; guard++) {
+      if (find.text('Start reading').evaluate().isNotEmpty) break;
+      // Storage is the one step that can refuse to advance.
+      if (find.text('Set this up later').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Set this up later'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+    }
+    expect(
+      find.text('Start reading'),
+      findsOneWidget,
+      reason: 'the flow never reached its last step',
+    );
     await tester.tap(find.text('Start reading'));
     await tester.pumpAndSettle();
+  }
+
+  /// Advances to the storage step, wherever it sits in the flow.
+  Future<void> goToStorage(WidgetTester tester) async {
+    for (var guard = 0; guard < 6; guard++) {
+      if (find.text('Choose where files go').evaluate().isNotEmpty) return;
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+    }
+    fail('never reached the storage step');
   }
 
   testWidgets('a fresh install opens on setup, not the library', (
@@ -106,11 +126,7 @@ void main() {
     // walk PAST the folder step without noticing it, because downloads,
     // backups and local files all fail silently without a grant.
     await pumpApp(tester);
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Choose where files go'), findsOneWidget);
+    await goToStorage(tester);
 
     // Next is present but inert.
     await tester.tap(find.text('Next'));
@@ -125,17 +141,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Add a source'), findsOneWidget);
+    // Off storage. Which step follows is a layout decision the flow is
+    // free to change; that it MOVED is the contract.
+    expect(find.text('Choose where files go'), findsNothing);
     await unmount(tester);
   });
 
   testWidgets('deferring the folder says what stays broken', (tester) async {
     // Skipping must not read as free.
     await pumpApp(tester);
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
+    await goToStorage(tester);
     await tester.tap(find.text('Set this up later'));
     await tester.pumpAndSettle();
 

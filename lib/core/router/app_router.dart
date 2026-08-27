@@ -24,6 +24,7 @@ import '../../features/novel_details/ui/novel_details_screen.dart';
 import '../../features/reader/ui/reader_screen.dart';
 import '../../features/search/ui/global_search_screen.dart';
 import '../../features/settings/ui/settings_advanced_screen.dart';
+import '../../features/settings/ui/settings_notifications_screen.dart';
 import '../../features/settings/ui/settings_security_screen.dart';
 import '../../features/settings/ui/settings_appearance_screen.dart';
 import '../../features/settings/ui/settings_content_screen.dart';
@@ -122,6 +123,10 @@ GoRouter createAppRouter() {
           GoRoute(
             path: 'downloads',
             builder: (_, _) => const SettingsDownloadsScreen(),
+          ),
+          GoRoute(
+            path: 'notifications',
+            builder: (_, _) => const SettingsNotificationsScreen(),
           ),
           GoRoute(
             path: 'extension-repos',

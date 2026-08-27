@@ -1,0 +1,457 @@
+// System notifications.
+//
+// CHANNELS, AND WHY THERE ARE THREE
+// ---------------------------------
+// Mihon splits its notifications into channel groups — library,
+// downloader, new chapters — and the reason is not tidiness: on Android
+// a channel is the unit the USER silences. One channel for everything
+// means someone who does not want a running-progress bar in their
+// shade has to turn off the "new chapters" notification they actually
+// wanted. Three channels, split by what a person would plausibly want
+// to mute independently:
+//
+//   newChapters   the payoff — "3 new chapters in Novel X"
+//   progress      the running library sweep; low importance, silent
+//   downloads     download finished / failed
+//
+// WHY IT IS AN INTERFACE
+// ----------------------
+// `flutter_local_notifications` needs a platform binding, so any code
+// that touches it directly cannot be unit-tested. Everything in the app
+// depends on this abstract class instead; the real implementation is
+// the only thing that knows the plugin exists, and tests use a fake
+// that records calls.
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../utils/logger.dart';
+
+/// Stable ids. Reusing an id REPLACES the notification rather than
+/// stacking a second one, which is what makes the progress bar update
+/// in place instead of spamming the shade.
+class NotificationIds {
+  NotificationIds._();
+
+  static const int librarySweepProgress = -101;
+  static const int librarySweepError = -102;
+
+  /// Summary that groups the per-novel new-chapter notifications.
+  static const int newChaptersSummary = -301;
+
+  /// Per-novel notifications start here and add the novel id, so a
+  /// second sweep updates a novel's own notification rather than
+  /// adding another.
+  static const int newChaptersBase = 100000;
+
+  static const int downloadProgress = -201;
+  static const int downloadComplete = -202;
+}
+
+class NotificationChannels {
+  NotificationChannels._();
+
+  static const String newChapters = 'new_chapters';
+  static const String progress = 'library_progress';
+  static const String downloads = 'downloads';
+
+  /// Android group key — per-novel notifications collapse under one
+  /// summary rather than filling the shade with a row per novel.
+  static const String newChaptersGroup = 'app.waraq.reader.NEW_CHAPTERS';
+}
+
+/// What a tapped notification should open.
+typedef NotificationTap = void Function(String? payload);
+
+abstract class NotificationService {
+  /// Creates channels and wires the tap handler. Safe to call twice.
+  Future<void> init({NotificationTap? onTap});
+
+  /// True when the OS will actually show what we post. False both when
+  /// the user declined and when nothing has been asked yet — callers
+  /// that care about the difference should call [request].
+  Future<bool> isPermitted();
+
+  /// Asks the OS. Returns whether it ended up granted. On Android 12
+  /// and below there is nothing to ask, so this is true.
+  Future<bool> request();
+
+  Future<void> showNewChapters({
+    required int novelId,
+    required String novelTitle,
+    required List<String> chapterNames,
+    required int totalNew,
+  });
+
+  /// Posts the summary that the per-novel entries group under.
+  Future<void> showNewChaptersSummary({
+    required int novelCount,
+    required int chapterCount,
+  });
+
+  Future<void> showSweepProgress({
+    required String novelTitle,
+    required int current,
+    required int total,
+  });
+
+  Future<void> showSweepFailed({required int failedCount});
+
+  Future<void> showDownloadsComplete({
+    required int completed,
+    required int failed,
+  });
+
+  Future<void> cancel(int id);
+
+  Future<void> cancelAll();
+}
+
+/// How many chapter names a per-novel notification lists before it
+/// summarises. Mihon's number, and for the same reason: past a handful
+/// the list stops being readable at a glance and the count carries more
+/// than the names do.
+const int kMaxListedChapters = 5;
+
+class LocalNotificationService implements NotificationService {
+  LocalNotificationService([FlutterLocalNotificationsPlugin? plugin])
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+
+  final FlutterLocalNotificationsPlugin _plugin;
+  bool _ready = false;
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  @override
+  Future<void> init({NotificationTap? onTap}) async {
+    if (_ready) return;
+    try {
+      await _plugin.initialize(
+        // v22 moved every one of these to a NAMED argument. Worth
+        // noting: `flutter analyze` accepted the positional form and
+        // only the compiler rejected it, which is the same gap
+        // `flutter build` exists to close.
+        settings: const InitializationSettings(
+          // The launcher icon doubles as the notification icon. A
+          // dedicated white-on-transparent asset would be better on
+          // Android and is worth doing before release; using the
+          // launcher icon is the honest interim, not a silent choice.
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          iOS: DarwinInitializationSettings(
+            // Asked explicitly later, so the first launch does not open
+            // with a permission dialog before the user knows what the
+            // app is.
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
+          macOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
+        ),
+        onDidReceiveNotificationResponse: (response) =>
+            onTap?.call(response.payload),
+      );
+      await _createChannels();
+      _ready = true;
+    } catch (e) {
+      // A device that cannot do notifications must not take the app
+      // down with it. Every post below is a no-op after this.
+      log.w('[notifications] init failed: $e');
+    }
+  }
+
+  Future<void> _createChannels() async {
+    final android = _android;
+    if (android == null) return;
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationChannels.newChapters,
+        'New chapters',
+        description: 'Chapters found for novels in your library.',
+        importance: Importance.defaultImportance,
+      ),
+    );
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationChannels.progress,
+        'Checking for updates',
+        description: 'The progress bar shown while your library is checked.',
+        // Low: a progress bar that pings and lights the screen for
+        // something the user did not ask for in this moment is the
+        // fastest way to get every channel muted.
+        importance: Importance.low,
+        showBadge: false,
+      ),
+    );
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationChannels.downloads,
+        'Downloads',
+        description: 'Download completion and failures.',
+        importance: Importance.low,
+        showBadge: false,
+      ),
+    );
+  }
+
+  @override
+  Future<bool> isPermitted() async {
+    try {
+      final android = _android;
+      if (android != null) {
+        return await android.areNotificationsEnabled() ?? false;
+      }
+      // Desktop and iOS have no equivalent query here; assume allowed
+      // and let a failed post be the (silent) answer.
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> request() async {
+    try {
+      final android = _android;
+      if (android != null) {
+        return await android.requestNotificationsPermission() ?? false;
+      }
+      final darwin = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      if (darwin != null) {
+        return await darwin.requestPermissions(alert: true, badge: true) ??
+            false;
+      }
+      return true;
+    } catch (e) {
+      log.w('[notifications] permission request failed: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<void> showNewChapters({
+    required int novelId,
+    required String novelTitle,
+    required List<String> chapterNames,
+    required int totalNew,
+  }) async {
+    if (!_ready) return;
+    final listed = chapterNames.take(kMaxListedChapters).toList();
+    final remaining = totalNew - listed.length;
+    final lines = [...listed, if (remaining > 0) '+ $remaining more'];
+
+    await _post(
+      // Offsetting by the novel id keeps one notification PER NOVEL:
+      // a second sweep updates that novel's entry rather than adding a
+      // duplicate beside it.
+      id: NotificationIds.newChaptersBase + novelId,
+      title: novelTitle,
+      body: lines.join('\n'),
+      channel: NotificationChannels.newChapters,
+      payload: jsonEncode({'type': 'novel', 'id': novelId}),
+      style: InboxStyleInformation(lines, contentTitle: novelTitle),
+      group: NotificationChannels.newChaptersGroup,
+    );
+  }
+
+  @override
+  Future<void> showNewChaptersSummary({
+    required int novelCount,
+    required int chapterCount,
+  }) async {
+    if (!_ready) return;
+    await _post(
+      id: NotificationIds.newChaptersSummary,
+      title: 'New chapters',
+      body: '$chapterCount chapters in $novelCount novels',
+      channel: NotificationChannels.newChapters,
+      payload: jsonEncode({'type': 'updates'}),
+      group: NotificationChannels.newChaptersGroup,
+      isGroupSummary: true,
+    );
+  }
+
+  @override
+  Future<void> showSweepProgress({
+    required String novelTitle,
+    required int current,
+    required int total,
+  }) async {
+    if (!_ready) return;
+    await _post(
+      id: NotificationIds.librarySweepProgress,
+      title: 'Checking for updates',
+      body: novelTitle,
+      channel: NotificationChannels.progress,
+      // Ongoing + not-dismissible while it runs, so it behaves like the
+      // task it represents rather than a message.
+      ongoing: true,
+      autoCancel: false,
+      progress: (current: current, total: total),
+    );
+  }
+
+  @override
+  Future<void> showSweepFailed({required int failedCount}) async {
+    if (!_ready) return;
+    await _post(
+      id: NotificationIds.librarySweepError,
+      title: "Some sources didn't respond",
+      body: '$failedCount novels could not be checked',
+      channel: NotificationChannels.progress,
+      payload: jsonEncode({'type': 'updates'}),
+    );
+  }
+
+  @override
+  Future<void> showDownloadsComplete({
+    required int completed,
+    required int failed,
+  }) async {
+    if (!_ready) return;
+    await _post(
+      id: NotificationIds.downloadComplete,
+      title: failed == 0
+          ? 'Downloads finished'
+          : 'Downloads finished with errors',
+      body: failed == 0
+          ? '$completed chapters downloaded'
+          : '$completed downloaded, $failed failed',
+      channel: NotificationChannels.downloads,
+      payload: jsonEncode({'type': 'downloads'}),
+    );
+  }
+
+  Future<void> _post({
+    required int id,
+    required String title,
+    required String body,
+    required String channel,
+    String? payload,
+    StyleInformation? style,
+    String? group,
+    bool isGroupSummary = false,
+    bool ongoing = false,
+    bool autoCancel = true,
+    ({int current, int total})? progress,
+  }) async {
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            channel,
+            channel,
+            styleInformation: style,
+            groupKey: group,
+            setAsGroupSummary: isGroupSummary,
+            // Only the summary makes a sound; the children arriving
+            // under it stay silent, or a sweep that found six novels
+            // buzzes six times.
+            groupAlertBehavior: GroupAlertBehavior.summary,
+            ongoing: ongoing,
+            autoCancel: autoCancel,
+            showProgress: progress != null,
+            maxProgress: progress?.total ?? 0,
+            progress: progress?.current ?? 0,
+            onlyAlertOnce: ongoing,
+          ),
+          iOS: const DarwinNotificationDetails(),
+          macOS: const DarwinNotificationDetails(),
+        ),
+        payload: payload,
+      );
+    } catch (e) {
+      log.w('[notifications] post failed: $e');
+    }
+  }
+
+  @override
+  Future<void> cancel(int id) async {
+    if (!_ready) return;
+    try {
+      await _plugin.cancel(id: id);
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> cancelAll() async {
+    if (!_ready) return;
+    try {
+      await _plugin.cancelAll();
+    } catch (_) {}
+  }
+}
+
+/// No-op implementation for platforms and tests where posting is either
+/// impossible or beside the point.
+class NoopNotificationService implements NotificationService {
+  const NoopNotificationService();
+
+  @override
+  Future<void> init({NotificationTap? onTap}) async {}
+  @override
+  Future<bool> isPermitted() async => false;
+  @override
+  Future<bool> request() async => false;
+  @override
+  Future<void> showNewChapters({
+    required int novelId,
+    required String novelTitle,
+    required List<String> chapterNames,
+    required int totalNew,
+  }) async {}
+  @override
+  Future<void> showNewChaptersSummary({
+    required int novelCount,
+    required int chapterCount,
+  }) async {}
+  @override
+  Future<void> showSweepProgress({
+    required String novelTitle,
+    required int current,
+    required int total,
+  }) async {}
+  @override
+  Future<void> showSweepFailed({required int failedCount}) async {}
+  @override
+  Future<void> showDownloadsComplete({
+    required int completed,
+    required int failed,
+  }) async {}
+  @override
+  Future<void> cancel(int id) async {}
+  @override
+  Future<void> cancelAll() async {}
+}
+
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  // Notifications only exist where there is a shade to put them in.
+  // Windows and Linux have no binding in this plugin, and a service
+  // that throws on every call would need a guard at every call site.
+  if (kIsWeb) return const NoopNotificationService();
+  switch (defaultTargetPlatform) {
+    case TargetPlatform.android:
+    case TargetPlatform.iOS:
+    case TargetPlatform.macOS:
+      return LocalNotificationService();
+    case TargetPlatform.windows:
+    case TargetPlatform.linux:
+    case TargetPlatform.fuchsia:
+      return const NoopNotificationService();
+  }
+});

@@ -867,5 +867,121 @@
   "settingsRunSetupAgainSubtitle": "اللغة والمظهر والمجلد والمصادر",
   "@settingsRunSetupAgainSubtitle": {
     "description": "Subtitle for the replay-setup row."
+  },
+  "onboardingNotificationsTitle": "ابقَ على اطلاع",
+  "@onboardingNotificationsTitle": {
+    "description": "Heading of the notifications setup step."
+  },
+  "onboardingNotificationsBody": "يستطيع ورق إخبارك عند وصول فصول جديدة لروايات مكتبتك، وعند انتهاء التنزيلات. لا شيء غير ذلك.",
+  "@onboardingNotificationsBody": {
+    "description": "Explains what notifications are used for."
+  },
+  "onboardingNotificationsAllow": "السماح بالإشعارات",
+  "@onboardingNotificationsAllow": {
+    "description": "Requests the OS notification permission."
+  },
+  "onboardingNotificationsGranted": "تم السماح بالإشعارات",
+  "@onboardingNotificationsGranted": {
+    "description": "Shown once the permission is granted."
+  },
+  "onboardingNotificationsDenied": "لم يُسمح — يمكنك تفعيلها لاحقًا من إعدادات أندرويد.",
+  "@onboardingNotificationsDenied": {
+    "description": "Shown when the permission was declined."
+  },
+  "onboardingNotificationsWhatFor": "ما الذي ستصلك به",
+  "@onboardingNotificationsWhatFor": {
+    "description": "Notifications and background-update setting."
+  },
+  "onboardingNotificationsNewChapters": "فصول جديدة في مكتبتك",
+  "@onboardingNotificationsNewChapters": {
+    "description": "Notifications and background-update setting."
+  },
+  "onboardingNotificationsProgress": "تقدّم التحديث والتنزيل",
+  "@onboardingNotificationsProgress": {
+    "description": "Notifications and background-update setting."
+  },
+  "onboardingNotificationsSkip": "لا، شكرًا",
+  "@onboardingNotificationsSkip": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifications": "الإشعارات",
+  "@settingsNotifications": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotificationsSubtitle": "الفصول الجديدة والتنزيلات والفحص في الخلفية",
+  "@settingsNotificationsSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotificationsBlocked": "الإشعارات معطّلة لتطبيق ورق من إعدادات أندرويد.",
+  "@settingsNotificationsBlocked": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifyNewChapters": "الفصول الجديدة",
+  "@settingsNotifyNewChapters": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifyNewChaptersSubtitle": "عند إضافة فصول لرواية في مكتبتك",
+  "@settingsNotifyNewChaptersSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifyDownloads": "التنزيلات",
+  "@settingsNotifyDownloads": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifyDownloadsSubtitle": "عند انتهاء التنزيلات أو فشلها",
+  "@settingsNotifyDownloadsSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdate": "فحص المكتبة تلقائيًا",
+  "@settingsAutoUpdate": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateSubtitle": "كم مرة يبحث ورق عن فصول جديدة",
+  "@settingsAutoUpdateSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateNever": "أبدًا",
+  "@autoUpdateNever": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateEvery12h": "كل ١٢ ساعة",
+  "@autoUpdateEvery12h": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateDaily": "يوميًا",
+  "@autoUpdateDaily": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateEvery2Days": "كل يومين",
+  "@autoUpdateEvery2Days": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateWeekly": "أسبوعيًا",
+  "@autoUpdateWeekly": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateRestrictions": "فقط عندما",
+  "@settingsAutoUpdateRestrictions": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateWifi": "متصل بـ Wi-Fi",
+  "@settingsAutoUpdateWifi": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateWifiSubtitle": "لا تفحص أبدًا عبر بيانات الجوال",
+  "@settingsAutoUpdateWifiSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateCharging": "قيد الشحن",
+  "@settingsAutoUpdateCharging": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateChargingSubtitle": "انتظر حتى يُوصَّل الجهاز بالشاحن",
+  "@settingsAutoUpdateChargingSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateNote": "أندرويد هو من يقرّر توقيت الفحص في الخلفية بالضبط، لذا قد يتأخر عن المدة التي تختارها.",
+  "@settingsAutoUpdateNote": {
+    "description": "Explains that the OS controls background timing."
   }
 }

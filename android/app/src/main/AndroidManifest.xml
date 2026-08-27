@@ -9,6 +9,9 @@
          offline" via `connectivity_plus` (P1 follow-up in the error-UX
          plan) instead of waiting for a fetch to time out. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Android 13+. Asked at first run and from Settings, never on a
+         cold start before the user knows what the app is. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"

@@ -22,6 +22,7 @@ import '../database/database_provider.dart';
 import '../network/user_agent.dart';
 import '../security/app_lock_service.dart';
 import 'nav_preferences.dart';
+import 'update_preferences.dart';
 import '../theme/theme_tokens.dart';
 
 /// User-selectable app theme mode. Maps to a `ThemeMode` + a choice of
@@ -420,6 +421,15 @@ class AppSettingKeys {
   /// unreachable, so More grows a row for whichever is hidden.
   static const String navShowUpdatesTab = 'nav_tab_updates';
   static const String navShowHistoryTab = 'nav_tab_history';
+
+  /// `AutoUpdateInterval.key`.
+  static const String autoUpdateInterval = 'auto_update_interval';
+  static const String autoUpdateWifiOnly = 'auto_update_wifi_only';
+  static const String autoUpdateChargingOnly = 'auto_update_charging_only';
+
+  /// Per-category notification opt-outs, independent of the OS grant.
+  static const String notifyNewChapters = 'notify_new_chapters';
+  static const String notifyDownloads = 'notify_downloads';
 
   /// Tri-state library filters — `TriState.key`, default `ignored`.
   static const String libraryDownloadedFilter = 'library_downloaded_filter';
@@ -953,6 +963,59 @@ class AppSettingsService {
   Stream<bool> watchShowHistoryTab() =>
       _watchBool(AppSettingKeys.navShowHistoryTab, orElse: true);
 
+  // ─── Background updates and notifications ──────────────────────────
+
+  Future<AutoUpdateInterval> getAutoUpdateInterval() async =>
+      AutoUpdateInterval.fromKey(await get(AppSettingKeys.autoUpdateInterval));
+
+  Future<void> setAutoUpdateInterval(AutoUpdateInterval v) =>
+      set(AppSettingKeys.autoUpdateInterval, v.key);
+
+  Stream<AutoUpdateInterval> watchAutoUpdateInterval() =>
+      watch(AppSettingKeys.autoUpdateInterval).map(AutoUpdateInterval.fromKey);
+
+  Future<UpdateRestrictions> getUpdateRestrictions() async =>
+      UpdateRestrictions(
+        wifiOnly: await _getBool(
+          AppSettingKeys.autoUpdateWifiOnly,
+          orElse: true,
+        ),
+        chargingOnly: await _getBool(
+          AppSettingKeys.autoUpdateChargingOnly,
+          orElse: false,
+        ),
+      );
+
+  Future<void> setUpdateWifiOnly(bool v) =>
+      _setBool(AppSettingKeys.autoUpdateWifiOnly, v);
+
+  Future<void> setUpdateChargingOnly(bool v) =>
+      _setBool(AppSettingKeys.autoUpdateChargingOnly, v);
+
+  Stream<bool> watchUpdateWifiOnly() =>
+      _watchBool(AppSettingKeys.autoUpdateWifiOnly, orElse: true);
+
+  Stream<bool> watchUpdateChargingOnly() =>
+      _watchBool(AppSettingKeys.autoUpdateChargingOnly, orElse: false);
+
+  Future<bool> getNotifyNewChapters() =>
+      _getBool(AppSettingKeys.notifyNewChapters, orElse: true);
+
+  Future<bool> getNotifyDownloads() =>
+      _getBool(AppSettingKeys.notifyDownloads, orElse: true);
+
+  Future<void> setNotifyNewChapters(bool v) =>
+      _setBool(AppSettingKeys.notifyNewChapters, v);
+
+  Future<void> setNotifyDownloads(bool v) =>
+      _setBool(AppSettingKeys.notifyDownloads, v);
+
+  Stream<bool> watchNotifyNewChapters() =>
+      _watchBool(AppSettingKeys.notifyNewChapters, orElse: true);
+
+  Stream<bool> watchNotifyDownloads() =>
+      _watchBool(AppSettingKeys.notifyDownloads, orElse: true);
+
   // ─── Source health ────────────────────────────────────────────
 
   /// Sources that failed outright on the last library refresh, mapped
@@ -1125,6 +1188,34 @@ final appThemeModeProvider = StreamProvider<AppThemeMode>((ref) {
 /// value resolves to `false` (the default).
 final showNsfwSourcesProvider = StreamProvider<bool>((ref) {
   return ref.watch(appSettingsServiceProvider).watchShowNsfwSources();
+});
+
+final autoUpdateIntervalProvider = StreamProvider<AutoUpdateInterval>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchAutoUpdateInterval(),
+);
+
+final updateWifiOnlyProvider = StreamProvider<bool>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchUpdateWifiOnly(),
+);
+
+final updateChargingOnlyProvider = StreamProvider<bool>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchUpdateChargingOnly(),
+);
+
+final notifyNewChaptersProvider = StreamProvider<bool>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchNotifyNewChapters(),
+);
+
+final notifyDownloadsProvider = StreamProvider<bool>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchNotifyDownloads(),
+);
+
+/// Restrictions as one value, so the scheduler reads a single thing.
+final updateRestrictionsProvider = Provider<UpdateRestrictions>((ref) {
+  return UpdateRestrictions(
+    wifiOnly: ref.watch(updateWifiOnlyProvider).valueOrNull ?? true,
+    chargingOnly: ref.watch(updateChargingOnlyProvider).valueOrNull ?? false,
+  );
 });
 
 final navStyleProvider = StreamProvider<NavStyle>(

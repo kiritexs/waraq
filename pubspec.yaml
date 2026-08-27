@@ -107,6 +107,8 @@ dependencies:
   wakelock_plus: ^1.5.2
   local_auth: ^3.0.2
   flutter_cache_manager: ^3.4.2
+  flutter_local_notifications: ^22.3.0
+  workmanager: ^0.10.9
 
 dev_dependencies:
   flutter_test:

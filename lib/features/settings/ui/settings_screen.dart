@@ -55,6 +55,13 @@ class SettingsScreen extends StatelessWidget {
                 trailing: const _Chevron(),
                 onTap: () => context.push('/more/settings/categories'),
               ),
+              AppListRow(
+                title: t.settingsNotifications,
+                subtitle: t.settingsNotificationsSubtitle,
+                leadingIcon: Icons.notifications_outlined,
+                trailing: const _Chevron(),
+                onTap: () => context.push('/more/settings/notifications'),
+              ),
               // Next to Downloads: both answer "where does content come
               // from and go to", and someone hunting for repositories in
               // Settings looks near the source-and-storage rows rather

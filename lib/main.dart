@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'features/updates/data/background_updates.dart';
 import 'core/utils/logger.dart';
 import 'core/window/desktop_window.dart';
 
@@ -61,6 +62,12 @@ void main() {
       // Desktop: hide the native OS title bar before the first frame so
       // the custom WindowTitleBar can take over (no-op on mobile / web).
       await initDesktopWindow();
+      // Hand WorkManager the headless entry point BEFORE the first
+      // frame. The OS can start that engine at any time, including
+      // while the app is not running, and it looks the callback up by
+      // name — registering it later would mean a scheduled check that
+      // silently does nothing until the user next opens the app.
+      await registerBackgroundUpdates();
       runApp(const ProviderScope(child: NovelApp()));
     },
     (error, stack) {

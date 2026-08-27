@@ -2092,5 +2092,121 @@
   "settingsRunSetupAgainSubtitle": "Language, theme, folder and sources",
   "@settingsRunSetupAgainSubtitle": {
     "description": "Subtitle for the replay-setup row."
+  },
+  "onboardingNotificationsTitle": "Stay notified",
+  "@onboardingNotificationsTitle": {
+    "description": "Heading of the notifications setup step."
+  },
+  "onboardingNotificationsBody": "Waraq can tell you when new chapters arrive for novels in your library, and when downloads finish. Nothing else.",
+  "@onboardingNotificationsBody": {
+    "description": "Explains what notifications are used for."
+  },
+  "onboardingNotificationsAllow": "Allow notifications",
+  "@onboardingNotificationsAllow": {
+    "description": "Requests the OS notification permission."
+  },
+  "onboardingNotificationsGranted": "Notifications allowed",
+  "@onboardingNotificationsGranted": {
+    "description": "Shown once the permission is granted."
+  },
+  "onboardingNotificationsDenied": "Not allowed — you can turn these on later in Android settings.",
+  "@onboardingNotificationsDenied": {
+    "description": "Shown when the permission was declined."
+  },
+  "onboardingNotificationsWhatFor": "What you'll get",
+  "@onboardingNotificationsWhatFor": {
+    "description": "Notifications and background-update setting."
+  },
+  "onboardingNotificationsNewChapters": "New chapters in your library",
+  "@onboardingNotificationsNewChapters": {
+    "description": "Notifications and background-update setting."
+  },
+  "onboardingNotificationsProgress": "Update and download progress",
+  "@onboardingNotificationsProgress": {
+    "description": "Notifications and background-update setting."
+  },
+  "onboardingNotificationsSkip": "No thanks",
+  "@onboardingNotificationsSkip": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifications": "Notifications",
+  "@settingsNotifications": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotificationsSubtitle": "New chapters, downloads, background checks",
+  "@settingsNotificationsSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotificationsBlocked": "Notifications are turned off for Waraq in Android settings.",
+  "@settingsNotificationsBlocked": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifyNewChapters": "New chapters",
+  "@settingsNotifyNewChapters": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifyNewChaptersSubtitle": "When a library novel gains chapters",
+  "@settingsNotifyNewChaptersSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifyDownloads": "Downloads",
+  "@settingsNotifyDownloads": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsNotifyDownloadsSubtitle": "When downloads finish or fail",
+  "@settingsNotifyDownloadsSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdate": "Check library automatically",
+  "@settingsAutoUpdate": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateSubtitle": "How often Waraq looks for new chapters",
+  "@settingsAutoUpdateSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateNever": "Never",
+  "@autoUpdateNever": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateEvery12h": "Every 12 hours",
+  "@autoUpdateEvery12h": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateDaily": "Daily",
+  "@autoUpdateDaily": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateEvery2Days": "Every 2 days",
+  "@autoUpdateEvery2Days": {
+    "description": "Notifications and background-update setting."
+  },
+  "autoUpdateWeekly": "Weekly",
+  "@autoUpdateWeekly": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateRestrictions": "Only when",
+  "@settingsAutoUpdateRestrictions": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateWifi": "On Wi-Fi",
+  "@settingsAutoUpdateWifi": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateWifiSubtitle": "Never check over mobile data",
+  "@settingsAutoUpdateWifiSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateCharging": "Charging",
+  "@settingsAutoUpdateCharging": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateChargingSubtitle": "Wait until the device is plugged in",
+  "@settingsAutoUpdateChargingSubtitle": {
+    "description": "Notifications and background-update setting."
+  },
+  "settingsAutoUpdateNote": "Android decides exactly when a background check runs, so it may be later than the interval you pick.",
+  "@settingsAutoUpdateNote": {
+    "description": "Explains that the OS controls background timing."
   }
 }

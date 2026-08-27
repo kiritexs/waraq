@@ -25,6 +25,8 @@ import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_service.dart';
+import '../../../core/notifications/notification_service.dart';
+import '../../../core/utils/logger.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/utils/source_health.dart';
 import '../../../core/utils/fetch_interval.dart';
@@ -110,10 +112,12 @@ class LibraryRefreshService {
     required PluginService service,
     required AppSettingsService settings,
     CoverStorageService? covers,
+    NotificationService notifications = const NoopNotificationService(),
   }) : _db = db,
        _service = service,
        _settings = settings,
-       _covers = covers;
+       _covers = covers,
+       _notifications = notifications;
 
   final AppDatabase _db;
   final PluginService _service;
@@ -124,10 +128,24 @@ class LibraryRefreshService {
   /// re-downloads the locally-saved copy.
   final CoverStorageService? _covers;
 
-  Future<LibraryRefreshResult> refreshAll() async {
+  final NotificationService _notifications;
+
+  /// [notify] posts progress and a new-chapters summary. Off for the
+  /// pull-to-refresh case, where the user is already looking at the
+  /// screen that is about to show the answer — a notification for
+  /// something you are watching happen is noise.
+  Future<LibraryRefreshResult> refreshAll({bool notify = false}) async {
     final libraryNovels = await (_db.select(
       _db.novels,
     )..where((t) => t.inLibrary.equals(true))).get();
+    // Anything inserted after this instant is new. `dateFetch` is set
+    // on INSERT ONLY (see upsertChapters), so this window is exact and
+    // costs nothing to maintain.
+    final sweepStart = DateTime.now();
+    // Novels that had no chapters at all beforehand are excluded from
+    // the notification: their first fetch is a BACKLOG, not an update,
+    // and "847 new chapters" is not news.
+    final hadChapters = <int>{};
     var ok = 0;
     var fail = 0;
     final errors = <int, String>{};
@@ -137,7 +155,15 @@ class LibraryRefreshService {
     final failBySource = <String, int>{};
     for (var i = 0; i < libraryNovels.length; i++) {
       final novel = libraryNovels[i];
+      if (notify) {
+        await _notifications.showSweepProgress(
+          novelTitle: novel.title,
+          current: i + 1,
+          total: libraryNovels.length,
+        );
+      }
       try {
+        if (await _hasChapters(novel.id)) hadChapters.add(novel.id);
         final details = await _service.getNovelDetails(
           novel.sourceId,
           novel.url,
@@ -163,11 +189,94 @@ class LibraryRefreshService {
       okBySource: okBySource,
       failBySource: failBySource,
     );
+    if (notify) {
+      await _notifications.cancel(NotificationIds.librarySweepProgress);
+      // The switch in Settings has to actually gate the post, not just
+      // the channel: a user who turned this off and still gets pinged
+      // will conclude the setting is decorative and stop trusting the
+      // rest of them.
+      if (await _settings.getNotifyNewChapters()) {
+        await _announceNewChapters(sweepStart, hadChapters);
+        if (fail > 0) {
+          await _notifications.showSweepFailed(failedCount: fail);
+        }
+      }
+    }
     // Stamp the refresh window even on partial failure — users still
     // want the AppBar subtitle to advance, and the next refresh will
     // pick up anything we missed.
     await _settings.stampRefreshNow();
     return LibraryRefreshResult(succeeded: ok, failed: fail, errors: errors);
+  }
+
+  Future<bool> _hasChapters(int novelId) async {
+    final count = _db.chapters.id.count();
+    final query = _db.selectOnly(_db.chapters)
+      ..addColumns([count])
+      ..where(_db.chapters.novelId.equals(novelId));
+    final row = await query.getSingleOrNull();
+    return (row?.read(count) ?? 0) > 0;
+  }
+
+  /// Posts one notification per novel that gained chapters, under a
+  /// single summary.
+  ///
+  /// Grouped rather than flat: a sweep across a large library can touch
+  /// a dozen novels at once, and a dozen separate notifications is a
+  /// shade the user clears without reading. The summary is also the
+  /// only one that makes a sound.
+  Future<void> _announceNewChapters(
+    DateTime since,
+    Set<int> hadChaptersBefore,
+  ) async {
+    try {
+      final query =
+          _db.select(_db.chapters).join([
+              innerJoin(
+                _db.novels,
+                _db.novels.id.equalsExp(_db.chapters.novelId),
+              ),
+            ])
+            ..where(
+              _db.novels.inLibrary.equals(true) &
+                  _db.chapters.dateFetch.isBiggerOrEqualValue(since),
+            )
+            ..orderBy([OrderingTerm.asc(_db.chapters.sourceOrder)]);
+
+      final rows = await query.get();
+      final byNovel = <int, List<ChapterEntity>>{};
+      final titles = <int, String>{};
+      for (final row in rows) {
+        final chapter = row.readTable(_db.chapters);
+        final novel = row.readTable(_db.novels);
+        if (!hadChaptersBefore.contains(novel.id)) continue;
+        byNovel.putIfAbsent(novel.id, () => []).add(chapter);
+        titles[novel.id] = novel.title;
+      }
+      if (byNovel.isEmpty) return;
+
+      var chapterTotal = 0;
+      for (final entry in byNovel.entries) {
+        chapterTotal += entry.value.length;
+        await _notifications.showNewChapters(
+          novelId: entry.key,
+          novelTitle: titles[entry.key] ?? '',
+          chapterNames: [for (final c in entry.value) c.name],
+          totalNew: entry.value.length,
+        );
+      }
+      // The summary comes LAST: Android groups children under a summary
+      // that already exists, and posting it first makes the first child
+      // flash ungrouped.
+      await _notifications.showNewChaptersSummary(
+        novelCount: byNovel.length,
+        chapterCount: chapterTotal,
+      );
+    } catch (e) {
+      // Telling the user about new chapters is the reward, not the
+      // work. A failure here must not fail a sweep that succeeded.
+      log.w('[updates] new-chapter notification failed: $e');
+    }
   }
 
   /// Persists this sweep's verdict on each source it touched.
@@ -308,6 +417,7 @@ final libraryRefreshServiceProvider = FutureProvider<LibraryRefreshService>((
   final db = ref.watch(databaseProvider);
   final service = await ref.watch(pluginServiceProvider.future);
   final settings = ref.watch(appSettingsServiceProvider);
+  final notifications = ref.watch(notificationServiceProvider);
   // Best-effort: the cover service errors in environments without
   // path_provider (widget tests) — refresh must still work, just
   // without cover persistence.
@@ -322,5 +432,6 @@ final libraryRefreshServiceProvider = FutureProvider<LibraryRefreshService>((
     service: service,
     settings: settings,
     covers: covers,
+    notifications: notifications,
   );
 });

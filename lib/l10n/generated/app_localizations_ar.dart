@@ -1999,4 +1999,99 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsRunSetupAgainSubtitle => 'اللغة والمظهر والمجلد والمصادر';
+
+  @override
+  String get onboardingNotificationsTitle => 'ابقَ على اطلاع';
+
+  @override
+  String get onboardingNotificationsBody =>
+      'يستطيع ورق إخبارك عند وصول فصول جديدة لروايات مكتبتك، وعند انتهاء التنزيلات. لا شيء غير ذلك.';
+
+  @override
+  String get onboardingNotificationsAllow => 'السماح بالإشعارات';
+
+  @override
+  String get onboardingNotificationsGranted => 'تم السماح بالإشعارات';
+
+  @override
+  String get onboardingNotificationsDenied =>
+      'لم يُسمح — يمكنك تفعيلها لاحقًا من إعدادات أندرويد.';
+
+  @override
+  String get onboardingNotificationsWhatFor => 'ما الذي ستصلك به';
+
+  @override
+  String get onboardingNotificationsNewChapters => 'فصول جديدة في مكتبتك';
+
+  @override
+  String get onboardingNotificationsProgress => 'تقدّم التحديث والتنزيل';
+
+  @override
+  String get onboardingNotificationsSkip => 'لا، شكرًا';
+
+  @override
+  String get settingsNotifications => 'الإشعارات';
+
+  @override
+  String get settingsNotificationsSubtitle =>
+      'الفصول الجديدة والتنزيلات والفحص في الخلفية';
+
+  @override
+  String get settingsNotificationsBlocked =>
+      'الإشعارات معطّلة لتطبيق ورق من إعدادات أندرويد.';
+
+  @override
+  String get settingsNotifyNewChapters => 'الفصول الجديدة';
+
+  @override
+  String get settingsNotifyNewChaptersSubtitle =>
+      'عند إضافة فصول لرواية في مكتبتك';
+
+  @override
+  String get settingsNotifyDownloads => 'التنزيلات';
+
+  @override
+  String get settingsNotifyDownloadsSubtitle => 'عند انتهاء التنزيلات أو فشلها';
+
+  @override
+  String get settingsAutoUpdate => 'فحص المكتبة تلقائيًا';
+
+  @override
+  String get settingsAutoUpdateSubtitle => 'كم مرة يبحث ورق عن فصول جديدة';
+
+  @override
+  String get autoUpdateNever => 'أبدًا';
+
+  @override
+  String get autoUpdateEvery12h => 'كل ١٢ ساعة';
+
+  @override
+  String get autoUpdateDaily => 'يوميًا';
+
+  @override
+  String get autoUpdateEvery2Days => 'كل يومين';
+
+  @override
+  String get autoUpdateWeekly => 'أسبوعيًا';
+
+  @override
+  String get settingsAutoUpdateRestrictions => 'فقط عندما';
+
+  @override
+  String get settingsAutoUpdateWifi => 'متصل بـ Wi-Fi';
+
+  @override
+  String get settingsAutoUpdateWifiSubtitle =>
+      'لا تفحص أبدًا عبر بيانات الجوال';
+
+  @override
+  String get settingsAutoUpdateCharging => 'قيد الشحن';
+
+  @override
+  String get settingsAutoUpdateChargingSubtitle =>
+      'انتظر حتى يُوصَّل الجهاز بالشاحن';
+
+  @override
+  String get settingsAutoUpdateNote =>
+      'أندرويد هو من يقرّر توقيت الفحص في الخلفية بالضبط، لذا قد يتأخر عن المدة التي تختارها.';
 }

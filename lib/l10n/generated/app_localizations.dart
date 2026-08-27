@@ -3511,6 +3511,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Language, theme, folder and sources'**
   String get settingsRunSetupAgainSubtitle;
+
+  /// Heading of the notifications setup step.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay notified'**
+  String get onboardingNotificationsTitle;
+
+  /// Explains what notifications are used for.
+  ///
+  /// In en, this message translates to:
+  /// **'Waraq can tell you when new chapters arrive for novels in your library, and when downloads finish. Nothing else.'**
+  String get onboardingNotificationsBody;
+
+  /// Requests the OS notification permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications'**
+  String get onboardingNotificationsAllow;
+
+  /// Shown once the permission is granted.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications allowed'**
+  String get onboardingNotificationsGranted;
+
+  /// Shown when the permission was declined.
+  ///
+  /// In en, this message translates to:
+  /// **'Not allowed — you can turn these on later in Android settings.'**
+  String get onboardingNotificationsDenied;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'What you\'ll get'**
+  String get onboardingNotificationsWhatFor;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'New chapters in your library'**
+  String get onboardingNotificationsNewChapters;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Update and download progress'**
+  String get onboardingNotificationsProgress;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks'**
+  String get onboardingNotificationsSkip;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotifications;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'New chapters, downloads, background checks'**
+  String get settingsNotificationsSubtitle;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are turned off for Waraq in Android settings.'**
+  String get settingsNotificationsBlocked;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'New chapters'**
+  String get settingsNotifyNewChapters;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'When a library novel gains chapters'**
+  String get settingsNotifyNewChaptersSubtitle;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get settingsNotifyDownloads;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'When downloads finish or fail'**
+  String get settingsNotifyDownloadsSubtitle;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Check library automatically'**
+  String get settingsAutoUpdate;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'How often Waraq looks for new chapters'**
+  String get settingsAutoUpdateSubtitle;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get autoUpdateNever;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Every 12 hours'**
+  String get autoUpdateEvery12h;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get autoUpdateDaily;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Every 2 days'**
+  String get autoUpdateEvery2Days;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get autoUpdateWeekly;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Only when'**
+  String get settingsAutoUpdateRestrictions;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'On Wi-Fi'**
+  String get settingsAutoUpdateWifi;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Never check over mobile data'**
+  String get settingsAutoUpdateWifiSubtitle;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Charging'**
+  String get settingsAutoUpdateCharging;
+
+  /// Notifications and background-update setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until the device is plugged in'**
+  String get settingsAutoUpdateChargingSubtitle;
+
+  /// Explains that the OS controls background timing.
+  ///
+  /// In en, this message translates to:
+  /// **'Android decides exactly when a background check runs, so it may be later than the interval you pick.'**
+  String get settingsAutoUpdateNote;
 }
 
 class _AppLocalizationsDelegate

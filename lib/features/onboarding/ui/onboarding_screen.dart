@@ -33,6 +33,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/onboarding_service.dart';
 import 'steps/onboarding_step.dart';
 import 'steps/language_step.dart';
+import 'steps/notifications_step.dart';
 import 'steps/sources_step.dart';
 import 'steps/storage_step.dart';
 import 'steps/theme_step.dart';
@@ -53,11 +54,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   /// contradicts the gesture.
   bool _forward = true;
 
-  static const List<OnboardingStep> _steps = [
-    LanguageStep(),
-    ThemeStep(),
-    StorageStep(),
-    SourcesStep(),
+  /// Notifications sit between storage and sources: both of the steps
+  /// around it are about content, and burying a permission ask at the
+  /// very end is how it gets tapped past.
+  ///
+  /// Built rather than const, because the notifications step does not
+  /// exist on platforms with no runtime grant to ask for — a step whose
+  /// only button resolves instantly to "allowed" is a wasted screen.
+  static final List<OnboardingStep> _steps = [
+    const LanguageStep(),
+    const ThemeStep(),
+    const StorageStep(),
+    if (notificationsAskable) const NotificationsStep(),
+    const SourcesStep(),
   ];
 
   @override
