@@ -152,7 +152,7 @@ class LocalLibraryService {
     final url = 'local:$title';
     final meta = await _readDetails(entries);
 
-    final novelId = await _db
+    await _db
         .into(_db.novels)
         .insert(
           NovelsCompanion.insert(
@@ -189,7 +189,25 @@ class LocalLibraryService {
           ),
         );
 
-    final resolvedId = novelId == 0 ? await _novelIdFor(url) : novelId;
+    // NEVER trust the id an upsert returns. Drift documents it as
+    // "inaccurate when onConflict is set and the insert behaved like an
+    // update", because SQLite does not advance `last_insert_rowid` on
+    // the DO UPDATE path — it hands back whatever was inserted LAST on
+    // this connection, which is some unrelated novel.
+    //
+    // The old `novelId == 0 ? lookup : novelId` guard only fired on a
+    // connection that had never inserted anything, i.e. essentially
+    // never. On a real device the rescan runs on every
+    // AppLifecycleState.resumed, and every run either hit a foreign-key
+    // violation that `scan()`'s catch swallowed (local library silently
+    // stops importing, forever) or — worse — resolved to a real but
+    // DIFFERENT novel and grafted this book's chapters onto it, pruning
+    // that novel's own chapters, repointing its downloads at these
+    // `.txt` files and overwriting its cover. All silently.
+    //
+    // The lookup is one indexed query against the natural key. Paying
+    // it unconditionally is the entire fix.
+    final resolvedId = await _novelIdFor(url);
     if (resolvedId == null) return null;
 
     // Reuse the shared upsert so local chapters get the same

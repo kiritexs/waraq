@@ -51,6 +51,21 @@ import '../../../core/database/database_provider.dart';
 /// backup newer than it understands rather than silently dropping fields.
 const int kBackupFormatVersion = 1;
 
+/// Settings that are about THIS DEVICE and must never travel in a
+/// backup.
+///
+/// `storage_root` is the one that matters. It is an ordinary row in the
+/// settings table — a filesystem path on desktop, a SAF tree URI on
+/// Android — and the export took the whole table with no filter while
+/// restore wrote every key straight back. So restoring a backup made on
+/// another device repointed this device's storage at somewhere that
+/// does not exist, `scan()` returned nothing, and the reindex's prune
+/// concluded every downloaded file was gone and deleted the entire
+/// download index.
+///
+/// A backup describes a LIBRARY, not a device.
+const Set<String> kDeviceLocalSettingKeys = {'storage_root'};
+
 /// Name of the JSON entry inside the ZIP.
 const String kBackupEntryName = 'backup.json';
 
@@ -213,7 +228,10 @@ class BackupService {
             'enabled': p.enabled,
           },
       ],
-      'settings': {for (final s in settings) s.key: s.value},
+      'settings': {
+        for (final s in settings)
+          if (!kDeviceLocalSettingKeys.contains(s.key)) s.key: s.value,
+      },
       'pluginSettings': {
         for (final ps in pluginSettings)
           ps.pluginId: {
@@ -527,6 +545,11 @@ class BackupService {
       if (restoreSettings) {
         final settings = json['settings'] as Map<String, dynamic>? ?? const {};
         for (final e in settings.entries) {
+          // Filtered on the way IN as well as the way out: backups
+          // written before this filter existed still carry the key, and
+          // those are exactly the files most likely to be restored onto
+          // a different device.
+          if (kDeviceLocalSettingKeys.contains(e.key)) continue;
           await _db
               .into(_db.appSettings)
               .insertOnConflictUpdate(

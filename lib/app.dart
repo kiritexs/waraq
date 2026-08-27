@@ -20,6 +20,7 @@ import 'core/database/database_provider.dart';
 import 'core/plugins/plugin_trust_service.dart';
 import 'core/security/app_lock_gate.dart';
 import 'features/onboarding/ui/onboarding_gate.dart';
+import 'core/notifications/notification_service.dart';
 import 'core/utils/logger.dart';
 import 'features/updates/data/update_scheduler.dart';
 import 'features/downloads/data/download_service.dart';
@@ -112,6 +113,21 @@ class _NovelAppState extends ConsumerState<NovelApp>
           log.e('[security] could not apply the secure-screen flag: $e');
         }
       }());
+
+      // Bring the notification service up. Without this it is INERT in
+      // the foreground app: every post method opens with
+      // `if (!_ready) return`, `_ready` is set only inside `init`, and
+      // the only other callers are the onboarding step (once per
+      // install) and the background worker (a different container). So
+      // download notifications silently never fired, while Settings
+      // showed the switches on and the OS permission granted — and the
+      // background sweep DID work, which is what hid it.
+      //
+      // `init` is re-entrant and swallows platform failures, so this is
+      // safe on every platform including the ones with no binding.
+      unawaited(
+        ref.read(notificationServiceProvider).init().catchError((Object _) {}),
+      );
 
       // Re-apply the background schedule from what is stored. Setting it
       // in Settings schedules it once; nothing re-created it after an

@@ -131,3 +131,6 @@ docs/upstream-study.md
 .history
 .svn/
 .swiftpm/
+
+docs/review-brief.md
+docs/review-findings.md

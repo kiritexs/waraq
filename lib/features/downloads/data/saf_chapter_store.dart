@@ -154,7 +154,18 @@ class SafChapterStore implements ChapterStore {
     final found = <DetectedChapter>[];
     if (root == null) return found;
     try {
+      // Same distinction as the local store. A tree we cannot reach —
+      // grant revoked, folder deleted, or a path restored from another
+      // device that is not a SAF URI at all — must THROW, because the
+      // reindex treats an empty scan as "every download is gone".
+      if (!await _util.exists(root, true)) {
+        throw ChapterStoreUnavailable(
+          'The download folder is no longer accessible.',
+        );
+      }
       final chaptersDir = await _util.child(root, [kChaptersDirName]);
+      // Reachable root, no `chapters/` yet: genuinely nothing
+      // downloaded.
       if (chaptersDir == null) return found;
       for (final sourceDir in await _util.list(chaptersDir.uri)) {
         if (!sourceDir.isDir) continue;

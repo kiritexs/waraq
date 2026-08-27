@@ -20,7 +20,10 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/core/settings/update_preferences.dart';
+import 'package:novel/core/notifications/notification_service.dart';
 import 'package:novel/features/updates/data/update_scheduler.dart';
+
+import 'support/fake_notification_service.dart';
 
 import 'support/onboarded.dart';
 
@@ -39,10 +42,12 @@ class _RecordingScheduler implements UpdateScheduler {
 void main() {
   late AppDatabase db;
   late _RecordingScheduler scheduler;
+  late FakeNotificationService notifications;
 
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     scheduler = _RecordingScheduler();
+    notifications = FakeNotificationService();
   });
   tearDown(() => db.close());
 
@@ -56,6 +61,7 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           updateSchedulerProvider.overrideWithValue(scheduler),
+          notificationServiceProvider.overrideWithValue(notifications),
         ],
         child: const NovelApp(),
       ),
@@ -105,6 +111,22 @@ void main() {
       return;
     }
     expect(scheduler.applied, contains(AutoUpdateInterval.never));
+    await unmount(tester);
+  });
+
+  testWidgets('startup brings the notification service up', (tester) async {
+    // The regression this exists for: `init()` had exactly two callers —
+    // the onboarding step (once per install) and the background worker
+    // (a DIFFERENT container). So in the foreground app `_ready` stayed
+    // false and every post method returned early, while Settings showed
+    // the switches on and the permission granted. The background sweep
+    // still worked, which is exactly what hid it.
+    await launch(tester);
+    expect(
+      notifications.initialised,
+      isTrue,
+      reason: 'notifications are inert — nothing called init()',
+    );
     await unmount(tester);
   });
 }

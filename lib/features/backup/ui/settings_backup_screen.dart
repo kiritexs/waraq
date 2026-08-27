@@ -16,6 +16,7 @@ import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -71,16 +72,36 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
     try {
       final bytes = await ref.read(backupServiceProvider).exportToBytes();
       final name = buildBackupFileName(DateTime.now());
-      // `bytes:` is what makes this work on Android/iOS — the picker
+      // `bytes:` is honoured on Android/iOS ONLY — there the picker
       // writes the file itself through the document provider, so the app
       // never needs write access to the chosen location.
+      //
+      // On Windows and Linux (file_picker 8.3.7) the argument is
+      // accepted and SILENTLY DROPPED: `saveFile` shows the dialog,
+      // returns the chosen path, and writes nothing. This screen then
+      // reported "Backup saved" over a file that did not exist, and the
+      // user found out after a reinstall. macOS was honest only by
+      // accident — it throws on `bytes`, which the catch below turned
+      // into the failure snackbar.
+      //
+      // So: let the picker write on mobile, and write it ourselves
+      // everywhere else. The write stays INSIDE this try, so a failure
+      // reaches the same catch rather than being reported as success.
+      final usePickerWrite =
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS);
+
       final path = await FilePicker.platform.saveFile(
         dialogTitle: t.backupExportTitle,
         fileName: name,
-        bytes: Uint8List.fromList(bytes),
+        bytes: usePickerWrite ? Uint8List.fromList(bytes) : null,
       );
-      if (!mounted) return;
       if (path == null) return; // user cancelled
+      if (!usePickerWrite) {
+        await File(path).writeAsBytes(bytes, flush: true);
+      }
+      if (!mounted) return;
       messenger?.showSnackBar(SnackBar(content: Text(t.backupExportDone)));
     } catch (e) {
       if (!mounted) return;

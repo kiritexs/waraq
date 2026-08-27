@@ -1186,7 +1186,7 @@ class DownloadService {
   Future<int?> _importFromIndex(ChapterIndex index) async {
     try {
       return await _db.transaction(() async {
-        final novelId = await _db
+        await _db
             .into(_db.novels)
             .insert(
               NovelsCompanion.insert(
@@ -1201,7 +1201,26 @@ class DownloadService {
               ),
               mode: InsertMode.insertOrIgnore,
             );
-        if (novelId == 0) return null;
+        // Same trap as the local-source importer: an IGNORED insert does
+        // not advance SQLite's `last_insert_rowid`, so this hands back
+        // whatever was inserted last on this connection — an unrelated
+        // novel — and the `== 0` guard almost never fires. The chapters
+        // below would then be attached to that novel.
+        //
+        // Resolve by the natural key the table is unique on, always. It
+        // is one indexed lookup, and it is the only answer that cannot
+        // be wrong.
+        final resolved =
+            await (_db.select(_db.novels)
+                  ..where(
+                    (t) =>
+                        t.sourceId.equals(index.sourceId) &
+                        t.url.equals(index.novelUrl),
+                  )
+                  ..limit(1))
+                .getSingleOrNull();
+        if (resolved == null) return null;
+        final resolvedId = resolved.id;
 
         // Chapter NAMES are recovered from the file names, which is all
         // the manifest records; a later refresh from the source replaces
@@ -1213,7 +1232,7 @@ class DownloadService {
               .into(_db.chapters)
               .insert(
                 ChaptersCompanion.insert(
-                  novelId: novelId,
+                  novelId: resolvedId,
                   url: index.chapters[fileNames[i]]!,
                   name: chapterNameFromFileName(fileNames[i]),
                   sourceOrder: Value(i),
@@ -1221,7 +1240,7 @@ class DownloadService {
                 mode: InsertMode.insertOrIgnore,
               );
         }
-        return novelId;
+        return resolvedId;
       });
     } catch (e) {
       if (kDebugMode) debugPrint('Import from index failed: $e');

@@ -147,6 +147,36 @@ class LocalChapterStore implements ChapterStore {
   Future<List<DetectedChapter>> scan() async {
     final found = <DetectedChapter>[];
     try {
+      // "I could not look" and "there is nothing there" must stay
+      // DISTINGUISHABLE — the reindex prunes on the second and aborts on
+      // the first, so conflating them deletes the user's whole download
+      // index.
+      //
+      // A missing ROOT means the configured folder is gone or was never
+      // valid here: restoring a backup made on Android used to write an
+      // Android `content://` tree URI into this device's `storage_root`,
+      // and this store would then report an empty, perfectly readable
+      // folder. `isReady` cannot catch it — for a local directory it is
+      // unconditionally true.
+      //
+      // `exists()` itself can THROW rather than answer — a restored
+      // `content://` URI is not valid path syntax on Windows, which
+      // raises PathNotFoundException. Both outcomes mean the same thing
+      // to a caller, so both become the same exception: nobody
+      // downstream should have to know which platform said no, or how.
+      var rootExists = false;
+      try {
+        rootExists = await root.exists();
+      } catch (e) {
+        throw ChapterStoreUnavailable('Cannot read ${root.path}: $e');
+      }
+      if (!rootExists) {
+        throw ChapterStoreUnavailable(
+          'The download folder does not exist: ${root.path}',
+        );
+      }
+      // A missing `chapters/` INSIDE a real root is the honest empty
+      // case — nothing has been downloaded yet.
       if (!await _chaptersDir.exists()) return found;
       await for (final sourceDir in _chaptersDir.list()) {
         if (sourceDir is! Directory) continue;

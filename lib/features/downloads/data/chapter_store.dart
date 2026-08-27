@@ -250,6 +250,22 @@ String chapterNameFromFileName(String fileName) {
 bool isSafDuplicateName(String name) =>
     RegExp(r'\s\(\d+\)(\.[A-Za-z0-9]+)?$').hasMatch(name.trim());
 
+/// Thrown by [ChapterStore.scan] when the folder cannot be READ, as
+/// opposed to being readable and empty.
+///
+/// The distinction is the whole point: the reindex prunes download rows
+/// whose files it did not find, so an unreadable folder reported as
+/// "empty" erases the user's entire download index. Callers must let
+/// this propagate rather than folding it into a result.
+class ChapterStoreUnavailable implements Exception {
+  const ChapterStoreUnavailable(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'ChapterStoreUnavailable: $message';
+}
+
 /// Name of the per-novel manifest.
 ///
 /// **Not authoritative.** It exists so a human poking around the folder can
