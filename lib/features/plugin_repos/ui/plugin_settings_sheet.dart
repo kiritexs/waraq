@@ -131,6 +131,10 @@ class _PluginSettingsSheetState extends ConsumerState<_PluginSettingsSheet> {
   Future<void> _resetToDefaults() async {
     if (_schema == null) return;
     await ref.read(pluginSettingsServiceProvider).clear(widget.plugin.id);
+    // The sheet is dismissible, and the clear is a database write the
+    // user can outrun: closing it mid-reset used to call setState on a
+    // disposed State and throw.
+    if (!mounted) return;
     setState(() {
       _values = {for (final s in _schema!) s.key: s.defaultValue};
     });

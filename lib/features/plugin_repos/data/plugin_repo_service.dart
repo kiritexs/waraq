@@ -225,21 +225,26 @@ class PluginRepoService {
     final repos = await (_db.select(
       _db.pluginRepos,
     )..where((t) => t.enabled.equals(true))).get();
-    final out = <AvailablePlugin>[];
+    // Collected PER REPO and flattened in repo order afterwards, not
+    // appended to one shared list as each responds. Appending made the
+    // Available list's order depend on which server answered first, so
+    // the same two repos rendered in a different order on consecutive
+    // opens and rows moved under the user's finger mid-scroll.
+    final perRepo = List<List<AvailablePlugin>>.filled(repos.length, const []);
     await Future.wait(
-      repos.map((repo) async {
+      repos.indexed.map((pair) async {
+        final (index, repo) = pair;
         try {
           final manifest = await _fetchManifest(repo.url);
-          for (final entry in manifest.plugins) {
-            out.add(
+          perRepo[index] = [
+            for (final entry in manifest.plugins)
               AvailablePlugin(
                 entry: entry,
                 repoId: repo.id,
                 repoUrl: repo.url,
                 repoName: manifest.name,
               ),
-            );
-          }
+          ];
         } catch (_) {
           // Silent — UI rendering doesn't need to know which repo
           // failed. The user can still tap Sync-now to surface the
@@ -247,7 +252,7 @@ class PluginRepoService {
         }
       }),
     );
-    return out;
+    return [for (final list in perRepo) ...list];
   }
 
   /// Downloads [plugin]'s `codeUrl`, sha256-verifies against the

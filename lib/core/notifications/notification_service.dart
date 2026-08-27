@@ -100,6 +100,13 @@ abstract class NotificationService {
 
   Future<void> showSweepFailed({required int failedCount});
 
+  /// In-place progress while a download run is working.
+  Future<void> showDownloadProgress({
+    required String chapterName,
+    required int current,
+    required int total,
+  });
+
   Future<void> showDownloadsComplete({
     required int completed,
     required int failed,
@@ -123,14 +130,25 @@ class LocalNotificationService implements NotificationService {
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
 
+  /// Held so two callers that both `init()` before either finishes wait
+  /// on the SAME initialization rather than each running one. The
+  /// onboarding step and the background worker can both reach this, and
+  /// a second `initialize` on the same plugin instance is not something
+  /// to find out about in the field.
+  Future<void>? _initializing;
+
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
       >();
 
   @override
-  Future<void> init({NotificationTap? onTap}) async {
-    if (_ready) return;
+  Future<void> init({NotificationTap? onTap}) {
+    if (_ready) return Future<void>.value();
+    return _initializing ??= _init(onTap);
+  }
+
+  Future<void> _init(NotificationTap? onTap) async {
     try {
       await _plugin.initialize(
         // v22 moved every one of these to a NAMED argument. Worth
@@ -166,6 +184,10 @@ class LocalNotificationService implements NotificationService {
       // A device that cannot do notifications must not take the app
       // down with it. Every post below is a no-op after this.
       log.w('[notifications] init failed: $e');
+    } finally {
+      // Cleared either way: a failed init should be retryable rather
+      // than latched off for the life of the process.
+      _initializing = null;
     }
   }
 
@@ -316,6 +338,24 @@ class LocalNotificationService implements NotificationService {
   }
 
   @override
+  Future<void> showDownloadProgress({
+    required String chapterName,
+    required int current,
+    required int total,
+  }) async {
+    if (!_ready) return;
+    await _post(
+      id: NotificationIds.downloadProgress,
+      title: 'Downloading',
+      body: chapterName,
+      channel: NotificationChannels.downloads,
+      ongoing: true,
+      autoCancel: false,
+      progress: (current: current, total: total),
+    );
+  }
+
+  @override
   Future<void> showDownloadsComplete({
     required int completed,
     required int failed,
@@ -428,6 +468,12 @@ class NoopNotificationService implements NotificationService {
   }) async {}
   @override
   Future<void> showSweepFailed({required int failedCount}) async {}
+  @override
+  Future<void> showDownloadProgress({
+    required String chapterName,
+    required int current,
+    required int total,
+  }) async {}
   @override
   Future<void> showDownloadsComplete({
     required int completed,

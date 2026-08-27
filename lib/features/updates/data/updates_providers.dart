@@ -197,9 +197,14 @@ class LibraryRefreshService {
       // rest of them.
       if (await _settings.getNotifyNewChapters()) {
         await _announceNewChapters(sweepStart, hadChapters);
-        if (fail > 0) {
-          await _notifications.showSweepFailed(failedCount: fail);
-        }
+      }
+      // The FAILURE report is NOT gated on the new-chapters switch.
+      // Turning off "tell me about new chapters" is a request for less
+      // good news, not an instruction to hide the fact that a source
+      // has stopped answering — and that failure is the only signal the
+      // user gets that a novel has silently stopped updating.
+      if (fail > 0) {
+        await _notifications.showSweepFailed(failedCount: fail);
       }
     }
     // Stamp the refresh window even on partial failure — users still

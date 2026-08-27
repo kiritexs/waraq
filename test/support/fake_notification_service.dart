@@ -64,11 +64,29 @@ class FakeNotificationService implements NotificationService {
   Future<void> showSweepFailed({required int failedCount}) async =>
       sweepFailures.add(failedCount);
 
+  final List<({String chapter, int current, int total})> downloadProgress = [];
+  final List<({int completed, int failed})> downloadRuns = [];
+
+  @override
+  Future<void> showDownloadProgress({
+    required String chapterName,
+    required int current,
+    required int total,
+  }) async {
+    downloadProgress.add((
+      chapter: chapterName,
+      current: current,
+      total: total,
+    ));
+  }
+
   @override
   Future<void> showDownloadsComplete({
     required int completed,
     required int failed,
-  }) async {}
+  }) async {
+    downloadRuns.add((completed: completed, failed: failed));
+  }
 
   @override
   Future<void> cancel(int id) async => cancelled.add(id);

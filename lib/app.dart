@@ -20,6 +20,8 @@ import 'core/database/database_provider.dart';
 import 'core/plugins/plugin_trust_service.dart';
 import 'core/security/app_lock_gate.dart';
 import 'features/onboarding/ui/onboarding_gate.dart';
+import 'core/utils/logger.dart';
+import 'features/updates/data/update_scheduler.dart';
 import 'features/downloads/data/download_service.dart';
 import 'widgets/app_state_banners.dart';
 import 'features/downloads/data/reindex_status.dart';
@@ -85,13 +87,32 @@ class _NovelAppState extends ConsumerState<NovelApp>
       unawaited(_sweepDownloads());
 
       // Apply FLAG_SECURE before anything sensitive can be drawn.
+      // Logged on failure rather than left to the zone guard: this one
+      // failing SILENTLY means the user believes screenshots are
+      // blocked while they are not, which is the worst way for a
+      // security setting to break.
       unawaited(() async {
-        final settings = ref.read(appSettingsServiceProvider);
-        final secure = await settings.getSecureScreen();
-        if (secure) {
-          await ref.read(appLockServiceProvider).setSecureScreen(true);
+        try {
+          final settings = ref.read(appSettingsServiceProvider);
+          final secure = await settings.getSecureScreen();
+          if (secure) {
+            await ref.read(appLockServiceProvider).setSecureScreen(true);
+          }
+        } catch (e) {
+          log.e('[security] could not apply the secure-screen flag: $e');
         }
       }());
+
+      // Re-apply the background schedule from what is stored. Setting it
+      // in Settings schedules it once; nothing re-created it after an
+      // app-data clear or an OEM "optimisation" dropped the WorkManager
+      // queue, so the setting could read "Daily" while nothing ran.
+      unawaited(
+        syncUpdateSchedule(
+          settings: ref.read(appSettingsServiceProvider),
+          scheduler: ref.read(updateSchedulerProvider),
+        ),
+      );
     });
   }
 

@@ -36,6 +36,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
+import '../../../core/notifications/notification_service.dart';
 import '../../../core/plugins/plugin_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/utils/chapter_body.dart';
@@ -124,12 +125,16 @@ class DownloadService {
     ChapterBodyCacheLookup? cachedChapterBody,
     ChapterCacheInvalidator? invalidateChapterCache,
     RetryBackoff? retryBackoff,
+    NotificationService notifications = const NoopNotificationService(),
+    AppSettingsService? settings,
   }) : _db = db,
        _plugins = plugins,
        _storeProvider = storeProvider,
        _cachedChapterBody = cachedChapterBody,
        _invalidateChapterCache = invalidateChapterCache,
-       _retryBackoff = retryBackoff ?? defaultRetryBackoff {
+       _retryBackoff = retryBackoff ?? defaultRetryBackoff,
+       _notifications = notifications,
+       _settings = settings {
     // Resume the queue on construction. `queued` rows persist across app
     // restarts, but nothing used to re-start the worker loop for them — so
     // anything still queued when the app was killed sat there forever,
@@ -142,6 +147,17 @@ class DownloadService {
   final AppDatabase _db;
   final PluginService _plugins;
   final ChapterStoreProvider _storeProvider;
+  final NotificationService _notifications;
+
+  /// Null in the tests that predate notifications; the gate then reads
+  /// as "not enabled", which is the safe direction.
+  final AppSettingsService? _settings;
+
+  /// Outcomes of the CURRENT drain, reset when one starts. A field
+  /// rather than a return value because the tally spans `_process`
+  /// calls across several concurrent per-source futures.
+  int _runCompleted = 0;
+  int _runFailed = 0;
 
   /// Returns the chapter body if it's already sitting in memory (e.g.
   /// the user just read it) so a download triggered right after doesn't
@@ -329,6 +345,10 @@ class DownloadService {
   Future<void> _kick() async {
     if (_workerRunning) return;
     _workerRunning = true;
+    _runCompleted = 0;
+    _runFailed = 0;
+    int completed = 0;
+    int failed = 0;
     try {
       while (true) {
         final sources = await _queuedSourceIds();
@@ -341,8 +361,77 @@ class DownloadService {
         await Future.wait(sources.take(limit).map(_drainSource));
       }
     } finally {
+      // INVARIANT: no `await` between the loop deciding there is nothing
+      // left and the guard being released. Dart runs this stretch
+      // synchronously, so an `enqueue` cannot land in the gap and be
+      // told "already running" by a loop that has just exited. Put an
+      // await in here and queued rows start going missing with no error
+      // and no retry — add a re-check if you ever need one.
+      completed = _runCompleted;
+      failed = _runFailed;
       _workerRunning = false;
     }
+    // Reported OUTSIDE the guard, from the captured tally. Reading the
+    // fields here instead would report whatever the NEXT run had
+    // counted so far: this awaits, a fresh `_kick` resets them to zero,
+    // and the summary silently becomes "0 downloaded".
+    await _reportRun(completed, failed);
+  }
+
+  /// Progress + a closing summary for one drain.
+  ///
+  /// Reported at the RUN level, not per chapter: a notification per
+  /// finished chapter would post fifty times for a fifty-chapter novel,
+  /// which is indistinguishable from spam. One line that updates in
+  /// place while it works, one summary when it stops.
+  Future<void> _reportRun(int completed, int failed) async {
+    // Nothing was actually downloaded — the constructor kicks the worker
+    // on every launch, and an empty queue must not announce itself.
+    if (completed == 0 && failed == 0) return;
+    try {
+      await _notifications.cancel(NotificationIds.downloadProgress);
+      if (!await _notificationsWanted()) return;
+      await _notifications.showDownloadsComplete(
+        completed: completed,
+        failed: failed,
+      );
+    } catch (_) {
+      // Reporting is the reward, not the work.
+    }
+  }
+
+  Future<bool> _notificationsWanted() async {
+    final settings = _settings;
+    if (settings == null) return false;
+    return settings.getNotifyDownloads();
+  }
+
+  /// Posts the in-place progress line.
+  ///
+  /// The total is recomputed each time rather than captured at the
+  /// start, because a user can queue more chapters mid-run — a bar that
+  /// counted to a total fixed at the beginning would sit at "12 of 12"
+  /// while still downloading.
+  Future<void> _reportProgress(String chapterName) async {
+    if (!await _notificationsWanted()) return;
+    try {
+      final remaining = await _queuedCount();
+      final finished = _runCompleted + _runFailed;
+      await _notifications.showDownloadProgress(
+        chapterName: chapterName,
+        current: finished,
+        total: finished + remaining,
+      );
+    } catch (_) {}
+  }
+
+  Future<int> _queuedCount() async {
+    final count = _db.downloads.chapterId.count();
+    final query = _db.selectOnly(_db.downloads)
+      ..addColumns([count])
+      ..where(_db.downloads.status.equals(DownloadStatus.queued.key));
+    final row = await query.getSingleOrNull();
+    return row?.read(count) ?? 0;
   }
 
   /// Distinct source ids that currently have at least one `queued` row,
@@ -507,6 +596,12 @@ class DownloadService {
               );
       if (updated == 0) {
         await store.deleteChapter(locator);
+      } else {
+        // Counted here, not before the write: an update that changed 0
+        // rows means the user cancelled in the gap, and a cancellation
+        // is not a completed download.
+        _runCompleted++;
+        await _reportProgress(chapter.name);
       }
     } catch (e, st) {
       if (kDebugMode) {
@@ -703,6 +798,7 @@ class DownloadService {
         row.status == DownloadStatus.done.key) {
       return;
     }
+    _runFailed++;
     await _db
         .into(_db.downloads)
         .insert(
@@ -1061,6 +1157,8 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
     // is safe on a never-mounted provider — it just marks it dirty.
     invalidateChapterCache: (chapterId) =>
         ref.invalidate(readerProvider(chapterId)),
+    notifications: ref.watch(notificationServiceProvider),
+    settings: ref.watch(appSettingsServiceProvider),
   );
 });
 

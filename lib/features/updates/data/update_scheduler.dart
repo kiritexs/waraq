@@ -140,13 +140,19 @@ bool get backgroundUpdatesSupported =>
 /// Called at startup as well as on change, because WorkManager's queue
 /// does not survive every app-data clear or OEM "optimisation", and a
 /// schedule the user set months ago should not quietly stop existing.
-Future<void> syncUpdateSchedule(Ref ref) async {
+/// Takes its dependencies rather than a `Ref`, so it can be called from
+/// a widget (`WidgetRef`), a container (`Ref`) or a test with no
+/// Riverpod at all — the previous `Ref` signature was one of the
+/// reasons this went unwired.
+Future<void> syncUpdateSchedule({
+  required AppSettingsService settings,
+  required UpdateScheduler scheduler,
+}) async {
   if (!backgroundUpdatesSupported) return;
   try {
-    final settings = ref.read(appSettingsServiceProvider);
     final interval = await settings.getAutoUpdateInterval();
     final restrictions = await settings.getUpdateRestrictions();
-    await ref.read(updateSchedulerProvider).apply(interval, restrictions);
+    await scheduler.apply(interval, restrictions);
   } catch (e) {
     log.w('[updates] schedule sync failed: $e');
   }
