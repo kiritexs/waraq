@@ -37,6 +37,7 @@ import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/notifications/notification_service.dart';
+import '../../../core/utils/logger.dart';
 import '../../../core/plugins/plugin_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/utils/chapter_body.dart';
@@ -609,6 +610,101 @@ class DownloadService {
       }
       await _markFailed(row.chapterId, e.toString());
     }
+  }
+
+  /// Moves a migrated novel's downloaded files into the folder that now
+  /// matches its database rows.
+  ///
+  /// Migration re-keys the rows inside a transaction; it deliberately
+  /// does not touch the disk, because file I/O inside a write
+  /// transaction is a good way to hold a lock across a slow SAF call.
+  /// That leaves the files under the OLD novel's folder, which the
+  /// reindex has to be defended against (see the locator check in its
+  /// prune pass) and which means the old folder can never be cleaned up
+  /// without breaking the new novel's downloads.
+  ///
+  /// This closes that gap properly: afterwards the layout on disk
+  /// matches the database again, and the old folder holds nothing that
+  /// anything still points at.
+  ///
+  /// BEST EFFORT, and called OUTSIDE the migration transaction. A move
+  /// that fails leaves the row pointing at a file that still exists
+  /// exactly where it was, which is the state the reindex already
+  /// tolerates — so a failure here costs tidiness, never a download.
+  ///
+  /// Returns how many files were moved.
+  Future<int> relocateAfterMigration({
+    required int newNovelId,
+    required String oldNovelUrl,
+  }) async {
+    final oldKey = shortKey(oldNovelUrl);
+    var moved = 0;
+    try {
+      final store = await _storeProvider();
+      if (!store.isReady) return 0;
+
+      final novel =
+          await (_db.select(_db.novels)
+                ..where((t) => t.id.equals(newNovelId))
+                ..limit(1))
+              .getSingleOrNull();
+      if (novel == null) return 0;
+
+      final rows =
+          await (_db.select(_db.downloads).join([
+                innerJoin(
+                  _db.chapters,
+                  _db.chapters.id.equalsExp(_db.downloads.chapterId),
+                ),
+              ])..where(
+                _db.chapters.novelId.equals(newNovelId) &
+                    _db.downloads.status.equals(DownloadStatus.done.key),
+              ))
+              .get();
+
+      for (final row in rows) {
+        final download = row.readTable(_db.downloads);
+        final chapter = row.readTable(_db.chapters);
+        final path = download.localPath;
+        if (path == null) continue;
+        // Only files still filed under the OLD novel. The target novel
+        // may already have had downloads of its own, and rewriting
+        // those would be pure churn.
+        if (!path.contains(oldKey)) continue;
+
+        final text = await store.readChapter(path);
+        // Unreadable means the file is already gone or the grant was
+        // revoked. Leaving the row alone is right either way — the
+        // reader's own self-heal handles a missing file.
+        if (text == null) continue;
+
+        final locator = await store.writeChapter(
+          ChapterRef(
+            sourceId: novel.sourceId,
+            novelUrl: novel.url,
+            novelTitle: novel.title,
+            chapterUrl: chapter.url,
+            chapterName: chapter.name,
+            order: chapter.sourceOrder ?? chapter.id,
+          ),
+          text,
+        );
+        if (locator == null) continue;
+
+        // Point the row at the new file BEFORE deleting the old one. If
+        // the process dies between these two, the row is valid and one
+        // stale file is left behind — the reverse order would leave the
+        // row pointing at a file that no longer exists.
+        await (_db.update(_db.downloads)
+              ..where((t) => t.id.equals(download.id)))
+            .write(DownloadsCompanion(localPath: Value(locator)));
+        if (locator != path) await store.deleteChapter(path);
+        moved++;
+      }
+    } catch (e) {
+      log.w('[downloads] could not relocate after migration: $e');
+    }
+    return moved;
   }
 
   // ─── Auto-delete after reading ─────────────────────────────────────

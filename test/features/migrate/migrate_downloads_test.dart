@@ -151,4 +151,132 @@ void main() {
     expect(rows, hasLength(2));
     expect(rows.map((r) => r.chapterId), containsAll([a, b]));
   });
+
+  group('relocating the files', () {
+    test("a migrated download ends up in the new novel folder", () async {
+      final oldId = await novel('https://x.test/old', 'Old Copy');
+      final oldChapter = await chapter(oldId, 'https://x.test/old/1');
+      await service.enqueue(oldChapter);
+      await settle();
+      final before = (await db.select(db.downloads).getSingle()).localPath!;
+
+      final newId = await novel('https://x.test/new', 'New Copy');
+      final newChapter = await chapter(newId, 'https://x.test/new/1');
+      await (db.update(db.downloads)
+            ..where((t) => t.chapterId.equals(oldChapter)))
+          .write(DownloadsCompanion(chapterId: Value(newChapter)));
+
+      final moved = await service.relocateAfterMigration(
+        newNovelId: newId,
+        oldNovelUrl: 'https://x.test/old',
+      );
+
+      expect(moved, 1);
+      final after = (await db.select(db.downloads).getSingle()).localPath!;
+      expect(
+        after,
+        isNot(before),
+        reason: 'the row still points at the old file',
+      );
+      expect(File(after).existsSync(), isTrue);
+      expect(
+        File(before).existsSync(),
+        isFalse,
+        reason: 'the old file was left behind',
+      );
+    });
+
+    test('the chapter is still readable afterwards', () async {
+      // Moving must preserve the body, not just the path.
+      final oldId = await novel('https://x.test/old', 'Old Copy');
+      final oldChapter = await chapter(oldId, 'https://x.test/old/1');
+      await service.enqueue(oldChapter);
+      await settle();
+      final before = (await db.select(db.downloads).getSingle()).localPath!;
+      final body = File(before).readAsStringSync();
+
+      final newId = await novel('https://x.test/new', 'New Copy');
+      final newChapter = await chapter(newId, 'https://x.test/new/1');
+      await (db.update(db.downloads)
+            ..where((t) => t.chapterId.equals(oldChapter)))
+          .write(DownloadsCompanion(chapterId: Value(newChapter)));
+      await service.relocateAfterMigration(
+        newNovelId: newId,
+        oldNovelUrl: 'https://x.test/old',
+      );
+
+      final after = (await db.select(db.downloads).getSingle()).localPath!;
+      expect(File(after).readAsStringSync(), body);
+    });
+
+    test("the target's own existing downloads are left alone", () async {
+      // Rewriting files that are already in the right place is pure
+      // churn — and on SAF, pure cost.
+      final newId = await novel('https://x.test/new', 'New Copy');
+      final ownChapter = await chapter(newId, 'https://x.test/new/own');
+      await service.enqueue(ownChapter);
+      await settle();
+      final before = (await db.select(db.downloads).getSingle()).localPath!;
+
+      final moved = await service.relocateAfterMigration(
+        newNovelId: newId,
+        oldNovelUrl: 'https://x.test/old',
+      );
+
+      expect(moved, 0);
+      expect((await db.select(db.downloads).getSingle()).localPath, before);
+    });
+
+    test('a reindex after relocating changes nothing', () async {
+      // The point of moving the files: the layout on disk matches the
+      // database again, so the reindex needs no special case at all.
+      final oldId = await novel('https://x.test/old', 'Old Copy');
+      final oldChapter = await chapter(oldId, 'https://x.test/old/1');
+      await service.enqueue(oldChapter);
+      await settle();
+
+      final newId = await novel('https://x.test/new', 'New Copy');
+      final newChapter = await chapter(newId, 'https://x.test/new/1');
+      await (db.update(db.downloads)
+            ..where((t) => t.chapterId.equals(oldChapter)))
+          .write(DownloadsCompanion(chapterId: Value(newChapter)));
+      await (db.update(db.novels)..where((t) => t.id.equals(oldId))).write(
+        const NovelsCompanion(inLibrary: Value(false)),
+      );
+      await service.relocateAfterMigration(
+        newNovelId: newId,
+        oldNovelUrl: 'https://x.test/old',
+      );
+
+      final result = (await service.reindexStorage())!;
+      expect(result.removed, 0, reason: 'the reindex pruned a live download');
+      expect(result.attached, 0, reason: 'the reindex adopted a stray file');
+      final rows = await db.select(db.downloads).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.chapterId, newChapter);
+    });
+
+    test('a missing source file is left alone rather than erased', () async {
+      final oldId = await novel('https://x.test/old', 'Old Copy');
+      final oldChapter = await chapter(oldId, 'https://x.test/old/1');
+      await service.enqueue(oldChapter);
+      await settle();
+      final before = (await db.select(db.downloads).getSingle()).localPath!;
+      File(before).deleteSync();
+
+      final newId = await novel('https://x.test/new', 'New Copy');
+      final newChapter = await chapter(newId, 'https://x.test/new/1');
+      await (db.update(db.downloads)
+            ..where((t) => t.chapterId.equals(oldChapter)))
+          .write(DownloadsCompanion(chapterId: Value(newChapter)));
+
+      final moved = await service.relocateAfterMigration(
+        newNovelId: newId,
+        oldNovelUrl: 'https://x.test/old',
+      );
+      expect(moved, 0);
+      // The row survives; the reader's self-heal is what handles it.
+      expect(await db.select(db.downloads).get(), hasLength(1));
+    });
+  });
 }

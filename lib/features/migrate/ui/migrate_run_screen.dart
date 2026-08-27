@@ -22,6 +22,7 @@ import '../../../widgets/novel_cover.dart';
 import '../../browse/data/source_list_notifier.dart' show NovelCardItem;
 import '../data/migrate_providers.dart';
 import '../data/migration_service.dart';
+import '../../downloads/data/download_service.dart';
 
 enum _Phase { matching, preview, running, done }
 
@@ -126,6 +127,17 @@ class _MigrateRunScreenState extends ConsumerState<MigrateRunScreen> {
         targetTitle: match.title,
         targetCoverUrl: match.coverUrl,
       );
+      // Bring the files across too, once the rows are committed. Done
+      // here rather than inside the migration transaction: this is disk
+      // I/O, and on Android every write is a SAF round trip.
+      final newId = outcome.newNovelId;
+      if (outcome.success && newId != null) {
+        final downloads = await ref.read(downloadServiceProvider.future);
+        await downloads.relocateAfterMigration(
+          newNovelId: newId,
+          oldNovelUrl: row.novel.url,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _outcomes.add(outcome);
