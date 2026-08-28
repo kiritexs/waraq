@@ -565,6 +565,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final readerColors = resolveReaderColors(_readerPreset);
     final bg = readerColors.background;
     final fg = readerColors.text;
+    final dockColors = readerDockColors(background: bg, text: fg);
 
     // Where the current chapter sits in the novel-wide list — drives
     // prev/next enablement + the "N / M" counter.
@@ -805,6 +806,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                   ? _progressPercent
                                   : null,
                               foregroundColor: fg,
+                              // Fill and border come from the SAME
+                              // palette as the text. Passing only the
+                              // foreground left these on the app theme.
+                              surfaceColor: dockColors.surface,
+                              borderColor: dockColors.border,
                             ),
                           ),
                         ),

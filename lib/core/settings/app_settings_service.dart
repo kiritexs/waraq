@@ -315,6 +315,11 @@ class AppSettingKeys {
   /// e.g. `"en,ar"` or `""`.
   static const String libraryLanguageFilter = 'library_language_filter';
 
+  /// Languages the Browse › Extensions tab shows. Empty = every
+  /// language, which is the default: a filter that hides things by
+  /// default is a bug report waiting to happen.
+  static const String extensionLanguageFilter = 'extension_language_filter';
+
   /// CSV of plugin ids the user wants to see (empty → all).
   static const String libraryPluginFilter = 'library_plugin_filter';
   static const String libraryStatusFilter = 'library_status_filter';
@@ -687,6 +692,16 @@ class AppSettingsService {
 
   Stream<Set<String>> watchLibraryLanguageFilter() {
     return watch(AppSettingKeys.libraryLanguageFilter).map(_csvToSet);
+  }
+
+  Future<Set<String>> getExtensionLanguageFilter() async =>
+      _csvToSet(await get(AppSettingKeys.extensionLanguageFilter));
+
+  Future<void> setExtensionLanguageFilter(Set<String> langs) =>
+      set(AppSettingKeys.extensionLanguageFilter, langs.join(','));
+
+  Stream<Set<String>> watchExtensionLanguageFilter() {
+    return watch(AppSettingKeys.extensionLanguageFilter).map(_csvToSet);
   }
 
   Future<Set<String>> getLibraryPluginFilter() async =>
@@ -1460,6 +1475,31 @@ final libraryDownloadBadgeProvider = StreamProvider<bool>((ref) {
       text: AppReaderPalette.amoledText,
     ),
   };
+}
+
+/// The floating dock's surface and border for a given reader palette.
+///
+/// The dock was handed the preset's TEXT colour and nothing else, so its
+/// fill and border fell back to the app `ColorScheme` while the page
+/// around it came from the preset. Reading in Sepia with the app in dark
+/// mode put a charcoal pill on cream paper; the reverse — app light,
+/// reader AMOLED — painted near-white icons on a near-white pill, which
+/// is not a mismatch but an invisible control.
+///
+/// Derived from the page colours rather than given fixed values, so the
+/// dock stays in the palette's own colour family: the fill is the page
+/// lifted a few percent toward the text, which reads as raised without
+/// introducing a colour the page does not contain.
+({Color? surface, Color? border}) readerDockColors({
+  required Color? background,
+  required Color? text,
+}) {
+  // Following the app theme — the ColorScheme fallbacks are correct.
+  if (background == null || text == null) return (surface: null, border: null);
+  return (
+    surface: Color.alphaBlend(text.withValues(alpha: 0.07), background),
+    border: text.withValues(alpha: 0.20),
+  );
 }
 
 /// Resolves the user's [AppThemeMode] selection into the

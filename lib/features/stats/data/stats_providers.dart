@@ -9,7 +9,6 @@
 // the user looked at once is not part of "your library", and counting it
 // would make the headline number meaningless.
 
-import 'package:drift/drift.dart' hide Column;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database.dart';

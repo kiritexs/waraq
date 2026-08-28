@@ -486,6 +486,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get availablePluginsSection => 'Available';
 
   @override
+  String get availablePluginsEmptyForFilter =>
+      'No extensions in the languages you picked. Change the filter to see the rest.';
+
+  @override
   String get availablePluginsEmpty =>
       'No new extensions to install — add a repository to see extensions listed here.';
 
@@ -493,11 +497,66 @@ class AppLocalizationsEn extends AppLocalizations {
   String get availablePluginsInstall => 'Install';
 
   @override
+  String get onboardingRestoreTitle => 'Have you used Waraq before?';
+
+  @override
+  String get onboardingRestoreBody =>
+      'If you have a backup from another device, restore it now and your library, history and settings come back with it.';
+
+  @override
+  String get onboardingRestoreFresh => 'Start fresh';
+
+  @override
+  String get onboardingRestoreFreshSubtitle => 'Set everything up from scratch';
+
+  @override
+  String get onboardingRestoreFromBackup => 'Restore a backup';
+
+  @override
+  String get onboardingRestoreFromBackupSubtitle => 'Pick a .json backup file';
+
+  @override
+  String get onboardingRestoreAlreadyDone =>
+      'The backup is already restored — carry on to finish setting up.';
+
+  @override
+  String get onboardingRestoreStorageNote =>
+      'You will still be asked for a download folder — a backup doesn\'t carry one, because it names a folder on the device it was made on.';
+
+  @override
+  String get pluginReposEdit => 'Edit URL';
+
+  @override
+  String get pluginReposEditDialogTitle => 'Edit repository URL';
+
+  @override
+  String get pluginReposSaveAction => 'Save';
+
+  @override
+  String get pluginReposDuplicateUrl =>
+      'Another repository already uses this URL.';
+
+  @override
+  String get browseFilterLanguages => 'Filter by language';
+
+  @override
+  String get browseFilterLanguagesAll => 'Show all';
+
+  @override
   String get availablePluginsInstalling => 'Installing…';
 
   @override
   String get availablePluginsInstallFailed =>
-      'Install failed — checksum mismatch or network error.';
+      'Install failed — the extension couldn\'t be downloaded.';
+
+  @override
+  String get availablePluginsInstallChecksum =>
+      'Install failed — the downloaded file doesn\'t match the checksum this repo published. The repo\'s manifest is probably out of date.';
+
+  @override
+  String availablePluginsInstallBlocked(String reason) {
+    return 'Install failed — $reason';
+  }
 
   @override
   String get availablePluginsAlreadyInstalled => 'Installed';

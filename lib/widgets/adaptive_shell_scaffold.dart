@@ -41,11 +41,6 @@ import 'nav_badges.dart';
 
 /// Widest an active nav label may render, in logical pixels.
 ///
-/// Fits "Library"/"Updates"/"History" and their Arabic equivalents at
-/// the default text size; anything longer ellipsises rather than
-/// stealing width from the other four tabs.
-const double _kMaxNavLabelWidth = 84;
-
 class AdaptiveShellScaffold extends ConsumerStatefulWidget {
   const AdaptiveShellScaffold({super.key, required this.navigationShell});
 
@@ -83,7 +78,8 @@ class _AdaptiveShellScaffoldState extends ConsumerState<AdaptiveShellScaffold> {
             navigationShell: _shell,
             destinations: destinations,
             onSelected: _onDestinationSelected,
-            extended: width > 840,
+            wide: width > 840,
+            prefs: prefs,
           );
 
     // Global system-back contract (Android / desktop). Without this, a
@@ -534,13 +530,39 @@ class _RailLayout extends StatelessWidget {
     required this.navigationShell,
     required this.destinations,
     required this.onSelected,
-    required this.extended,
+    required this.wide,
+    required this.prefs,
   });
 
   final StatefulNavigationShell navigationShell;
   final List<_NavDest> destinations;
   final ValueChanged<int> onSelected;
-  final bool extended;
+
+  /// > 840 dp — room for labels beside the icons rather than under them.
+  final bool wide;
+  final NavPreferences prefs;
+
+  /// The label preference, in the rail's own vocabulary.
+  ///
+  /// The rail ignored the setting entirely: icons-only below 840 dp and
+  /// labels-always above it, whatever the user picked. It is the same
+  /// preference on the same app — a tablet is not a reason to overrule
+  /// it.
+  ///
+  /// `extended` is only used for "all", because the extended rail always
+  /// draws every label — asking for it while the user wants labels on
+  /// the SELECTED tab only would be the same bug in the other
+  /// direction. NavigationRail also asserts that an extended rail has no
+  /// labelType, which is why these two are chosen together.
+  bool get _extended => wide && prefs.labels == NavLabels.all;
+
+  NavigationRailLabelType? get _labelType => _extended
+      ? null
+      : switch (prefs.labels) {
+          NavLabels.all => NavigationRailLabelType.all,
+          NavLabels.selectedOnly => NavigationRailLabelType.selected,
+          NavLabels.none => NavigationRailLabelType.none,
+        };
 
   int? get _selectedIndex {
     for (var i = 0; i < destinations.length; i++) {
@@ -562,13 +584,20 @@ class _RailLayout extends StatelessWidget {
             // the rail renders as nothing selected.
             selectedIndex: _selectedIndex,
             onDestinationSelected: (i) => onSelected(destinations[i].branch),
-            extended: extended,
-            labelType: extended ? null : NavigationRailLabelType.none,
+            extended: _extended,
+            labelType: _labelType,
             destinations: [
               for (final d in destinations)
                 NavigationRailDestination(
-                  icon: Icon(d.icon),
-                  selectedIcon: Icon(d.selectedIcon),
+                  // Badged on BOTH layouts. The counts were added to
+                  // `_NavTile` only, so a tablet showed no unread count
+                  // and no pending-extension count at all — the feature
+                  // simply did not exist above 600 dp.
+                  icon: _RailNavIcon(destination: d, icon: d.icon),
+                  selectedIcon: _RailNavIcon(
+                    destination: d,
+                    icon: d.selectedIcon,
+                  ),
                   label: Text(d.label),
                 ),
             ],
@@ -577,6 +606,35 @@ class _RailLayout extends StatelessWidget {
           Expanded(child: navigationShell),
         ],
       ),
+    );
+  }
+}
+
+/// A rail icon carrying the same count blob the bottom nav shows.
+class _RailNavIcon extends ConsumerWidget {
+  const _RailNavIcon({required this.destination, required this.icon});
+
+  final _NavDest destination;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = destination.badge == null
+        ? 0
+        : watchNavBadgeCount(ref, destination.badge!);
+    if (count == 0) return Icon(icon);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon),
+        // Outside the glyph's box on the trailing side, so it reads the
+        // same way in RTL as in LTR.
+        PositionedDirectional(
+          end: -8,
+          top: -6,
+          child: NavBadgeDot(count: count),
+        ),
+      ],
     );
   }
 }

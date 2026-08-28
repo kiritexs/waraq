@@ -20,7 +20,25 @@ const int kMaxPluginResponseBytes = 16 * 1024 * 1024;
 
 /// Returns `null` when [rawUrl] is safe for a plugin to fetch, otherwise
 /// a short human-readable reason it was rejected.
-String? pluginUrlRejectionReason(String rawUrl) {
+/// [trustedHosts] are hosts the USER named themselves — today, the host
+/// of a repository URL they typed. They are exempt from the private /
+/// loopback rule and nothing else.
+///
+/// That rule exists to stop third-party JS reaching the LAN, which is a
+/// different situation from a reader deliberately self-hosting a repo on
+/// one. Without this exemption the app contradicted itself: a manifest
+/// on a LAN address fetched fine (deliberately unguarded, same reason),
+/// while the `plugin.js` sitting beside it — relative, so the same host —
+/// was refused. The repo could be added and browsed but nothing in it
+/// could ever be installed.
+///
+/// The scheme rule still applies: typing a URL vouches for a HOST, never
+/// for `file:` or `data:`. A redirect to any OTHER host is still checked
+/// in full, so a trusted repo cannot bounce the app onto 169.254.169.254.
+String? pluginUrlRejectionReason(
+  String rawUrl, {
+  Set<String> trustedHosts = const {},
+}) {
   final uri = Uri.tryParse(rawUrl.trim());
   if (uri == null) return 'Malformed URL';
   final scheme = uri.scheme.toLowerCase();
@@ -29,7 +47,7 @@ String? pluginUrlRejectionReason(String rawUrl) {
   }
   final host = uri.host.toLowerCase();
   if (host.isEmpty) return 'URL has no host';
-  if (_isBlockedHost(host)) {
+  if (_isBlockedHost(host) && !trustedHosts.contains(host)) {
     return 'Blocked host "$host" (loopback / private / link-local)';
   }
   return null;

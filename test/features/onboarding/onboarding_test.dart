@@ -177,6 +177,10 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
+    // Restore leads, language second, theme third.
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your language'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Pick a look'), findsOneWidget);
@@ -195,12 +199,25 @@ void main() {
 
   testWidgets('choices made during setup are kept', (tester) async {
     await pumpApp(tester);
+    // Past the restore step, which now leads the flow.
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('العربية'));
     await tester.pumpAndSettle();
 
     final settings = AppSettingsService(db);
     expect((await settings.getLocale())?.languageCode, 'ar');
+    await unmount(tester);
+  });
+
+  testWidgets('setup opens by asking about a backup', (tester) async {
+    // Someone arriving with a backup should be offered it BEFORE they
+    // hand-pick a theme, a language and a set of sources that the
+    // restore would have set for them.
+    await pumpApp(tester);
+    expect(find.text('Have you used Waraq before?'), findsOneWidget);
+    expect(find.text('Restore a backup'), findsOneWidget);
     await unmount(tester);
   });
 

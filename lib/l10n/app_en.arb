@@ -635,6 +635,10 @@
   "@availablePluginsSection": {
     "description": "Section header for installable plugins from synced repos in Browse → Extensions"
   },
+  "availablePluginsEmptyForFilter": "No extensions in the languages you picked. Change the filter to see the rest.",
+  "@availablePluginsEmptyForFilter": {
+    "description": "Shown in place of the Available list when a language filter hides every entry — distinguishes 'the filter hid it' from 'the repo has nothing', which look identical otherwise"
+  },
   "availablePluginsEmpty": "No new extensions to install — add a repository to see extensions listed here.",
   "@availablePluginsEmpty": {
     "description": "Placeholder shown when no enabled repo offers any installable plugin (or no repos added)"
@@ -643,13 +647,82 @@
   "@availablePluginsInstall": {
     "description": "Per-row install button for an available plugin"
   },
+  "onboardingRestoreTitle": "Have you used Waraq before?",
+  "@onboardingRestoreTitle": {
+    "description": "Title of the first onboarding step, which offers to restore a backup"
+  },
+  "onboardingRestoreBody": "If you have a backup from another device, restore it now and your library, history and settings come back with it.",
+  "@onboardingRestoreBody": {
+    "description": "Body of the restore onboarding step"
+  },
+  "onboardingRestoreFresh": "Start fresh",
+  "@onboardingRestoreFresh": {
+    "description": "Choice for a user with no backup"
+  },
+  "onboardingRestoreFreshSubtitle": "Set everything up from scratch",
+  "@onboardingRestoreFreshSubtitle": {
+    "description": "Subtitle under the start-fresh choice"
+  },
+  "onboardingRestoreFromBackup": "Restore a backup",
+  "@onboardingRestoreFromBackup": {
+    "description": "Choice that opens the file picker to restore a backup during setup"
+  },
+  "onboardingRestoreFromBackupSubtitle": "Pick a .json backup file",
+  "@onboardingRestoreFromBackupSubtitle": {
+    "description": "Subtitle under the restore choice, before a restore has run"
+  },
+  "onboardingRestoreAlreadyDone": "The backup is already restored — carry on to finish setting up.",
+  "@onboardingRestoreAlreadyDone": {
+    "description": "Snackbar when the user taps start-fresh after a restore has already merged; a restore cannot be undone from here"
+  },
+  "onboardingRestoreStorageNote": "You will still be asked for a download folder — a backup doesn't carry one, because it names a folder on the device it was made on.",
+  "@onboardingRestoreStorageNote": {
+    "description": "Note shown after a successful restore during setup, explaining why the storage step still appears"
+  },
+  "pluginReposEdit": "Edit URL",
+  "@pluginReposEdit": {
+    "description": "Menu action on a repository row that opens the dialog for changing its URL"
+  },
+  "pluginReposEditDialogTitle": "Edit repository URL",
+  "@pluginReposEditDialogTitle": {
+    "description": "Title of the dialog for changing an existing repository's URL"
+  },
+  "pluginReposSaveAction": "Save",
+  "@pluginReposSaveAction": {
+    "description": "Confirm button on the edit-repository dialog"
+  },
+  "pluginReposDuplicateUrl": "Another repository already uses this URL.",
+  "@pluginReposDuplicateUrl": {
+    "description": "Inline error when the edited URL belongs to a repository that is already added"
+  },
+  "browseFilterLanguages": "Filter by language",
+  "@browseFilterLanguages": {
+    "description": "Tooltip on the Extensions tab's filter icon and title of the language filter sheet"
+  },
+  "browseFilterLanguagesAll": "Show all",
+  "@browseFilterLanguagesAll": {
+    "description": "Action clearing the extension language filter back to every language"
+  },
   "availablePluginsInstalling": "Installing…",
   "@availablePluginsInstalling": {
     "description": "In-flight install state shown on the row's button"
   },
-  "availablePluginsInstallFailed": "Install failed — checksum mismatch or network error.",
+  "availablePluginsInstallFailed": "Install failed — the extension couldn't be downloaded.",
   "@availablePluginsInstallFailed": {
-    "description": "Snackbar shown when an install fails (sha256 mismatch or HTTP error)"
+    "description": "Snackbar shown when an install fails for a reason with no more specific message. Deliberately does NOT name the checksum: this string used to read 'checksum mismatch or network error' and was shown for every failure, so a 404, a blocked address and a real mismatch all reported themselves as a checksum problem and nobody could tell them apart."
+  },
+  "availablePluginsInstallChecksum": "Install failed — the downloaded file doesn't match the checksum this repo published. The repo's manifest is probably out of date.",
+  "@availablePluginsInstallChecksum": {
+    "description": "Snackbar shown when the plugin code's sha256 genuinely does not match the manifest's — names the repo as the likely cause, because it usually is"
+  },
+  "availablePluginsInstallBlocked": "Install failed — {reason}",
+  "@availablePluginsInstallBlocked": {
+    "description": "Snackbar when the install is refused before or during the fetch. Carries the guard's own reason verbatim rather than a paraphrase: 'pointed at an address the app won't fetch from' named a cause without evidence, which is the same mistake as the checksum string it replaced.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
   },
   "availablePluginsAlreadyInstalled": "Installed",
   "@availablePluginsAlreadyInstalled": {

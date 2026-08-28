@@ -7,7 +7,6 @@
 // `initialize` there throws on startup — before any error handler the
 // app installs is in a position to help.
 
-import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../../../core/utils/logger.dart';

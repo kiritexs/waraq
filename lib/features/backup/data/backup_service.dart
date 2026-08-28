@@ -64,7 +64,45 @@ const int kBackupFormatVersion = 1;
 /// download index.
 ///
 /// A backup describes a LIBRARY, not a device.
-const Set<String> kDeviceLocalSettingKeys = {'storage_root'};
+/// Settings that describe THIS DEVICE and must not travel in a backup.
+///
+/// `storage_root` names a folder that exists on one device (an Android
+/// tree URI restored onto a desktop points at nothing).
+///
+/// `sources_failing` is a VERDICT, not a preference: "every library
+/// novel on this source failed during the last sweep on this device".
+/// Restored, it imports a judgement that may be weeks old, about a
+/// network that is not this one — so a source that answers perfectly
+/// well arrives already wearing a "not responding" badge, and only a
+/// full library sweep that happens to cover that source can clear it.
+const Set<String> kDeviceLocalSettingKeys = {
+  'storage_root',
+  'sources_failing',
+  // A record of what THIS device installed, keyed to the exact bytes on
+  // it. Backups deliberately carry no `jsCode`, so a restored trust map
+  // describes code that is not here — and restoring onto a device that
+  // already has that plugin OVERWRITES its record with the other
+  // device's hash, after which `isTrusted` fails and the source refuses
+  // to run. `backfillExisting` cannot repair it: the key is present, it
+  // is simply wrong.
+  'plugin_trusted_versions',
+  // "When did this device last scan its download folder." Restored, it
+  // reads as "recently", and `reindexIfStale` then skips the scan for a
+  // whole interval — suppressing the exact recovery a fresh restore
+  // needs to re-attach downloaded files.
+  'downloads_last_reindex_at',
+  // The watermark that decides which chapters are NEW. Imported from
+  // another device it is measured against a sweep that never happened
+  // here.
+  'updates_last_refreshed_at',
+  'updates_previous_refreshed_at',
+  // Whether the app locks depends on whether THIS device can
+  // authenticate. The settings screen only offers the toggle when it
+  // can; a restore bypasses that check entirely, and the gate fails
+  // closed — so a backup from a phone with a fingerprint would lock the
+  // user out of a device that has no enrolled credential, permanently.
+  'security_app_lock_mode',
+};
 
 /// Name of the JSON entry inside the ZIP.
 const String kBackupEntryName = 'backup.json';

@@ -29,6 +29,7 @@ import '../../../core/database/database.dart';
 import '../../../core/network/guarded_fetch.dart';
 import '../../../core/network/url_guard.dart';
 import '../../../core/plugins/plugin_installer.dart';
+import '../../../core/utils/logger.dart';
 
 /// One plugin entry as advertised by an `index.min.json` manifest.
 /// Mirrors `ARCHITECTURE.md §20.6`.
@@ -39,7 +40,7 @@ class RepoManifestEntry {
     required this.version,
     required this.language,
     required this.codeUrl,
-    required this.checksum,
+    this.checksum,
     this.iconUrl,
     this.nsfw = false,
     this.minAppVersion = '0.0.0',
@@ -47,14 +48,33 @@ class RepoManifestEntry {
   });
 
   factory RepoManifestEntry.fromJson(Map<String, dynamic> json) {
+    // Explicit, per-field validation rather than `as String`. A cast
+    // failure here used to be a TypeError that escaped through
+    // `RepoManifest.fromJson`'s `.map()` and rejected the WHOLE repo —
+    // hundreds of working plugins refused because one entry was
+    // missing a field. Same defect class as the restore path, where one
+    // malformed row aborted everything.
+    String require(String key) {
+      final v = json[key];
+      if (v is! String || v.trim().isEmpty) {
+        throw FormatException('Entry is missing a usable "$key"');
+      }
+      return v;
+    }
+
     return RepoManifestEntry(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      version: json['version'] as String,
-      language: json['language'] as String,
+      id: require('id'),
+      name: require('name'),
+      version: require('version'),
+      language: require('language'),
       iconUrl: json['iconUrl'] as String?,
-      codeUrl: json['codeUrl'] as String,
-      checksum: json['checksum'] as String,
+      codeUrl: require('codeUrl'),
+      // OPTIONAL. Neither Mihon nor LNReader publishes a per-file
+      // digest, and requiring one meant a perfectly good repo could
+      // not be added at all. Absent means "this repo does not
+      // advertise one", which is a different thing from "it does not
+      // match" — see [_usableChecksum].
+      checksum: json['checksum'] as String?,
       nsfw: json['nsfw'] as bool? ?? false,
       minAppVersion: json['minAppVersion'] as String? ?? '0.0.0',
       description: json['description'] as String?,
@@ -70,8 +90,9 @@ class RepoManifestEntry {
   /// Path or absolute URL to the `plugin.js` blob.
   final String codeUrl;
 
-  /// Expected sha256 of `plugin.js` as a `"sha256:hex"` string.
-  final String checksum;
+  /// Expected sha256 of `plugin.js` as a `"sha256:hex"` string, or
+  /// null when the repo does not advertise one.
+  final String? checksum;
   final bool nsfw;
   final String minAppVersion;
   final String? description;
@@ -95,8 +116,22 @@ class RepoManifest {
     return RepoManifest(
       name: (repo['name'] as String?) ?? fallbackName,
       maintainer: repo['maintainer'] as String?,
-      plugins: plugins.map(RepoManifestEntry.fromJson).toList(growable: false),
+      // Skip what we cannot read instead of rejecting everything. A
+      // repo is a list of independent plugins; one bad row says
+      // nothing about the other two hundred.
+      plugins: [
+        for (final raw in plugins) ?_tryParseEntry(raw),
+      ],
     );
+  }
+
+  static RepoManifestEntry? _tryParseEntry(Map<String, dynamic> raw) {
+    try {
+      return RepoManifestEntry.fromJson(raw);
+    } catch (e) {
+      log.w('[repo] skipping unreadable manifest entry: $e');
+      return null;
+    }
   }
 
   final String name;
@@ -206,6 +241,49 @@ class PluginRepoService {
     );
   }
 
+  /// Points an existing repo at a different URL.
+  ///
+  /// Validated the same way as [addRepo] — the manifest has to fetch and
+  /// parse before the row moves, so a typo leaves the working URL in
+  /// place instead of replacing it with a dead one.
+  ///
+  /// `plugin_repos.url` is UNIQUE, so editing one repo onto another's
+  /// URL would fail deep inside SQLite with a constraint error the UI
+  /// could only show as "something went wrong". It is caught here and
+  /// reported as what it is.
+  Future<void> updateRepoUrl(int repoId, String url) async {
+    final trimmed = url.trim();
+    if (!_isHttpUrl(trimmed)) {
+      throw PluginRepoInvalidException(
+        trimmed,
+        const FormatException('Repo URL must be http(s)'),
+      );
+    }
+    final clash =
+        await (_db.select(_db.pluginRepos)
+              ..where((t) => t.url.equals(trimmed) & t.id.isNotValue(repoId))
+              ..limit(1))
+            .getSingleOrNull();
+    if (clash != null) {
+      throw PluginRepoInvalidException(
+        trimmed,
+        StateError('Another repository already uses this URL'),
+      );
+    }
+    // Fetch BEFORE writing: a URL that does not serve a manifest must
+    // not replace one that does.
+    final manifest = await _fetchManifest(trimmed);
+    await (_db.update(
+      _db.pluginRepos,
+    )..where((t) => t.id.equals(repoId))).write(
+      PluginReposCompanion(
+        url: Value(trimmed),
+        name: Value(manifest.name),
+        lastSyncedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
   /// Deletes a repo row. Installed plugins are NOT removed — they stay
   /// in `plugins` and just stop receiving updates from this URL.
   Future<void> removeRepo(int repoId) async {
@@ -284,9 +362,18 @@ class PluginRepoService {
       _dio,
       codeUrl,
       options: Options(responseType: ResponseType.plain),
+      // The repo's OWN host is exempt from the private-address rule,
+      // because the user typed that URL — the same reason
+      // `_fetchManifest` below is unguarded. Without this the two
+      // disagreed: the manifest on a self-hosted address loaded, and
+      // the plugin.js beside it did not.
+      trustedHosts: {
+        if (Uri.tryParse(plugin.repoUrl)?.host.toLowerCase() case final h?)
+          if (h.isNotEmpty) h,
+      },
     );
     final jsCode = response.data ?? '';
-    final checksum = _stripChecksumPrefix(plugin.entry.checksum);
+    final checksum = _usableChecksum(plugin.entry.checksum);
     await _installer.install(
       id: plugin.entry.id,
       name: plugin.entry.name,
@@ -361,14 +448,43 @@ class PluginRepoService {
     return scheme == 'http' || scheme == 'https';
   }
 
-  /// Strips a leading `"sha256:"` prefix so the value matches
-  /// `PluginInstaller`'s expected hex-digest format.
-  static String _stripChecksumPrefix(String raw) {
-    if (raw.toLowerCase().startsWith('sha256:')) {
-      return raw.substring('sha256:'.length);
+  /// The manifest's checksum reduced to a digest we can actually
+  /// verify against, or null when there is nothing verifiable.
+  ///
+  /// Null means "this repo does not advertise a digest" and the install
+  /// proceeds unverified — the same position Mihon and LNReader take,
+  /// and the plugin runs sandboxed in a worker isolate either way. That
+  /// is a deliberately different outcome from a digest that is present
+  /// and WRONG, which still aborts.
+  ///
+  /// Two values used to reach the verifier and fail forever:
+  ///
+  /// * **The empty string.** `""` is not null, so verification ran and
+  ///   could never pass. Every install from such a repo died with
+  ///   "expected sha256:, got sha256:<64 hex>" and no way around it.
+  /// * **Anything that is not a sha256 digest** — an md5, a git blob
+  ///   hash, a placeholder. It cannot match a sha256 by construction,
+  ///   so enforcing it only bricks the install; we cannot verify what
+  ///   we cannot parse, and we say so in the log rather than pretending
+  ///   the check happened.
+  static String? _usableChecksum(String? raw) {
+    if (raw == null) return null;
+    var value = raw.trim();
+    if (value.toLowerCase().startsWith('sha256:')) {
+      value = value.substring('sha256:'.length).trim();
     }
-    return raw;
+    if (value.isEmpty) return null;
+    if (!_sha256Hex.hasMatch(value)) {
+      log.w(
+        '[repo] ignoring an unreadable checksum (not a sha256 digest): '
+        '"$raw"',
+      );
+      return null;
+    }
+    return value;
   }
+
+  static final RegExp _sha256Hex = RegExp(r'^[0-9a-fA-F]{64}$');
 
   /// Computes the sha256 hex digest of [code] in the same form as
   /// `PluginInstaller.computeChecksum`. Useful for tests that need to

@@ -55,12 +55,40 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
 
   Future<void> _resolveInitial() async {
     final mode = await ref.read(appSettingsServiceProvider).getAppLockMode();
+    final lockable = mode != AppLockMode.never && await _canEverUnlock();
     if (!mounted) return;
     setState(() {
       _resolved = true;
-      _locked = mode != AppLockMode.never;
+      _locked = lockable;
     });
     if (_locked) await _promptUnlock();
+  }
+
+  /// Whether this device can authenticate AT ALL.
+  ///
+  /// Failing closed is right for a FAILED attempt — a cancelled prompt
+  /// must leave the app locked. It is wrong when authentication is
+  /// IMPOSSIBLE: `authenticate()` returns false on a `NotAvailable`
+  /// throw exactly as it does on a refusal, so the cover stays up with a
+  /// retry button that can never succeed, and the only way back into
+  /// your own library is reinstalling the app — which erases it.
+  ///
+  /// Two ways to arrive there without doing anything wrong: restore a
+  /// backup from a phone with a fingerprint onto a device with no
+  /// enrolled credential, or simply remove your device PIN after
+  /// turning the lock on. Settings gates the TOGGLE on this same check;
+  /// neither of those paths goes through Settings.
+  ///
+  /// The stored preference is deliberately left alone, so re-enrolling a
+  /// credential brings the lock back rather than silently disarming it.
+  Future<bool> _canEverUnlock() async {
+    try {
+      return await ref.read(appLockServiceProvider).canAuthenticate();
+    } catch (_) {
+      // Unknown is treated as "can", so a flaky availability probe
+      // cannot silently disable a lock the user asked for.
+      return true;
+    }
   }
 
   @override
@@ -101,6 +129,8 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
     if (!shouldRelock(mode: mode, backgroundedAt: at, now: DateTime.now())) {
       return;
     }
+    // Never ENTER a state this device cannot leave — see [_canEverUnlock].
+    if (!await _canEverUnlock() || !mounted) return;
     setState(() => _locked = true);
     await _promptUnlock();
   }

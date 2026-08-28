@@ -49,11 +49,15 @@ Future<Response<T>> guardedFetch<T>(
   Object? data,
   Options? options,
   int maxRedirects = kMaxGuardedRedirects,
+  Set<String> trustedHosts = const {},
 }) async {
   var current = url;
 
   for (var hop = 0; hop <= maxRedirects; hop++) {
-    final rejection = pluginUrlRejectionReason(current);
+    final rejection = pluginUrlRejectionReason(
+      current,
+      trustedHosts: trustedHosts,
+    );
     if (rejection != null) {
       throw BlockedRedirectException(rejection, current);
     }

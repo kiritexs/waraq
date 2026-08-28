@@ -33,6 +33,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/onboarding_service.dart';
 import 'steps/onboarding_step.dart';
 import 'steps/language_step.dart';
+import 'steps/restore_step.dart';
 import 'steps/notifications_step.dart';
 import 'steps/sources_step.dart';
 import 'steps/storage_step.dart';
@@ -62,6 +63,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   /// exist on platforms with no runtime grant to ask for — a step whose
   /// only button resolves instantly to "allowed" is a wasted screen.
   static final List<OnboardingStep> _steps = [
+    // Restore leads. Someone arriving with a backup should not pick a
+    // theme, a language and a set of sources by hand and only then be
+    // offered the restore that would have set all three.
+    const RestoreStep(),
     const LanguageStep(),
     const ThemeStep(),
     const StorageStep(),

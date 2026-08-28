@@ -489,6 +489,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get availablePluginsSection => 'المتاحة';
 
   @override
+  String get availablePluginsEmptyForFilter =>
+      'لا توجد إضافات باللغات التي اخترتها. غيّر التصفية لعرض البقية.';
+
+  @override
   String get availablePluginsEmpty =>
       'لا توجد إضافات جديدة للتثبيت — أضف مستودعًا لترى الإضافات هنا.';
 
@@ -496,11 +500,66 @@ class AppLocalizationsAr extends AppLocalizations {
   String get availablePluginsInstall => 'تثبيت';
 
   @override
+  String get onboardingRestoreTitle => 'هل استخدمت ورق من قبل؟';
+
+  @override
+  String get onboardingRestoreBody =>
+      'إن كانت لديك نسخة احتياطية من جهاز آخر، استعدها الآن لتعود معها مكتبتك وسجلّك وإعداداتك.';
+
+  @override
+  String get onboardingRestoreFresh => 'البدء من جديد';
+
+  @override
+  String get onboardingRestoreFreshSubtitle => 'إعداد كل شيء من الصفر';
+
+  @override
+  String get onboardingRestoreFromBackup => 'استعادة نسخة احتياطية';
+
+  @override
+  String get onboardingRestoreFromBackupSubtitle =>
+      'اختر ملف نسخة احتياطية بصيغة ‎.json';
+
+  @override
+  String get onboardingRestoreAlreadyDone =>
+      'تمت استعادة النسخة الاحتياطية بالفعل — تابع لإكمال الإعداد.';
+
+  @override
+  String get onboardingRestoreStorageNote =>
+      'سيُطلب منك تحديد مجلد التنزيلات على أي حال — فالنسخة الاحتياطية لا تحمل مجلدًا لأنها تشير إلى مجلد على الجهاز الذي أُنشئت عليه.';
+
+  @override
+  String get pluginReposEdit => 'تعديل الرابط';
+
+  @override
+  String get pluginReposEditDialogTitle => 'تعديل رابط المستودع';
+
+  @override
+  String get pluginReposSaveAction => 'حفظ';
+
+  @override
+  String get pluginReposDuplicateUrl => 'يوجد مستودع آخر يستخدم هذا الرابط.';
+
+  @override
+  String get browseFilterLanguages => 'تصفية حسب اللغة';
+
+  @override
+  String get browseFilterLanguagesAll => 'إظهار الكل';
+
+  @override
   String get availablePluginsInstalling => 'جارٍ التثبيت…';
 
   @override
   String get availablePluginsInstallFailed =>
-      'فشل التثبيت — عدم تطابق المجموع الاختباري أو خطأ في الشبكة.';
+      'فشل التثبيت — تعذّر تنزيل الإضافة.';
+
+  @override
+  String get availablePluginsInstallChecksum =>
+      'فشل التثبيت — الملف المُنزَّل لا يطابق المجموع الاختباري المنشور في هذا المستودع. غالبًا أن بيان المستودع قديم.';
+
+  @override
+  String availablePluginsInstallBlocked(String reason) {
+    return 'فشل التثبيت — $reason';
+  }
 
   @override
   String get availablePluginsAlreadyInstalled => 'مثبتة';

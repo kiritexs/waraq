@@ -26,16 +26,18 @@ import '../../../core/plugins/plugin_base_url.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/utils/search_normalize.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/language_grouped_list.dart';
+import '../../plugin_repos/ui/extension_language_filter.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_snack_bar.dart';
-import '../../../widgets/auto_direction_input.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/plugin_icon.dart';
 import '../../../widgets/segmented_tabs.dart';
 import '../../../widgets/source_health_badge.dart';
 import '../../local_source/data/local_novels_provider.dart';
 import '../../migrate/ui/migrate_sources_tab.dart';
+import '../../plugin_repos/data/plugin_repo_providers.dart';
 import '../../plugin_repos/ui/available_plugins_section.dart';
 import '../../plugin_repos/ui/plugin_settings_sheet.dart';
 
@@ -242,8 +244,10 @@ class _SourcesTab extends ConsumerWidget {
             if (visible.isEmpty)
               const _SourcesEmptyState(compact: true)
             else
-              _LanguageGroupedList(
-                plugins: visible,
+              LanguageGroupedList(
+                items: visible,
+                languageOf: (p) => p.language,
+                nameOf: (p) => p.name,
                 rowBuilder: (p) => _SourceRow(plugin: p),
                 shrinkWrap: true,
               ),
@@ -272,7 +276,7 @@ class _MyFilesSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _LanguageHeader.label(t.browseOnThisDevice),
+        LanguageHeader.label(t.browseOnThisDevice),
         ListTile(
           leading: Container(
             width: 40,
@@ -465,21 +469,40 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
     setState(() => _query = value.trim());
   }
 
-  /// Case-insensitive substring match on plugin.name.
-  List<PluginEntity> _filter(List<PluginEntity> plugins) {
-    if (_query.isEmpty) return plugins;
-    final needle = normalizeForSearch(_query);
-    return plugins
-        .where((p) => normalizeForSearch(p.name).contains(needle))
-        .toList();
+  /// Case-insensitive substring match on plugin.name, then the stored
+  /// language filter. Both, in that order — searching a name inside a
+  /// language you have filtered out should still find nothing, which is
+  /// what the user asked for by setting the filter.
+  List<PluginEntity> _filter(List<PluginEntity> plugins, Set<String> langs) {
+    var out = plugins;
+    if (_query.isNotEmpty) {
+      final needle = normalizeForSearch(_query);
+      out = out
+          .where((p) => normalizeForSearch(p.name).contains(needle))
+          .toList();
+    }
+    return applyLanguageFilter(out, langs, (p) => p.language);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final pluginsAsync = ref.watch(allInstalledPluginsProvider);
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
+    final languageFilter =
+        ref.watch(extensionLanguageFilterProvider).valueOrNull ?? const {};
+    return RefreshIndicator(
+      onRefresh: () => _refresh(ref),
+      child: ListView(
+        // Explicit, though redundant TODAY: a ListView with no
+        // controller is the primary scroll view, and Flutter already
+        // gives those AlwaysScrollableScrollPhysics — which is why the
+        // pull works on a page shorter than the viewport, the state you
+        // get with no repos synced. Giving this list a ScrollController
+        // later would quietly drop that default and break the pull on
+        // exactly that page, so it is pinned here and in
+        // `extensions_refresh_test.dart`.
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.lg,
         AppSpacing.lg,
@@ -490,12 +513,31 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
         // behind a magnifier icon it was invisible to anyone with more
         // than a handful of extensions installed — which is exactly
         // who needs it.
-        _ExtensionSearchField(
-          controller: _controller,
-          focusNode: _focusNode,
-          query: _query,
-          onSubmitted: _onSubmitted,
-          onClear: _clearSearch,
+        Row(
+          children: [
+            Expanded(
+              child: _ExtensionSearchField(
+                controller: _controller,
+                focusNode: _focusNode,
+                query: _query,
+                onSubmitted: _onSubmitted,
+                onClear: _clearSearch,
+              ),
+            ),
+            // Offered from the languages actually present across BOTH
+            // lists — an option for a language nothing is written in
+            // filters to an empty screen.
+            ExtensionLanguageFilterButton(
+              available: {
+                for (final p in pluginsAsync.valueOrNull ?? const [])
+                  p.language,
+                for (final a
+                    in ref.watch(availablePluginsProvider).valueOrNull ??
+                        const [])
+                  a.entry.language,
+              },
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.lg),
         // Pending updates lead — the only actionable item on the page.
@@ -540,7 +582,7 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
                 ),
               );
             }
-            final filtered = _filter(plugins);
+            final filtered = _filter(plugins, languageFilter);
             if (filtered.isEmpty) {
               return Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
@@ -552,8 +594,10 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
                 ),
               );
             }
-            return _LanguageGroupedList(
-              plugins: filtered,
+            return LanguageGroupedList(
+              items: filtered,
+              languageOf: (p) => p.language,
+              nameOf: (p) => p.name,
               shrinkWrap: true,
               rowBuilder: (p) => _ExtensionRow(plugin: p),
             );
@@ -561,10 +605,35 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
         ),
         const SizedBox(height: AppSpacing.xl),
         const AvailablePluginsSection(),
-        const SizedBox(height: AppSpacing.xl),
-        const _DevInstallCard(),
-      ],
+          const SizedBox(height: AppSpacing.xl),
+          const _DevInstallCard(),
+        ],
+      ),
     );
+  }
+
+  /// Re-syncs every repo, then rebuilds both lists.
+  ///
+  /// Syncing FIRST is the point: invalidating the providers alone
+  /// re-reads manifests the service may serve from its own cache, so a
+  /// pull would appear to do something and change nothing.
+  Future<void> _refresh(WidgetRef ref) async {
+    try {
+      final service = await ref.read(pluginRepoServiceProvider.future);
+      final repos = await ref.read(pluginReposStreamProvider.future);
+      for (final repo in repos) {
+        // One unreachable repo must not abort the others — that is the
+        // repo whose sync the user is most likely pulling to retry.
+        try {
+          await service.syncRepo(repo.id);
+        } catch (_) {}
+      }
+    } catch (_) {
+      // Offline, or no repos yet. The invalidate below still refreshes
+      // the installed list, which is the half that works offline.
+    }
+    ref.invalidate(availablePluginsProvider);
+    ref.invalidate(allInstalledPluginsProvider);
   }
 }
 
@@ -863,95 +932,3 @@ class _ExtensionRowMenu extends ConsumerWidget {
 /// Renders [plugins] (which must already be sorted by language → name)
 /// into a flat list, inserting a section header whenever the language
 /// changes between consecutive rows.
-class _LanguageGroupedList extends StatelessWidget {
-  const _LanguageGroupedList({
-    required this.plugins,
-    required this.rowBuilder,
-    this.shrinkWrap = false,
-  });
-
-  final List<PluginEntity> plugins;
-  final Widget Function(PluginEntity) rowBuilder;
-  final bool shrinkWrap;
-
-  @override
-  Widget build(BuildContext context) {
-    final children = <Widget>[];
-    String? lastLang;
-    for (final p in plugins) {
-      if (p.language != lastLang) {
-        if (lastLang != null) children.add(const Divider(height: 1));
-        children.add(_LanguageHeader(language: p.language));
-        lastLang = p.language;
-      }
-      children.add(rowBuilder(p));
-    }
-    return ListView(
-      shrinkWrap: shrinkWrap,
-      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
-      // When scrollable (Sources tab) clear the floating nav; when nested
-      // (shrinkWrap, inside the Extensions list) the outer list owns it.
-      padding: shrinkWrap
-          ? EdgeInsets.zero
-          : EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-      children: children,
-    );
-  }
-}
-
-class _LanguageHeader extends StatelessWidget {
-  const _LanguageHeader({required this.language}) : literal = null;
-
-  /// Header carrying an already-resolved label (the local section),
-  /// so it can't drift from the language headers beside it.
-  const _LanguageHeader.label(String this.literal) : language = '';
-
-  final String language;
-  final String? literal;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      color: scheme.surfaceContainerHighest,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.sm,
-      ),
-      child: Text(
-        literal ?? _languageLabel(language),
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-
-  /// BCP-47 tag → user-facing label. Add cases as new languages are
-  /// supported. Falls back to the upper-cased tag itself.
-  String _languageLabel(String tag) {
-    return switch (tag.toLowerCase()) {
-      'en' => 'English',
-      'ar' => 'العربية',
-      'fa' => 'فارسی',
-      'he' => 'עברית',
-      'ur' => 'اردو',
-      'es' => 'Español',
-      'fr' => 'Français',
-      'de' => 'Deutsch',
-      'it' => 'Italiano',
-      'pt' => 'Português',
-      'ru' => 'Русский',
-      'zh' => '中文',
-      'ja' => '日本語',
-      'ko' => '한국어',
-      'tr' => 'Türkçe',
-      'id' => 'Bahasa Indonesia',
-      'vi' => 'Tiếng Việt',
-      'th' => 'ไทย',
-      _ => tag.toUpperCase(),
-    };
-  }
-}

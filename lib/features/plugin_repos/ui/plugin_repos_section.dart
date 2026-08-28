@@ -17,6 +17,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../data/plugin_repo_providers.dart';
+import '../data/plugin_repo_service.dart';
 import '../../../widgets/error_state.dart';
 
 class PluginReposSection extends ConsumerWidget {
@@ -186,6 +187,8 @@ class _PluginRepoRowState extends ConsumerState<_PluginRepoRow> {
           switch (action) {
             case _RepoAction.sync:
               _syncNow();
+            case _RepoAction.edit:
+              showEditRepoDialog(context, ref, widget.repo);
             case _RepoAction.remove:
               _confirmRemove();
           }
@@ -198,6 +201,16 @@ class _PluginRepoRowState extends ConsumerState<_PluginRepoRow> {
                 const Icon(Icons.refresh),
                 const SizedBox(width: AppSpacing.md),
                 Text(t.pluginReposSyncNow),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            value: _RepoAction.edit,
+            child: Row(
+              children: [
+                const Icon(Icons.edit_outlined),
+                const SizedBox(width: AppSpacing.md),
+                Text(t.pluginReposEdit),
               ],
             ),
           ),
@@ -237,7 +250,7 @@ class _PluginRepoRowState extends ConsumerState<_PluginRepoRow> {
   }
 }
 
-enum _RepoAction { sync, remove }
+enum _RepoAction { sync, edit, remove }
 
 // ─── Add-repo dialog ──────────────────────────────────────────────
 
@@ -253,17 +266,37 @@ Future<void> showAddRepoDialog(BuildContext context, WidgetRef ref) async {
   );
 }
 
+/// Opens the same dialog pre-filled, to move an existing repo to a
+/// different URL — a repo that moved host, or a typo caught after the
+/// fact. Previously the only route was remove-and-re-add, which is a
+/// destructive action standing in for an edit.
+Future<void> showEditRepoDialog(
+  BuildContext context,
+  WidgetRef ref,
+  PluginRepoEntity repo,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _AddRepoDialog(parentRef: ref, editing: repo),
+  );
+}
+
 class _AddRepoDialog extends StatefulWidget {
-  const _AddRepoDialog({required this.parentRef});
+  const _AddRepoDialog({required this.parentRef, this.editing});
 
   final WidgetRef parentRef;
+
+  /// Null for an add; the row being re-pointed for an edit.
+  final PluginRepoEntity? editing;
 
   @override
   State<_AddRepoDialog> createState() => _AddRepoDialogState();
 }
 
 class _AddRepoDialogState extends State<_AddRepoDialog> {
-  final _controller = TextEditingController();
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.editing?.url ?? '',
+  );
   bool _adding = false;
   String? _error;
 
@@ -290,7 +323,12 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
       final service = await widget.parentRef.read(
         pluginRepoServiceProvider.future,
       );
-      await service.addRepo(url);
+      final editing = widget.editing;
+      if (editing == null) {
+        await service.addRepo(url);
+      } else {
+        await service.updateRepoUrl(editing.id, url);
+      }
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (e) {
@@ -299,9 +337,15 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
       // slot when the add failed because the manifest couldn't be
       // fetched — distinguishes "bad URL / malformed JSON" from "no net."
       final t = AppLocalizations.of(context);
+      final duplicate =
+          e is PluginRepoInvalidException &&
+          e.cause is StateError &&
+          (e.cause as StateError).message.contains('already uses this URL');
       setState(() {
         _adding = false;
-        _error = connectionErrorMessage(context, e) ?? t.pluginReposAddFailed;
+        _error =
+            connectionErrorMessage(context, e) ??
+            (duplicate ? t.pluginReposDuplicateUrl : t.pluginReposAddFailed);
       });
     }
   }
@@ -310,7 +354,11 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     return AlertDialog(
-      title: Text(t.pluginReposAddDialogTitle),
+      title: Text(
+        widget.editing == null
+            ? t.pluginReposAddDialogTitle
+            : t.pluginReposEditDialogTitle,
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -341,7 +389,11 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
                   height: 18,
                   child: AdaptiveProgressIndicator(),
                 )
-              : Text(t.pluginReposAddAction),
+              : Text(
+                  widget.editing == null
+                      ? t.pluginReposAddAction
+                      : t.pluginReposSaveAction,
+                ),
         ),
       ],
     );

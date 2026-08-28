@@ -16,15 +16,22 @@ import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/database/database.dart';
 import '../core/database/database_provider.dart';
 import '../features/plugin_repos/ui/available_plugins_section.dart';
+import '../features/updates/data/updates_providers.dart';
 
 /// Which count a destination carries.
 enum NavBadge { updates, extensionUpdates }
 
-/// Unread chapters across library novels — the same set the Updates
-/// screen lists.
+/// New unread chapters across library novels — the same set the Updates
+/// screen lists, via the shared [updatesFilter].
+///
+/// It must be that same set, not merely a similar one. This counted
+/// `inLibrary AND !isRead` — the entire unread BACKLOG — while the feed
+/// listed only chapters fetched since the novel was added. So any real
+/// library wore a permanent "99+" pointing at a screen with nothing on
+/// it, and the only thing that could ever clear it was reading every
+/// chapter of every novel the user owned.
 ///
 /// Counted in SQL rather than by loading rows: a large library with a
 /// few thousand unread chapters would otherwise materialise all of them
@@ -37,9 +44,7 @@ final unreadUpdatesCountProvider = StreamProvider<int>((ref) {
           innerJoin(db.novels, db.novels.id.equalsExp(db.chapters.novelId)),
         ])
         ..addColumns([count])
-        ..where(
-          db.novels.inLibrary.equals(true) & db.chapters.isRead.equals(false),
-        );
+        ..where(updatesFilter(db));
 
   return query.watch().map(
     (rows) => rows.isEmpty ? 0 : (rows.first.read(count) ?? 0),

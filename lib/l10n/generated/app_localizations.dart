@@ -950,6 +950,12 @@ abstract class AppLocalizations {
   /// **'Available'**
   String get availablePluginsSection;
 
+  /// Shown in place of the Available list when a language filter hides every entry — distinguishes 'the filter hid it' from 'the repo has nothing', which look identical otherwise
+  ///
+  /// In en, this message translates to:
+  /// **'No extensions in the languages you picked. Change the filter to see the rest.'**
+  String get availablePluginsEmptyForFilter;
+
   /// Placeholder shown when no enabled repo offers any installable plugin (or no repos added)
   ///
   /// In en, this message translates to:
@@ -962,17 +968,113 @@ abstract class AppLocalizations {
   /// **'Install'**
   String get availablePluginsInstall;
 
+  /// Title of the first onboarding step, which offers to restore a backup
+  ///
+  /// In en, this message translates to:
+  /// **'Have you used Waraq before?'**
+  String get onboardingRestoreTitle;
+
+  /// Body of the restore onboarding step
+  ///
+  /// In en, this message translates to:
+  /// **'If you have a backup from another device, restore it now and your library, history and settings come back with it.'**
+  String get onboardingRestoreBody;
+
+  /// Choice for a user with no backup
+  ///
+  /// In en, this message translates to:
+  /// **'Start fresh'**
+  String get onboardingRestoreFresh;
+
+  /// Subtitle under the start-fresh choice
+  ///
+  /// In en, this message translates to:
+  /// **'Set everything up from scratch'**
+  String get onboardingRestoreFreshSubtitle;
+
+  /// Choice that opens the file picker to restore a backup during setup
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a backup'**
+  String get onboardingRestoreFromBackup;
+
+  /// Subtitle under the restore choice, before a restore has run
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a .json backup file'**
+  String get onboardingRestoreFromBackupSubtitle;
+
+  /// Snackbar when the user taps start-fresh after a restore has already merged; a restore cannot be undone from here
+  ///
+  /// In en, this message translates to:
+  /// **'The backup is already restored — carry on to finish setting up.'**
+  String get onboardingRestoreAlreadyDone;
+
+  /// Note shown after a successful restore during setup, explaining why the storage step still appears
+  ///
+  /// In en, this message translates to:
+  /// **'You will still be asked for a download folder — a backup doesn\'t carry one, because it names a folder on the device it was made on.'**
+  String get onboardingRestoreStorageNote;
+
+  /// Menu action on a repository row that opens the dialog for changing its URL
+  ///
+  /// In en, this message translates to:
+  /// **'Edit URL'**
+  String get pluginReposEdit;
+
+  /// Title of the dialog for changing an existing repository's URL
+  ///
+  /// In en, this message translates to:
+  /// **'Edit repository URL'**
+  String get pluginReposEditDialogTitle;
+
+  /// Confirm button on the edit-repository dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get pluginReposSaveAction;
+
+  /// Inline error when the edited URL belongs to a repository that is already added
+  ///
+  /// In en, this message translates to:
+  /// **'Another repository already uses this URL.'**
+  String get pluginReposDuplicateUrl;
+
+  /// Tooltip on the Extensions tab's filter icon and title of the language filter sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by language'**
+  String get browseFilterLanguages;
+
+  /// Action clearing the extension language filter back to every language
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get browseFilterLanguagesAll;
+
   /// In-flight install state shown on the row's button
   ///
   /// In en, this message translates to:
   /// **'Installing…'**
   String get availablePluginsInstalling;
 
-  /// Snackbar shown when an install fails (sha256 mismatch or HTTP error)
+  /// Snackbar shown when an install fails for a reason with no more specific message. Deliberately does NOT name the checksum: this string used to read 'checksum mismatch or network error' and was shown for every failure, so a 404, a blocked address and a real mismatch all reported themselves as a checksum problem and nobody could tell them apart.
   ///
   /// In en, this message translates to:
-  /// **'Install failed — checksum mismatch or network error.'**
+  /// **'Install failed — the extension couldn\'t be downloaded.'**
   String get availablePluginsInstallFailed;
+
+  /// Snackbar shown when the plugin code's sha256 genuinely does not match the manifest's — names the repo as the likely cause, because it usually is
+  ///
+  /// In en, this message translates to:
+  /// **'Install failed — the downloaded file doesn\'t match the checksum this repo published. The repo\'s manifest is probably out of date.'**
+  String get availablePluginsInstallChecksum;
+
+  /// Snackbar when the install is refused before or during the fetch. Carries the guard's own reason verbatim rather than a paraphrase: 'pointed at an address the app won't fetch from' named a cause without evidence, which is the same mistake as the checksum string it replaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Install failed — {reason}'**
+  String availablePluginsInstallBlocked(String reason);
 
   /// Disabled state label on the install button when the plugin is already at the offered version
   ///

@@ -183,7 +183,17 @@ void main() {
   });
 
   group('badges', () {
-    Future<void> seedUnread(int count) async {
+    /// Seeds [count] chapters that are genuinely NEW: fetched after the
+    /// novel was added to the library, which is what the Updates screen
+    /// lists and therefore what the badge counts.
+    ///
+    /// These used to be seeded with no dates at all, which is the shape
+    /// of a BACKLOG — and the badge counted them, because it counted
+    /// every unread chapter in the library rather than the updates. So
+    /// this helper was pinning the defect: a library of any size wore a
+    /// permanent "99+" over an Updates screen with nothing on it.
+    Future<void> seedUnread(int count, {bool asBacklog = false}) async {
+      final addedAt = DateTime(2026, 1, 1);
       final novelId = await db
           .into(db.novels)
           .insert(
@@ -192,8 +202,12 @@ void main() {
               url: 'https://x.test/n',
               title: 'A Novel',
               inLibrary: const Value(true),
+              dateAddedToLibrary: Value(addedAt),
             ),
           );
+      final fetched = asBacklog
+          ? addedAt.subtract(const Duration(days: 30))
+          : addedAt.add(const Duration(days: 30));
       for (var i = 0; i < count; i++) {
         await db
             .into(db.chapters)
@@ -202,6 +216,7 @@ void main() {
                 novelId: novelId,
                 url: 'https://x.test/n/$i',
                 name: 'Chapter $i',
+                dateFetch: Value(fetched),
               ),
             );
       }
@@ -224,6 +239,20 @@ void main() {
       expect(
         find.descendant(of: find.byType(NavBadgeDot), matching: find.text('3')),
         findsOneWidget,
+      );
+      await unmount(tester);
+    });
+
+    testWidgets('an unread BACKLOG puts no badge on Updates', (tester) async {
+      // The reported bug, at the nav level: 300 unread chapters the
+      // user never read, none of them new, and a "99+" pointing at an
+      // empty Updates screen that offered no way to clear it.
+      await seedUnread(300, asBacklog: true);
+      await pumpApp(tester);
+      expect(
+        find.byType(NavBadgeDot),
+        findsNothing,
+        reason: 'the badge counted the backlog instead of the updates',
       );
       await unmount(tester);
     });

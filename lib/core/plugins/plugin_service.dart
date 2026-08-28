@@ -301,13 +301,52 @@ class PluginService {
 
     // Hand off to the worker — everything heavy (JS engine, HTML
     // parsing, regex passes) runs off the main isolate from here on.
-    return _worker.invoke(
+    final result = await _worker.invoke(
       pluginId: pluginId,
       jsCode: plugin.jsCode,
       method: method,
       args: args,
       settings: merged,
     );
+    // It answered, so it is responding. Say so here, at the one point
+    // every plugin call passes through.
+    //
+    // The flag was written by the library sweep and cleared by NOTHING
+    // else, so a source could be browsed, searched and read from all day
+    // while still wearing "not responding" — and a source with no
+    // library novels is never swept at all, which made the badge
+    // permanent. A successful call is stronger evidence than the sweep's
+    // absence of one.
+    unawaited(_clearFailingSource(pluginId));
+    return result;
+  }
+
+  /// Drops [pluginId] from the failing-sources map, if it is in it.
+  ///
+  /// Reads first and returns without writing in the overwhelmingly
+  /// common case of a healthy source, so this costs one small indexed
+  /// read on a path that just finished a network round-trip. Failures
+  /// here are ignored: health tracking must never break a call that
+  /// worked.
+  Future<void> _clearFailingSource(String pluginId) async {
+    try {
+      final settings = AppSettingsService(_db);
+      // Fast path OUTSIDE a transaction: almost every call lands here,
+      // and a healthy source must not pay for a transaction it does not
+      // need.
+      if (!(await settings.getFailingSources()).containsKey(pluginId)) return;
+      // The write is a read-modify-write on one JSON blob shared by
+      // every source, so two sources recovering at once could drop one
+      // another's removal. Re-read inside the transaction rather than
+      // trusting the value from the fast path above.
+      await _db.transaction(() async {
+        final failing = await settings.getFailingSources();
+        if (!failing.containsKey(pluginId)) return;
+        await settings.setFailingSources(
+          Map<String, DateTime>.from(failing)..remove(pluginId),
+        );
+      });
+    } catch (_) {}
   }
 
   // ─── Result-shape guards ────────────────────────────────────────────

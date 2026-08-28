@@ -20,7 +20,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
 
-import '../../../core/database/database_provider.dart';
 import '../../../core/notifications/notification_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/utils/logger.dart';

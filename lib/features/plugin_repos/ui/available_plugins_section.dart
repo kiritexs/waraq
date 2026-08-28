@@ -20,7 +20,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/network/guarded_fetch.dart';
 import '../../../core/plugins/plugin_icon_storage_service.dart';
+import '../../../core/plugins/plugin_installer.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
@@ -30,7 +32,9 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/language_grouped_list.dart';
 import '../../../widgets/plugin_icon.dart';
+import 'extension_language_filter.dart';
 import '../data/plugin_repo_providers.dart';
 import '../data/plugin_repo_service.dart';
 
@@ -95,13 +99,25 @@ class AvailablePluginsSection extends ConsumerWidget {
           data: (plugins) {
             final pending = ref.watch(pendingPluginUpdatesProvider);
             final pendingIds = {for (final p in pending) p.entry.id};
-            final visible = plugins
-                .where((p) => showNsfw || !p.entry.nsfw)
-                // Anything with a pending update is rendered by
-                // `PluginUpdatesSection` above; listing it twice would
-                // give the same plugin two Update buttons.
-                .where((p) => !pendingIds.contains(p.entry.id))
-                .toList(growable: false);
+            // The language filter has to reach THIS list above all: the
+            // catalogue is where the hundreds of entries are. Filtering
+            // only the installed list left the filter looking broken,
+            // because the part it visibly failed to shorten was the long
+            // part.
+            final languages =
+                ref.watch(extensionLanguageFilterProvider).valueOrNull ??
+                const <String>{};
+            final visible = applyLanguageFilter(
+              plugins
+                  .where((p) => showNsfw || !p.entry.nsfw)
+                  // Anything with a pending update is rendered by
+                  // `PluginUpdatesSection` above; listing it twice would
+                  // give the same plugin two Update buttons.
+                  .where((p) => !pendingIds.contains(p.entry.id))
+                  .toList(),
+              languages,
+              (p) => p.entry.language,
+            );
             if (visible.isEmpty) {
               return Padding(
                 padding: const EdgeInsets.symmetric(
@@ -109,18 +125,27 @@ class AvailablePluginsSection extends ConsumerWidget {
                   vertical: AppSpacing.sm,
                 ),
                 child: Text(
-                  t.availablePluginsEmpty,
+                  // A filter that hides everything must say so, or the
+                  // screen reads as "this repo offers nothing".
+                  languages.isEmpty
+                      ? t.availablePluginsEmpty
+                      : t.availablePluginsEmptyForFilter,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
               );
             }
+            // Grouped by language, like the installed list above it and
+            // like Mihon's catalogue. Ungrouped, this was several
+            // hundred rows in whatever order the repos answered in.
             return Column(
-              children: [
-                for (final plugin in visible)
-                  _AvailablePluginRow(plugin: plugin),
-              ],
+              children: languageGroupedChildren(
+                items: visible,
+                languageOf: (p) => p.entry.language,
+                nameOf: (p) => p.entry.name,
+                rowBuilder: (p) => _AvailablePluginRow(plugin: p),
+              ),
             );
           },
         ),
@@ -134,6 +159,42 @@ class AvailablePluginsSection extends ConsumerWidget {
 /// Derived rather than fetched: both inputs are already live streams,
 /// so the section empties itself the moment the last update is applied
 /// — no invalidation, no stale badge.
+/// The message for a failed install.
+///
+/// Every failure used to land on one string that read "checksum
+/// mismatch or network error", so a 404, a blocked address, a bad
+/// manifest and a genuine mismatch all announced themselves as a
+/// checksum problem. That is worse than a vague message: it names a
+/// specific cause, confidently, and is usually wrong — which sends the
+/// user (and whoever they report it to) after the wrong thing.
+String _installErrorMessage(BuildContext context, Object error) {
+  final t = AppLocalizations.of(context);
+  // Connection and settings causes first — they are the user's
+  // situation, not the repo's fault.
+  final connection = connectionErrorMessage(context, error);
+  if (connection != null) return connection;
+  if (error is PluginChecksumException) {
+    return t.availablePluginsInstallChecksum;
+  }
+  // These two were lumped onto one string, which repeated the mistake
+  // being fixed: they fail for different reasons and each carries its
+  // own, so show it rather than paraphrasing both into a guess.
+  if (error is BlockedRedirectException) {
+    return t.availablePluginsInstallBlocked(error.reason);
+  }
+  if (error is PluginRepoInvalidException) {
+    final cause = error.cause;
+    return t.availablePluginsInstallBlocked(
+      cause is FormatException
+          ? (cause.message)
+          : cause is StateError
+          ? cause.message
+          : cause.toString(),
+    );
+  }
+  return t.availablePluginsInstallFailed;
+}
+
 final pendingPluginUpdatesProvider = Provider<List<AvailablePlugin>>((ref) {
   final available =
       ref.watch(availablePluginsProvider).valueOrNull ??
@@ -305,7 +366,6 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
   Future<void> _install() async {
     if (_installing) return;
     setState(() => _installing = true);
-    final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       await installAvailablePlugin(ref, widget.plugin);
@@ -315,12 +375,7 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
       // sends the user hunting for a plugin bug that isn't there.
       if (!mounted) return;
       messenger?.showErrorSnackBar(
-        SnackBar(
-          content: Text(
-            connectionErrorMessage(context, e) ??
-                t.availablePluginsInstallFailed,
-          ),
-        ),
+        SnackBar(content: Text(_installErrorMessage(context, e))),
       );
     } finally {
       if (mounted) setState(() => _installing = false);
