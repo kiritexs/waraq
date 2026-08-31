@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/network/guarded_fetch.dart';
+import '../../../core/network/url_guard.dart';
 import '../../../core/plugins/plugin_icon_storage_service.dart';
 import '../../../core/plugins/plugin_installer.dart';
 import '../../../core/plugins/plugin_providers.dart';
@@ -341,9 +342,15 @@ Future<void> installAvailablePlugin(
   // the plugin is installed — the analog of saving a cover at
   // add-to-library. `overwrite: true` refreshes it on an update whose
   // icon URL changed. Best-effort in its OWN try so a failed icon save
-  // never reports the (successful) install as failed; the
-  // CachedNetworkImage tier already guarantees offline rendering after
-  // one view, so this only strengthens the permanent copy.
+  // never reports the (successful) install as failed.
+  //
+  // This IS the offline tier, not a strengthening of one. An earlier
+  // version of this comment claimed CachedNetworkImage "already
+  // guarantees offline rendering after one view"; testing against a repo
+  // that was then taken offline showed it does not. When this save is
+  // skipped the icons render from the network for as long as the server
+  // answers and vanish the moment it stops — which is also why the
+  // failure was invisible for so long.
   try {
     final iconUrl = plugin.resolvedIconUrl;
     if (iconUrl != null && iconUrl.isNotEmpty) {
@@ -352,6 +359,9 @@ Future<void> installAvailablePlugin(
         id: plugin.entry.id,
         iconUrl: iconUrl,
         overwrite: true,
+        // Same host the user typed when adding the repo — the icon sits
+        // beside the plugin.js that already gets this exemption.
+        trustedHosts: trustedHostsFor(plugin.repoUrl),
       );
     }
   } catch (_) {

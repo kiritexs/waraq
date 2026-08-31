@@ -126,6 +126,7 @@ class PluginIconStorageService {
     required String id,
     required String iconUrl,
     bool overwrite = false,
+    Set<String> trustedHosts = const {},
   }) async {
     final dir = _dir;
     if (dir == null || iconUrl.isEmpty) return;
@@ -134,7 +135,10 @@ class PluginIconStorageService {
     if (_inFlight.contains(key)) return;
     // Icon URLs come from plugin repo manifests — same SSRF rules as any
     // other plugin-driven fetch.
-    final rejection = pluginUrlRejectionReason(iconUrl);
+    final rejection = pluginUrlRejectionReason(
+      iconUrl,
+      trustedHosts: trustedHosts,
+    );
     if (rejection != null) {
       log.w('[plugin-icons] $id: URL rejected — $rejection ($iconUrl)');
       return;
@@ -150,6 +154,7 @@ class PluginIconStorageService {
           responseType: ResponseType.bytes,
           extra: {'pluginId': id},
         ),
+        trustedHosts: trustedHosts,
       );
       final bytes = resp.data;
       // Content-type is logged so a mis-served icon (e.g. an HTML error /
@@ -250,7 +255,11 @@ Future<void> _backfillPluginIcons(
       '${needing.length} need caching',
     );
     for (final plugin in needing) {
-      await service.saveIcon(id: plugin.id, iconUrl: plugin.iconPath!);
+      await service.saveIcon(
+        id: plugin.id,
+        iconUrl: plugin.iconPath!,
+        trustedHosts: trustedHostsFor(plugin.repoUrl),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     log.d('[plugin-icons] backfill done');

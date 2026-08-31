@@ -367,10 +367,7 @@ class PluginRepoService {
       // `_fetchManifest` below is unguarded. Without this the two
       // disagreed: the manifest on a self-hosted address loaded, and
       // the plugin.js beside it did not.
-      trustedHosts: {
-        if (Uri.tryParse(plugin.repoUrl)?.host.toLowerCase() case final h?)
-          if (h.isNotEmpty) h,
-      },
+      trustedHosts: trustedHostsFor(plugin.repoUrl),
     );
     final jsCode = response.data ?? '';
     final checksum = _usableChecksum(plugin.entry.checksum);

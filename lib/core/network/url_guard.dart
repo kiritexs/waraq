@@ -53,6 +53,21 @@ String? pluginUrlRejectionReason(
   return null;
 }
 
+/// The host of a URL the USER named, as a set to hand to
+/// [pluginUrlRejectionReason] or `guardedFetch`.
+///
+/// Everything a repository serves — the manifest, `plugin.js`, the icon
+/// beside them — sits on the host the user typed when they added it, so
+/// every fetch derived from that repo trusts the same one. Deriving it
+/// in one place stops what already happened once: `codeUrl` was granted
+/// the exemption and the icon fetch beside it was not, so a self-hosted
+/// repo installed and then showed no icon.
+Set<String> trustedHostsFor(String? userSuppliedUrl) {
+  if (userSuppliedUrl == null) return const {};
+  final host = Uri.tryParse(userSuppliedUrl.trim())?.host.toLowerCase();
+  return (host == null || host.isEmpty) ? const {} : {host};
+}
+
 /// Convenience boolean form of [pluginUrlRejectionReason].
 bool isSafePluginUrl(String rawUrl) => pluginUrlRejectionReason(rawUrl) == null;
 
