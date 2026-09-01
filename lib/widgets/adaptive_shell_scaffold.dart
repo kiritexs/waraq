@@ -370,7 +370,12 @@ class _AppBottomNav extends StatelessWidget {
               // from the bar rather than guessed: with five tabs at
               // 360 dp a fixed cap overflowed by under a pixel, which is
               // invisible in a screenshot and still an error.
-              const collapsed = 46.0; // glyph + its padding
+              // MUST match the enforced minimum touch width in
+              // `_BesideBody`, not the pill's drawn width. It said 46
+              // while the target was widened to 48, so the budget
+              // over-promised by 2 dp per collapsed tab and the row
+              // overflowed by exactly the difference.
+              const collapsed = 48.0;
               const chrome = 62.0; // the selected pill minus its label
               final budget =
                   constraints.maxWidth -
@@ -422,7 +427,9 @@ class _AppBottomNav extends StatelessWidget {
         // the anchored bar has the screen edge behind it, not content.
         color: anchored
             ? scheme.surfaceContainerHigh
-            : scheme.surfaceContainerHigh.withValues(alpha: isDark ? 0.72 : 0.78),
+            : scheme.surfaceContainerHigh.withValues(
+                alpha: isDark ? 0.72 : 0.78,
+              ),
         borderRadius: radius,
         border: anchored
             // A single hairline along the top edge only — the other
@@ -442,7 +449,9 @@ class _AppBottomNav extends StatelessWidget {
             // as a drop shadow on a card, a large diffuse one reads as
             // an object hovering above the page.
             color: Colors.black.withValues(
-              alpha: isDark ? (anchored ? 0.5 : 0.42) : (anchored ? 0.09 : 0.13),
+              alpha: isDark
+                  ? (anchored ? 0.5 : 0.42)
+                  : (anchored ? 0.09 : 0.13),
             ),
             blurRadius: anchored ? 20 : 34,
             spreadRadius: anchored ? -10 : -8,
@@ -533,11 +542,7 @@ class _NavTile extends ConsumerWidget {
           // the app's accent and leaves the background neutral, so both
           // sit on the same quiet lozenge and there is no longer an
           // `onPrimary` case to keep separate.
-          final color = Color.lerp(
-            scheme.onSurfaceVariant,
-            scheme.primary,
-            t,
-          )!;
+          final color = Color.lerp(scheme.onSurfaceVariant, scheme.primary, t)!;
           return InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(AppRadius.card),
@@ -561,85 +566,85 @@ class _NavTile extends ConsumerWidget {
                     ),
                   )
                 : Padding(
-              // 8 + 26 (puck) + label row keeps the tile at or above the
-              // 48dp Android / 44pt iOS minimum in every label mode —
-              // icon-only included, which is the tight one.
-              padding: EdgeInsets.symmetric(vertical: showLabel ? 7 : 13),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      // The travelling pill. Sized in logical pixels
-                      // rather than wrapping the icon, so it is the same
-                      // width under every locale — a pill that resized
-                      // per glyph would reintroduce the wobble this
-                      // redesign removed.
-                      //
-                      // The selected one LIFTS. The box keeps a constant
-                      // 56x32 so the row's height never changes; only a
-                      // transform and a shadow vary, which is what lets
-                      // the active destination sit visibly higher than
-                      // its neighbours without moving any of them.
-                      Transform.translate(
-                        offset: Offset(0, -4 * t),
-                        child: Container(
-                          width: 58,
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            // A quiet neutral lozenge. Filling this
-                            // with the saturated accent was the wrong
-                            // read of "make it iOS": iOS puts the tint
-                            // on the GLYPH and keeps the background
-                            // neutral, so a solid indigo pill made the
-                            // bar louder rather than more familiar.
-                            color: scheme.onSurface.withValues(
-                              alpha: (isDark ? 0.14 : 0.07) * t,
+                    // 8 + 26 (puck) + label row keeps the tile at or above the
+                    // 48dp Android / 44pt iOS minimum in every label mode —
+                    // icon-only included, which is the tight one.
+                    padding: EdgeInsets.symmetric(vertical: showLabel ? 7 : 13),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            // The travelling pill. Sized in logical pixels
+                            // rather than wrapping the icon, so it is the same
+                            // width under every locale — a pill that resized
+                            // per glyph would reintroduce the wobble this
+                            // redesign removed.
+                            //
+                            // The selected one LIFTS. The box keeps a constant
+                            // 56x32 so the row's height never changes; only a
+                            // transform and a shadow vary, which is what lets
+                            // the active destination sit visibly higher than
+                            // its neighbours without moving any of them.
+                            Transform.translate(
+                              offset: Offset(0, -4 * t),
+                              child: Container(
+                                width: 58,
+                                height: 34,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  // A quiet neutral lozenge. Filling this
+                                  // with the saturated accent was the wrong
+                                  // read of "make it iOS": iOS puts the tint
+                                  // on the GLYPH and keeps the background
+                                  // neutral, so a solid indigo pill made the
+                                  // bar louder rather than more familiar.
+                                  color: scheme.onSurface.withValues(
+                                    alpha: (isDark ? 0.14 : 0.07) * t,
+                                  ),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: _AnimatedNavIcon(
+                                  outlined: destination.icon,
+                                  filled: destination.selectedIcon,
+                                  color: color,
+                                  t: t,
+                                ),
+                              ),
                             ),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: _AnimatedNavIcon(
-                            outlined: destination.icon,
-                            filled: destination.selectedIcon,
-                            color: color,
-                            t: t,
-                          ),
+                            if (count > 0)
+                              PositionedDirectional(
+                                top: -2,
+                                end: 2,
+                                child: NavBadgeDot(count: count),
+                              ),
+                          ],
                         ),
-                      ),
-                      if (count > 0)
-                        PositionedDirectional(
-                          top: -2,
-                          end: 2,
-                          child: NavBadgeDot(count: count),
-                        ),
-                    ],
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      destination.label,
-                      maxLines: 1,
-                      softWrap: false,
-                      // Ellipsis, not fade: a truncated label is a
-                      // deliberate cut the user can read as one, where a
-                      // faded edge reads as a rendering glitch.
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      textScaler: TextScaler.linear(scale),
-                      style: text.labelSmall?.copyWith(
-                        color: color,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        letterSpacing: -0.1,
-                      ),
+                        if (showLabel) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            destination.label,
+                            maxLines: 1,
+                            softWrap: false,
+                            // Ellipsis, not fade: a truncated label is a
+                            // deliberate cut the user can read as one, where a
+                            // faded edge reads as a rendering glitch.
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            textScaler: TextScaler.linear(scale),
+                            style: text.labelSmall?.copyWith(
+                              color: color,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              letterSpacing: -0.1,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
-                ],
-              ),
-            ),
+                  ),
           );
         },
       ),
@@ -802,85 +807,96 @@ class _BesideBody extends StatelessWidget {
       ((reveal - 0.45) / 0.55).clamp(0.0, 1.0),
     );
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: 12 + 4 * reveal,
-            vertical: 9,
-          ),
-          decoration: BoxDecoration(
-            // A quiet neutral, not the accent. No shadow and no lift:
-            // the fill plus the tinted glyph is the whole signal, and
-            // anything more turned a tab bar into a control panel.
-            color: scheme.onSurface.withValues(
-              alpha: (isDark ? 0.14 : 0.07) * t,
+    // The TARGET is 48 dp; the lozenge is not.
+    //
+    // Collapsed tiles measured 46x40 — under Android's 48 dp and iOS's
+    // 44 pt minimum in BOTH directions, so four of the five tabs were
+    // harder to hit than they looked. This opens the area around the
+    // pill without changing the pill, which is what the guideline is
+    // actually about.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 12 + 4 * reveal,
+              vertical: 9,
             ),
-            borderRadius: BorderRadius.circular(99),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              icon,
-              // Width-clipped reveal: the child's allocated width grows
-              // 0 -> natural with `t`, so neighbours slide rather than
-              // jump, and nothing is laid out twice.
-              ClipRect(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  widthFactor: reveal,
-                  // REQUIRED. An Align with a widthFactor and no
-                  // heightFactor takes all the height its constraints
-                  // allow — in a bottom bar that is the whole screen, so
-                  // the tile grew to 776 dp and its radius-99 background
-                  // became a full-height capsule. The bar looked like it
-                  // had swallowed the page, and the "hover" looked like
-                  // a stadium. The original tile carried this line; it
-                  // was dropped when this was rewritten.
-                  heightFactor: 1,
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(start: 8 * reveal),
-                    // The tile already carries this name in its own
-                    // Semantics. Without excluding it here the label is
-                    // announced twice — and for an unselected tab the
-                    // second one is text clipped to zero width that
-                    // nobody can see.
-                    child: ExcludeSemantics(
-                      child: ConstrainedBox(
-                        // Bounded so a long name in any locale cannot
-                        // push the row past the bar's width.
-                        constraints: BoxConstraints(maxWidth: maxLabelWidth),
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          textScaler: TextScaler.linear(scale),
-                          style: text.labelLarge?.copyWith(
-                            // Alpha on the COLOUR, not an Opacity
-                            // widget: same result, without a saveLayer
-                            // on every frame of every tab.
-                            color: color.withValues(alpha: textIn),
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.1,
+            decoration: BoxDecoration(
+              // A quiet neutral, not the accent. No shadow and no lift:
+              // the fill plus the tinted glyph is the whole signal, and
+              // anything more turned a tab bar into a control panel.
+              color: scheme.onSurface.withValues(
+                alpha: (isDark ? 0.14 : 0.07) * t,
+              ),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                icon,
+                // Width-clipped reveal: the child's allocated width grows
+                // 0 -> natural with `t`, so neighbours slide rather than
+                // jump, and nothing is laid out twice.
+                ClipRect(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: reveal,
+                    // REQUIRED. An Align with a widthFactor and no
+                    // heightFactor takes all the height its constraints
+                    // allow — in a bottom bar that is the whole screen, so
+                    // the tile grew to 776 dp and its radius-99 background
+                    // became a full-height capsule. The bar looked like it
+                    // had swallowed the page, and the "hover" looked like
+                    // a stadium. The original tile carried this line; it
+                    // was dropped when this was rewritten.
+                    heightFactor: 1,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(start: 8 * reveal),
+                      // The tile already carries this name in its own
+                      // Semantics. Without excluding it here the label is
+                      // announced twice — and for an unselected tab the
+                      // second one is text clipped to zero width that
+                      // nobody can see.
+                      child: ExcludeSemantics(
+                        child: ConstrainedBox(
+                          // Bounded so a long name in any locale cannot
+                          // push the row past the bar's width.
+                          constraints: BoxConstraints(maxWidth: maxLabelWidth),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            textScaler: TextScaler.linear(scale),
+                            style: text.labelLarge?.copyWith(
+                              // Alpha on the COLOUR, not an Opacity
+                              // widget: same result, without a saveLayer
+                              // on every frame of every tab.
+                              color: color.withValues(alpha: textIn),
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.1,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        if (count > 0)
-          PositionedDirectional(
-            top: -2,
-            end: -2,
-            child: NavBadgeDot(count: count),
-          ),
-      ],
+          if (count > 0)
+            PositionedDirectional(
+              top: -2,
+              end: -2,
+              child: NavBadgeDot(count: count),
+            ),
+        ],
+      ),
     );
   }
 }

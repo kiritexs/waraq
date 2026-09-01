@@ -183,6 +183,48 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('every tab is big enough to hit, in every mode', (
+      tester,
+    ) async {
+      // Android asks for 48 dp, iOS for 44 pt. The collapsed tiles in
+      // `beside` measured 46x40 — under both, in both directions, on
+      // four of the five tabs. Nothing looked wrong; they were simply
+      // harder to hit than they appeared, which is the kind of defect
+      // that never gets reported as one.
+      //
+      // Checked across ALL modes rather than the one that broke: the
+      // stacked layouts pass today and there is no reason a later
+      // tightening should be allowed to take them under.
+      for (final labels in NavLabels.values) {
+        for (final style in NavStyle.values) {
+          await settings.setNavLabels(labels);
+          await settings.setNavStyle(style);
+          await pump(tester);
+
+          final tiles = find.descendant(
+            of: find.byKey(appBottomNavKey),
+            matching: find.byType(InkWell),
+          );
+          for (var i = 0; i < tiles.evaluate().length; i++) {
+            final size = tester.getSize(tiles.at(i));
+            expect(
+              size.height,
+              greaterThanOrEqualTo(48),
+              reason: '${labels.name}/${style.name} tab $i is ${size.height}dp '
+                  'tall',
+            );
+            expect(
+              size.width,
+              greaterThanOrEqualTo(48),
+              reason: '${labels.name}/${style.name} tab $i is ${size.width}dp '
+                  'wide',
+            );
+          }
+          await unmount(tester);
+        }
+      }
+    });
+
     testWidgets('the bar is a bar, not the whole screen', (tester) async {
       // An `Align` with a widthFactor and NO heightFactor takes every
       // pixel of height its constraints allow. In a bottom bar that is
