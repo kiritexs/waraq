@@ -270,9 +270,14 @@ void main() {
         await tester.pump(const Duration(milliseconds: 20));
         for (final i in [0, 3]) {
           final alpha = alphaOf(i);
-          if (alpha <= 0.05) continue;
+          // 0.25, not 0.05. The word now slides out from behind the
+          // glyph rather than being typed, so it is legitimately in
+          // motion while faint — that IS the gesture. What must not
+          // happen is a READABLE label sitting in a clip that is still
+          // visibly short, which is when partial letters get noticed.
+          if (alpha <= 0.25) continue;
           final width = tester.getSize(tiles.at(i)).width;
-          if (width < settled[i]! * 0.97) {
+          if (width < settled[i]! * 0.9) {
             bad.add(
               '${ms}ms tab$i: alpha=${alpha.toStringAsFixed(2)} at '
               '${width.toStringAsFixed(0)}dp of ${settled[i]}',
@@ -283,8 +288,79 @@ void main() {
       expect(
         bad,
         isEmpty,
-        reason: 'text drawn inside a clip that was still moving — '
-            '${bad.join("; ")}',
+        reason: 'a readable label inside a clip still well short of its '
+            'width — ${bad.join("; ")}',
+      );
+      await tester.pumpAndSettle();
+      await unmount(tester);
+    });
+
+    testWidgets('the reveal works in Arabic, right to left', (tester) async {
+      // This app is Arabic-first and the reveal is a DIRECTIONAL widget:
+      // the clip is anchored to `AlignmentDirectional.centerEnd`, which
+      // is the left in RTL. Get that wrong — a hard `Alignment.centerRight`
+      // is the easy mistake, and the reference implementation this
+      // follows uses exactly that — and the word slides the wrong way,
+      // out of the pill instead of out from under the glyph.
+      await settings.setNavLabels(NavLabels.besideSelected);
+      await settings.setLocale(const Locale('ar'));
+      await pump(tester);
+
+      expect(
+        Directionality.of(
+          tester.element(find.byKey(appBottomNavKey)),
+        ),
+        TextDirection.rtl,
+        reason: 'the bar did not flip, so this proves nothing',
+      );
+      expect(tester.takeException(), isNull);
+
+      // Exactly one tab expanded, same as LTR.
+      final tiles = find.descendant(
+        of: find.byKey(appBottomNavKey),
+        matching: find.byType(InkWell),
+      );
+      final widths = <double>[
+        for (var i = 0; i < 5; i++) tester.getSize(tiles.at(i)).width,
+      ];
+      expect(
+        widths.where((w) => w > 60),
+        hasLength(1),
+        reason: 'widths in RTL were $widths',
+      );
+      // Every tab still reachable.
+      for (final w in widths) {
+        expect(w, greaterThanOrEqualTo(48));
+      }
+
+      // WHICH WAY the word travels, measured mid-reveal.
+      //
+      // At rest the alignment does not matter — the clip is full, so a
+      // hard-coded `Alignment.centerRight` settles identically and a
+      // test that only checks widths passes against it. It shows only
+      // while the clip is part-open.
+      //
+      // In RTL the row runs right-to-left, so the glyph is on the right
+      // and the clip opens leftward from it. Anchored to the directional
+      // END, the text's leading edge tracks the clip and the word
+      // extends INTO the tile. Anchored to a literal right, it hangs off
+      // the tile's left edge instead — sliding out of the pill rather
+      // than out from under the glyph.
+      await tester.tap(tiles.at(2));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+
+      final tile = tester.getRect(tiles.at(2));
+      final text = tester.getRect(
+        find.descendant(of: tiles.at(2), matching: find.byType(Text)),
+      );
+      expect(
+        text.left,
+        greaterThanOrEqualTo(tile.left - 1),
+        reason: 'the label hangs off the tile in RTL — the clip is '
+            'anchored to a literal side rather than a directional one '
+            '(text ${text.left.toStringAsFixed(1)}, '
+            'tile ${tile.left.toStringAsFixed(1)})',
       );
       await tester.pumpAndSettle();
       await unmount(tester);

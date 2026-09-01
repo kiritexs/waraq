@@ -812,32 +812,30 @@ class _BesideBody extends StatelessWidget {
     // Collapsing is the same curve run backwards, so the label is gone
     // before the space closes — the alternative is text sliding under a
     // clip edge, which looks like a glitch.
-    // TWO PHASES that do not overlap: the space moves, then the text
-    // does.
+    // The word SLIDES OUT FROM BEHIND THE ICON. It is not typed, and it
+    // does not pop into a space that opened for it.
     //
-    // Both used to advance together, and because the label is clipped
-    // from its trailing edge you watched the word being eaten a letter
-    // at a time — "Library", "Librar", "Libr" — fading as it went. That
-    // is the weirdness: not a fade and not a slide, but a word being
-    // cut up. Staggering the fade only changed how far through the
-    // mutilation you were when it became visible.
+    // This follows `google_nav_bar`, the Flutter implementation of the
+    // Google Bottom Bar concept this pattern comes from — neither
+    // Material nor iOS ships an expanding pill, so that is where the
+    // idiom is actually worked out.
     //
-    // Phased on the tween's VALUE rather than on elapsed time, so both
-    // directions come out right for free: opening runs 0 -> 1, so the
-    // width finishes before the text starts; closing runs 1 -> 0
-    // through the same map, so the text is gone before the width moves
-    // at all. The clip is only ever in motion while the label is
-    // invisible.
-    // The two intervals MEET at 0.6 rather than overlapping: at that
-    // value the width is exactly full and the text is exactly zero, so
-    // there is no instant where both are moving.
-    const handoff = 0.6;
-    final widthT = Curves.easeOutCubic.transform(
-      (reveal / handoff).clamp(0.0, 1.0),
-    );
-    final textIn = Curves.easeOut.transform(
-      ((reveal - handoff) / (1 - handoff)).clamp(0.0, 1.0),
-    );
+    // Two earlier attempts were wrong in opposite directions. Clipping
+    // from the LEADING edge spells the word out a letter at a time.
+    // Splitting width and fade into non-overlapping phases avoids that
+    // but grows an empty capsule and then pops text into it — two
+    // events where there should be one gesture.
+    //
+    // The fix is the clip's ALIGNMENT. Anchored to the trailing edge,
+    // the text is laid out whole and its right edge tracks the opening
+    // clip, so the word travels out from under the glyph as one object
+    // while its leading letters are uncovered.
+    //
+    // The fade is then very late and very steep — `easeInExpo` is ~0.25
+    // at four-fifths open — so the part of the slide where letters are
+    // still half-covered happens below the threshold of being read.
+    // `google_nav_bar` uses `pow(value, 13)` for the same reason.
+    final textIn = Curves.easeInExpo.transform(reveal);
 
     // The TARGET is 48 dp; the lozenge is not.
     //
@@ -854,7 +852,7 @@ class _BesideBody extends StatelessWidget {
         children: [
           Container(
             padding: EdgeInsets.symmetric(
-              horizontal: 12 + 4 * widthT,
+              horizontal: 12 + 4 * reveal,
               vertical: 9,
             ),
             decoration: BoxDecoration(
@@ -875,8 +873,9 @@ class _BesideBody extends StatelessWidget {
                 // jump, and nothing is laid out twice.
                 ClipRect(
                   child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    widthFactor: widthT,
+                    // TRAILING edge — this is the whole trick. See above.
+                    alignment: AlignmentDirectional.centerEnd,
+                    widthFactor: reveal,
                     // REQUIRED. An Align with a widthFactor and no
                     // heightFactor takes all the height its constraints
                     // allow — in a bottom bar that is the whole screen, so
@@ -887,7 +886,7 @@ class _BesideBody extends StatelessWidget {
                     // was dropped when this was rewritten.
                     heightFactor: 1,
                     child: Padding(
-                      padding: EdgeInsetsDirectional.only(start: 8 * widthT),
+                      padding: EdgeInsetsDirectional.only(start: 8 * reveal),
                       // The tile already carries this name in its own
                       // Semantics. Without excluding it here the label is
                       // announced twice — and for an unselected tab the
