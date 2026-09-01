@@ -501,7 +501,15 @@ class _NavTile extends ConsumerWidget {
   /// How wide the `beside` label may grow — see the LayoutBuilder above.
   final double maxLabelWidth;
 
-  static const Duration _duration = Duration(milliseconds: 260);
+  /// ONE duration for both directions, deliberately.
+  ///
+  /// A shorter exit was tried and is wrong here: the tiles size
+  /// themselves, so the row's total width is only constant while the
+  /// tab closing and the tab opening move on the same clock. Run them at
+  /// different speeds and the total dips mid-transition, `spaceEvenly`
+  /// redistributes the difference, and every OTHER tab drifts and comes
+  /// back.
+  static const Duration _duration = Duration(milliseconds: 280);
   static const Curve _curve = Curves.easeOutCubic;
 
   @override
@@ -558,6 +566,7 @@ class _NavTile extends ConsumerWidget {
                     t: t,
                     count: count,
                     maxLabelWidth: maxLabelWidth,
+                    selected: selected,
                     icon: _AnimatedNavIcon(
                       outlined: destination.icon,
                       filled: destination.selectedIcon,
@@ -763,6 +772,7 @@ class _BesideBody extends StatelessWidget {
     required this.t,
     required this.count,
     required this.maxLabelWidth,
+    required this.selected,
   });
 
   final Widget icon;
@@ -776,6 +786,10 @@ class _BesideBody extends StatelessWidget {
   final double t;
   final int count;
   final double maxLabelWidth;
+
+  /// Which direction this tile is travelling. The reveal is not
+  /// symmetric — see [build].
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -798,13 +812,31 @@ class _BesideBody extends StatelessWidget {
     // Collapsing is the same curve run backwards, so the label is gone
     // before the space closes — the alternative is text sliding under a
     // clip edge, which looks like a glitch.
-    // The interval starts LATE on purpose. `reveal` is already eased by
-    // `easeOutCubic`, so it reaches ~0.54 within a quarter of the
-    // duration; an interval starting at a third put the text at half
-    // opacity while the clip was still half shut — measurably a
-    // stagger, and visibly the same smear it was meant to fix.
-    final textIn = Curves.easeInOut.transform(
-      ((reveal - 0.45) / 0.55).clamp(0.0, 1.0),
+    // TWO PHASES that do not overlap: the space moves, then the text
+    // does.
+    //
+    // Both used to advance together, and because the label is clipped
+    // from its trailing edge you watched the word being eaten a letter
+    // at a time — "Library", "Librar", "Libr" — fading as it went. That
+    // is the weirdness: not a fade and not a slide, but a word being
+    // cut up. Staggering the fade only changed how far through the
+    // mutilation you were when it became visible.
+    //
+    // Phased on the tween's VALUE rather than on elapsed time, so both
+    // directions come out right for free: opening runs 0 -> 1, so the
+    // width finishes before the text starts; closing runs 1 -> 0
+    // through the same map, so the text is gone before the width moves
+    // at all. The clip is only ever in motion while the label is
+    // invisible.
+    // The two intervals MEET at 0.6 rather than overlapping: at that
+    // value the width is exactly full and the text is exactly zero, so
+    // there is no instant where both are moving.
+    const handoff = 0.6;
+    final widthT = Curves.easeOutCubic.transform(
+      (reveal / handoff).clamp(0.0, 1.0),
+    );
+    final textIn = Curves.easeOut.transform(
+      ((reveal - handoff) / (1 - handoff)).clamp(0.0, 1.0),
     );
 
     // The TARGET is 48 dp; the lozenge is not.
@@ -822,7 +854,7 @@ class _BesideBody extends StatelessWidget {
         children: [
           Container(
             padding: EdgeInsets.symmetric(
-              horizontal: 12 + 4 * reveal,
+              horizontal: 12 + 4 * widthT,
               vertical: 9,
             ),
             decoration: BoxDecoration(
@@ -844,7 +876,7 @@ class _BesideBody extends StatelessWidget {
                 ClipRect(
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
-                    widthFactor: reveal,
+                    widthFactor: widthT,
                     // REQUIRED. An Align with a widthFactor and no
                     // heightFactor takes all the height its constraints
                     // allow — in a bottom bar that is the whole screen, so
@@ -855,7 +887,7 @@ class _BesideBody extends StatelessWidget {
                     // was dropped when this was rewritten.
                     heightFactor: 1,
                     child: Padding(
-                      padding: EdgeInsetsDirectional.only(start: 8 * reveal),
+                      padding: EdgeInsetsDirectional.only(start: 8 * widthT),
                       // The tile already carries this name in its own
                       // Semantics. Without excluding it here the label is
                       // announced twice — and for an unselected tab the

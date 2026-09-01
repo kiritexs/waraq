@@ -225,6 +225,71 @@ void main() {
       }
     });
 
+    testWidgets('the label is never visible while the clip is moving', (
+      tester,
+    ) async {
+      // The reported weirdness, stated as a property.
+      //
+      // The label is clipped from its trailing edge, and the fade used
+      // to run at the same time as the clip — so you watched the word
+      // being eaten a letter at a time while it faded. Staggering the
+      // fade only moved how far through that you were when it became
+      // visible; it did not stop it happening.
+      //
+      // So: whenever any text is on screen, the tile it lives in must
+      // already be at its full width. Sampled ACROSS the transition,
+      // both entering and leaving, because both ends were always fine.
+      await settings.setNavLabels(NavLabels.besideSelected);
+      await pump(tester);
+
+      final tiles = find.descendant(
+        of: find.byKey(appBottomNavKey),
+        matching: find.byType(InkWell),
+      );
+      double alphaOf(int i) {
+        final t = tester.widget<Text>(
+          find.descendant(of: tiles.at(i), matching: find.byType(Text)),
+        );
+        return t.style?.color?.a ?? 0;
+      }
+
+      // Each tile against ITS OWN settled width: "Browse" is a shorter
+      // word than "Library", so one baseline for both compares a tab to
+      // a width it never has.
+      final settled = <int, double>{0: tester.getSize(tiles.at(0)).width};
+      await tester.tap(tiles.at(3));
+      await tester.pumpAndSettle();
+      settled[3] = tester.getSize(tiles.at(3)).width;
+
+      final bad = <String>[];
+
+      // Now go back, and watch the whole crossing.
+      await tester.tap(tiles.at(0));
+      await tester.pump();
+      for (var ms = 20; ms <= 320; ms += 20) {
+        await tester.pump(const Duration(milliseconds: 20));
+        for (final i in [0, 3]) {
+          final alpha = alphaOf(i);
+          if (alpha <= 0.05) continue;
+          final width = tester.getSize(tiles.at(i)).width;
+          if (width < settled[i]! * 0.97) {
+            bad.add(
+              '${ms}ms tab$i: alpha=${alpha.toStringAsFixed(2)} at '
+              '${width.toStringAsFixed(0)}dp of ${settled[i]}',
+            );
+          }
+        }
+      }
+      expect(
+        bad,
+        isEmpty,
+        reason: 'text drawn inside a clip that was still moving — '
+            '${bad.join("; ")}',
+      );
+      await tester.pumpAndSettle();
+      await unmount(tester);
+    });
+
     testWidgets('the bar is a bar, not the whole screen', (tester) async {
       // An `Align` with a widthFactor and NO heightFactor takes every
       // pixel of height its constraints allow. In a bottom bar that is
