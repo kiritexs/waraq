@@ -26,6 +26,8 @@
 
 import 'dart:math' as math;
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback, SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -261,6 +263,10 @@ class _BottomNavLayout extends StatelessWidget {
     // screens keep clearing it with their existing scroll padding — no
     // manual `viewPadding` maths at any call site.
     final nav = _AppBottomNav(
+      // Named so tests can scope to the bar: destination labels also
+      // appear in each screen's AppBar, and an unscoped finder matches
+      // both.
+      key: appBottomNavKey,
       destinations: destinations,
       currentBranch: navigationShell.currentIndex,
       onSelected: onSelected,
@@ -293,6 +299,9 @@ class _BottomNavLayout extends StatelessWidget {
   }
 }
 
+/// Identifies the bottom bar for tests.
+const Key appBottomNavKey = Key('appBottomNav');
+
 /// The bottom bar: equal-width slots in one of two containers.
 ///
 /// The two styles differ ONLY in the container — gutters, corner radius,
@@ -301,6 +310,7 @@ class _BottomNavLayout extends StatelessWidget {
 /// whole reason offering both is cheap rather than twice the work.
 class _AppBottomNav extends StatelessWidget {
   const _AppBottomNav({
+    super.key,
     required this.destinations,
     required this.currentBranch,
     required this.onSelected,
@@ -324,53 +334,137 @@ class _AppBottomNav extends StatelessWidget {
         ? const BorderRadius.vertical(
             top: Radius.circular(AppRadius.bottomSheet),
           )
-        : BorderRadius.circular(AppRadius.nav);
+        // A TRUE capsule, not `AppRadius.nav`. 28 on a ~60 dp bar leaves
+        // a short straight run at each end, which is what made the pill
+        // read as "a rounded rectangle" rather than the continuous
+        // rounded ends an iOS floating bar has. Half the height can
+        // never be over-rounded.
+        : BorderRadius.circular(999);
 
-    final row = Row(
-      children: [
-        for (final d in destinations)
-          Expanded(
-            child: _NavTile(
-              destination: d,
-              selected: d.branch == currentBranch,
-              labels: prefs.labels,
-              onTap: () {
-                if (d.branch != currentBranch) HapticFeedback.lightImpact();
-                onSelected(d.branch);
-              },
-            ),
-          ),
-      ],
+    Widget tileFor(_NavDest d) => _NavTile(
+      destination: d,
+      selected: d.branch == currentBranch,
+      labels: prefs.labels,
+      onTap: () {
+        if (d.branch != currentBranch) HapticFeedback.lightImpact();
+        onSelected(d.branch);
+      },
     );
 
-    return DecoratedBox(
+    // Equal slots for the stacked modes, so selecting a tab never moves
+    // its neighbours. `beside` is the exception ON PURPOSE: the active
+    // pill has to grow to fit its label, and that growth is the effect —
+    // fixed slots would either clip the label or reserve its width on
+    // every tab, which is the same as showing them all.
+    final row = prefs.labels.isBeside
+        // SELF-SIZING tiles, spaced evenly. Not `Expanded` (equal slots
+        // force the collapsed glyphs to hog width the label needs) and
+        // not `Flexible` (loose, so everything packs to the leading
+        // edge). Each tile is exactly as wide as its content and
+        // `spaceEvenly` distributes what is left — which is how this bar
+        // worked before the fixed-slot rewrite, and it was right.
+        ? LayoutBuilder(
+            builder: (context, constraints) {
+              // Self-sizing tiles cannot be told to shrink, so the label
+              // has to be given a width it is allowed to reach. Derived
+              // from the bar rather than guessed: with five tabs at
+              // 360 dp a fixed cap overflowed by under a pixel, which is
+              // invisible in a screenshot and still an error.
+              const collapsed = 46.0; // glyph + its padding
+              const chrome = 62.0; // the selected pill minus its label
+              final budget =
+                  constraints.maxWidth -
+                  (destinations.length - 1) * collapsed -
+                  chrome;
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final d in destinations)
+                    _NavTile(
+                      destination: d,
+                      selected: d.branch == currentBranch,
+                      labels: prefs.labels,
+                      maxLabelWidth: budget.clamp(0.0, 104.0),
+                      onTap: () {
+                        if (d.branch != currentBranch) {
+                          HapticFeedback.lightImpact();
+                        }
+                        onSelected(d.branch);
+                      },
+                    ),
+                ],
+              );
+            },
+          )
+        : Row(
+            children: [
+              for (final d in destinations) Expanded(child: tileFor(d)),
+            ],
+          );
+
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(
+        6,
+        anchored ? 10 : 6,
+        6,
+        // The anchored bar swallows the gesture inset itself.
+        (anchored ? 10 : 6) + (anchored ? _safeBottom(context) : 0),
+      ),
+      child: row,
+    );
+
+    final decorated = DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
+        // TRANSLUCENT when floating. The body already scrolls behind the
+        // bar (`extendBody`), and letting that show through the blur is
+        // the single thing that most makes a floating bar read as iOS
+        // rather than as a card parked at the bottom. Opaque elsewhere:
+        // the anchored bar has the screen edge behind it, not content.
+        color: anchored
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceContainerHigh.withValues(alpha: isDark ? 0.72 : 0.78),
         borderRadius: radius,
         border: anchored
             // A single hairline along the top edge only — the other
             // three sides are against the screen.
             ? Border(top: BorderSide(color: scheme.outlineVariant, width: 0.6))
-            : Border.all(color: scheme.outlineVariant, width: 0.6),
+            // Glass reads as an edge catching light, so the stroke is
+            // brighter than the flat outline and thinner.
+            : Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : Colors.white.withValues(alpha: 0.55),
+                width: 0.8,
+              ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.09),
-            blurRadius: anchored ? 20 : 28,
-            spreadRadius: anchored ? -10 : -6,
+            // Wider and softer when floating: a small tight shadow reads
+            // as a drop shadow on a card, a large diffuse one reads as
+            // an object hovering above the page.
+            color: Colors.black.withValues(
+              alpha: isDark ? (anchored ? 0.5 : 0.42) : (anchored ? 0.09 : 0.13),
+            ),
+            blurRadius: anchored ? 20 : 34,
+            spreadRadius: anchored ? -10 : -8,
             // Anchored lifts UPWARD off the content; floating casts down.
-            offset: Offset(0, anchored ? -6 : 12),
+            offset: Offset(0, anchored ? -6 : 14),
           ),
         ],
       ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          6,
-          anchored ? 10 : 6,
-          6,
-          // The anchored bar swallows the gesture inset itself.
-          (anchored ? 10 : 6) + (anchored ? _safeBottom(context) : 0),
-        ),
-        child: row,
+      child: content,
+    );
+
+    if (anchored) return decorated;
+
+    // The blur itself. Clipped to the capsule so it cannot bleed past
+    // the corners, and applied only for the floating style — a backdrop
+    // filter over the full-width anchored bar costs a full-screen
+    // texture read per frame for an effect nothing would show through.
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: decorated,
       ),
     );
   }
@@ -387,12 +481,16 @@ class _NavTile extends ConsumerWidget {
     required this.selected,
     required this.labels,
     required this.onTap,
+    this.maxLabelWidth = 104,
   });
 
   final _NavDest destination;
   final bool selected;
   final NavLabels labels;
   final VoidCallback onTap;
+
+  /// How wide the `beside` label may grow — see the LayoutBuilder above.
+  final double maxLabelWidth;
 
   static const Duration _duration = Duration(milliseconds: 260);
   static const Curve _curve = Curves.easeOutCubic;
@@ -408,9 +506,10 @@ class _NavTile extends ConsumerWidget {
 
     // Labels-off still needs the name spoken, and a bare glyph needs it
     // even more than a labelled one.
+    final beside = labels.isBeside;
     final showLabel =
-        labels == NavLabels.all ||
-        (labels == NavLabels.selectedOnly && selected);
+        labels.namesEveryTab ||
+        ((labels == NavLabels.selectedOnly || beside) && selected);
 
     // Clamp only the nav's own type. The bar is fixed-height chrome, and
     // unbounded scaling overflowed it by ~43px at 2.0x; body copy
@@ -426,9 +525,17 @@ class _NavTile extends ConsumerWidget {
         duration: _duration,
         curve: _curve,
         builder: (context, t, _) {
+          // TWO colours, because the label is INSIDE the pill in
+          // `beside` and outside it when stacked. One shared colour
+          // would paint an `onPrimary` label onto the bar itself — white
+          // text on a pale surface.
+          // ONE colour again. iOS tints the glyph and the label with
+          // the app's accent and leaves the background neutral, so both
+          // sit on the same quiet lozenge and there is no longer an
+          // `onPrimary` case to keep separate.
           final color = Color.lerp(
             scheme.onSurfaceVariant,
-            scheme.onPrimaryContainer,
+            scheme.primary,
             t,
           )!;
           return InkWell(
@@ -437,7 +544,23 @@ class _NavTile extends ConsumerWidget {
             splashFactory: NoSplash.splashFactory,
             highlightColor: Colors.transparent,
             hoverColor: scheme.primary.withValues(alpha: 0.06),
-            child: Padding(
+            child: beside
+                ? _BesideBody(
+                    label: destination.label,
+                    showLabel: showLabel,
+                    color: color,
+                    scale: scale,
+                    t: t,
+                    count: count,
+                    maxLabelWidth: maxLabelWidth,
+                    icon: _AnimatedNavIcon(
+                      outlined: destination.icon,
+                      filled: destination.selectedIcon,
+                      color: color,
+                      t: t,
+                    ),
+                  )
+                : Padding(
               // 8 + 26 (puck) + label row keeps the tile at or above the
               // 48dp Android / 44pt iOS minimum in every label mode —
               // icon-only included, which is the tight one.
@@ -460,23 +583,22 @@ class _NavTile extends ConsumerWidget {
                       // the active destination sit visibly higher than
                       // its neighbours without moving any of them.
                       Transform.translate(
-                        offset: Offset(0, -3 * t),
+                        offset: Offset(0, -4 * t),
                         child: Container(
-                          width: 56,
-                          height: 32,
+                          width: 58,
+                          height: 34,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: scheme.primaryContainer.withValues(alpha: t),
+                            // A quiet neutral lozenge. Filling this
+                            // with the saturated accent was the wrong
+                            // read of "make it iOS": iOS puts the tint
+                            // on the GLYPH and keeps the background
+                            // neutral, so a solid indigo pill made the
+                            // bar louder rather than more familiar.
+                            color: scheme.onSurface.withValues(
+                              alpha: (isDark ? 0.14 : 0.07) * t,
+                            ),
                             borderRadius: BorderRadius.circular(99),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: (isDark ? 0.45 : 0.14) * t,
-                                ),
-                                blurRadius: 10 * t,
-                                offset: Offset(0, 4 * t),
-                              ),
-                            ],
                           ),
                           child: _AnimatedNavIcon(
                             outlined: destination.icon,
@@ -560,7 +682,11 @@ class _RailLayout extends StatelessWidget {
       ? null
       : switch (prefs.labels) {
           NavLabels.all => NavigationRailLabelType.all,
-          NavLabels.selectedOnly => NavigationRailLabelType.selected,
+          // A rail already places its label beside the icon when
+          // extended, so "beside" and "selected only" mean the same
+          // thing here — both name exactly the active destination.
+          NavLabels.selectedOnly ||
+          NavLabels.besideSelected => NavigationRailLabelType.selected,
           NavLabels.none => NavigationRailLabelType.none,
         };
 
@@ -606,6 +732,155 @@ class _RailLayout extends StatelessWidget {
           Expanded(child: navigationShell),
         ],
       ),
+    );
+  }
+}
+
+/// The `beside` tile: a capsule that grows to admit its label.
+///
+/// iOS puts the tint on the GLYPH and, since iOS 26, a quiet neutral
+/// lozenge behind the selected item — the accent names what is active,
+/// the background only locates it. An earlier pass here filled the pill
+/// with the app's saturated indigo, which is a Material idiom: it made
+/// the bar louder, not more familiar.
+///
+/// The label's width is revealed with `ClipRect` + `Align(widthFactor)`
+/// on the SAME tween as the colour and the fill, so one value drives
+/// every part of the transition. `AnimatedSize` was doing this before
+/// and could not stay in step with the rest.
+class _BesideBody extends StatelessWidget {
+  const _BesideBody({
+    required this.icon,
+    required this.label,
+    required this.showLabel,
+    required this.color,
+    required this.scale,
+    required this.t,
+    required this.count,
+    required this.maxLabelWidth,
+  });
+
+  final Widget icon;
+  final String label;
+  final bool showLabel;
+  final Color color;
+  final double scale;
+
+  /// Selection tween, 0..1 — shared with the icon morph, so the fill,
+  /// the tint and the label reveal can never disagree.
+  final double t;
+  final int count;
+  final double maxLabelWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
+    // How far the label has opened. Zero unless this mode names the
+    // selected tab, so `none` collapses to a plain glyph.
+    final reveal = showLabel ? t : 0.0;
+
+    // STAGGERED against the width, not locked to it.
+    //
+    // Fading the text on the same value that opens the space means the
+    // midpoint of the animation is a half-transparent word that is also
+    // half-clipped — two blurry things happening at once, which reads as
+    // a smear rather than as motion. The wipe makes room first; the text
+    // arrives over the last two thirds, by which point there is somewhere
+    // for it to be.
+    //
+    // Collapsing is the same curve run backwards, so the label is gone
+    // before the space closes — the alternative is text sliding under a
+    // clip edge, which looks like a glitch.
+    // The interval starts LATE on purpose. `reveal` is already eased by
+    // `easeOutCubic`, so it reaches ~0.54 within a quarter of the
+    // duration; an interval starting at a third put the text at half
+    // opacity while the clip was still half shut — measurably a
+    // stagger, and visibly the same smear it was meant to fix.
+    final textIn = Curves.easeInOut.transform(
+      ((reveal - 0.45) / 0.55).clamp(0.0, 1.0),
+    );
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: 12 + 4 * reveal,
+            vertical: 9,
+          ),
+          decoration: BoxDecoration(
+            // A quiet neutral, not the accent. No shadow and no lift:
+            // the fill plus the tinted glyph is the whole signal, and
+            // anything more turned a tab bar into a control panel.
+            color: scheme.onSurface.withValues(
+              alpha: (isDark ? 0.14 : 0.07) * t,
+            ),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              // Width-clipped reveal: the child's allocated width grows
+              // 0 -> natural with `t`, so neighbours slide rather than
+              // jump, and nothing is laid out twice.
+              ClipRect(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: reveal,
+                  // REQUIRED. An Align with a widthFactor and no
+                  // heightFactor takes all the height its constraints
+                  // allow — in a bottom bar that is the whole screen, so
+                  // the tile grew to 776 dp and its radius-99 background
+                  // became a full-height capsule. The bar looked like it
+                  // had swallowed the page, and the "hover" looked like
+                  // a stadium. The original tile carried this line; it
+                  // was dropped when this was rewritten.
+                  heightFactor: 1,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(start: 8 * reveal),
+                    // The tile already carries this name in its own
+                    // Semantics. Without excluding it here the label is
+                    // announced twice — and for an unselected tab the
+                    // second one is text clipped to zero width that
+                    // nobody can see.
+                    child: ExcludeSemantics(
+                      child: ConstrainedBox(
+                        // Bounded so a long name in any locale cannot
+                        // push the row past the bar's width.
+                        constraints: BoxConstraints(maxWidth: maxLabelWidth),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: TextScaler.linear(scale),
+                          style: text.labelLarge?.copyWith(
+                            // Alpha on the COLOUR, not an Opacity
+                            // widget: same result, without a saveLayer
+                            // on every frame of every tab.
+                            color: color.withValues(alpha: textIn),
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (count > 0)
+          PositionedDirectional(
+            top: -2,
+            end: -2,
+            child: NavBadgeDot(count: count),
+          ),
+      ],
     );
   }
 }

@@ -53,15 +53,40 @@ enum NavLabels {
   /// reading, not glyph recognition.
   all('all'),
 
-  /// Only the current tab is named. Saves a row of text at the cost of
-  /// making the other four anonymous.
+  /// Only the current tab is named, UNDER its icon. Saves a row of text
+  /// at the cost of making the other four anonymous.
   selectedOnly('selected'),
+
+  /// Only the current tab is named, BESIDE its icon — the active
+  /// destination becomes a pill containing both, the rest collapse to
+  /// glyphs.
+  ///
+  /// Placement is a value here rather than a second setting because the
+  /// two are not independent: five tabs each showing an icon AND a label
+  /// side by side need roughly 450 dp, and a phone is 360. "Beside" only
+  /// fits because just one tab is named, so offering placement and
+  /// visibility separately would create a combination that cannot
+  /// render. One list, no invalid states.
+  ///
+  /// Alone among these, it lets the selected tile CHANGE WIDTH, which
+  /// moves its neighbours. The fixed-width slots elsewhere exist so
+  /// selection never shifts anything; here the expansion IS the effect.
+  besideSelected('beside'),
 
   /// Icons only. Shortest bar; most room for the page.
   none('none');
 
   const NavLabels(this.key);
   final String key;
+
+  /// Whether this mode names the selected destination at all.
+  bool get showsSelectedLabel => this != NavLabels.none;
+
+  /// Whether the label sits beside the icon rather than under it.
+  bool get isBeside => this == NavLabels.besideSelected;
+
+  /// Whether unselected destinations are named too.
+  bool get namesEveryTab => this == NavLabels.all;
 
   static NavLabels fromKey(String? key) {
     for (final v in NavLabels.values) {

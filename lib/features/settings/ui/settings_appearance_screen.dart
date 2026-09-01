@@ -94,6 +94,7 @@ class SettingsAppearanceScreen extends ConsumerWidget {
                   for (final entry in <(NavLabels, String)>[
                     (NavLabels.all, t.navLabelsAll),
                     (NavLabels.selectedOnly, t.navLabelsSelected),
+                    (NavLabels.besideSelected, t.navLabelsBeside),
                     (NavLabels.none, t.navLabelsNone),
                   ])
                     _PickerRow(
