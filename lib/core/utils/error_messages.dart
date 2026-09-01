@@ -70,6 +70,10 @@ bool isConnectionError(Object? error) {
 /// would send the user hunting for a problem that isn't there.
 String? settingsErrorMessage(BuildContext context, Object? error) {
   final t = AppLocalizations.of(context);
+  // Before the challenge/connection checks: a rate-limit is neither a
+  // broken connection nor something the user can solve, and reporting it
+  // as either sends them after the wrong thing.
+  if (isCloudflareBlocked(error)) return t.errorCloudflareBlocked;
   if (error is DownloadedOnlyModeException) return t.errorDownloadedOnlyMode;
   // Not a connection problem and not the source misbehaving — the code
   // on disk changed. Saying so plainly is the only way the user can act
@@ -96,8 +100,22 @@ String? connectionErrorMessage(BuildContext context, Object? error) {
 /// re-wrapped in a PluginException string, so we parse the marker out of
 /// the string form. Screens use this to swap the generic error for a
 /// "Solve Cloudflare" affordance.
+/// True when Cloudflare REFUSED the request — rate limited or banned.
+///
+/// Checked before the challenge path everywhere it matters: a block has
+/// no puzzle, so offering the solve WebView for one opens a page that
+/// can never succeed.
+bool isCloudflareBlocked(Object? error) {
+  if (error == null) return false;
+  if (error is CloudflareBlockedException) return true;
+  return error.toString().contains(CloudflareBlockedException.marker);
+}
+
 Uri? cloudflareUrlFromError(Object? error) {
   if (error == null) return null;
+  // A block is not solvable — returning a URL here would put a "Solve
+  // Cloudflare" button on it.
+  if (isCloudflareBlocked(error)) return null;
   if (error is CloudflareException) return error.url;
   final s = error.toString();
   final idx = s.indexOf(CloudflareException.marker);

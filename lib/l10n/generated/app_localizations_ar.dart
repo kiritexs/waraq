@@ -1536,6 +1536,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get errorCloudflareBlocked =>
+      'حظرك هذا المصدر مؤقتًا — طلبات كثيرة جدًا. انتظر قليلًا قبل المحاولة مرة أخرى؛ لا يوجد اختبار تحقّق لحلّه في هذه الحالة.';
+
+  @override
   String get errorUntrustedPlugin =>
       'تغيَّر كود هذا المصدر منذ تثبيته، لذا لم يُشغَّل. أعد تثبيته من التصفح للموافقة على الإصدار الجديد.';
 
@@ -1945,6 +1949,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get navLabelsSelected => 'التبويب المحدد فقط';
+
+  @override
+  String get navLabelsBeside => 'بجانب الأيقونة، للتبويب النشط فقط';
 
   @override
   String get navLabelsNone => 'بدون تسميات';

@@ -37,6 +37,78 @@ const List<String> _challengeBodyMarkers = [
   'turnstile',
 ];
 
+/// Lowercased body substrings that mark a Cloudflare BLOCK — the site
+/// refusing you outright rather than asking you to prove you are human.
+///
+/// Deliberately separate from the challenge markers: a block has no
+/// puzzle to solve, so offering "Solve Cloudflare" for one sends the
+/// user into a WebView that can never succeed.
+const List<String> _blockBodyMarkers = [
+  'error 1015', // rate limited
+  'you are being rate limited',
+  'error 1020', // access denied (firewall rule)
+  'sorry, you have been blocked',
+  'error 1006', // access denied: your IP is banned
+  'error 1007',
+  'error 1008',
+  'error 1010', // browser signature banned
+  'this website is using a security service to protect itself',
+];
+
+/// True when the response is Cloudflare REFUSING the request — a
+/// temporary rate-limit or an outright ban — rather than challenging it.
+///
+/// This existed nowhere, and its absence was not a cosmetic gap. A ban
+/// arrives as HTTP 429 with an "Error 1015" page, and neither the status
+/// nor the wording matches anything [isCloudflareChallenge] looks for —
+/// it only treats 403/503 with challenge markers as Cloudflare. So the
+/// ban page was handed to the plugin as though it were the real page,
+/// parsed, and rendered AS THE CHAPTER. Downloading while blocked wrote
+/// it to disk as the chapter's text.
+///
+/// A Cloudflare fingerprint is REQUIRED before any body marker counts.
+/// Phrases like "you have been blocked" appear in real novels, and
+/// mistaking a chapter for a ban is as bad as the reverse.
+bool isCloudflareBlock({
+  int? statusCode,
+  Map<String, List<String>>? headers,
+  String? body,
+}) {
+  final lowerHeaders = <String, String>{};
+  if (headers != null) {
+    headers.forEach((k, v) {
+      lowerHeaders[k.toLowerCase()] = v.join(',').toLowerCase();
+    });
+  }
+
+  // `cf-ray` is present on every response Cloudflare serves; `server`
+  // can be rewritten by an intermediary, so either counts.
+  final isCf =
+      (lowerHeaders['server'] ?? '').contains('cloudflare') ||
+      lowerHeaders.containsKey('cf-ray');
+  if (!isCf) return false;
+
+  // An explicit mitigation that is not a challenge.
+  final mitigated = lowerHeaders['cf-mitigated'];
+  if (mitigated != null &&
+      mitigated.isNotEmpty &&
+      !mitigated.contains('challenge')) {
+    return true;
+  }
+
+  // 429 FROM CLOUDFLARE is rate limiting, whatever the body says.
+  if (statusCode == 429) return true;
+
+  final lowerBody = body?.toLowerCase();
+  if (lowerBody == null) return false;
+  final hasBlockMarker = _blockBodyMarkers.any(lowerBody.contains);
+  // A block page is served with a refusal status. Requiring one keeps a
+  // 200-OK chapter that quotes the wording from being thrown away.
+  final isRefusalStatus =
+      statusCode == 403 || statusCode == 429 || statusCode == 503;
+  return hasBlockMarker && isRefusalStatus;
+}
+
 /// True when the response looks like a Cloudflare challenge rather than
 /// real content.
 ///

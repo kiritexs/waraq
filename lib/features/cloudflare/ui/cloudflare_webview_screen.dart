@@ -58,8 +58,43 @@ class _CloudflareWebViewScreenState
 
   double _progress = 0;
 
+  /// The `cf_clearance` already in the cookie store when this screen
+  /// opened, if any.
+  ///
+  /// A clearance from an EARLIER solve survives in the WebView's cookie
+  /// store, and success used to mean nothing more than "a cf_clearance
+  /// exists". So on any site solved before, `onLoadStop` fired on the
+  /// very first load, found the old cookie, declared the challenge
+  /// passed and popped — the page appeared to open and instantly return.
+  /// The stale cookie was then re-applied, the retry hit the same
+  /// challenge, and nothing had changed.
+  ///
+  /// Captured before the first load and compared against, so only a
+  /// clearance this session actually EARNED counts.
+  String? _priorClearance;
+  bool _priorRead = false;
+
+  Future<String?> _readClearance() async {
+    final cookies = await CookieManager.instance().getCookies(
+      url: WebUri(widget.url.toString()),
+    );
+    for (final c in cookies) {
+      if (c.name == 'cf_clearance') {
+        final v = c.value?.toString() ?? '';
+        return v.isEmpty ? null : v;
+      }
+    }
+    return null;
+  }
+
   Future<void> _maybeExtract(InAppWebViewController controller) async {
     if (_done) return;
+    // First callback for this screen: whatever is here now predates it.
+    if (!_priorRead) {
+      _priorRead = true;
+      _priorClearance = await _readClearance();
+      if (_done || !mounted) return;
+    }
     final WebUri webUri = WebUri(widget.url.toString());
     final cookies = await CookieManager.instance().getCookies(url: webUri);
     Cookie? clearance;
@@ -71,6 +106,11 @@ class _CloudflareWebViewScreenState
     }
     final value = clearance?.value?.toString() ?? '';
     if (value.isEmpty) return; // challenge not yet passed
+    // Unchanged from what was already stored → this is the OLD
+    // clearance, not a solve. Staying put lets the user actually work
+    // through the challenge; Cloudflare replaces the cookie on success
+    // and the next callback sees a different value.
+    if (value == _priorClearance) return;
 
     // Re-check the guard AFTER the async cookie read: onLoadStop AND
     // onUpdateVisitedHistory can both fire for the same navigation, both

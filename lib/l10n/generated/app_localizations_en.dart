@@ -1535,6 +1535,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get errorCloudflareBlocked =>
+      'This source has temporarily blocked you — too many requests. Wait a while before trying again; there is no captcha to solve for this one.';
+
+  @override
   String get errorUntrustedPlugin =>
       'This source\'s code has changed since you installed it, so it was not run. Reinstall it from Browse to approve the new version.';
 
@@ -1925,6 +1929,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navLabelsSelected => 'Selected tab only';
+
+  @override
+  String get navLabelsBeside => 'Beside the icon, active tab only';
 
   @override
   String get navLabelsNone => 'No labels';

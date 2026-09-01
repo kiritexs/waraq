@@ -40,6 +40,21 @@ class CloudflareInterceptor extends Interceptor {
     Response<dynamic> response,
     ResponseInterceptorHandler handler,
   ) {
+    // Blocks are checked FIRST. A 429 rate-limit page can carry the
+    // word "turnstile" in its boilerplate, and reporting a ban as a
+    // solvable challenge is the worse error of the two.
+    if (_isBlocked(response)) {
+      handler.reject(
+        DioException(
+          requestOptions: response.requestOptions,
+          response: response,
+          type: DioExceptionType.badResponse,
+          error: CloudflareBlockedException(response.requestOptions.uri),
+        ),
+        true,
+      );
+      return;
+    }
     if (_isChallenge(response)) {
       handler.reject(
         DioException(
@@ -61,11 +76,23 @@ class CloudflareInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     // Already wrapped (e.g. re-entrant) — pass through untouched.
-    if (err.error is CloudflareException) {
+    if (err.error is CloudflareException ||
+        err.error is CloudflareBlockedException) {
       handler.next(err);
       return;
     }
     final response = err.response;
+    if (response != null && _isBlocked(response)) {
+      handler.next(
+        DioException(
+          requestOptions: err.requestOptions,
+          response: response,
+          type: DioExceptionType.badResponse,
+          error: CloudflareBlockedException(err.requestOptions.uri),
+        ),
+      );
+      return;
+    }
     if (response != null && _isChallenge(response)) {
       handler.next(
         DioException(
@@ -104,5 +131,27 @@ class CloudflareInterceptor extends Interceptor {
       headers: response.headers.map,
       body: body,
     );
+  }
+
+  bool _isBlocked(Response<dynamic> response) => isCloudflareBlock(
+    statusCode: response.statusCode,
+    headers: response.headers.map,
+    body: _bodyText(response),
+  );
+
+  /// Body as text for detection, sharing the bounded byte decode with
+  /// [_isChallenge] so the two cannot disagree about what they read.
+  static String? _bodyText(Response<dynamic> response) {
+    final data = response.data;
+    if (data is String) return data;
+    if (data is List<int> && data.isNotEmpty) {
+      final take = data.length < 65536 ? data.length : 65536;
+      try {
+        return String.fromCharCodes(data, 0, take);
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
   }
 }

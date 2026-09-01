@@ -27,3 +27,26 @@ class CloudflareException implements Exception {
   @override
   String toString() => '$marker $url';
 }
+
+/// Cloudflare REFUSING the request — rate limited or banned.
+///
+/// Separate from [CloudflareException] because the two need opposite
+/// affordances. A challenge is solvable and the UI offers a WebView; a
+/// block is not, and offering one sends the user into a page that can
+/// never succeed. Waiting is the only remedy.
+///
+/// Before this existed a block was not recognised as Cloudflare at all,
+/// so the refusal page reached the plugin as though it were content and
+/// was rendered as the chapter.
+class CloudflareBlockedException implements Exception {
+  CloudflareBlockedException(this.url);
+
+  final Uri url;
+
+  /// Greppable marker, same trick as [CloudflareException.marker]: the
+  /// error crosses the worker->main boundary as a string.
+  static const String marker = '__CLOUDFLARE_BLOCKED__';
+
+  @override
+  String toString() => '$marker $url';
+}

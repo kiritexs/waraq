@@ -2792,6 +2792,12 @@ abstract class AppLocalizations {
   /// **'Keep last {count}'**
   String settingsKeepReadChaptersKeep(Object count);
 
+  /// Shown when Cloudflare REFUSES the request (rate limit / ban) rather than challenging it. Says explicitly that there is nothing to solve, because the challenge path offers a WebView and users try to find one.
+  ///
+  /// In en, this message translates to:
+  /// **'This source has temporarily blocked you — too many requests. Wait a while before trying again; there is no captcha to solve for this one.'**
+  String get errorCloudflareBlocked;
+
   /// Shown when stored plugin code no longer matches what was installed
   ///
   /// In en, this message translates to:
@@ -3409,6 +3415,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Selected tab only'**
   String get navLabelsSelected;
+
+  /// Nav label option: the active destination becomes a pill holding its icon and name on one line, the rest are glyphs. Placement is folded into this list rather than offered as a separate setting because naming every tab AND placing labels beside icons cannot fit five tabs on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Beside the icon, active tab only'**
+  String get navLabelsBeside;
 
   /// Label mode: icons only.
   ///

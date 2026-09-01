@@ -573,6 +573,7 @@
   "settingsKeepReadChaptersOff": "أبدًا",
   "settingsKeepReadChaptersImmediate": "بمجرد قراءته",
   "settingsKeepReadChaptersKeep": "إبقاء آخر {count}",
+  "errorCloudflareBlocked": "حظرك هذا المصدر مؤقتًا — طلبات كثيرة جدًا. انتظر قليلًا قبل المحاولة مرة أخرى؛ لا يوجد اختبار تحقّق لحلّه في هذه الحالة.",
   "errorUntrustedPlugin": "تغيَّر كود هذا المصدر منذ تثبيته، لذا لم يُشغَّل. أعد تثبيته من التصفح للموافقة على الإصدار الجديد.",
   "settingsRevokePluginTrust": "إلغاء موافقات المصادر",
   "settingsRevokePluginTrustSubtitle": "يجب إعادة تثبيت كل مصدر مثبَّت قبل تشغيله مجددًا",
@@ -741,6 +742,7 @@
   "@navLabelsSelected": {
     "description": "Label mode: only the current destination named."
   },
+  "navLabelsBeside": "بجانب الأيقونة، للتبويب النشط فقط",
   "navLabelsNone": "بدون تسميات",
   "@navLabelsNone": {
     "description": "Label mode: icons only."
