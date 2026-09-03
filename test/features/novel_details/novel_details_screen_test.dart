@@ -142,7 +142,7 @@ Widget _wrap({
       downloadServiceProvider.overrideWith(
         (ref) async => DownloadService(
           db: db,
-          plugins: service,
+          plugins: () async => service,
           storeProvider: () async => LocalChapterStore(downloadDir),
         ),
       ),

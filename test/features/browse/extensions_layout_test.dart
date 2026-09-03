@@ -54,7 +54,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Browse').last);
-    await tester.pumpAndSettle();
+    // Bounded, for the same reason the Extensions tap below is: the
+    // Sources tab carries sections that load indefinitely without a
+    // network. This used to settle only because `downloadServiceProvider`
+    // stayed pending forever in a test — it awaited the JS plugin engine,
+    // which never starts here — so the widgets depending on it never got
+    // as far as showing a spinner. That await is gone (it made every
+    // remove/cancel wait on JavaScript booting), so the tab now reaches
+    // its real loading state and settling is no longer a property of it.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Extensions'));
     // Bounded pumps, NOT pumpAndSettle: the Available section spins on a
     // repo fetch that never resolves without a network, so the tree
@@ -129,12 +138,12 @@ void main() {
         child: const NovelApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     await tester.tap(find.text('More').last);
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     await tester.tap(find.text('Extension repositories'));
     await settle(tester);

@@ -27,13 +27,13 @@ Future<void> _pumpApp(WidgetTester tester, AppDatabase db) async {
       child: const NovelApp(),
     ),
   );
-  await tester.pumpAndSettle();
+  await _settleShell(tester);
 }
 
 Future<void> _unmount(WidgetTester tester) async {
   // Drain the Drift stream-cancellation Timer scheduled on unmount.
   await tester.pumpWidget(const SizedBox());
-  await tester.pumpAndSettle();
+  await _settleShell(tester);
 }
 
 void main() {
@@ -57,7 +57,7 @@ void main() {
 
     // Drain the 2 s snackbar timer before teardown.
     await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
     await _unmount(tester);
   });
 
@@ -74,16 +74,31 @@ void main() {
 
     // Switch to the Updates tab via the rail.
     await tester.tap(find.text('Updates'));
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
     expect(find.text('No new chapters'), findsOneWidget);
 
     // System back → back to Library, not app exit.
     await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
 
     expect(find.text('Your library is empty'), findsOneWidget);
     expect(find.text('No new chapters'), findsNothing);
 
     await _unmount(tester);
   });
+}
+
+// Bounded pumps, not pumpAndSettle.
+//
+// The shell's tabs carry sections that load indefinitely without a
+// network. They only used to reach a quiet frame because
+// `downloadServiceProvider` awaited the JS plugin engine, which never
+// starts in a test — so everything downstream of it stayed pending and
+// never got as far as showing a spinner. That await is gone: it made
+// every remove, cancel and status read wait for JavaScript to boot,
+// which froze the UI for seconds on the first "Remove download".
+Future<void> _settleShell(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
 }

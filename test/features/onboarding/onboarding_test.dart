@@ -31,6 +31,21 @@ void main() {
   setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
   tearDown(() => db.close());
 
+  /// Bounded, for the frames the main shell keeps scheduling.
+  ///
+  /// Once setup finishes the real app renders, and several of its
+  /// sections load indefinitely without a network. They only used to
+  /// settle because `downloadServiceProvider` awaited the JS plugin
+  /// engine, which never starts in a test, so the widgets depending on it
+  /// never got as far as showing a spinner. That await is gone — it made
+  /// every remove and cancel wait on JavaScript booting — so settling is
+  /// no longer a property of the shell.
+  Future<void> settleShell(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+  }
+
   Future<void> pumpApp(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 2700);
     tester.view.devicePixelRatio = 3.0;
@@ -41,7 +56,9 @@ void main() {
         child: const NovelApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    // Bounded: this renders setup on a first run, but the SHELL once
+    // onboarding is already complete — and the shell never goes quiet.
+    await settleShell(tester);
   }
 
   Future<void> unmount(WidgetTester tester) async {
@@ -75,7 +92,8 @@ void main() {
       reason: 'the flow never reached its last step',
     );
     await tester.tap(find.text('Start reading'));
-    await tester.pumpAndSettle();
+    // Lands on the real app, which does not settle — see [settleShell].
+    await settleShell(tester);
   }
 
   /// Advances to the storage step, wherever it sits in the flow.

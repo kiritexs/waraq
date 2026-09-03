@@ -47,7 +47,7 @@ void main() {
         child: const NovelApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
   }
 
   /// Scoped to the bar — every destination name also appears in its
@@ -59,7 +59,7 @@ void main() {
 
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
   }
 
   group('the stored value', () {
@@ -178,7 +178,7 @@ void main() {
         reason: 'the text was already $early opaque while still clipped',
       );
 
-      await tester.pumpAndSettle();
+      await _settleShell(tester);
       expect(alphaOf(3), closeTo(1.0, 0.01));
       await unmount(tester);
     });
@@ -258,7 +258,7 @@ void main() {
       // a width it never has.
       final settled = <int, double>{0: tester.getSize(tiles.at(0)).width};
       await tester.tap(tiles.at(3));
-      await tester.pumpAndSettle();
+      await _settleShell(tester);
       settled[3] = tester.getSize(tiles.at(3)).width;
 
       final bad = <String>[];
@@ -291,7 +291,7 @@ void main() {
         reason: 'a readable label inside a clip still well short of its '
             'width — ${bad.join("; ")}',
       );
-      await tester.pumpAndSettle();
+      await _settleShell(tester);
       await unmount(tester);
     });
 
@@ -362,7 +362,7 @@ void main() {
             '(text ${text.left.toStringAsFixed(1)}, '
             'tile ${tile.left.toStringAsFixed(1)})',
       );
-      await tester.pumpAndSettle();
+      await _settleShell(tester);
       await unmount(tester);
     });
 
@@ -531,4 +531,19 @@ void main() {
       await unmount(tester);
     });
   });
+}
+
+// Bounded pumps, not pumpAndSettle.
+//
+// The shell's tabs carry sections that load indefinitely without a
+// network. They only used to reach a quiet frame because
+// `downloadServiceProvider` awaited the JS plugin engine, which never
+// starts in a test — so everything downstream of it stayed pending and
+// never got as far as showing a spinner. That await is gone: it made
+// every remove, cancel and status read wait for JavaScript to boot,
+// which froze the UI for seconds on the first "Remove download".
+Future<void> _settleShell(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
 }

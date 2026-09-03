@@ -37,9 +37,17 @@ void main() {
         child: const NovelApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    // Bounded throughout: the shell and the Browse tab both carry
+    // sections that load indefinitely without a network. They only used
+    // to settle because `downloadServiceProvider` awaited the JS plugin
+    // engine, which never starts in a test — an await since removed,
+    // because it made every remove and cancel wait for JavaScript to
+    // boot before deleting a file.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byIcon(Icons.explore_outlined).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     // Sources → Extensions.
     await tester.tap(find.text('Extensions'));
     // Bounded pumps, NOT pumpAndSettle: the Available section spins

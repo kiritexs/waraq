@@ -47,7 +47,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('waraq_migrate_dl_');
     service = DownloadService(
       db: db,
-      plugins: _FakePlugins(),
+      plugins: () async => _FakePlugins(),
       storeProvider: () async => LocalChapterStore(tmp),
       retryBackoff: (_) => Duration.zero,
     );

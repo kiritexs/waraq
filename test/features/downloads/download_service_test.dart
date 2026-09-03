@@ -155,7 +155,7 @@ Future<List<int>> _seedSource(
   });
   final svc = DownloadService(
     db: db,
-    plugins: plugins ?? _FakePlugins(),
+    plugins: () async => plugins ?? _FakePlugins(),
     storeProvider: () async => LocalChapterStore(tmp),
     // Collapse the retry backoff: the production schedule really sleeps
     // 2s then 4s, which would make every failure test a 6-second test.
@@ -361,7 +361,7 @@ void main() {
 
       final svc2 = DownloadService(
         db: db2,
-        plugins: _FakePlugins(),
+        plugins: () async => _FakePlugins(),
         storeProvider: () async => LocalChapterStore(first.tmp),
       );
       expect(await svc2.rescanStorage(), 2);
@@ -717,7 +717,7 @@ void main() {
 
       final broken = DownloadService(
         db: db,
-        plugins: _FakePlugins(),
+        plugins: () async => _FakePlugins(),
         storeProvider: () async => _UnreadableStore(),
         retryBackoff: (_) => Duration.zero,
       );
@@ -1021,7 +1021,7 @@ void main() {
       final (:db, tmp: _, svc: _) = _make();
       final broken = DownloadService(
         db: db,
-        plugins: _FakePlugins(),
+        plugins: () async => _FakePlugins(),
         storeProvider: () async => _UnreadableStore(),
         retryBackoff: (_) => Duration.zero,
       );

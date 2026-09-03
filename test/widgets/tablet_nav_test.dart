@@ -50,12 +50,12 @@ void main() {
         child: const NovelApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
   }
 
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
   }
 
   /// A library novel with [count] genuinely-new unread chapters.
@@ -163,7 +163,7 @@ void main() {
       for (final width in [700.0, 1000.0]) {
         await pumpAt(tester, width);
         await tester.tap(find.byIcon(Icons.explore_outlined).first);
-        await tester.pumpAndSettle();
+        await _settleShell(tester);
         expect(
           tester.takeException(),
           isNull,
@@ -176,7 +176,7 @@ void main() {
     testWidgets('the segmented sub-tabs survive a wide rail', (tester) async {
       await pumpAt(tester, 1000);
       await tester.tap(find.byIcon(Icons.explore_outlined).first);
-      await tester.pumpAndSettle();
+      await _settleShell(tester);
       expect(tester.takeException(), isNull);
       await unmount(tester);
     });
@@ -198,4 +198,14 @@ void main() {
       await unmount(tester);
     });
   });
+}
+
+// Bounded pumps, not pumpAndSettle — see the note in
+// `adaptive_shell_back_test.dart`. The Browse tab loads indefinitely
+// without a network, and it only used to settle because the download
+// service awaited the JS plugin engine and never resolved.
+Future<void> _settleShell(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
 }

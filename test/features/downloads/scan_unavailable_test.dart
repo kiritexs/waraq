@@ -84,7 +84,7 @@ void main() {
       var root = tmp;
       final service = DownloadService(
         db: db,
-        plugins: _FakePlugins(),
+        plugins: () async => _FakePlugins(),
         storeProvider: () async => LocalChapterStore(root),
         retryBackoff: (_) => Duration.zero,
       );

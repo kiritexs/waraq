@@ -61,7 +61,7 @@ void main() {
     settings.setDownloadChapterImages(saveImages);
     return DownloadService(
       db: db,
-      plugins: _FakePlugins(),
+      plugins: () async => _FakePlugins(),
       storeProvider: () async => LocalChapterStore(tmp),
       settings: settings,
       retryBackoff: (_) => Duration.zero,

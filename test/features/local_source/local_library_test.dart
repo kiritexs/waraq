@@ -296,7 +296,7 @@ void main() {
     setUp(() {
       downloads = DownloadService(
         db: db,
-        plugins: _NoPlugins(),
+        plugins: () async => _NoPlugins(),
         storeProvider: () async => LocalChapterStore(root),
         retryBackoff: (_) => Duration.zero,
       );

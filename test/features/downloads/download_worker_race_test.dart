@@ -68,7 +68,7 @@ void main() {
 
   DownloadService build() => DownloadService(
     db: db,
-    plugins: plugins,
+    plugins: () async => plugins,
     storeProvider: () async => LocalChapterStore(tmp),
     retryBackoff: (_) => Duration.zero,
     notifications: notifier,

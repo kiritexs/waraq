@@ -130,10 +130,21 @@ Duration defaultRetryBackoff(int attempt) =>
 /// untrusted as a cover URL.
 typedef ImageBytesFetcher = Future<List<int>?> Function(String url);
 
+/// Resolves the plugin engine, on demand.
+///
+/// A FUNCTION and not a `PluginService`, because constructing one spins
+/// up the QuickJS worker isolate. This service needs it in exactly one
+/// place — fetching a chapter's text — while removing a download, reading
+/// a status or cancelling need only the database and the file store.
+/// Taking the engine as a constructor argument made every one of those
+/// wait for JavaScript to boot: the first tap on "Remove download" after
+/// launch froze the UI for seconds before deleting a single file.
+typedef PluginServiceResolver = Future<PluginService> Function();
+
 class DownloadService {
   DownloadService({
     required AppDatabase db,
-    required PluginService plugins,
+    required PluginServiceResolver plugins,
     required ChapterStoreProvider storeProvider,
     ChapterBodyCacheLookup? cachedChapterBody,
     ChapterCacheInvalidator? invalidateChapterCache,
@@ -164,7 +175,7 @@ class DownloadService {
   /// Null when images should not be saved at all — no fetcher, no
   /// requests, and the chapter still downloads.
   final ImageBytesFetcher? _fetchImageBytes;
-  final PluginService _plugins;
+  final PluginServiceResolver _plugins;
   final ChapterStoreProvider _storeProvider;
   final NotificationService _notifications;
 
@@ -851,7 +862,7 @@ class DownloadService {
   ) async {
     for (var attempt = 0; ; attempt++) {
       try {
-        return await _plugins.getChapter(sourceId, chapterUrl);
+        return await (await _plugins()).getChapter(sourceId, chapterUrl);
       } catch (e) {
         if (attempt >= _maxFetchAttempts - 1) rethrow;
         if (kDebugMode) {
@@ -1376,10 +1387,12 @@ class DownloadService {
 
 final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
   final db = ref.watch(databaseProvider);
-  final plugins = await ref.watch(pluginServiceProvider.future);
   return DownloadService(
     db: db,
-    plugins: plugins,
+    // Resolved only when a chapter is actually FETCHED. Awaiting it here
+    // made the whole service — and therefore every remove, cancel and
+    // status read — block on the JS engine starting.
+    plugins: () => ref.read(pluginServiceProvider.future),
     // Resolve the store lazily on every use so a folder the user picks
     // (or re-picks) mid-session takes effect without a restart.
     storeProvider: () => ref.read(chapterStoreProvider.future),

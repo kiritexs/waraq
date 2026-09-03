@@ -50,12 +50,12 @@ void main() {
         child: const NovelApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
   }
 
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
   }
 
   testWidgets('all five destinations show by default', (tester) async {
@@ -87,7 +87,7 @@ void main() {
     await pumpApp(tester);
 
     await tester.tap(find.text('History').last);
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
 
     expect(find.text('No reading history yet'), findsOneWidget);
     await unmount(tester);
@@ -100,7 +100,7 @@ void main() {
     await pumpApp(tester);
 
     await tester.tap(find.text('Browse').last);
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
 
     // Browse's own sub-tabs are the proof we're on the right branch.
     expect(find.text('Extensions'), findsOneWidget);
@@ -113,11 +113,11 @@ void main() {
     await pumpApp(tester);
 
     await tester.tap(find.text('More').last);
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
     expect(find.text('History'), findsOneWidget);
 
     await tester.tap(find.text('History'));
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
     expect(find.text('No reading history yet'), findsOneWidget);
     await unmount(tester);
   });
@@ -127,7 +127,7 @@ void main() {
     // appears twice one tap apart.
     await pumpApp(tester);
     await tester.tap(find.text('More').last);
-    await tester.pumpAndSettle();
+    await _settleShell(tester);
 
     // Only the nav's own label remains.
     expect(find.text('History'), findsOneWidget);
@@ -304,4 +304,19 @@ void main() {
       await unmount(tester);
     });
   });
+}
+
+// Bounded pumps, not pumpAndSettle.
+//
+// The shell's tabs carry sections that load indefinitely without a
+// network. They only used to reach a quiet frame because
+// `downloadServiceProvider` awaited the JS plugin engine, which never
+// starts in a test — so everything downstream of it stayed pending and
+// never got as far as showing a spinner. That await is gone: it made
+// every remove, cancel and status read wait for JavaScript to boot,
+// which froze the UI for seconds on the first "Remove download".
+Future<void> _settleShell(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
 }

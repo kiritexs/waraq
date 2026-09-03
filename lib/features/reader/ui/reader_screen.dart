@@ -1175,6 +1175,25 @@ class _ChapterImage extends ConsumerWidget {
   }
 }
 
+/// Saved chapter images already resolved this session, keyed by their
+/// storage segments.
+///
+/// Two problems this solves, both reported as the reader "reloading
+/// images and lagging":
+///
+///   * `ListView.builder` destroys an off-screen item's State and builds
+///     a fresh one when it scrolls back, so every pass over the same
+///     picture re-read it from disk — and on Android that is a
+///     content-provider round trip, mid-scroll.
+///   * `Image.memory(Uint8List.fromList(bytes))` mints a NEW provider
+///     identity on every build, which misses Flutter's image cache and
+///     re-DECODES the picture each time. Holding one `MemoryImage`
+///     instance per image keeps that identity stable, so it decodes once.
+///
+/// A miss is cached too (as null), so a chapter with no saved copy does
+/// not re-check the store on every scroll.
+final Map<String, MemoryImage?> _savedChapterImages = <String, MemoryImage?>{};
+
 /// Draws the copy saved beside the chapter when there is one, and only
 /// then falls back to the network.
 ///
@@ -1218,56 +1237,79 @@ class _LocalOrNetworkImage extends ConsumerStatefulWidget {
 }
 
 class _LocalOrNetworkImageState extends ConsumerState<_LocalOrNetworkImage> {
-  /// Resolved once per mounted image, not per frame: the reader rebuilds
-  /// on every settings tweak and scroll-driven repaint, and a store lookup
-  /// per build would hit the filesystem — or an Android content provider —
-  /// continuously.
-  late final Future<List<int>?> _local = _read();
+  late final List<String> _segments = chapterImageSegments(
+    sourceId: widget.sourceId,
+    novelUrl: widget.novelUrl,
+    novelTitle: widget.novelTitle,
+    imageUrl: widget.url,
+  );
 
-  Future<List<int>?> _read() async {
+  late final String _key = _segments.join('/');
+
+  /// Null until resolved. Set synchronously from the cache when this
+  /// image has been seen before, so a scroll back does not flicker
+  /// through the placeholder again.
+  Future<MemoryImage?>? _pending;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_savedChapterImages.containsKey(_key)) _pending = _read();
+  }
+
+  Future<MemoryImage?> _read() async {
     try {
       final store = await ref.read(chapterStoreProvider.future);
-      if (!store.isReady) return null;
-      return await store.readAuxFile(
-        chapterImageSegments(
-          sourceId: widget.sourceId,
-          novelUrl: widget.novelUrl,
-          novelTitle: widget.novelTitle,
-          imageUrl: widget.url,
-        ),
-      );
+      if (!store.isReady) return _remember(null);
+      final bytes = await store.readAuxFile(_segments);
+      if (bytes == null || bytes.isEmpty) return _remember(null);
+      return _remember(MemoryImage(Uint8List.fromList(bytes)));
     } catch (_) {
       // No folder chosen, no permission, nothing saved — all mean the
       // same thing here: use the network.
-      return null;
+      return _remember(null);
     }
+  }
+
+  MemoryImage? _remember(MemoryImage? image) {
+    _savedChapterImages[_key] = image;
+    return image;
+  }
+
+  Widget _draw(BuildContext context, MemoryImage? image) {
+    if (image == null) {
+      // Nothing saved — the network tier draws its own placeholder.
+      return widget.fallback(context);
+    }
+    return Image(
+      image: ResizeImage(
+        image,
+        // Capped like every other decode in this app: a decoded bitmap is
+        // 4 bytes per pixel however small the file is, and these bytes
+        // came from a source-supplied URL.
+        width: _kChapterImageDecodeWidth,
+        policy: ResizeImagePolicy.fit,
+      ),
+      width: double.infinity,
+      fit: BoxFit.fitWidth,
+      // Already decoded and cached by Flutter — no fade, or every scroll
+      // back would flash.
+      gaplessPlayback: true,
+      errorBuilder: (context, _, _) => widget.fallback(context),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<int>?>(
-      future: _local,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return widget.pending(context);
-        }
-        final bytes = snap.data;
-        if (bytes != null && bytes.isNotEmpty) {
-          return Image.memory(
-            Uint8List.fromList(bytes),
-            width: double.infinity,
-            fit: BoxFit.fitWidth,
-            // Capped like every other decode in this app — the bytes came
-            // from a source-supplied URL, and a decoded bitmap is 4 bytes
-            // per pixel however small the file is.
-            cacheWidth: _kChapterImageDecodeWidth,
-            errorBuilder: (context, _, _) => widget.fallback(context),
-          );
-        }
-        // Nothing saved — go to the network, which draws its own
-        // placeholder while it loads.
-        return widget.fallback(context);
-      },
+    // Seen before: draw immediately, no placeholder, no store round trip.
+    if (_savedChapterImages.containsKey(_key)) {
+      return _draw(context, _savedChapterImages[_key]);
+    }
+    return FutureBuilder<MemoryImage?>(
+      future: _pending,
+      builder: (context, snap) => snap.connectionState == ConnectionState.done
+          ? _draw(context, snap.data)
+          : widget.pending(context),
     );
   }
 }
