@@ -361,6 +361,17 @@ class AppSettingKeys {
   /// this chapter is left", and it costs no space we weren't using.
   static const String readerShowProgress = 'reader_show_progress';
 
+  /// Whether a picture inside a chapter is drawn while reading.
+  ///
+  /// Deliberately about DISPLAY only. Saving images alongside a
+  /// downloaded chapter is a separate question — data now versus
+  /// storage forever — and it needs the downloaded-chapter format to be
+  /// able to reference a file, which it cannot yet. That switch arrives
+  /// with the capability, not before it: a setting that gates nothing
+  /// is worse than no setting.
+  static const String readerShowImages = 'reader_show_images';
+
+
   /// Boolean — when ON, reading a chapter records NO history entry and
   /// does not advance read state. Default OFF.
   static const String incognitoMode = 'incognito_mode';
@@ -510,6 +521,17 @@ class AppSettingsService {
 
   Future<void> setShowNsfwSources(bool show) =>
       set(AppSettingKeys.showNsfwSources, show ? 'true' : 'false');
+
+  /// Default TRUE: an image is content the author put there, and an app
+  /// that hides it by default looks like it is losing chapters.
+  Future<bool> getReaderShowImages() async =>
+      (await get(AppSettingKeys.readerShowImages)) != 'false';
+
+  Future<void> setReaderShowImages(bool show) =>
+      set(AppSettingKeys.readerShowImages, show ? 'true' : 'false');
+
+  Stream<bool> watchReaderShowImages() =>
+      watch(AppSettingKeys.readerShowImages).map((v) => v != 'false');
 
   Stream<bool> watchShowNsfwSources() {
     return watch(AppSettingKeys.showNsfwSources).map((v) => v == 'true');
@@ -1290,6 +1312,10 @@ final appLocaleProvider = StreamProvider<Locale?>((ref) {
 /// Reactive reader-screen theme preset. `ReaderScreen` watches this
 /// and rebuilds its body bg + text colours when the user flips the
 /// picker — see `resolveReaderColors` for the (bg, text) tuple.
+final readerShowImagesProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderShowImages();
+});
+
 final readerThemePresetProvider = StreamProvider<ReaderThemePreset>((ref) {
   return ref.watch(appSettingsServiceProvider).watchReaderThemePreset();
 });

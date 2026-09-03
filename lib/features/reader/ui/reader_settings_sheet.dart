@@ -35,6 +35,7 @@ class ReaderSettingsBundle {
     required this.margin,
     required this.keepScreenOn,
     required this.showProgress,
+    required this.showImages,
     required this.onPresetChanged,
     required this.onFontSizeChanged,
     required this.onLineHeightChanged,
@@ -43,6 +44,7 @@ class ReaderSettingsBundle {
     required this.onMarginChanged,
     required this.onKeepScreenOnChanged,
     required this.onShowProgressChanged,
+    required this.onShowImagesChanged,
   });
 
   final ReaderThemePreset preset;
@@ -54,6 +56,11 @@ class ReaderSettingsBundle {
   final bool keepScreenOn;
   final bool showProgress;
 
+  /// Whether a picture inside a chapter is drawn. Lives here rather
+  /// than in a settings screen because it is a reading decision, made
+  /// most often while looking at the chapter that prompted it.
+  final bool showImages;
+
   final ValueChanged<ReaderThemePreset> onPresetChanged;
   final ValueChanged<int> onFontSizeChanged;
   final ValueChanged<double> onLineHeightChanged;
@@ -62,6 +69,7 @@ class ReaderSettingsBundle {
   final ValueChanged<ReaderMargin> onMarginChanged;
   final ValueChanged<bool> onKeepScreenOnChanged;
   final ValueChanged<bool> onShowProgressChanged;
+  final ValueChanged<bool> onShowImagesChanged;
 }
 
 /// Opens the reader settings sheet — bottom modal on phones,
@@ -104,6 +112,7 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
   late ReaderMargin _margin = widget.bundle.margin;
   late bool _keepScreenOn = widget.bundle.keepScreenOn;
   late bool _showProgress = widget.bundle.showProgress;
+  late bool _showImages = widget.bundle.showImages;
 
   @override
   Widget build(BuildContext context) {
@@ -232,6 +241,18 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
                   onChanged: (v) {
                     setState(() => _showProgress = v);
                     widget.bundle.onShowProgressChanged(v);
+                  },
+                ),
+              ),
+              AppListRow(
+                title: t.settingsReaderShowImages,
+                subtitle: t.settingsReaderShowImagesSubtitle,
+                leadingIcon: Icons.image_outlined,
+                trailing: AdaptiveSwitch(
+                  value: _showImages,
+                  onChanged: (v) {
+                    setState(() => _showImages = v);
+                    widget.bundle.onShowImagesChanged(v);
                   },
                 ),
               ),

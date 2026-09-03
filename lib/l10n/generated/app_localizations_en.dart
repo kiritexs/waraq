@@ -1535,6 +1535,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get readerImageHidden => 'Image hidden';
+
+  @override
+  String get readerImageLoading => 'Loading image…';
+
+  @override
+  String get readerImageFailed => 'Image unavailable';
+
+  @override
+  String get settingsReaderShowImages => 'Show images in chapters';
+
+  @override
+  String get settingsReaderShowImagesSubtitle =>
+      'Novels sometimes include maps or illustrations';
+
+  @override
   String get errorCloudflareBlocked =>
       'This source has temporarily blocked you — too many requests. Wait a while before trying again; there is no captcha to solve for this one.';
 

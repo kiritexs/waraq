@@ -51,6 +51,10 @@ import '../../../widgets/error_state.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/plugin_error_banner.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
+import '../../../core/theme/theme_tokens.dart';
+import '../../../core/network/url_guard.dart';
 import '../../downloads/data/download_service.dart';
 import '../data/reader_notifier.dart';
 import 'reader_bottom_bar.dart';
@@ -734,6 +738,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                                             _readerTextAlign,
                                                         paragraphSpacingEm:
                                                             _readerParagraphSpacing,
+                                                        imageBaseUrl:
+                                                            cached.chapter.url,
                                                       );
                                                 // Reading direction restored per item so
                                                 // the scrollbar (LTR) stays right while
@@ -842,6 +848,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         // reachable from the app's own Settings screen, so a snapshot
         // taken at mount could be stale by the time the sheet opens.
         showProgress: ref.read(readerShowProgressProvider).valueOrNull ?? true,
+        showImages: ref.read(readerShowImagesProvider).valueOrNull ?? true,
         onPresetChanged: (v) {
           svc.setReaderThemePreset(v);
           setState(() => _readerPreset = v);
@@ -868,6 +875,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           setState(() => _keepScreenOn = v);
         },
         onShowProgressChanged: svc.setReaderShowProgress,
+        onShowImagesChanged: svc.setReaderShowImages,
         onMarginChanged: (v) {
           svc.setReaderMargin(v);
           setState(() => _readerMargin = v);
@@ -995,6 +1003,142 @@ class _ChapterTitleBlock extends StatelessWidget {
 /// One paragraph of body text. `textAlign: TextAlign.start` — never
 /// hard-code `left`/`right` so RTL flows correctly. `letterSpacing: 0`
 /// avoids breaking Arabic ligatures (§7).
+/// A picture the author put in the middle of the prose.
+///
+/// Not `novels.isManga` — that is for chapters which ARE images. This
+/// is a novel that occasionally carries a map or an illustration, and
+/// the two want opposite defaults.
+class _ChapterImage extends ConsumerWidget {
+  const _ChapterImage({
+    required this.token,
+    required this.baseUrl,
+    required this.textColor,
+    required this.fontSize,
+  });
+
+  final InlineToken token;
+  final String? baseUrl;
+  final Color? textColor;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final show = ref.watch(readerShowImagesProvider).valueOrNull ?? true;
+    final resolved = _absolute(token.imageUrl!, baseUrl);
+
+    // Turned off, unusable, or pointing somewhere we refuse to fetch —
+    // all three land on the same marker rather than on nothing. An image
+    // silently missing is indistinguishable from a chapter that lost its
+    // text, which is the failure this whole change exists to end.
+    final blocked = resolved == null || !isSafePluginUrl(resolved);
+    if (!show || blocked) {
+      return _Placeholder(
+        label: token.imageAlt?.isNotEmpty == true
+            ? token.imageAlt!
+            : t.readerImageHidden,
+        textColor: textColor,
+        fontSize: fontSize,
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: CachedNetworkImage(
+        imageUrl: resolved,
+        // Full width, natural height: an illustration in prose is a
+        // figure, not a thumbnail.
+        width: double.infinity,
+        fit: BoxFit.fitWidth,
+        placeholder: (_, _) => _Placeholder(
+          label: token.imageAlt?.isNotEmpty == true
+              ? token.imageAlt!
+              : t.readerImageLoading,
+          textColor: textColor,
+          fontSize: fontSize,
+        ),
+        errorWidget: (_, _, _) => _Placeholder(
+          label: token.imageAlt?.isNotEmpty == true
+              ? token.imageAlt!
+              : t.readerImageFailed,
+          textColor: textColor,
+          fontSize: fontSize,
+        ),
+      ),
+    );
+  }
+
+  /// Resolves a possibly-relative `src` against the chapter's URL.
+  static String? _absolute(String src, String? base) {
+    final raw = src.trim();
+    if (raw.isEmpty) return null;
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    // A `data:` image is already self-contained, but CachedNetworkImage
+    // cannot fetch one — treat it as unusable rather than showing a
+    // broken box.
+    if (raw.startsWith('data:')) return null;
+    if (base == null) return null;
+    try {
+      return Uri.parse(base).resolve(raw).toString();
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Stands in for an image that is off, loading, or unavailable.
+///
+/// Deliberately a visible marker and not an empty box: the bug being
+/// fixed here is a picture vanishing with no trace, and "hidden by a
+/// setting" must not look the same as "the chapter is broken".
+class _Placeholder extends StatelessWidget {
+  const _Placeholder({
+    required this.label,
+    required this.textColor,
+    required this.fontSize,
+  });
+
+  final String label;
+  final Color? textColor;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ink = textColor ?? scheme.onSurfaceVariant;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.lg,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: ink.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.image_outlined, size: fontSize * 1.1, color: ink),
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: ink.withValues(alpha: 0.85),
+                fontSize: fontSize * 0.82,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ReaderParagraph extends StatelessWidget {
   const _ReaderParagraph({
     required this.tokens,
@@ -1003,6 +1147,7 @@ class _ReaderParagraph extends StatelessWidget {
     this.lineHeight = 1.7,
     this.textAlign = ReaderTextAlign.start,
     this.paragraphSpacingEm = 0.7,
+    this.imageBaseUrl,
   });
 
   /// The paragraph as styled runs. A plugin that sends plain text
@@ -1022,6 +1167,11 @@ class _ReaderParagraph extends StatelessWidget {
 
   /// Vertical space between paragraphs in em (× current font size).
   final double paragraphSpacingEm;
+
+  /// The chapter's own URL, used to resolve a relative image `src`.
+  /// Sources routinely write `images/1.png`, which means nothing on its
+  /// own.
+  final String? imageBaseUrl;
 
   /// Styling for one run, layered on top of the paragraph's base style.
   ///
@@ -1051,6 +1201,19 @@ class _ReaderParagraph extends StatelessWidget {
       letterSpacing: 0,
       color: overrideTextColor,
     );
+    // An image occupies a paragraph alone (the parser flushes around
+    // it), so this is the whole check.
+    if (tokens.length == 1 && tokens.single.isImage) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: paragraphSpacingEm * fontSize),
+        child: _ChapterImage(
+          token: tokens.single,
+          baseUrl: imageBaseUrl,
+          textColor: overrideTextColor,
+          fontSize: fontSize,
+        ),
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(bottom: paragraphSpacingEm * fontSize),
       child: Text.rich(

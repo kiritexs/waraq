@@ -1536,6 +1536,22 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get readerImageHidden => 'صورة مخفية';
+
+  @override
+  String get readerImageLoading => 'جارٍ تحميل الصورة…';
+
+  @override
+  String get readerImageFailed => 'الصورة غير متاحة';
+
+  @override
+  String get settingsReaderShowImages => 'إظهار الصور داخل الفصول';
+
+  @override
+  String get settingsReaderShowImagesSubtitle =>
+      'تحتوي الروايات أحيانًا على خرائط أو رسوم توضيحية';
+
+  @override
   String get errorCloudflareBlocked =>
       'حظرك هذا المصدر مؤقتًا — طلبات كثيرة جدًا. انتظر قليلًا قبل المحاولة مرة أخرى؛ لا يوجد اختبار تحقّق لحلّه في هذه الحالة.';
 

@@ -1814,6 +1814,26 @@
   "@settingsKeepReadChaptersKeep": {
     "description": "Keep the last N read chapters before deleting older ones. {count} is a number."
   },
+  "readerImageHidden": "Image hidden",
+  "@readerImageHidden": {
+    "description": "Marker shown where a chapter image would be, when images are turned off. A visible marker rather than nothing: an image that silently vanishes is indistinguishable from a chapter that lost its text."
+  },
+  "readerImageLoading": "Loading image…",
+  "@readerImageLoading": {
+    "description": "Marker shown while a chapter image is being fetched"
+  },
+  "readerImageFailed": "Image unavailable",
+  "@readerImageFailed": {
+    "description": "Marker shown when a chapter image cannot be fetched or is refused by the URL guard"
+  },
+  "settingsReaderShowImages": "Show images in chapters",
+  "@settingsReaderShowImages": {
+    "description": "Reader setting: draw pictures a chapter contains. Separate from the download setting because they cost different things — data now versus storage forever."
+  },
+  "settingsReaderShowImagesSubtitle": "Novels sometimes include maps or illustrations",
+  "@settingsReaderShowImagesSubtitle": {
+    "description": "Subtitle for the show-images reader setting"
+  },
   "errorCloudflareBlocked": "This source has temporarily blocked you — too many requests. Wait a while before trying again; there is no captcha to solve for this one.",
   "@errorCloudflareBlocked": {
     "description": "Shown when Cloudflare REFUSES the request (rate limit / ban) rather than challenging it. Says explicitly that there is nothing to solve, because the challenge path offers a WebView and users try to find one."

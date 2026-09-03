@@ -2792,6 +2792,36 @@ abstract class AppLocalizations {
   /// **'Keep last {count}'**
   String settingsKeepReadChaptersKeep(Object count);
 
+  /// Marker shown where a chapter image would be, when images are turned off. A visible marker rather than nothing: an image that silently vanishes is indistinguishable from a chapter that lost its text.
+  ///
+  /// In en, this message translates to:
+  /// **'Image hidden'**
+  String get readerImageHidden;
+
+  /// Marker shown while a chapter image is being fetched
+  ///
+  /// In en, this message translates to:
+  /// **'Loading image…'**
+  String get readerImageLoading;
+
+  /// Marker shown when a chapter image cannot be fetched or is refused by the URL guard
+  ///
+  /// In en, this message translates to:
+  /// **'Image unavailable'**
+  String get readerImageFailed;
+
+  /// Reader setting: draw pictures a chapter contains. Separate from the download setting because they cost different things — data now versus storage forever.
+  ///
+  /// In en, this message translates to:
+  /// **'Show images in chapters'**
+  String get settingsReaderShowImages;
+
+  /// Subtitle for the show-images reader setting
+  ///
+  /// In en, this message translates to:
+  /// **'Novels sometimes include maps or illustrations'**
+  String get settingsReaderShowImagesSubtitle;
+
   /// Shown when Cloudflare REFUSES the request (rate limit / ban) rather than challenging it. Says explicitly that there is nothing to solve, because the challenge path offers a WebView and users try to find one.
   ///
   /// In en, this message translates to:

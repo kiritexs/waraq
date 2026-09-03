@@ -77,7 +77,31 @@ class InlineToken {
     this.underline = false,
     this.strike = false,
     this.href,
+    this.imageUrl,
+    this.imageAlt,
   });
+
+  /// An image standing where the source put one.
+  ///
+  /// Novels are prose that OCCASIONALLY carries a picture — a map, an
+  /// illustration, a character sheet — which is a different thing from
+  /// `novels.isManga`, where images are the whole chapter. Nothing here
+  /// touches that column.
+  ///
+  /// Carried as a token rather than a separate node type because the
+  /// paragraph model is already a flat list of runs, and an image is a
+  /// run that happens to paint a picture instead of glyphs. A parallel
+  /// tree would mean every consumer — reader, downloader, EPUB export —
+  /// learning a second shape.
+  const InlineToken.image(String url, {String? alt})
+    : text = '',
+      bold = false,
+      italic = false,
+      underline = false,
+      strike = false,
+      href = null,
+      imageUrl = url,
+      imageAlt = alt;
 
   final String text;
   final bool bold;
@@ -88,7 +112,18 @@ class InlineToken {
   /// Link target as the source wrote it, or null for plain text.
   final String? href;
 
-  bool get isPlain => !bold && !italic && !underline && !strike && href == null;
+  /// Image source as the source wrote it — may be relative. Null on
+  /// every text run.
+  final String? imageUrl;
+
+  /// The source's `alt`, shown when the image cannot be drawn. Worth
+  /// keeping: it is the only description of what the reader is missing.
+  final String? imageAlt;
+
+  bool get isImage => imageUrl != null;
+
+  bool get isPlain =>
+      !bold && !italic && !underline && !strike && href == null && !isImage;
 
   InlineToken copyWith({String? text}) => InlineToken(
     text ?? this.text,
@@ -97,6 +132,8 @@ class InlineToken {
     underline: underline,
     strike: strike,
     href: href,
+    imageUrl: imageUrl,
+    imageAlt: imageAlt,
   );
 
   @override
@@ -104,7 +141,8 @@ class InlineToken {
       'InlineToken("$text"'
       '${bold ? ", b" : ""}${italic ? ", i" : ""}'
       '${underline ? ", u" : ""}${strike ? ", s" : ""}'
-      '${href != null ? ", href=$href" : ""})';
+      '${href != null ? ", href=$href" : ""}'
+      '${imageUrl != null ? "img=$imageUrl" : ""})';
 
   @override
   bool operator ==(Object other) =>
@@ -114,10 +152,21 @@ class InlineToken {
       other.italic == italic &&
       other.underline == underline &&
       other.strike == strike &&
-      other.href == href;
+      other.href == href &&
+      other.imageUrl == imageUrl &&
+      other.imageAlt == imageAlt;
 
   @override
-  int get hashCode => Object.hash(text, bold, italic, underline, strike, href);
+  int get hashCode => Object.hash(
+    text,
+    bold,
+    italic,
+    underline,
+    strike,
+    href,
+    imageUrl,
+    imageAlt,
+  );
 }
 
 /// A paragraph as a list of styled runs.
@@ -199,6 +248,28 @@ List<RichParagraph> richParagraphsFromHtml(String markup) {
       flush();
       return;
     }
+    if (tag == 'img') {
+      // An image gets a paragraph of its own. It was previously in no
+      // list at all: not a block tag so it broke nothing, not dropped so
+      // it was walked — and an `<img>` has no text children, so it
+      // contributed exactly nothing and the picture VANISHED with no
+      // gap, no placeholder, and no way to know it had been there.
+      //
+      // `data-src` before `src`: lazy-loading sites put a placeholder
+      // (or a 1px spacer) in `src` and the real file in `data-src`, so
+      // reading `src` first gets a chapter of grey squares.
+      final url =
+          (node.attributes['data-src'] ??
+                  node.attributes['data-original'] ??
+                  node.attributes['src'] ??
+                  '')
+              .trim();
+      if (url.isEmpty) return;
+      flush();
+      current.add(InlineToken.image(url, alt: node.attributes['alt']?.trim()));
+      flush();
+      return;
+    }
 
     final isBlock = _blockTags.contains(tag);
     if (isBlock) flush();
@@ -253,11 +324,20 @@ List<InlineToken> _mergeAndTrim(List<InlineToken> tokens) {
   merged[merged.length - 1] = merged.last.copyWith(
     text: merged.last.text.trimRight(),
   );
-  merged.removeWhere((t) => t.text.isEmpty);
+  // An image carries no text, so an unqualified "drop the empty runs"
+  // deletes it the instant after it is parsed.
+  merged.removeWhere((t) => t.text.isEmpty && !t.isImage);
   return merged;
 }
 
 bool _sameStyle(InlineToken a, InlineToken b) =>
+    // Images never merge — with each other or with text. Both sides of
+    // a merge keep the FIRST token's fields and concatenate the text, so
+    // two pictures in a row would otherwise become one (the second's URL
+    // silently discarded) and a picture next to a caption would swallow
+    // the caption's run.
+    !a.isImage &&
+    !b.isImage &&
     a.bold == b.bold &&
     a.italic == b.italic &&
     a.underline == b.underline &&
