@@ -97,8 +97,31 @@ void main() {
       expect(parse('<img src="a.png">').single.single.imageUrl, 'a.png');
     });
 
-    test('an img with no usable source is skipped, not rendered empty', () {
-      expect(parse('<img alt="broken">'), isEmpty);
+    test('srcset is read when nothing else is there', () {
+      // Plain HTML5, and what WordPress emits by default — several of
+      // the sites these plugins target run WordPress.
+      final out = parse(
+        '<img srcset="https://x.test/a-1x.png 1x, https://x.test/a-2x.png 2x">',
+      );
+      expect(out.single.single.imageUrl, 'https://x.test/a-1x.png');
+    });
+
+    test('data-lazy-src is read', () {
+      // WP Rocket / a3 Lazy Load, ubiquitous on the Madara and
+      // LightNovelWP themes these plugins scrape.
+      final out = parse('<img src="spacer.gif" data-lazy-src="real.png">');
+      expect(out.single.single.imageUrl, 'real.png');
+    });
+
+    test('an img with NO usable source still leaves a marker', () {
+      // This previously asserted the opposite — that the tag was
+      // silently dropped — which enshrined the exact bug the feature
+      // exists to fix. An unusable image must still say something was
+      // here; the reader renders the alt.
+      final out = parse('<img alt="broken">');
+      expect(out, hasLength(1));
+      expect(out.single.single.isImage, isTrue);
+      expect(out.single.single.imageAlt, 'broken');
     });
   });
 
@@ -117,6 +140,40 @@ void main() {
       expect(out[1].single.text, 'Two');
       expect(out[1].single.bold, isTrue);
       expect(out.every((p) => p.every((t) => !t.isImage)), isTrue);
+    });
+  });
+
+  group('serialising to plain text keeps them', () {
+    test('an image is not deleted by the downloader path', () {
+      // `paragraphsFromChapterBody` is what the DOWNLOADER writes from.
+      // It flattened each paragraph to its text and dropped the empties,
+      // and an image token has no text — so downloading a chapter
+      // silently destroyed its pictures.
+      final out = paragraphsFromChapterBody({
+        'html': '<p>Before</p><img src="https://x.test/map.png" alt="A map">'
+            '<p>After</p>',
+      });
+      expect(out, hasLength(3), reason: 'the image paragraph was deleted');
+      expect(out[1], '![A map](https://x.test/map.png)');
+    });
+
+    test('the marker round-trips back into an image', () {
+      // A downloaded chapter returns as flat text, so the marker has to
+      // become an image again rather than showing a literal line.
+      final back = richParagraphsFromChapterBody({
+        'text': 'Before\n\n![A map](https://x.test/map.png)\n\nAfter',
+      });
+      expect(back, hasLength(3));
+      expect(back[1].single.isImage, isTrue);
+      expect(back[1].single.imageUrl, 'https://x.test/map.png');
+      expect(back[1].single.imageAlt, 'A map');
+    });
+
+    test('ordinary prose is never mistaken for a marker', () {
+      final back = richParagraphsFromChapterBody({
+        'text': 'He shouted "look!" and pointed (over there)',
+      });
+      expect(back.single.single.isImage, isFalse);
     });
   });
 }

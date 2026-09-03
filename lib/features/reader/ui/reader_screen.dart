@@ -1003,6 +1003,9 @@ class _ChapterTitleBlock extends StatelessWidget {
 /// One paragraph of body text. `textAlign: TextAlign.start` — never
 /// hard-code `left`/`right` so RTL flows correctly. `letterSpacing: 0`
 /// avoids breaking Arabic ligatures (§7).
+/// Max decode width for an in-chapter image, in physical pixels.
+const int _kChapterImageDecodeWidth = 1440;
+
 /// A picture the author put in the middle of the prose.
 ///
 /// Not `novels.isManga` — that is for chapters which ARE images. This
@@ -1050,6 +1053,16 @@ class _ChapterImage extends ConsumerWidget {
         // figure, not a thumbnail.
         width: double.infinity,
         fit: BoxFit.fitWidth,
+        // CAPPED, like every other CachedNetworkImage in this app.
+        //
+        // A decoded bitmap is 4 bytes per pixel however small the
+        // compressed file is, so a source serving a 20000x20000 image
+        // allocates gigabytes and OOM-kills the app — a lesson this
+        // repo already learned and wrote down in
+        // `lib/widgets/image_preview.dart`. These URLs come from
+        // plugin-scraped pages, which is exactly the untrusted case.
+        // 1440 px covers a full-width figure on any phone.
+        memCacheWidth: _kChapterImageDecodeWidth,
         placeholder: (_, _) => _Placeholder(
           label: token.imageAlt?.isNotEmpty == true
               ? token.imageAlt!

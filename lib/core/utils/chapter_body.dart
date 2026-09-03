@@ -32,6 +32,55 @@
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
+/// One paragraph as plain text, with images preserved as markers rather
+/// than dropped.
+String _flattenParagraph(List<InlineToken> para) {
+  final buffer = StringBuffer();
+  for (final t in para) {
+    if (t.isImage) {
+      final alt = (t.imageAlt ?? '').replaceAll(RegExp(r'[\[\]]'), '');
+      buffer.write('![$alt](${t.imageUrl ?? ''})');
+    } else {
+      buffer.write(t.text);
+    }
+  }
+  return buffer.toString().trim();
+}
+
+/// The source a lazy-loading site actually means.
+///
+/// `src` is checked LAST. Lazy loaders put a spacer or a 1 px gif there
+/// and the real file in a data attribute, so reading `src` first yields
+/// a chapter of grey squares. `srcset` is plain HTML5 and what WordPress
+/// emits by default — several of the sites these plugins target run
+/// WordPress with a lazy-load plugin, so between them these cover most
+/// real markup.
+String _imageSrc(dom.Element node) {
+  for (final attr in const [
+    'data-src',
+    'data-original',
+    'data-lazy-src',
+    'data-cfsrc',
+    'data-echo',
+  ]) {
+    final v = node.attributes[attr]?.trim() ?? '';
+    if (v.isNotEmpty) return v;
+  }
+  final src = node.attributes['src']?.trim() ?? '';
+  if (src.isNotEmpty) return src;
+  // `srcset` is a comma-separated candidate list, each "<url> <descriptor>".
+  // The first candidate is enough — the reader picks a width itself.
+  final srcset = node.attributes['srcset']?.trim() ?? '';
+  if (srcset.isNotEmpty) {
+    final first = srcset.split(',').first.trim().split(RegExp(r'\s+')).first;
+    if (first.isNotEmpty) return first;
+  }
+  return '';
+}
+
+/// A whole paragraph that is exactly one markdown image.
+final RegExp _imageMarker = RegExp(r'^!\[([^\]]*)\]\(([^)]*)\)$');
+
 /// Plain-text paragraphs — what the downloader writes and the reader
 /// falls back to.
 List<String> paragraphsFromChapterBody(Map<String, dynamic> raw) {
@@ -41,7 +90,18 @@ List<String> paragraphsFromChapterBody(Map<String, dynamic> raw) {
   if (markup is String && markup.trim().isNotEmpty) {
     final flattened = [
       for (final para in richParagraphsFromHtml(markup))
-        para.map((t) => t.text).join().trim(),
+        // An image paragraph holds tokens whose text is empty, so a
+        // plain `join()` produced '' and the `isNotEmpty` filter below
+        // DELETED it. This is the surface the downloader writes from, so
+        // downloading a chapter silently destroyed its pictures — the
+        // exact failure the image support exists to end, reintroduced
+        // one function above it.
+        //
+        // Markdown image syntax because it is lossless (the URL and the
+        // alt both survive), human-readable in a .txt somebody opens,
+        // and already meaningful to this app: `.md` is a recognised
+        // local-chapter extension.
+        _flattenParagraph(para),
     ].where((p) => p.isNotEmpty).toList();
     if (flattened.isNotEmpty) return flattened;
   }
@@ -187,7 +247,15 @@ List<RichParagraph> richParagraphsFromChapterBody(Map<String, dynamic> raw) {
     if (parsed.isNotEmpty) return parsed;
   }
   return [
-    for (final p in paragraphsFromChapterBody(raw)) [InlineToken(p)],
+    for (final p in paragraphsFromChapterBody(raw))
+      // A downloaded chapter comes back as flat text, so the marker
+      // written above has to become an image again — otherwise reading
+      // offline shows a literal `![alt](url)` line, which is not silent
+      // but is not right either.
+      if (_imageMarker.firstMatch(p) case final m?)
+        [InlineToken.image(m.group(2) ?? '', alt: m.group(1))]
+      else
+        [InlineToken(p)],
   ];
 }
 
@@ -258,13 +326,13 @@ List<RichParagraph> richParagraphsFromHtml(String markup) {
       // `data-src` before `src`: lazy-loading sites put a placeholder
       // (or a 1px spacer) in `src` and the real file in `data-src`, so
       // reading `src` first gets a chapter of grey squares.
-      final url =
-          (node.attributes['data-src'] ??
-                  node.attributes['data-original'] ??
-                  node.attributes['src'] ??
-                  '')
-              .trim();
-      if (url.isEmpty) return;
+      final url = _imageSrc(node);
+      // NO early return on an unusable source. Returning here dropped
+      // the tag with no token and no placeholder — the same silent
+      // vanish this whole change exists to end, and a test in the
+      // original commit asserted it as correct. An image token with an
+      // empty URL renders as the marker carrying `alt`, which is the
+      // honest outcome: something was here, and it could not be shown.
       flush();
       current.add(InlineToken.image(url, alt: node.attributes['alt']?.trim()));
       flush();
