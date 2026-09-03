@@ -1,9 +1,14 @@
 // Riverpod providers for the History tab — Phase 4.5.
 //
-// The Reader's `markAsRead()` inserts a row into `history_entries` on
-// every 95 %-scroll. This file joins `history_entries × chapters ×
-// novels` so the History tab can render entries with novel-level
-// context (title, cover) and chapter-level context (name, isRead).
+// The Reader's `recordOpen()` writes a row into `history_entries` per
+// CHAPTER opened. This file joins `history_entries × chapters × novels`
+// so the History tab can render entries with novel-level context (title,
+// cover) and chapter-level context (name, isRead), and reduces them to
+// one row per novel — the most recent chapter.
+//
+// Storing per chapter while showing per novel is what gives the feed's
+// swipe two meaningful tiers: removing the visible entry falls back to
+// the chapter read before it, and removing the novel clears them all.
 //
 // Drift's `select(...).join([...]).watch()` returns a live stream of
 // typed-row results; mapping into a record gives the UI a clean shape
@@ -23,31 +28,91 @@ typedef HistoryRow = ({
   NovelEntity novel,
 });
 
+/// Keeps only each novel's most recent entry.
+///
+/// `history_entries` holds a row per CHAPTER — that is what lets "remove
+/// this chapter" fall back to showing the one read before it, instead of
+/// dropping the novel out of the feed entirely. The feed itself is still
+/// a per-novel digest (one row per novel, Mihon's shape), so the digest
+/// is produced here rather than by throwing chapter rows away on write.
+///
+/// Ranked in ONE uncorrelated pass, then matched by id.
+///
+/// The obvious spelling — a correlated `WHERE history_entries.id = (SELECT
+/// ... WHERE c2.novel_id = chapters.novel_id ...)` — re-runs the subquery
+/// for every candidate row, and SQLite does not memoize it per novel. That
+/// is quadratic in (history rows × chapters per novel), and history now
+/// grows by a row per chapter read. Measured on this schema, with every
+/// index it wants already present:
+///
+///   1 200 entries →   74 ms  vs   5 ms
+///   6 000 entries →  774 ms  vs  15 ms
+///  15 000 entries → 3018 ms  vs  30 ms
+///
+/// The database runs on the MAIN isolate (`connection.dart` uses
+/// `NativeDatabase`, not `createInBackground`), and this provider is not
+/// autoDispose while Drift re-runs it on any write to the three joined
+/// tables — including the reader's scroll-position debounce. So the left
+/// column is a UI freeze every couple of seconds, not background work.
+///
+/// Also NOT `GROUP BY novel_id HAVING read_at = MAX(read_at)`: drift
+/// stores `DateTime` as unix SECONDS, so two chapters opened in the same
+/// second tie, and that form then picks an arbitrary row. The window
+/// function keeps the same `read_at DESC, id DESC` tiebreak as the ORDER
+/// BY below, so the chosen row and the sort always agree — pinned by a
+/// test that seeds three entries sharing one timestamp.
+final _latestPerNovel = CustomExpression<bool>(
+  'history_entries.id IN ('
+  'SELECT id FROM ('
+  'SELECT h2.id AS id, ROW_NUMBER() OVER ('
+  'PARTITION BY c2.novel_id '
+  'ORDER BY h2.read_at DESC, h2.id DESC) AS rn '
+  'FROM history_entries h2 '
+  'INNER JOIN chapters c2 ON c2.id = h2.chapter_id'
+  ') WHERE rn = 1)',
+);
+
+JoinedSelectStatement<HasResultSet, dynamic> _feedQuery(AppDatabase db) {
+  return db.select(db.historyEntries).join([
+      innerJoin(
+        db.chapters,
+        db.chapters.id.equalsExp(db.historyEntries.chapterId),
+      ),
+      innerJoin(db.novels, db.novels.id.equalsExp(db.chapters.novelId)),
+    ])
+    ..where(_latestPerNovel)
+    ..orderBy([
+      OrderingTerm.desc(db.historyEntries.readAt),
+      // Stable tiebreak: two entries in the same instant keep a fixed
+      // order across stream re-emissions instead of swapping.
+      OrderingTerm.desc(db.historyEntries.id),
+    ]);
+}
+
+List<HistoryRow> _toRows(AppDatabase db, List<TypedResult> rows) {
+  return rows
+      .map(
+        (row) => (
+          history: row.readTable(db.historyEntries),
+          chapter: row.readTable(db.chapters),
+          novel: row.readTable(db.novels),
+        ),
+      )
+      .toList();
+}
+
+/// One-shot read of the feed, through the SAME query the stream uses.
+///
+/// Exists for tests: asserting on `historyEntriesProvider.future` after a
+/// write races Drift's re-emission, so the read can land on either side
+/// of the change. This settles first and answers about the database as
+/// it is now.
+Future<List<HistoryRow>> readHistoryFeed(AppDatabase db) async =>
+    _toRows(db, await _feedQuery(db).get());
+
 final historyEntriesProvider = StreamProvider<List<HistoryRow>>((ref) {
   final db = ref.watch(databaseProvider);
-  final query =
-      db.select(db.historyEntries).join([
-        innerJoin(
-          db.chapters,
-          db.chapters.id.equalsExp(db.historyEntries.chapterId),
-        ),
-        innerJoin(db.novels, db.novels.id.equalsExp(db.chapters.novelId)),
-      ])..orderBy([
-        OrderingTerm.desc(db.historyEntries.readAt),
-        // Stable tiebreak: two entries in the same instant keep a fixed
-        // order across stream re-emissions instead of swapping.
-        OrderingTerm.desc(db.historyEntries.id),
-      ]);
-
-  return query.watch().map(
-    (rows) => rows.map((row) {
-      return (
-        history: row.readTable(db.historyEntries),
-        chapter: row.readTable(db.chapters),
-        novel: row.readTable(db.novels),
-      );
-    }).toList(),
-  );
+  return _feedQuery(db).watch().map((rows) => _toRows(db, rows));
 });
 
 /// Wipes every row in `history_entries`. Exposed as a Riverpod
@@ -68,6 +133,65 @@ final deleteHistoryEntryProvider = Provider<Future<void> Function(int)>((ref) {
   return (int id) =>
       (db.delete(db.historyEntries)..where((t) => t.id.equals(id))).go();
 });
+
+/// Deletes EVERY history entry for a novel — the full-swipe tier.
+///
+/// Returns the rows it removed so Undo can put them all back; a caller
+/// that ignores the result still gets the delete. Reading state
+/// (`chapters.isRead` / `lastReadAt`) is untouched, exactly as with the
+/// single-entry delete: this clears the feed, it does not un-read
+/// anything.
+final deleteNovelHistoryProvider =
+    Provider<Future<List<HistoryEntity>> Function(int)>((ref) {
+      final db = ref.watch(databaseProvider);
+      return (int novelId) async {
+        return db.transaction(() async {
+          // Read the rows BEFORE deleting: after the delete there is
+          // nothing left to reconstruct Undo from.
+          final rows =
+              await (db.select(db.historyEntries).join([
+                    innerJoin(
+                      db.chapters,
+                      db.chapters.id.equalsExp(db.historyEntries.chapterId),
+                    ),
+                  ])..where(db.chapters.novelId.equals(novelId)))
+                  .map((row) => row.readTable(db.historyEntries))
+                  .get();
+          if (rows.isEmpty) return rows;
+          // Set-based delete rather than one statement per row — a novel
+          // read end to end has as many entries as it has chapters.
+          await db.customUpdate(
+            'DELETE FROM history_entries WHERE chapter_id IN '
+            '(SELECT id FROM chapters WHERE novel_id = ?)',
+            variables: [Variable.withInt(novelId)],
+            updates: {db.historyEntries},
+          );
+          return rows;
+        });
+      };
+    });
+
+/// Re-inserts a whole novel's worth of removed entries (Undo for the
+/// full swipe). One batch so the feed re-emits once rather than per row.
+final restoreHistoryEntriesProvider =
+    Provider<Future<void> Function(List<HistoryEntity>)>((ref) {
+      final db = ref.watch(databaseProvider);
+      return (List<HistoryEntity> entries) async {
+        if (entries.isEmpty) return;
+        await db.batch((batch) {
+          for (final entry in entries) {
+            batch.insert(
+              db.historyEntries,
+              HistoryEntriesCompanion.insert(
+                chapterId: entry.chapterId,
+                readAt: entry.readAt,
+                readingDurationMs: Value(entry.readingDurationMs),
+              ),
+            );
+          }
+        });
+      };
+    });
 
 /// Re-inserts a removed history entry (the swipe's Undo action). Keeps the
 /// original `chapterId` + `readAt` (+ duration) so it lands back in the

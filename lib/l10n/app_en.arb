@@ -1176,6 +1176,14 @@
   "@readerOpenNovel": {
     "description": "Tooltip for the home/novel AppBar action in the Reader that returns to the chapter's novel page"
   },
+  "readerRefresh": "Refresh",
+  "@readerRefresh": {
+    "description": "Tooltip for the refresh action in the Reader top bar, which refetches the chapter from its source"
+  },
+  "readerRefreshUnavailableOffline": "Saved offline — remove the download to fetch it again",
+  "@readerRefreshUnavailableOffline": {
+    "description": "Tooltip on the disabled Reader refresh action, shown when the chapter is rendered from its downloaded file"
+  },
   "readerRetry": "Retry",
   "@readerRetry": {
     "description": "Retry action on the Reader error state and snackbars"
@@ -1211,6 +1219,14 @@
   "historyRemoved": "Removed from history",
   "@historyRemoved": {
     "description": "Snackbar shown after swiping a single History entry away"
+  },
+  "historyRemoveAll": "Remove all",
+  "@historyRemoveAll": {
+    "description": "Label on the History swipe reveal once the swipe is far enough to remove the whole novel from history"
+  },
+  "historyRemovedAll": "Removed this novel from history",
+  "@historyRemovedAll": {
+    "description": "Snackbar shown after a full swipe removed every history entry for a novel"
   },
   "commonUndo": "Undo",
   "@commonUndo": {
@@ -1934,8 +1950,14 @@
   "settingsClearCookiesSubtitle": "Signs you out of every source. Try this when a source starts failing for no clear reason.",
   "settingsClearWebView": "Clear browser data",
   "settingsClearWebViewSubtitle": "The in-app browser keeps its own cookies and cache, separate from the above",
-  "settingsClearImageCache": "Clear image cache",
-  "settingsClearImageCacheSubtitle": "Covers and source icons are re-fetched. Saved library covers are kept.",
+  "settingsClearCache": "Clear cache",
+  "@settingsClearCache": {
+    "description": "Settings row that drops every cache the app can rebuild by itself (currently cached images)"
+  },
+  "settingsClearCacheSubtitle": "Frees space by dropping cached images. Downloads, library, history and sign-ins are kept.",
+  "@settingsClearCacheSubtitle": {
+    "description": "Subtitle for the clear-cache row, naming what is dropped and what is kept"
+  },
   "settingsCleared": "Cleared",
   "settingsClearFailed": "Couldn't clear that.",
   "moreSectionLibrary": "Your reading",

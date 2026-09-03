@@ -23,6 +23,8 @@ import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/plugins/plugin_filters_schema.dart';
 import 'package:novel/core/plugins/plugin_providers.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
+import 'package:novel/features/history/data/history_providers.dart';
+import 'package:novel/features/downloads/data/chapter_store.dart';
 import 'package:novel/features/downloads/data/local_chapter_store.dart';
 import 'package:novel/features/downloads/data/storage_location_service.dart';
 import 'package:novel/features/reader/data/reader_notifier.dart';
@@ -89,6 +91,24 @@ class _FakePluginService implements PluginService {
   Future<void> warmUp(String pluginId) async {}
 }
 
+/// Serves one chapter body straight from memory.
+///
+/// A `LocalChapterStore` would work everywhere except here: `dart:io`
+/// futures resolve on the REAL event loop, which `flutter_test`'s fake
+/// clock never pumps, so the reader would sit in `AsyncLoading` and
+/// `pumpAndSettle` would time out. Only `readChapter` is exercised.
+class _InMemoryChapterStore implements ChapterStore {
+  _InMemoryChapterStore(this.body);
+
+  final String body;
+
+  @override
+  Future<String?> readChapter(String locator) async => body;
+
+  @override
+  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Future<({AppDatabase db, int chapterId, int novelId})> _makeSeeded({
   String language = 'en',
   String chapterName = 'Chapter 1: The Forge',
@@ -123,6 +143,7 @@ Widget _wrap({
   required PluginService service,
   required int chapterId,
   Directory? storeRoot,
+  ChapterStore? store,
 }) {
   return ProviderScope(
     overrides: [
@@ -131,7 +152,9 @@ Widget _wrap({
       // Only the tests that exercise reading FROM DISK need a real
       // store; the rest leave it unset so the reader takes the plugin
       // path, exactly as before.
-      if (storeRoot != null)
+      if (store != null)
+        chapterStoreProvider.overrideWith((ref) async => store)
+      else if (storeRoot != null)
         chapterStoreProvider.overrideWith(
           (ref) async => LocalChapterStore(storeRoot),
         ),
@@ -495,11 +518,13 @@ void main() {
   );
 
   testWidgets(
-    'opening a second chapter of the same novel replaces the prior history entry (per-novel dedup)',
+    'a second chapter of the same novel is KEPT, but the feed shows only the newest',
     (tester) async {
-      // Mihon-style: one history row per novel pointing at the
-      // most-recently-opened chapter. Opening chapter 2 should remove
-      // chapter 1's entry, not stack alongside it.
+      // History stores a row per CHAPTER; the feed is a per-novel
+      // digest built by the query. Keeping chapter 1's entry is what
+      // lets History offer "remove just this chapter" and fall back
+      // to it. Earlier builds deleted it here, so there was nothing
+      // behind the newest entry to fall back to.
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
       final novelId = await db
@@ -543,14 +568,26 @@ void main() {
       expect(entries.length, 1);
       expect(entries.first.chapterId, ch1);
 
-      // Unmount, then open chapter 2 → ch1's row removed, ch2's added.
+      // Unmount, then open chapter 2 → BOTH entries on disk now.
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await tester.pumpWidget(_wrap(db: db, service: service, chapterId: ch2));
       await tester.pumpAndSettle();
       entries = await db.select(db.historyEntries).get();
-      expect(entries.length, 1);
-      expect(entries.first.chapterId, ch2);
+      expect(entries.length, 2);
+      expect(entries.map((e) => e.chapterId).toSet(), {ch1, ch2});
+
+      // ...while the feed still shows the novel once, at chapter 2.
+      final feed = await readHistoryFeed(db);
+      expect(feed, hasLength(1));
+      expect(feed.single.chapter.id, ch2);
+
+      // Re-opening chapter 2 moves its entry rather than adding a third.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(_wrap(db: db, service: service, chapterId: ch2));
+      await tester.pumpAndSettle();
+      expect(await db.select(db.historyEntries).get(), hasLength(2));
     },
   );
 
@@ -615,4 +652,117 @@ void main() {
       expect(chapterIds, {chA, chB});
     },
   );
+
+  // ── Top-bar actions ──────────────────────────────────────────────
+  //
+  // A downloaded chapter is rendered from its saved file on EVERY open,
+  // so refetching it would show text that silently reverts next time --
+  // which is exactly how a plugin fix appeared not to work. The action
+  // is therefore disabled, not hidden, so the tooltip can say why.
+  group('reader top-bar actions', () {
+    testWidgets('refresh is enabled, and WebView offered, when streamed', (
+      tester,
+    ) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      final service = _FakePluginService(
+        chapterResult: const {
+          'paragraphs': ['body'],
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, chapterId: seeded.chapterId),
+      );
+      await tester.pumpAndSettle();
+
+      final refresh = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.refresh),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(refresh.onPressed, isNotNull);
+      expect(find.byIcon(Icons.public), findsOneWidget);
+    });
+
+    testWidgets('refresh is disabled when rendering from the download', (
+      tester,
+    ) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+
+      // The row must resolve to readable content: a `done` row whose
+      // file has vanished self-heals (row dropped, source used), which
+      // would make this assert the opposite of what it means to.
+      await seeded.db
+          .into(seeded.db.downloads)
+          .insert(
+            DownloadsCompanion.insert(
+              chapterId: seeded.chapterId,
+              status: 'done',
+              localPath: const Value('saved/ch1.txt'),
+            ),
+          );
+
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(throwError: StateError('must not fetch')),
+          chapterId: seeded.chapterId,
+          store: _InMemoryChapterStore('Saved offline body.'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Guard: we really are on the offline path, so the disabled state
+      // below is about being downloaded and not about a failed load.
+      expect(find.text('Saved offline body.'), findsOneWidget);
+
+      final refresh = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.refresh),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(refresh.onPressed, isNull);
+      // The WebView action stays available -- signing in is still useful
+      // with a chapter saved.
+      expect(find.byIcon(Icons.public), findsOneWidget);
+    });
+  });
+
+  testWidgets('reading time is credited to one entry, never doubled', (
+    tester,
+  ) async {
+    // One row per chapter is the intended invariant but nothing enforces
+    // it: `MigrationService` repoints entries onto the matched chapter
+    // unconditionally, so a novel read on two sources can end up with
+    // two rows for one chapter. A bare `WHERE chapter_id = ?` would then
+    // count the same session twice in the library's time-read total.
+    final seeded = await _makeSeeded();
+    addTearDown(seeded.db.close);
+    final db = seeded.db;
+    for (var i = 0; i < 2; i++) {
+      await db
+          .into(db.historyEntries)
+          .insert(
+            HistoryEntriesCompanion.insert(
+              chapterId: seeded.chapterId,
+              readAt: DateTime(2024, 1, 1 + i),
+            ),
+          );
+    }
+
+    // The app's own helper, not a copy of its SQL — a test that restates
+    // the statement it is checking would pass against a broken app.
+    await addReadingDuration(db, seeded.chapterId, const Duration(minutes: 1));
+
+    final rows = await db.select(db.historyEntries).get();
+    expect(rows, hasLength(2));
+    final credited = rows
+        .map((r) => r.readingDurationMs ?? 0)
+        .fold<int>(0, (a, b) => a + b);
+    expect(credited, 60000, reason: 'the session is counted once, not twice');
+  });
 }

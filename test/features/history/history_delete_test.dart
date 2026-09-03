@@ -112,4 +112,172 @@ void main() {
     expect(rows, hasLength(1));
     expect(rows.single.readAt, DateTime(2024, 2, 1));
   });
+
+  // ── The two swipe tiers ────────────────────────────────────────────
+  //
+  // History keeps a row per CHAPTER while the feed shows one row per
+  // NOVEL. That is the whole reason the two tiers can differ: the medium
+  // swipe drops the newest chapter and the row falls back to the one
+  // read before it; the full swipe takes the novel out of the feed
+  // altogether.
+  group('per-novel feed digest', () {
+    Future<({int novelId, int first, int second})> seedTwoChapters() async {
+      final novelId = await db
+          .into(db.novels)
+          .insert(
+            NovelsCompanion.insert(sourceId: 's', url: 'n1', title: 'Novel'),
+          );
+      final first = await db
+          .into(db.chapters)
+          .insert(
+            ChaptersCompanion.insert(novelId: novelId, url: '/c1', name: 'C1'),
+          );
+      final second = await db
+          .into(db.chapters)
+          .insert(
+            ChaptersCompanion.insert(novelId: novelId, url: '/c2', name: 'C2'),
+          );
+      await db
+          .into(db.historyEntries)
+          .insert(
+            HistoryEntriesCompanion.insert(
+              chapterId: first,
+              readAt: DateTime(2024, 1, 1),
+            ),
+          );
+      await db
+          .into(db.historyEntries)
+          .insert(
+            HistoryEntriesCompanion.insert(
+              chapterId: second,
+              readAt: DateTime(2024, 1, 2),
+            ),
+          );
+      return (novelId: novelId, first: first, second: second);
+    }
+
+    test('shows one row per novel — the most recent chapter', () async {
+      final seeded = await seedTwoChapters();
+
+      final rows = await readHistoryFeed(db);
+
+      expect(rows, hasLength(1));
+      expect(rows.single.chapter.id, seeded.second);
+      // Both entries are still ON DISK; only the feed collapses them.
+      expect(await db.select(db.historyEntries).get(), hasLength(2));
+    });
+
+    test(
+      'removing the newest entry falls back to the previous chapter',
+      () async {
+        // The medium swipe. Before history was stored per chapter this
+        // could only drop the novel out of the feed entirely.
+        final seeded = await seedTwoChapters();
+        final newest = await readHistoryFeed(db);
+
+        await c.read(deleteHistoryEntryProvider)(newest.single.history.id);
+
+        final after = await readHistoryFeed(db);
+        expect(after, hasLength(1));
+        expect(after.single.chapter.id, seeded.first);
+      },
+    );
+
+    test('removing the novel takes every entry, and hands them back', () async {
+      // The full swipe, plus its Undo: the rows have to come back out of
+      // the delete or there is nothing left to restore from.
+      final seeded = await seedTwoChapters();
+
+      final removed = await c.read(deleteNovelHistoryProvider)(seeded.novelId);
+
+      expect(removed, hasLength(2));
+      expect(await db.select(db.historyEntries).get(), isEmpty);
+      expect(await readHistoryFeed(db), isEmpty);
+
+      await c.read(restoreHistoryEntriesProvider)(removed);
+
+      final restored = await db.select(db.historyEntries).get();
+      expect(restored, hasLength(2));
+      expect(restored.map((e) => e.chapterId).toSet(), {
+        seeded.first,
+        seeded.second,
+      });
+      // Back to the newest chapter, in the same place in the feed.
+      final feed = await readHistoryFeed(db);
+      expect(feed.single.chapter.id, seeded.second);
+    });
+
+    test('picks a deterministic row when read_at ties', () async {
+      // drift stores DateTime as unix SECONDS, so chapters opened in the
+      // same second collide. The digest ranks by `read_at DESC, id DESC`,
+      // the same tiebreak the feed sorts by — a `GROUP BY ... HAVING
+      // read_at = MAX(read_at)` spelling would pick an arbitrary row here
+      // and the feed would show one chapter while sorting as another.
+      final novelId = await db
+          .into(db.novels)
+          .insert(
+            NovelsCompanion.insert(sourceId: 's', url: 'n1', title: 'Novel'),
+          );
+      final sameInstant = DateTime(2024, 5, 5, 10, 30, 15);
+      var lastEntryId = 0;
+      var lastChapterId = 0;
+      for (var i = 0; i < 3; i++) {
+        lastChapterId = await db
+            .into(db.chapters)
+            .insert(
+              ChaptersCompanion.insert(
+                novelId: novelId,
+                url: '/tie$i',
+                name: 'T$i',
+              ),
+            );
+        lastEntryId = await db
+            .into(db.historyEntries)
+            .insert(
+              HistoryEntriesCompanion.insert(
+                chapterId: lastChapterId,
+                readAt: sameInstant,
+              ),
+            );
+      }
+
+      final feed = await readHistoryFeed(db);
+
+      expect(feed, hasLength(1));
+      expect(feed.single.history.id, lastEntryId);
+      expect(feed.single.chapter.id, lastChapterId);
+    });
+
+    test('removing one novel leaves another novel alone', () async {
+      final mine = await seedTwoChapters();
+      final otherNovel = await db
+          .into(db.novels)
+          .insert(
+            NovelsCompanion.insert(sourceId: 's', url: 'n2', title: 'Other'),
+          );
+      final otherChapter = await db
+          .into(db.chapters)
+          .insert(
+            ChaptersCompanion.insert(
+              novelId: otherNovel,
+              url: '/o1',
+              name: 'O1',
+            ),
+          );
+      await db
+          .into(db.historyEntries)
+          .insert(
+            HistoryEntriesCompanion.insert(
+              chapterId: otherChapter,
+              readAt: DateTime(2024, 1, 3),
+            ),
+          );
+
+      await c.read(deleteNovelHistoryProvider)(mine.novelId);
+
+      final feed = await readHistoryFeed(db);
+      expect(feed, hasLength(1));
+      expect(feed.single.chapter.id, otherChapter);
+    });
+  });
 }

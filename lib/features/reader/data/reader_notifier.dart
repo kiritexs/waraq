@@ -14,12 +14,13 @@
 //      normalized paragraphs.
 //
 // Side effects exposed:
-//   - `recordOpen()` upserts the History feed: deletes any prior
-//     `history_entries` row for any chapter of this novel, then
-//     inserts a fresh row pointing at the current chapter. Result:
-//     History shows **one row per novel** with the most-recently-read
-//     chapter — Mihon pattern. Called by the ReaderScreen once per
-//     mount, independent of whether the user scrolls past 95 %.
+//   - `recordOpen()` upserts the History feed: one row per CHAPTER,
+//     moved to now if that chapter already has one. The FEED still
+//     shows one row per novel — its most recent chapter, the Mihon
+//     shape — but that reduction happens in the query, so the earlier
+//     chapters survive for History's "remove just this one" to fall
+//     back to. Called by the ReaderScreen once per mount, independent
+//     of whether the user scrolls past 95 %.
 //   - `markAsRead()` flips `chapters.isRead = true` and stamps
 //     `lastReadAt`. Triggered when the screen scrolls past 95 %
 //     (ARCHITECTURE.md §19.2). Doesn't touch `history_entries` —
@@ -29,8 +30,10 @@
 //     scroll position. (Pixel-based v1; paragraph-index+offset
 //     refinement specced in §19.2 deferred to a Reader polish pass.)
 //   - `refresh()` ALWAYS fetches from the source, bypassing the
-//     downloaded file. That's the only way for the user to pull an
-//     updated translation when they have the chapter saved.
+//     downloaded file. The Reader only OFFERS it when the chapter is
+//     not downloaded, because the result is not written back to the
+//     saved file — so on a downloaded chapter it would show text that
+//     silently reverts on the next open.
 
 import 'dart:async';
 import 'dart:convert';
@@ -69,7 +72,48 @@ typedef ReaderState = ({
   List<String> paragraphs,
   List<ChapterBlock> blocks,
   List<ChapterEntity> siblings,
+
+  /// Whether the text on screen came from the downloaded file rather
+  /// than the source. Reported by the state itself instead of read from
+  /// `downloadStatusesProvider` for two reasons: it describes what was
+  /// ACTUALLY rendered (a `done` row whose file has vanished self-heals
+  /// and falls through to the source, and would otherwise be reported as
+  /// offline), and watching that Drift stream from the reader keeps it
+  /// alive for the screen's whole lifetime, which leaves widget tests
+  /// with no stable point for `pumpAndSettle` — the same trap the
+  /// reader-preset snapshot documents.
+  bool fromDownload,
 });
+
+/// Credits [elapsed] to [chapterId]'s NEWEST history entry.
+///
+/// Lives here, rather than inline in the screen's dispose path, so it can
+/// be tested — the caller runs from `dispose()` after five seconds of
+/// reading, which a widget test cannot reasonably stage.
+///
+/// Targets ONE row on purpose. One entry per chapter is the intended
+/// invariant but nothing enforces it: `MigrationService` repoints entries
+/// onto the matched chapter unconditionally, so a novel read on two
+/// sources can end up with two rows for one chapter. A bare
+/// `WHERE chapter_id = ?` would then count the same session twice in the
+/// library's time-read total.
+Future<void> addReadingDuration(
+  AppDatabase db,
+  int chapterId,
+  Duration elapsed,
+) async {
+  await db.customUpdate(
+    'UPDATE history_entries SET reading_duration_ms = '
+    'COALESCE(reading_duration_ms, 0) + ? WHERE id = ('
+    'SELECT id FROM history_entries WHERE chapter_id = ? '
+    'ORDER BY read_at DESC, id DESC LIMIT 1)',
+    variables: [
+      Variable.withInt(elapsed.inMilliseconds),
+      Variable.withInt(chapterId),
+    ],
+    updates: {db.historyEntries},
+  );
+}
 
 /// Bodies larger than this threshold are jsonDecoded off-thread via
 /// `compute()`. For small bodies the isolate-spawn overhead dwarfs the
@@ -133,17 +177,19 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
       paragraphs: paragraphs,
       blocks: chapterBlocksFromChapterBody(raw),
       siblings: siblings,
+      fromDownload: downloaded != null,
     );
   }
 
   /// Pull-to-refresh / retry. Preserves previous text through the
   /// loading transition so the reader stays populated.
   ///
-  /// Unlike [build], this ALWAYS fetches from the plugin — the offline
-  /// shortcut is intentionally skipped so a user pulling-to-refresh on
-  /// an already-downloaded chapter can grab an updated translation from
-  /// the source. Without this, downloaded chapters are read-locked to
-  /// their saved snapshot until the user removes the download.
+  /// Unlike [build], this ALWAYS fetches from the plugin, skipping the
+  /// offline shortcut. It does NOT write the result back to the saved
+  /// file, so on a downloaded chapter the fresh text lasts only as long
+  /// as the screen — which is why the Reader offers neither the refresh
+  /// action nor pull-to-refresh while rendering from disk. Updating a
+  /// saved chapter means removing the download and fetching it again.
   ///
   /// Guarded by [_refreshing] so two concurrent calls don't race two
   /// `getChapter` round-trips against each other.
@@ -166,6 +212,9 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
         paragraphs: paragraphs,
         blocks: chapterBlocksFromChapterBody(raw),
         siblings: siblings,
+        // refresh() deliberately bypasses the saved file, so whatever is
+        // on screen afterwards came from the source.
+        fromDownload: false,
       ));
     } catch (e, st) {
       if (_disposed) return;
@@ -178,40 +227,51 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   /// Records a "you opened this novel" event on the History feed.
   /// Called by the ReaderScreen once per mount. No-op in incognito.
   ///
-  /// **Per-novel deduplication**: History shows one row per novel
-  /// pointing at the **most-recently-opened chapter** (Mihon pattern).
-  /// Each call atomically deletes any prior `history_entries` row
-  /// belonging to a chapter of this novel, then inserts a fresh one
-  /// for the current chapter. So re-reading chapter 5 of a novel after
-  /// previously reading chapter 3 replaces the chapter-3 row instead
-  /// of piling up.
+  /// **One entry per chapter**, deduplicated by chapter: re-opening a
+  /// chapter moves its existing entry to now rather than adding another.
+  /// The History FEED still shows one row per novel — the most recently
+  /// opened chapter, Mihon's shape — but that digest is computed by the
+  /// query in `history_providers.dart` rather than by deleting the
+  /// novel's other chapters here. Keeping them is what lets the feed
+  /// offer "remove just this chapter" and fall back to the one read
+  /// before it.
   Future<void> recordOpen() async {
     final current = state.valueOrNull;
     if (current == null) return;
     if (await _incognito()) return;
-    final novelId = current.novel.id;
     final newChapterId = current.chapter.id;
     final now = DateTime.now();
 
+    // One row per CHAPTER, not per novel. Earlier versions deleted every
+    // entry for the novel first, which kept the table tiny but made the
+    // history a single fact ("the last thing you read here") — there was
+    // nothing behind the newest entry, so removing it could only drop
+    // the novel out of the feed. Keeping the chapters is what lets the
+    // History feed offer "remove this chapter" and fall back to the one
+    // before it. The feed still shows one row per novel; that digest is
+    // produced by the query in `history_providers.dart`.
     await _db.transaction(() async {
-      // Scope the delete by novel with a set-based subquery instead of
-      // loading every chapter row just to collect ids (a real N+1 on
-      // thousand-chapter novels). `customUpdate` with the `updates` set
-      // keeps the history stream reactive.
-      await _db.customUpdate(
-        'DELETE FROM history_entries WHERE chapter_id IN '
-        '(SELECT id FROM chapters WHERE novel_id = ?)',
-        variables: [Variable.withInt(novelId)],
-        updates: {_db.historyEntries},
-      );
-      await _db
-          .into(_db.historyEntries)
-          .insert(
-            HistoryEntriesCompanion.insert(
-              chapterId: newChapterId,
-              readAt: now,
-            ),
-          );
+      // Re-reading a chapter moves its entry to now rather than adding a
+      // second one, so the feed can't fill up with the same chapter.
+      final existing =
+          await (_db.select(_db.historyEntries)
+                ..where((t) => t.chapterId.equals(newChapterId))
+                ..limit(1))
+              .getSingleOrNull();
+      if (existing != null) {
+        await (_db.update(_db.historyEntries)
+              ..where((t) => t.id.equals(existing.id)))
+            .write(HistoryEntriesCompanion(readAt: Value(now)));
+      } else {
+        await _db
+            .into(_db.historyEntries)
+            .insert(
+              HistoryEntriesCompanion.insert(
+                chapterId: newChapterId,
+                readAt: now,
+              ),
+            );
+      }
     });
   }
 
@@ -239,6 +299,9 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
       paragraphs: current.paragraphs,
       blocks: current.blocks,
       siblings: current.siblings,
+      // Only the read flag changed — the body on screen is the same one,
+      // from wherever it came.
+      fromDownload: current.fromDownload,
     ));
   }
 

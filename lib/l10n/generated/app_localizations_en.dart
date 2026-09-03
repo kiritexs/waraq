@@ -912,6 +912,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerOpenNovel => 'Novel page';
 
   @override
+  String get readerRefresh => 'Refresh';
+
+  @override
+  String get readerRefreshUnavailableOffline =>
+      'Saved offline — remove the download to fetch it again';
+
+  @override
   String get readerRetry => 'Retry';
 
   @override
@@ -939,6 +946,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyRemoved => 'Removed from history';
+
+  @override
+  String get historyRemoveAll => 'Remove all';
+
+  @override
+  String get historyRemovedAll => 'Removed this novel from history';
 
   @override
   String get commonUndo => 'Undo';
@@ -1784,11 +1797,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The in-app browser keeps its own cookies and cache, separate from the above';
 
   @override
-  String get settingsClearImageCache => 'Clear image cache';
+  String get settingsClearCache => 'Clear cache';
 
   @override
-  String get settingsClearImageCacheSubtitle =>
-      'Covers and source icons are re-fetched. Saved library covers are kept.';
+  String get settingsClearCacheSubtitle =>
+      'Frees space by dropping cached images. Downloads, library, history and sign-ins are kept.';
 
   @override
   String get settingsCleared => 'Cleared';

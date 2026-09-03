@@ -911,6 +911,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get readerOpenNovel => 'صفحة الرواية';
 
   @override
+  String get readerRefresh => 'تحديث';
+
+  @override
+  String get readerRefreshUnavailableOffline =>
+      'محفوظ للقراءة دون اتصال — احذف التنزيل لجلبه من جديد';
+
+  @override
   String get readerRetry => 'إعادة المحاولة';
 
   @override
@@ -938,6 +945,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get historyRemoved => 'تمت الإزالة من السجل';
+
+  @override
+  String get historyRemoveAll => 'حذف الكل';
+
+  @override
+  String get historyRemovedAll => 'تم حذف هذه الرواية من السجل';
 
   @override
   String get commonUndo => 'تراجع';
@@ -1790,11 +1803,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'يحتفظ المتصفح داخل التطبيق بكوكيز وذاكرة مؤقتة خاصة به منفصلة عمّا سبق';
 
   @override
-  String get settingsClearImageCache => 'مسح ذاكرة الصور';
+  String get settingsClearCache => 'مسح الذاكرة المؤقتة';
 
   @override
-  String get settingsClearImageCacheSubtitle =>
-      'يُعاد جلب الأغلفة وأيقونات المصادر. تبقى أغلفة المكتبة المحفوظة.';
+  String get settingsClearCacheSubtitle =>
+      'يفرّغ مساحة بحذف الصور المخزّنة مؤقتاً. التنزيلات والمكتبة والسجل وتسجيلات الدخول تبقى كما هي.';
 
   @override
   String get settingsCleared => 'تم المسح';

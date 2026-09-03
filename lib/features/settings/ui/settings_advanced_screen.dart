@@ -172,14 +172,14 @@ class _SettingsAdvancedScreenState
                 onTap: _cleanupDatabase,
               ),
               AppListRow(
-                title: t.settingsClearImageCache,
-                subtitle: t.settingsClearImageCacheSubtitle,
-                leadingIcon: Icons.image_not_supported_outlined,
-                // No confirm: images re-fetch on their own, so the worst
-                // case is a moment of blank covers. Reserving the dialog
-                // for the two that actually sign you out keeps it
-                // meaningful.
-                onTap: () => _clear((m) => m.clearImageCache()),
+                title: t.settingsClearCache,
+                subtitle: t.settingsClearCacheSubtitle,
+                leadingIcon: Icons.cleaning_services_outlined,
+                // No confirm: everything this drops re-fetches on its
+                // own, so the worst case is a moment of blank covers.
+                // Reserving the dialog for the two that actually sign
+                // you out keeps it meaningful.
+                onTap: () => _clear((m) => m.clearRegenerableCaches()),
               ),
             ],
           ),

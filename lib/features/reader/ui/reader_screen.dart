@@ -60,6 +60,7 @@ import '../../../core/network/url_guard.dart';
 import '../../downloads/data/chapter_store.dart';
 import '../../downloads/data/storage_location_service.dart';
 import '../../downloads/data/download_service.dart';
+import '../../webview/ui/site_webview_screen.dart';
 import '../data/reader_notifier.dart';
 import 'reader_bottom_bar.dart';
 import 'reader_chapters_sheet.dart';
@@ -433,16 +434,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         // are gone by now, and "how long you read" is exactly the kind
         // of trace incognito promises not to keep.
         if (await AppSettingsService(db).getIncognitoMode()) return;
-        await db.customUpdate(
-          'UPDATE history_entries SET reading_duration_ms = '
-          'COALESCE(reading_duration_ms, 0) + ? '
-          'WHERE chapter_id IN (SELECT id FROM chapters WHERE novel_id = ?)',
-          variables: [
-            Variable.withInt(elapsed.inMilliseconds),
-            Variable.withInt(novelId),
-          ],
-          updates: {db.historyEntries},
-        );
+        // Keyed on the CHAPTER, not the novel. The novel-wide form was
+        // right only while history held one row per novel; now that it
+        // holds one per chapter it would add this session's minutes to
+        // every chapter of the novel at once. See `addReadingDuration`
+        // for why it targets a single row.
+        await addReadingDuration(db, widget.chapterId, elapsed);
       } catch (_) {
         // Statistics must never be able to fail a screen teardown.
       }
@@ -469,6 +466,32 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   Future<void> _refresh() async {
     await ref.read(readerProvider(widget.chapterId).notifier).refresh();
+  }
+
+  /// Opens this chapter's own URL in the in-app browser. Same action as
+  /// on Novel Details / Source Detail, and it exists here for the same
+  /// reason: some sources gate chapter text behind a free account, and
+  /// cookies captured in the WebView persist to the shared jar for that
+  /// host. On a saved session we refetch so the now-readable text
+  /// replaces the login wall — unless the chapter is rendered from disk,
+  /// where there is nothing to refetch.
+  Future<void> _openInWebView(String chapterUrl) async {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final uri = Uri.tryParse(chapterUrl);
+    if (uri == null || uri.host.isEmpty) {
+      messenger?.showErrorSnackBar(
+        SnackBar(content: Text(t.sourceWebViewUnavailable)),
+      );
+      return;
+    }
+    final saved = await openSiteWebView(context, uri);
+    if (!mounted) return;
+    if (saved == true) {
+      messenger?.showSnackBar(SnackBar(content: Text(t.sourceWebViewSignedIn)));
+      final rendered = ref.read(readerProvider(widget.chapterId)).valueOrNull;
+      if (rendered != null && !rendered.fromDownload) await _refresh();
+    }
   }
 
   @override
@@ -584,6 +607,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         ? siblings[currentIndex + 1].id
         : null;
 
+    // Rendered from the downloaded file rather than the source? Then
+    // there is nothing to refresh: `build()` prefers the saved file on
+    // every open, so a refetch would show text that silently reverts the
+    // next time the chapter is opened. Both the top-bar action and
+    // pull-to-refresh are gated on this so the two cannot disagree.
+    final isOffline = cached.fromDownload;
+
     final marginPx = _readerMargin.marginPx;
     // ≥ 600 dp → desktop / tablet: floating dock anchored to the
     // bottom-trailing corner (BR in LTR, BL in RTL). Compact pill,
@@ -615,6 +645,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                         fg: fg,
                         chapterName: cached.chapter.name,
                         novelId: cached.novel.id,
+                        onRefresh: isOffline ? null : _refresh,
+                        onOpenInWebView: () =>
+                            _openInWebView(cached.chapter.url),
                       )
                     : const SizedBox(width: double.infinity, height: 0),
               ),
@@ -662,6 +695,17 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                 )
                               : RefreshIndicator.adaptive(
                                   onRefresh: _refresh,
+                                  // Same gate as the top-bar action: a
+                                  // downloaded chapter renders from disk,
+                                  // so the pull must not fire either.
+                                  // Rejecting the notification disables
+                                  // the gesture outright rather than
+                                  // spinning on a no-op.
+                                  notificationPredicate: (notification) =>
+                                      !isOffline &&
+                                      defaultScrollNotificationPredicate(
+                                        notification,
+                                      ),
                                   // Cap the reader column to a sensible book-
                                   // page width on desktop / tablets — line
                                   // lengths above ~75 chars hurt readability,
@@ -905,12 +949,19 @@ class _ReaderTopBar extends StatelessWidget {
     required this.fg,
     required this.chapterName,
     required this.novelId,
+    required this.onRefresh,
+    required this.onOpenInWebView,
   });
 
   final Color? bg;
   final Color? fg;
   final String chapterName;
   final int novelId;
+
+  /// Null when the chapter is rendered from its downloaded file, which
+  /// disables the action — see the `isOffline` note at the call site.
+  final VoidCallback? onRefresh;
+  final VoidCallback onOpenInWebView;
 
   @override
   Widget build(BuildContext context) {
@@ -933,6 +984,27 @@ class _ReaderTopBar extends StatelessWidget {
                   context,
                 ).textTheme.titleLarge?.copyWith(color: fg),
               ),
+            ),
+            // Refetch this chapter from its source. Disabled — not
+            // hidden — while the chapter is downloaded, so the action
+            // stays where the user expects it and the tooltip can say
+            // why it is unavailable.
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              color: fg,
+              disabledColor: fg?.withValues(alpha: 0.38),
+              tooltip: onRefresh == null
+                  ? t.readerRefreshUnavailableOffline
+                  : t.readerRefresh,
+              onPressed: onRefresh,
+            ),
+            // Open the chapter's own page in the in-app browser (sign-in
+            // walls, Cloudflare checks, or just reading it on the site).
+            IconButton(
+              icon: const Icon(Icons.public),
+              color: fg,
+              tooltip: t.sourceWebViewOpen,
+              onPressed: onOpenInWebView,
             ),
             // Jump to this chapter's novel page (its TOC) — handy when the
             // Reader was opened from History / Updates. Pushes to keep the

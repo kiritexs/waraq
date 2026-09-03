@@ -1730,6 +1730,18 @@ abstract class AppLocalizations {
   /// **'Novel page'**
   String get readerOpenNovel;
 
+  /// Tooltip for the refresh action in the Reader top bar, which refetches the chapter from its source
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get readerRefresh;
+
+  /// Tooltip on the disabled Reader refresh action, shown when the chapter is rendered from its downloaded file
+  ///
+  /// In en, this message translates to:
+  /// **'Saved offline — remove the download to fetch it again'**
+  String get readerRefreshUnavailableOffline;
+
   /// Retry action on the Reader error state and snackbars
   ///
   /// In en, this message translates to:
@@ -1783,6 +1795,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed from history'**
   String get historyRemoved;
+
+  /// Label on the History swipe reveal once the swipe is far enough to remove the whole novel from history
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all'**
+  String get historyRemoveAll;
+
+  /// Snackbar shown after a full swipe removed every history entry for a novel
+  ///
+  /// In en, this message translates to:
+  /// **'Removed this novel from history'**
+  String get historyRemovedAll;
 
   /// Generic Undo action (e.g. undo removing a History entry)
   ///
@@ -3206,17 +3230,17 @@ abstract class AppLocalizations {
   /// **'The in-app browser keeps its own cookies and cache, separate from the above'**
   String get settingsClearWebViewSubtitle;
 
-  /// No description provided for @settingsClearImageCache.
+  /// Settings row that drops every cache the app can rebuild by itself (currently cached images)
   ///
   /// In en, this message translates to:
-  /// **'Clear image cache'**
-  String get settingsClearImageCache;
+  /// **'Clear cache'**
+  String get settingsClearCache;
 
-  /// No description provided for @settingsClearImageCacheSubtitle.
+  /// Subtitle for the clear-cache row, naming what is dropped and what is kept
   ///
   /// In en, this message translates to:
-  /// **'Covers and source icons are re-fetched. Saved library covers are kept.'**
-  String get settingsClearImageCacheSubtitle;
+  /// **'Frees space by dropping cached images. Downloads, library, history and sign-ins are kept.'**
+  String get settingsClearCacheSubtitle;
 
   /// No description provided for @settingsCleared.
   ///

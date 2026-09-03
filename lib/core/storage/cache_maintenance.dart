@@ -18,6 +18,7 @@
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -77,13 +78,49 @@ class CacheMaintenance {
   /// Only the CACHE — covers deliberately saved for library novels are
   /// separate files and are left alone, because losing them would make
   /// the library blank until every one was re-fetched.
+  ///
+  /// Empties BOTH halves. `emptyCache()` clears the files on disk, but
+  /// Flutter keeps decoded images in RAM as well, so on its own the
+  /// clear is invisible until the app restarts — the very images the
+  /// user wanted rid of keep painting from memory. Dropping the
+  /// in-memory cache costs only a re-decode.
   Future<ClearOutcome> clearImageCache() async {
     try {
       await _imageCache.emptyCache();
+      _evictDecodedImages();
       return _success;
     } catch (e) {
       log.w('[cache] image cache clear failed: $e');
+      // The in-memory half is independent of the disk half, so a disk
+      // failure must not leave stale bitmaps painting.
+      _evictDecodedImages();
       return (ok: false, error: '$e');
+    }
+  }
+
+  /// Everything the app can drop and simply rebuild, in one action.
+  ///
+  /// Deliberately NOT cookies or WebView data: both sign the user out of
+  /// every source, which is a cost they should opt into per the confirm
+  /// dialogs those have. Also not downloads, the library, reading
+  /// history, saved covers or plugin icons — none of those regenerate on
+  /// their own, so none of them are cache. What is left re-fetches
+  /// silently, which is why this needs no confirmation.
+  ///
+  /// Today that is exactly the image cache; it stays a separate method
+  /// because the guarantee it makes is about the CATEGORY, and any cache
+  /// added later belongs here rather than in a new button.
+  Future<ClearOutcome> clearRegenerableCaches() => clearImageCache();
+
+  void _evictDecodedImages() {
+    try {
+      PaintingBinding.instance.imageCache
+        ..clear()
+        // `clear()` leaves images that are currently on screen; without
+        // this a visible cover survives the clear.
+        ..clearLiveImages();
+    } catch (e) {
+      log.w('[cache] in-memory image evict failed: $e');
     }
   }
 

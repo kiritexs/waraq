@@ -19,15 +19,12 @@ import 'package:novel/l10n/generated/app_localizations.dart';
 Future<({AppDatabase db, int novelId})> _seedNovel(
   AppDatabase db, {
   String title = 'Test Novel',
+  String url = 'https://example.test/novel/abc',
 }) async {
   final novelId = await db
       .into(db.novels)
       .insert(
-        NovelsCompanion.insert(
-          sourceId: 'test_plugin',
-          url: 'https://example.test/novel/abc',
-          title: title,
-        ),
+        NovelsCompanion.insert(sourceId: 'test_plugin', url: url, title: title),
       );
   return (db: db, novelId: novelId);
 }
@@ -95,7 +92,17 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
 
+      // TWO novels, one per bucket. The feed shows a novel's most
+      // recent chapter only, so two chapters of the SAME novel would
+      // collapse into one row and the second bucket would never render
+      // -- which is the point of `_latestPerNovel`, not a bug to work
+      // around here.
       final seeded = await _seedNovel(db);
+      final other = await _seedNovel(
+        db,
+        title: 'Other Novel',
+        url: 'https://example.test/novel/xyz',
+      );
       final chapterTodayId = await _seedChapter(
         db,
         novelId: seeded.novelId,
@@ -104,7 +111,7 @@ void main() {
       );
       final chapterYesterdayId = await _seedChapter(
         db,
-        novelId: seeded.novelId,
+        novelId: other.novelId,
         name: 'Chapter 2',
         url: 'https://example.test/ch2',
       );
@@ -131,8 +138,9 @@ void main() {
       expect(find.text('Yesterday'), findsOneWidget);
       expect(find.text('Chapter 1'), findsOneWidget);
       expect(find.text('Chapter 2'), findsOneWidget);
-      // Novel title shows once per row (two rows here).
-      expect(find.text('Test Novel'), findsNWidgets(2));
+      // One row per novel, one novel per bucket.
+      expect(find.text('Test Novel'), findsOneWidget);
+      expect(find.text('Other Novel'), findsOneWidget);
 
       // Tap clear-history → adaptive destructive confirm. Tap the
       // destructive button (label = 'Clear history').
@@ -157,4 +165,86 @@ void main() {
       await _settle(tester);
     },
   );
+
+  // ── The two swipe tiers ────────────────────────────────────────────
+  //
+  // How far the swipe goes decides WHAT it removes: past ~30 % takes the
+  // chapter (the row falls back to whatever was read before it), past
+  // ~70 % takes the novel out of the feed entirely. Both are driven off
+  // the same drag, so the mapping from distance to action is the thing
+  // worth pinning — a tier that silently does the other one's job is the
+  // failure this guards.
+  group('swipe tiers', () {
+    Future<({AppDatabase db, int older, int newer})> seedTwoRead() async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final seeded = await _seedNovel(db);
+      final older = await _seedChapter(
+        db,
+        novelId: seeded.novelId,
+        name: 'Chapter 1',
+        url: 'https://example.test/ch1',
+      );
+      final newer = await _seedChapter(
+        db,
+        novelId: seeded.novelId,
+        name: 'Chapter 2',
+        url: 'https://example.test/ch2',
+      );
+      final now = DateTime.now();
+      await _seedHistory(
+        db,
+        chapterId: older,
+        readAt: now.subtract(const Duration(minutes: 10)),
+      );
+      await _seedHistory(db, chapterId: newer, readAt: now);
+      return (db: db, older: older, newer: newer);
+    }
+
+    testWidgets('a medium swipe removes only the chapter, revealing the '
+        'one before it', (tester) async {
+      final seeded = await seedTwoRead();
+      final db = seeded.db;
+      addTearDown(db.close);
+
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+      // The feed shows the novel once, at its newest chapter.
+      expect(find.text('Chapter 2'), findsOneWidget);
+      expect(find.text('Chapter 1'), findsNothing);
+
+      final width = tester.getSize(find.byType(Dismissible).first).width;
+      await tester.drag(find.text('Chapter 2'), Offset(width * 0.45, 0));
+      await tester.pumpAndSettle();
+
+      // Chapter 2's entry is gone; the row now shows chapter 1 instead of
+      // the novel disappearing from history altogether.
+      final left = await db.select(db.historyEntries).get();
+      expect(left, hasLength(1));
+      expect(left.single.chapterId, seeded.older);
+      await tester.pumpAndSettle();
+      expect(find.text('Chapter 1'), findsOneWidget);
+
+      await _settle(tester);
+    });
+
+    testWidgets('a full swipe removes the novel from history', (tester) async {
+      final seeded = await seedTwoRead();
+      final db = seeded.db;
+      addTearDown(db.close);
+
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      final width = tester.getSize(find.byType(Dismissible).first).width;
+      await tester.drag(find.text('Chapter 2'), Offset(width * 0.95, 0));
+      await tester.pumpAndSettle();
+
+      // Both entries gone — not just the one that was on screen.
+      expect(await db.select(db.historyEntries).get(), isEmpty);
+      expect(find.text('Chapter 1'), findsNothing);
+      expect(find.text('Chapter 2'), findsNothing);
+
+      await _settle(tester);
+    });
+  });
 }
