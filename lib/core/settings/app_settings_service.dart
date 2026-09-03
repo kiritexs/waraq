@@ -371,6 +371,14 @@ class AppSettingKeys {
   /// is worse than no setting.
   static const String readerShowImages = 'reader_show_images';
 
+  /// Whether a chapter's images are saved beside it when downloaded.
+  ///
+  /// Separate from [readerShowImages] because they cost different things:
+  /// data now versus storage forever. Someone may well want illustrations
+  /// on screen without adding them to a four-hundred-chapter offline
+  /// download, and one switch would force a choice neither answer needs.
+  static const String downloadChapterImages = 'downloads_chapter_images';
+
 
   /// Boolean — when ON, reading a chapter records NO history entry and
   /// does not advance read state. Default OFF.
@@ -529,6 +537,15 @@ class AppSettingsService {
 
   Future<void> setReaderShowImages(bool show) =>
       set(AppSettingKeys.readerShowImages, show ? 'true' : 'false');
+
+  Future<bool> getDownloadChapterImages() async =>
+      (await get(AppSettingKeys.downloadChapterImages)) != 'false';
+
+  Future<void> setDownloadChapterImages(bool save) =>
+      set(AppSettingKeys.downloadChapterImages, save ? 'true' : 'false');
+
+  Stream<bool> watchDownloadChapterImages() =>
+      watch(AppSettingKeys.downloadChapterImages).map((v) => v != 'false');
 
   Stream<bool> watchReaderShowImages() =>
       watch(AppSettingKeys.readerShowImages).map((v) => v != 'false');
@@ -1312,6 +1329,10 @@ final appLocaleProvider = StreamProvider<Locale?>((ref) {
 /// Reactive reader-screen theme preset. `ReaderScreen` watches this
 /// and rebuilds its body bg + text colours when the user flips the
 /// picker — see `resolveReaderColors` for the (bg, text) tuple.
+final downloadChapterImagesProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchDownloadChapterImages();
+});
+
 final readerShowImagesProvider = StreamProvider<bool>((ref) {
   return ref.watch(appSettingsServiceProvider).watchReaderShowImages();
 });

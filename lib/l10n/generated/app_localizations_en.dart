@@ -1544,6 +1544,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerImageFailed => 'Image unavailable';
 
   @override
+  String get settingsDownloadImages => 'Include images in downloads';
+
+  @override
+  String get settingsDownloadImagesSubtitle =>
+      'Saved beside the chapter; uses more storage on long novels';
+
+  @override
   String get settingsReaderShowImages => 'Show images in chapters';
 
   @override

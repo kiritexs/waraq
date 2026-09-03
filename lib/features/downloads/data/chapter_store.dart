@@ -141,6 +141,15 @@ abstract class ChapterStore {
   /// backups die with the app on uninstall.
   Future<String?> writeAuxFile(List<String> segments, List<int> bytes);
 
+  /// Reads a file written by [writeAuxFile], or null when it is absent.
+  ///
+  /// Takes SEGMENTS rather than a locator because a locator is
+  /// backend-shaped — a filesystem path locally, a document URI under SAF
+  /// — and a caller that knows only "which image belongs to this chapter"
+  /// has no way to produce one. Both backends already resolve a segment
+  /// list from the root, so this asks them the question they can answer.
+  Future<List<int>?> readAuxFile(List<String> segments);
+
   /// Locators of files directly inside `<root>/<dirName>`, sorted by name.
   Future<List<String>> listAux(String dirName);
 
@@ -198,6 +207,39 @@ String shortKey(String url) =>
 /// folder recognisable to a human browsing it.
 String novelFolderName(String novelUrl, String novelTitle) =>
     '${sanitizeFileName(novelTitle)} [${shortKey(novelUrl)}]';
+
+/// Folder holding a novel's chapter images, beside its chapters.
+const String kChapterImagesDirName = 'images';
+
+/// On-disk name for one chapter image.
+///
+/// Content-addressed by URL, which buys two things: an illustration that
+/// recurs across chapters is stored once, and the reader can find the
+/// file straight from the marker in the `.txt` without keeping an index
+/// that could drift out of sync with the folder.
+///
+/// Deliberately NO extension. The type would have to come from the HTTP
+/// response at write time — which a URL alone cannot tell you, and which
+/// extensionless CDN URLs make unreliable — while the reader decodes from
+/// the bytes regardless.
+String chapterImageFileName(String imageUrl) =>
+    sha1.convert(utf8.encode(imageUrl)).toString();
+
+/// Where one chapter image lives, as segments from the storage root.
+///
+/// Built from [novelFolderName] — the SAME function that names the
+/// chapter folder — so the images land beside the chapters they belong
+/// to and cannot drift to a parallel directory if that naming ever
+/// changes.
+List<String> chapterImageSegments({
+  required String novelUrl,
+  required String novelTitle,
+  required String imageUrl,
+}) => [
+  novelFolderName(novelUrl, novelTitle),
+  kChapterImagesDirName,
+  chapterImageFileName(imageUrl),
+];
 
 /// `0001 - Chapter name [a1b2c3d4].txt`
 ///

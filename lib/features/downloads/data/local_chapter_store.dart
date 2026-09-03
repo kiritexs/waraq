@@ -234,6 +234,21 @@ class LocalChapterStore implements ChapterStore {
 
   /// Bytes of every file directly inside `<root>/<dir>`, newest name last.
   @override
+  @override
+  Future<List<int>?> readAuxFile(List<String> segments) async {
+    try {
+      final file = File(p.joinAll([root.path, ...segments]));
+      if (!await file.exists()) return null;
+      return await file.readAsBytes();
+    } catch (e) {
+      // Absent or unreadable are the same answer to the caller: there is
+      // no local copy, use the network. This must not throw on the
+      // reading path.
+      log.w('[chapters/local] aux read failed for ${segments.join("/")}: $e');
+      return null;
+    }
+  }
+
   Future<List<String>> listAux(String dirName) async {
     try {
       final dir = Directory(p.join(root.path, dirName));

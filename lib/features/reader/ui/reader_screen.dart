@@ -51,10 +51,14 @@ import '../../../widgets/error_state.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/plugin_error_banner.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
+import 'dart:typed_data';
+
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../../core/theme/theme_tokens.dart';
 import '../../../core/network/url_guard.dart';
+import '../../downloads/data/chapter_store.dart';
+import '../../downloads/data/storage_location_service.dart';
 import '../../downloads/data/download_service.dart';
 import '../data/reader_notifier.dart';
 import 'reader_bottom_bar.dart';
@@ -738,6 +742,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                                             _readerParagraphSpacing,
                                                         imageBaseUrl:
                                                             cached.chapter.url,
+                                                        novelUrl:
+                                                            cached.novel.url,
+                                                        novelTitle:
+                                                            cached.novel.title,
                                                       );
                                                 // Reading direction restored per item so
                                                 // the scrollbar (LTR) stays right while
@@ -1017,6 +1025,8 @@ Widget _blockWidget(
   required ReaderTextAlign textAlign,
   required double paragraphSpacingEm,
   required String? imageBaseUrl,
+  required String novelUrl,
+  required String novelTitle,
 }) => switch (block) {
   TextBlock(:final tokens) => _ReaderParagraph(
     tokens: tokens,
@@ -1031,6 +1041,8 @@ Widget _blockWidget(
     child: _ChapterImage(
       block: block,
       baseUrl: imageBaseUrl,
+      novelUrl: novelUrl,
+      novelTitle: novelTitle,
       textColor: overrideTextColor,
       fontSize: fontSize,
     ),
@@ -1049,12 +1061,20 @@ class _ChapterImage extends ConsumerWidget {
   const _ChapterImage({
     required this.block,
     required this.baseUrl,
+    required this.novelUrl,
+    required this.novelTitle,
     required this.textColor,
     required this.fontSize,
   });
 
   final ImageBlock block;
   final String? baseUrl;
+
+  /// Identifies the novel's folder, so a downloaded picture can be found
+  /// beside its chapters. Built with the same `novelFolderName` the
+  /// downloader used, so the two cannot point at different directories.
+  final String novelUrl;
+  final String novelTitle;
   final Color? textColor;
   final double fontSize;
 
@@ -1077,37 +1097,46 @@ class _ChapterImage extends ConsumerWidget {
       );
     }
 
+    // LOCAL FIRST. A downloaded chapter saves its pictures beside itself,
+    // and reading offline is the whole reason they are on disk — going to
+    // the network first would defeat it, and `CachedNetworkImage`'s own
+    // cache is app-private and dies with a Clear Data.
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.card),
-      child: CachedNetworkImage(
-        imageUrl: resolved,
-        // Full width, natural height: an illustration in prose is a
-        // figure, not a thumbnail.
-        width: double.infinity,
-        fit: BoxFit.fitWidth,
-        // CAPPED, like every other CachedNetworkImage in this app.
-        //
-        // A decoded bitmap is 4 bytes per pixel however small the
-        // compressed file is, so a source serving a 20000x20000 image
-        // allocates gigabytes and OOM-kills the app — a lesson this
-        // repo already learned and wrote down in
-        // `lib/widgets/image_preview.dart`. These URLs come from
-        // plugin-scraped pages, which is exactly the untrusted case.
-        // 1440 px covers a full-width figure on any phone.
-        memCacheWidth: _kChapterImageDecodeWidth,
-        placeholder: (_, _) => _Placeholder(
-          label: block.alt?.isNotEmpty == true
-              ? block.alt!
-              : t.readerImageLoading,
-          textColor: textColor,
-          fontSize: fontSize,
-        ),
-        errorWidget: (_, _, _) => _Placeholder(
-          label: block.alt?.isNotEmpty == true
-              ? block.alt!
-              : t.readerImageFailed,
-          textColor: textColor,
-          fontSize: fontSize,
+      child: _LocalOrNetworkImage(
+        url: resolved,
+        novelUrl: novelUrl,
+        novelTitle: novelTitle,
+        fallback: (context) => CachedNetworkImage(
+          imageUrl: resolved,
+          // Full width, natural height: an illustration in prose is a
+          // figure, not a thumbnail.
+          width: double.infinity,
+          fit: BoxFit.fitWidth,
+          // CAPPED, like every other CachedNetworkImage in this app.
+          //
+          // A decoded bitmap is 4 bytes per pixel however small the
+          // compressed file is, so a source serving a 20000x20000 image
+          // allocates gigabytes and OOM-kills the app — a lesson this
+          // repo already learned and wrote down in
+          // `lib/widgets/image_preview.dart`. These URLs come from
+          // plugin-scraped pages, which is exactly the untrusted case.
+          // 1440 px covers a full-width figure on any phone.
+          memCacheWidth: _kChapterImageDecodeWidth,
+          placeholder: (_, _) => _Placeholder(
+            label: block.alt?.isNotEmpty == true
+                ? block.alt!
+                : t.readerImageLoading,
+            textColor: textColor,
+            fontSize: fontSize,
+          ),
+          errorWidget: (_, _, _) => _Placeholder(
+            label: block.alt?.isNotEmpty == true
+                ? block.alt!
+                : t.readerImageFailed,
+            textColor: textColor,
+            fontSize: fontSize,
+          ),
         ),
       ),
     );
@@ -1128,6 +1157,90 @@ class _ChapterImage extends ConsumerWidget {
     } catch (_) {
       return null;
     }
+  }
+}
+
+/// Draws the copy saved beside the chapter when there is one, and only
+/// then falls back to the network.
+///
+/// Local first, deliberately: a downloaded chapter's pictures are on disk
+/// precisely so the chapter reads offline, and asking the network first
+/// would defeat that. `CachedNetworkImage`'s own cache is not a
+/// substitute — it lives in app-private storage and dies with a Clear
+/// Data, whereas these sit in the folder the user chose.
+///
+/// Bytes rather than `Image.file`, because on Android the storage folder
+/// is a SAF tree: there is no filesystem path to open, only a document
+/// URI the store reads through. The same code then works on both
+/// backends instead of desktop-only.
+class _LocalOrNetworkImage extends ConsumerStatefulWidget {
+  const _LocalOrNetworkImage({
+    required this.url,
+    required this.novelUrl,
+    required this.novelTitle,
+    required this.fallback,
+  });
+
+  final String url;
+  final String novelUrl;
+  final String novelTitle;
+  final WidgetBuilder fallback;
+
+  @override
+  ConsumerState<_LocalOrNetworkImage> createState() =>
+      _LocalOrNetworkImageState();
+}
+
+class _LocalOrNetworkImageState extends ConsumerState<_LocalOrNetworkImage> {
+  /// Resolved once per mounted image, not per frame: the reader rebuilds
+  /// on every settings tweak and scroll-driven repaint, and a store lookup
+  /// per build would hit the filesystem — or an Android content provider —
+  /// continuously.
+  late final Future<List<int>?> _local = _read();
+
+  Future<List<int>?> _read() async {
+    try {
+      final store = await ref.read(chapterStoreProvider.future);
+      if (!store.isReady) return null;
+      return await store.readAuxFile(
+        chapterImageSegments(
+          novelUrl: widget.novelUrl,
+          novelTitle: widget.novelTitle,
+          imageUrl: widget.url,
+        ),
+      );
+    } catch (_) {
+      // No folder chosen, no permission, nothing saved — all mean the
+      // same thing here: use the network.
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<int>?>(
+      future: _local,
+      builder: (context, snap) {
+        final bytes = snap.data;
+        if (snap.connectionState == ConnectionState.done &&
+            bytes != null &&
+            bytes.isNotEmpty) {
+          return Image.memory(
+            Uint8List.fromList(bytes),
+            width: double.infinity,
+            fit: BoxFit.fitWidth,
+            // Capped like every other decode in this app — the bytes came
+            // from a source-supplied URL, and a decoded bitmap is 4 bytes
+            // per pixel however small the file is.
+            cacheWidth: _kChapterImageDecodeWidth,
+            errorBuilder: (context, _, _) => widget.fallback(context),
+          );
+        }
+        // Still looking, or nothing saved: the network tier draws its own
+        // placeholder, so there is no second spinner here.
+        return widget.fallback(context);
+      },
+    );
   }
 }
 

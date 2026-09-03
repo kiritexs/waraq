@@ -2810,6 +2810,18 @@ abstract class AppLocalizations {
   /// **'Image unavailable'**
   String get readerImageFailed;
 
+  /// Download setting: save a chapter's images beside its text, in the storage folder, so they work offline
+  ///
+  /// In en, this message translates to:
+  /// **'Include images in downloads'**
+  String get settingsDownloadImages;
+
+  /// Subtitle for the download-images setting
+  ///
+  /// In en, this message translates to:
+  /// **'Saved beside the chapter; uses more storage on long novels'**
+  String get settingsDownloadImagesSubtitle;
+
   /// Reader setting: draw pictures a chapter contains. Separate from the download setting because they cost different things — data now versus storage forever.
   ///
   /// In en, this message translates to:

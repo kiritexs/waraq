@@ -1826,6 +1826,14 @@
   "@readerImageFailed": {
     "description": "Marker shown when a chapter image cannot be fetched or is refused by the URL guard"
   },
+  "settingsDownloadImages": "Include images in downloads",
+  "@settingsDownloadImages": {
+    "description": "Download setting: save a chapter's images beside its text, in the storage folder, so they work offline"
+  },
+  "settingsDownloadImagesSubtitle": "Saved beside the chapter; uses more storage on long novels",
+  "@settingsDownloadImagesSubtitle": {
+    "description": "Subtitle for the download-images setting"
+  },
   "settingsReaderShowImages": "Show images in chapters",
   "@settingsReaderShowImages": {
     "description": "Reader setting: draw pictures a chapter contains. Separate from the download setting because they cost different things — data now versus storage forever."

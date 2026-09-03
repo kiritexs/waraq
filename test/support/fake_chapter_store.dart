@@ -37,9 +37,25 @@ class FakeChapterStore implements ChapterStore {
   @override
   Future<List<DetectedChapter>> scan() async => const [];
 
+  /// Aux files this fake was asked to write, keyed by their segments.
+  ///
+  /// It ROUND-TRIPS rather than discarding: a fake whose write is a no-op
+  /// and whose read is always null lets a test pass against code that
+  /// never saved anything, which is the failure mode these fakes exist to
+  /// avoid.
+  final Map<String, List<int>> aux = <String, List<int>>{};
+
+  static String _key(List<String> segments) => segments.join('/');
+
   @override
-  Future<String?> writeAuxFile(List<String> segments, List<int> bytes) async =>
-      null;
+  Future<String?> writeAuxFile(List<String> segments, List<int> bytes) async {
+    aux[_key(segments)] = List<int>.from(bytes);
+    return _key(segments);
+  }
+
+  @override
+  Future<List<int>?> readAuxFile(List<String> segments) async =>
+      aux[_key(segments)];
 
   @override
   Future<List<String>> listAux(String dirName) async => const [];

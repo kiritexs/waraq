@@ -33,7 +33,11 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:dio/dio.dart';
+
 import '../../../core/database/database.dart';
+import '../../../core/network/guarded_fetch.dart';
+import '../../../core/network/network_providers.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/notifications/notification_service.dart';
@@ -118,6 +122,14 @@ typedef RetryBackoff = Duration Function(int attempt);
 Duration defaultRetryBackoff(int attempt) =>
     Duration(seconds: 2 << attempt.clamp(0, 4));
 
+/// Fetches the bytes of one chapter image.
+///
+/// Injected rather than reaching for a Dio directly so a download can be
+/// tested without a network, and so the guarded fetch stays in one place
+/// — an image `src` comes out of scraped chapter HTML and is exactly as
+/// untrusted as a cover URL.
+typedef ImageBytesFetcher = Future<List<int>?> Function(String url);
+
 class DownloadService {
   DownloadService({
     required AppDatabase db,
@@ -128,6 +140,7 @@ class DownloadService {
     RetryBackoff? retryBackoff,
     NotificationService notifications = const NoopNotificationService(),
     AppSettingsService? settings,
+    ImageBytesFetcher? fetchImageBytes,
   }) : _db = db,
        _plugins = plugins,
        _storeProvider = storeProvider,
@@ -135,7 +148,8 @@ class DownloadService {
        _invalidateChapterCache = invalidateChapterCache,
        _retryBackoff = retryBackoff ?? defaultRetryBackoff,
        _notifications = notifications,
-       _settings = settings {
+       _settings = settings,
+       _fetchImageBytes = fetchImageBytes {
     // Resume the queue on construction. `queued` rows persist across app
     // restarts, but nothing used to re-start the worker loop for them — so
     // anything still queued when the app was killed sat there forever,
@@ -146,6 +160,10 @@ class DownloadService {
   }
 
   final AppDatabase _db;
+
+  /// Null when images should not be saved at all — no fetcher, no
+  /// requests, and the chapter still downloads.
+  final ImageBytesFetcher? _fetchImageBytes;
   final PluginService _plugins;
   final ChapterStoreProvider _storeProvider;
   final NotificationService _notifications;
@@ -562,6 +580,15 @@ class DownloadService {
       if (!store.isReady) {
         throw StateError('No storage folder chosen for downloads');
       }
+      // Images BEFORE the chapter file, so a chapter is never marked
+      // done while the pictures it refers to are still missing. A failure
+      // here is not fatal — see `_saveChapterImages`.
+      await _saveChapterImages(
+        store: store,
+        novel: novel,
+        chapterUrl: chapter.url,
+        body: body,
+      );
       final text = paragraphsFromChapterBody(body).join('\n\n');
       final locator = await store.writeChapter(
         ChapterRef(
@@ -1175,6 +1202,78 @@ class DownloadService {
     }
   }
 
+  /// Saves the pictures a chapter refers to, beside the chapter itself.
+  ///
+  /// Best-effort by contract. A chapter whose text downloaded but whose
+  /// illustration 404'd is still worth having offline, so nothing here
+  /// fails the download — the reader falls back to the network, and to a
+  /// marker carrying the `alt` when there is no network either.
+  ///
+  /// Skipped entirely when no fetcher was supplied or the user turned
+  /// image downloads off: no fetcher, no requests, no files.
+  Future<void> _saveChapterImages({
+    required ChapterStore store,
+    required NovelEntity novel,
+    required String chapterUrl,
+    required Map<String, dynamic> body,
+  }) async {
+    final fetch = _fetchImageBytes;
+    if (fetch == null) return;
+    final settings = _settings;
+    if (settings != null && !await settings.getDownloadChapterImages()) return;
+
+    // De-duplicated: the same illustration can appear twice in a chapter,
+    // and the name is content-addressed anyway, so fetching it twice would
+    // write identical bytes to the same path.
+    final urls = <String>{};
+    for (final block in chapterBlocksFromChapterBody(body)) {
+      if (block is! ImageBlock) continue;
+      final resolved = _absoluteImageUrl(block.url, chapterUrl);
+      if (resolved != null) urls.add(resolved);
+    }
+    if (urls.isEmpty) return;
+
+    // A marker so the gallery does not index a novel's illustrations into
+    // the user's photos — the same courtesy the cover and plugin-icon
+    // stores already extend.
+    await store.writeAuxFile([
+      novelFolderName(novel.url, novel.title),
+      kChapterImagesDirName,
+      '.nomedia',
+    ], const <int>[]);
+
+    for (final url in urls) {
+      try {
+        final bytes = await fetch(url);
+        if (bytes == null || bytes.isEmpty) continue;
+        await store.writeAuxFile(
+          chapterImageSegments(
+            novelUrl: novel.url,
+            novelTitle: novel.title,
+            imageUrl: url,
+          ),
+          bytes,
+        );
+      } catch (e) {
+        log.w('[downloads] image failed, chapter still saved: $url ($e)');
+      }
+    }
+  }
+
+  /// Resolves a possibly-relative image `src` against the chapter's URL,
+  /// or null when it is unusable. Mirrors the reader, which has to make
+  /// the same call to find the file this wrote.
+  static String? _absoluteImageUrl(String src, String chapterUrl) {
+    final raw = src.trim();
+    if (raw.isEmpty || raw.startsWith('data:')) return null;
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    try {
+      return Uri.parse(chapterUrl).resolve(raw).toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Back-compat wrapper — returns just the attached count.
   Future<int> rescanStorage() async => (await reindexStorage())?.attached ?? 0;
 
@@ -1281,6 +1380,21 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
     // Resolve the store lazily on every use so a folder the user picks
     // (or re-picks) mid-session takes effect without a restart.
     storeProvider: () => ref.read(chapterStoreProvider.future),
+    // GUARDED, like every other fetch of a source-supplied URL. An image
+    // `src` comes out of scraped chapter HTML, so it gets the same
+    // treatment as a cover: no non-http schemes, no loopback or LAN or
+    // metadata hosts, and every redirect hop re-checked — which
+    // `CachedNetworkImage` cannot do, because it follows redirects with
+    // its own client.
+    fetchImageBytes: (url) async {
+      final dio = await ref.read(dioProvider.future);
+      final resp = await guardedFetch<List<int>>(
+        dio,
+        url,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return resp.data;
+    },
     // Probe the reader's cached body via `Ref.exists` so we don't
     // accidentally trigger a fresh reader build (which would call
     // PluginService.getChapter via the network) just to check the

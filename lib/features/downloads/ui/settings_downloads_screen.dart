@@ -285,6 +285,21 @@ class _SettingsDownloadsScreenState
                 AppPanel(
                   children: [
                     AppListRow(
+                      title: t.settingsDownloadImages,
+                      subtitle: t.settingsDownloadImagesSubtitle,
+                      leadingIcon: Icons.image_outlined,
+                      trailing: AdaptiveSwitch(
+                        value:
+                            ref
+                                .watch(downloadChapterImagesProvider)
+                                .valueOrNull ??
+                            true,
+                        onChanged: (v) => ref
+                            .read(appSettingsServiceProvider)
+                            .setDownloadChapterImages(v),
+                      ),
+                    ),
+                    AppListRow(
                       title: t.settingsDownloadAhead,
                       subtitle: t.settingsDownloadAheadSubtitle,
                       leadingIcon: Icons.fast_forward_outlined,

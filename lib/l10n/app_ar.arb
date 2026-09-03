@@ -576,6 +576,8 @@
   "readerImageHidden": "صورة مخفية",
   "readerImageLoading": "جارٍ تحميل الصورة…",
   "readerImageFailed": "الصورة غير متاحة",
+  "settingsDownloadImages": "تضمين الصور في التنزيلات",
+  "settingsDownloadImagesSubtitle": "تُحفظ بجانب الفصل؛ تستهلك مساحة أكبر في الروايات الطويلة",
   "settingsReaderShowImages": "إظهار الصور داخل الفصول",
   "settingsReaderShowImagesSubtitle": "تحتوي الروايات أحيانًا على خرائط أو رسوم توضيحية",
   "errorCloudflareBlocked": "حظرك هذا المصدر مؤقتًا — طلبات كثيرة جدًا. انتظر قليلًا قبل المحاولة مرة أخرى؛ لا يوجد اختبار تحقّق لحلّه في هذه الحالة.",

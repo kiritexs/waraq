@@ -316,6 +316,22 @@ class SafChapterStore implements ChapterStore {
 
   /// Document URIs directly inside `<tree>/<dirName>`, sorted by name.
   @override
+  @override
+  Future<List<int>?> readAuxFile(List<String> segments) async {
+    final root = treeUri;
+    if (root == null) return null;
+    try {
+      // `child` resolves a whole segment list from the root, so a nested
+      // `<novel>/images/<name>` needs no per-level walk.
+      final doc = await _util.child(root, segments);
+      if (doc == null || doc.isDir) return null;
+      return await _stream.readFileBytes(doc.uri);
+    } catch (e) {
+      log.w('[chapters/saf] aux read failed for ${segments.join("/")}: $e');
+      return null;
+    }
+  }
+
   Future<List<String>> listAux(String dirName) async {
     final root = treeUri;
     if (root == null) return const [];

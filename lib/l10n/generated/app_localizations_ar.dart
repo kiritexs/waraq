@@ -1545,6 +1545,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get readerImageFailed => 'الصورة غير متاحة';
 
   @override
+  String get settingsDownloadImages => 'تضمين الصور في التنزيلات';
+
+  @override
+  String get settingsDownloadImagesSubtitle =>
+      'تُحفظ بجانب الفصل؛ تستهلك مساحة أكبر في الروايات الطويلة';
+
+  @override
   String get settingsReaderShowImages => 'إظهار الصور داخل الفصول';
 
   @override

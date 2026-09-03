@@ -1,0 +1,209 @@
+// Chapter images, saved beside the chapter they belong to.
+//
+// A downloaded chapter used to keep only a URL, so reading it with no
+// network showed a placeholder where the author put a map. These tests
+// pin the three things that make the files findable and usable:
+//
+//   * they land in the novel's own folder, named by the SAME function
+//     that names the chapter folder — if those two ever disagree, images
+//     end up in a directory nothing looks in;
+//   * the name is derived from the URL, so the reader finds the file from
+//     the marker in the .txt with no index to fall out of sync;
+//   * turning the setting off means no files AND no requests.
+
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+import 'package:novel/core/database/database.dart';
+import 'package:novel/core/plugins/plugin_service.dart';
+import 'package:novel/core/settings/app_settings_service.dart';
+import 'package:novel/features/downloads/data/chapter_store.dart';
+import 'package:novel/features/downloads/data/download_service.dart';
+import 'package:novel/features/downloads/data/local_chapter_store.dart';
+
+const _imageUrl = 'https://x.test/art/map.png';
+const _bytes = [1, 2, 3, 4, 5];
+const _novelUrl = 'https://x.test/novel';
+const _novelTitle = 'A Novel';
+
+class _FakePlugins implements PluginService {
+  @override
+  Future<Map<String, dynamic>> getChapter(String sourceId, String url) async =>
+      {'html': '<p>Before</p><img src="IMG" alt="A map"><p>After</p>'
+          .replaceAll('IMG', _imageUrl)};
+
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('NO_IMPL');
+}
+
+void main() {
+  late AppDatabase db;
+  late Directory tmp;
+  late List<String> requested;
+
+  setUp(() {
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    tmp = Directory.systemTemp.createTempSync('waraq_chapimg_');
+    requested = [];
+  });
+  tearDown(() async {
+    await db.close();
+    if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+  });
+
+  DownloadService build({required bool saveImages}) {
+    final settings = AppSettingsService(db);
+    settings.setDownloadChapterImages(saveImages);
+    return DownloadService(
+      db: db,
+      plugins: _FakePlugins(),
+      storeProvider: () async => LocalChapterStore(tmp),
+      settings: settings,
+      retryBackoff: (_) => Duration.zero,
+      fetchImageBytes: (url) async {
+        requested.add(url);
+        return _bytes;
+      },
+    );
+  }
+
+  Future<int> seed() async {
+    final novelId = await db.into(db.novels).insert(
+          NovelsCompanion.insert(
+            sourceId: 'src',
+            url: _novelUrl,
+            title: _novelTitle,
+            inLibrary: const Value(true),
+          ),
+        );
+    return db.into(db.chapters).insert(
+          ChaptersCompanion.insert(
+            novelId: novelId,
+            url: 'https://x.test/novel/1',
+            name: 'Chapter 1',
+          ),
+        );
+  }
+
+  Future<void> settle() async {
+    for (var i = 0; i < 300; i++) {
+      final pending = await (db.select(db.downloads)
+            ..where((t) => t.status.isIn(['queued', 'downloading'])))
+          .get();
+      if (pending.isEmpty) return;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    fail('the queue never drained');
+  }
+
+  List<String> segs() => chapterImageSegments(
+        novelUrl: _novelUrl,
+        novelTitle: _novelTitle,
+        imageUrl: _imageUrl,
+      );
+
+  File expectedFile() => File(p.joinAll([tmp.path, ...segs()]));
+
+  group('with the setting on', () {
+    test('the image is saved beside the chapter', () async {
+      final chapterId = await seed();
+      await build(saveImages: true).enqueue(chapterId);
+      await settle();
+
+      final file = expectedFile();
+      expect(file.existsSync(), isTrue, reason: 'no image at ' + file.path);
+      expect(file.readAsBytesSync(), _bytes);
+      expect(requested, [_imageUrl]);
+    });
+
+    test('it lands in the SAME folder as the chapter, not a parallel one', () {
+      // The failure this guards: the downloader and the reader deriving
+      // the novel folder separately, and drifting apart.
+      expect(
+        expectedFile().path,
+        contains(novelFolderName(_novelUrl, _novelTitle)),
+      );
+      expect(expectedFile().parent.path, endsWith(kChapterImagesDirName));
+    });
+
+    test('a .nomedia keeps them out of the gallery', () async {
+      final chapterId = await seed();
+      await build(saveImages: true).enqueue(chapterId);
+      await settle();
+      expect(
+        File(p.join(expectedFile().parent.path, '.nomedia')).existsSync(),
+        isTrue,
+      );
+    });
+
+    test('the chapter text still downloads, marker intact', () async {
+      final chapterId = await seed();
+      await build(saveImages: true).enqueue(chapterId);
+      await settle();
+
+      final row = await (db.select(db.downloads)
+            ..where((t) => t.chapterId.equals(chapterId)))
+          .getSingle();
+      expect(row.status, 'done');
+      final text = File(row.localPath!).readAsStringSync();
+      expect(text, contains('![A map](' + _imageUrl + ')'));
+      expect(text, contains('Before'));
+    });
+  });
+
+  group('with the setting off', () {
+    test('no file is written and no request is made', () async {
+      final chapterId = await seed();
+      await build(saveImages: false).enqueue(chapterId);
+      await settle();
+
+      expect(expectedFile().existsSync(), isFalse);
+      expect(
+        requested,
+        isEmpty,
+        reason: 'the setting must stop the request, not just the write',
+      );
+    });
+
+    test('the chapter itself still downloads', () async {
+      final chapterId = await seed();
+      await build(saveImages: false).enqueue(chapterId);
+      await settle();
+      final row = await (db.select(db.downloads)
+            ..where((t) => t.chapterId.equals(chapterId)))
+          .getSingle();
+      expect(row.status, 'done');
+    });
+  });
+
+  group('reading it back', () {
+    test('the store returns the bytes for the same URL', () async {
+      final chapterId = await seed();
+      await build(saveImages: true).enqueue(chapterId);
+      await settle();
+
+      // Exactly what the reader does: ask by segments, not by locator,
+      // because a locator is backend-shaped and the reader has none.
+      final bytes = await LocalChapterStore(tmp).readAuxFile(segs());
+      expect(bytes, _bytes);
+    });
+
+    test('an image that was never saved reads back null, not an error', () {
+      expect(
+        LocalChapterStore(tmp).readAuxFile(
+          chapterImageSegments(
+            novelUrl: _novelUrl,
+            novelTitle: _novelTitle,
+            imageUrl: 'https://x.test/never-saved.png',
+          ),
+        ),
+        completion(isNull),
+      );
+    });
+  });
+}
