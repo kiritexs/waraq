@@ -714,8 +714,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                                     ).bottom,
                                               ),
                                               itemCount:
-                                                  cached.richParagraphs.length +
-                                                  1,
+                                                  cached.blocks.length + 1,
                                               itemBuilder: (ctx, i) {
                                                 final Widget item = i == 0
                                                     ? _ChapterTitleBlock(
@@ -725,9 +724,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                                             cached.chapter.name,
                                                         overrideTextColor: fg,
                                                       )
-                                                    : _ReaderParagraph(
-                                                        tokens: cached
-                                                            .richParagraphs[i - 1],
+                                                    : _blockWidget(
+                                                        cached.blocks[i - 1],
                                                         overrideTextColor: fg,
                                                         fontSize:
                                                             _readerFontSize
@@ -1003,6 +1001,42 @@ class _ChapterTitleBlock extends StatelessWidget {
 /// One paragraph of body text. `textAlign: TextAlign.start` — never
 /// hard-code `left`/`right` so RTL flows correctly. `letterSpacing: 0`
 /// avoids breaking Arabic ligatures (§7).
+/// One chapter block as a widget.
+///
+/// A `switch` on a sealed type, not a sniff. The first version asked
+/// `tokens.length == 1 && tokens.single.isImage` — an invariant only the
+/// parser upheld, with a silent fall-through to `Text.rich` (where an
+/// image contributed nothing and vanished again) if it ever stopped
+/// holding. Here the compiler will not let a new block type be
+/// forgotten.
+Widget _blockWidget(
+  ChapterBlock block, {
+  required Color? overrideTextColor,
+  required double fontSize,
+  required double lineHeight,
+  required ReaderTextAlign textAlign,
+  required double paragraphSpacingEm,
+  required String? imageBaseUrl,
+}) => switch (block) {
+  TextBlock(:final tokens) => _ReaderParagraph(
+    tokens: tokens,
+    overrideTextColor: overrideTextColor,
+    fontSize: fontSize,
+    lineHeight: lineHeight,
+    textAlign: textAlign,
+    paragraphSpacingEm: paragraphSpacingEm,
+  ),
+  ImageBlock() => Padding(
+    padding: EdgeInsets.only(bottom: paragraphSpacingEm * fontSize),
+    child: _ChapterImage(
+      block: block,
+      baseUrl: imageBaseUrl,
+      textColor: overrideTextColor,
+      fontSize: fontSize,
+    ),
+  ),
+};
+
 /// Max decode width for an in-chapter image, in physical pixels.
 const int _kChapterImageDecodeWidth = 1440;
 
@@ -1013,13 +1047,13 @@ const int _kChapterImageDecodeWidth = 1440;
 /// the two want opposite defaults.
 class _ChapterImage extends ConsumerWidget {
   const _ChapterImage({
-    required this.token,
+    required this.block,
     required this.baseUrl,
     required this.textColor,
     required this.fontSize,
   });
 
-  final InlineToken token;
+  final ImageBlock block;
   final String? baseUrl;
   final Color? textColor;
   final double fontSize;
@@ -1028,7 +1062,7 @@ class _ChapterImage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final show = ref.watch(readerShowImagesProvider).valueOrNull ?? true;
-    final resolved = _absolute(token.imageUrl!, baseUrl);
+    final resolved = _absolute(block.url, baseUrl);
 
     // Turned off, unusable, or pointing somewhere we refuse to fetch —
     // all three land on the same marker rather than on nothing. An image
@@ -1037,9 +1071,7 @@ class _ChapterImage extends ConsumerWidget {
     final blocked = resolved == null || !isSafePluginUrl(resolved);
     if (!show || blocked) {
       return _Placeholder(
-        label: token.imageAlt?.isNotEmpty == true
-            ? token.imageAlt!
-            : t.readerImageHidden,
+        label: block.alt?.isNotEmpty == true ? block.alt! : t.readerImageHidden,
         textColor: textColor,
         fontSize: fontSize,
       );
@@ -1064,15 +1096,15 @@ class _ChapterImage extends ConsumerWidget {
         // 1440 px covers a full-width figure on any phone.
         memCacheWidth: _kChapterImageDecodeWidth,
         placeholder: (_, _) => _Placeholder(
-          label: token.imageAlt?.isNotEmpty == true
-              ? token.imageAlt!
+          label: block.alt?.isNotEmpty == true
+              ? block.alt!
               : t.readerImageLoading,
           textColor: textColor,
           fontSize: fontSize,
         ),
         errorWidget: (_, _, _) => _Placeholder(
-          label: token.imageAlt?.isNotEmpty == true
-              ? token.imageAlt!
+          label: block.alt?.isNotEmpty == true
+              ? block.alt!
               : t.readerImageFailed,
           textColor: textColor,
           fontSize: fontSize,
@@ -1160,7 +1192,6 @@ class _ReaderParagraph extends StatelessWidget {
     this.lineHeight = 1.7,
     this.textAlign = ReaderTextAlign.start,
     this.paragraphSpacingEm = 0.7,
-    this.imageBaseUrl,
   });
 
   /// The paragraph as styled runs. A plugin that sends plain text
@@ -1180,11 +1211,6 @@ class _ReaderParagraph extends StatelessWidget {
 
   /// Vertical space between paragraphs in em (× current font size).
   final double paragraphSpacingEm;
-
-  /// The chapter's own URL, used to resolve a relative image `src`.
-  /// Sources routinely write `images/1.png`, which means nothing on its
-  /// own.
-  final String? imageBaseUrl;
 
   /// Styling for one run, layered on top of the paragraph's base style.
   ///
@@ -1214,19 +1240,6 @@ class _ReaderParagraph extends StatelessWidget {
       letterSpacing: 0,
       color: overrideTextColor,
     );
-    // An image occupies a paragraph alone (the parser flushes around
-    // it), so this is the whole check.
-    if (tokens.length == 1 && tokens.single.isImage) {
-      return Padding(
-        padding: EdgeInsets.only(bottom: paragraphSpacingEm * fontSize),
-        child: _ChapterImage(
-          token: tokens.single,
-          baseUrl: imageBaseUrl,
-          textColor: overrideTextColor,
-          fontSize: fontSize,
-        ),
-      );
-    }
     return Padding(
       padding: EdgeInsets.only(bottom: paragraphSpacingEm * fontSize),
       child: Text.rich(

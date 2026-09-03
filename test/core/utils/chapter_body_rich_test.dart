@@ -12,6 +12,23 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel/core/utils/chapter_body.dart';
 
+/// Test-local adapters back to the pre-blocks shape.
+///
+/// This file is about TEXT styling — bold, links, whitespace, merging —
+/// and none of those assertions changed when chapters gained image
+/// blocks. Rather than rewrite twenty-five of them to unwrap a
+/// `TextBlock`, unwrap once here. Image blocks are dropped on purpose:
+/// they are covered in `chapter_images_test.dart`.
+List<RichParagraph> richParagraphsFromHtml(String markup) => [
+  for (final b in chapterBlocksFromHtml(markup))
+    if (b is TextBlock) b.tokens,
+];
+
+List<RichParagraph> richParagraphsFromChapterBody(Map<String, dynamic> raw) => [
+  for (final b in chapterBlocksFromChapterBody(raw))
+    if (b is TextBlock) b.tokens,
+];
+
 void main() {
   /// Flattens to `['plain text', ...]` for readability in expectations.
   List<String> flat(List<RichParagraph> paras) => [

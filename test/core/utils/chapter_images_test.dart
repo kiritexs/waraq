@@ -15,42 +15,34 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/utils/chapter_body.dart';
 
-List<RichParagraph> parse(String html) => richParagraphsFromHtml(html);
+List<ChapterBlock> parse(String html) => chapterBlocksFromHtml(html);
 
 void main() {
   group('an image survives the parse', () {
     test('at all', () {
       final out = parse('<p>Before</p><img src="a.png"><p>After</p>');
-      final images = [
-        for (final p in out)
-          for (final t in p)
-            if (t.isImage) t,
-      ];
+      final images = out.whereType<ImageBlock>().toList();
       expect(images, hasLength(1), reason: 'the image was dropped');
-      expect(images.single.imageUrl, 'a.png');
+      expect(images.single.url, 'a.png');
     });
 
     test('as a paragraph of its own, between the prose', () {
       final out = parse('<p>Before</p><img src="a.png"><p>After</p>');
       expect(out, hasLength(3));
-      expect(out[0].single.text, 'Before');
-      expect(out[1].single.isImage, isTrue);
-      expect(out[2].single.text, 'After');
+      expect((out[0] as TextBlock).tokens.single.text, 'Before');
+      expect(out[1], isA<ImageBlock>());
+      expect((out[2] as TextBlock).tokens.single.text, 'After');
     });
 
     test('even when it is the entire chapter', () {
       final out = parse('<img src="only.png">');
       expect(out, hasLength(1));
-      expect(out.single.single.imageUrl, 'only.png');
+      expect((out.single as ImageBlock).url, 'only.png');
     });
 
     test('wrapped in a paragraph, as sites usually write it', () {
       final out = parse('<p><img src="a.png"></p>');
-      final images = [
-        for (final p in out)
-          for (final t in p)
-            if (t.isImage) t,
-      ];
+      final images = out.whereType<ImageBlock>().toList();
       expect(images, hasLength(1));
     });
   });
@@ -61,20 +53,16 @@ void main() {
       // same-style merge concatenates them and keeps only the first
       // URL — one picture where the author put two.
       final out = parse('<img src="a.png"><img src="b.png">');
-      final urls = [
-        for (final p in out)
-          for (final t in p)
-            if (t.isImage) t.imageUrl,
-      ];
+      final urls = out.whereType<ImageBlock>().map((b) => b.url).toList();
       expect(urls, ['a.png', 'b.png']);
     });
 
     test('an image does not swallow the text beside it', () {
       final out = parse('<p><img src="a.png">A caption</p>');
       final texts = [
-        for (final p in out)
-          for (final t in p)
-            if (!t.isImage && t.text.isNotEmpty) t.text,
+        for (final b in out.whereType<TextBlock>())
+          for (final t in b.tokens)
+            if (t.text.isNotEmpty) t.text,
       ];
       expect(texts, ['A caption']);
     });
@@ -85,16 +73,16 @@ void main() {
       // Lazy loaders put a 1px spacer in `src` and the real file in
       // `data-src`. Reading `src` first gets a chapter of grey squares.
       final out = parse('<img src="spacer.gif" data-src="real.jpg">');
-      expect(out.single.single.imageUrl, 'real.jpg');
+      expect((out.single as ImageBlock).url, 'real.jpg');
     });
 
     test('data-original is honoured too', () {
       final out = parse('<img src="spacer.gif" data-original="real.jpg">');
-      expect(out.single.single.imageUrl, 'real.jpg');
+      expect((out.single as ImageBlock).url, 'real.jpg');
     });
 
     test('a plain src still works', () {
-      expect(parse('<img src="a.png">').single.single.imageUrl, 'a.png');
+      expect((parse('<img src="a.png">').single as ImageBlock).url, 'a.png');
     });
 
     test('srcset is read when nothing else is there', () {
@@ -103,14 +91,14 @@ void main() {
       final out = parse(
         '<img srcset="https://x.test/a-1x.png 1x, https://x.test/a-2x.png 2x">',
       );
-      expect(out.single.single.imageUrl, 'https://x.test/a-1x.png');
+      expect((out.single as ImageBlock).url, 'https://x.test/a-1x.png');
     });
 
     test('data-lazy-src is read', () {
       // WP Rocket / a3 Lazy Load, ubiquitous on the Madara and
       // LightNovelWP themes these plugins scrape.
       final out = parse('<img src="spacer.gif" data-lazy-src="real.png">');
-      expect(out.single.single.imageUrl, 'real.png');
+      expect((out.single as ImageBlock).url, 'real.png');
     });
 
     test('an img with NO usable source still leaves a marker', () {
@@ -120,15 +108,15 @@ void main() {
       // here; the reader renders the alt.
       final out = parse('<img alt="broken">');
       expect(out, hasLength(1));
-      expect(out.single.single.isImage, isTrue);
-      expect(out.single.single.imageAlt, 'broken');
+      expect(out.single, isA<ImageBlock>());
+      expect((out.single as ImageBlock).alt, 'broken');
     });
   });
 
   group('the alt text is kept', () {
     test('because it is the only description of what is missing', () {
       final out = parse('<img src="a.png" alt="A map of the kingdom">');
-      expect(out.single.single.imageAlt, 'A map of the kingdom');
+      expect((out.single as ImageBlock).alt, 'A map of the kingdom');
     });
   });
 
@@ -136,10 +124,10 @@ void main() {
     test('a chapter with no images parses exactly as before', () {
       final out = parse('<p>One</p><p><b>Two</b></p>');
       expect(out, hasLength(2));
-      expect(out[0].single.text, 'One');
-      expect(out[1].single.text, 'Two');
-      expect(out[1].single.bold, isTrue);
-      expect(out.every((p) => p.every((t) => !t.isImage)), isTrue);
+      expect((out[0] as TextBlock).tokens.single.text, 'One');
+      expect((out[1] as TextBlock).tokens.single.text, 'Two');
+      expect((out[1] as TextBlock).tokens.single.bold, isTrue);
+      expect(out.whereType<ImageBlock>(), isEmpty);
     });
   });
 
@@ -160,20 +148,56 @@ void main() {
     test('the marker round-trips back into an image', () {
       // A downloaded chapter returns as flat text, so the marker has to
       // become an image again rather than showing a literal line.
-      final back = richParagraphsFromChapterBody({
+      final back = chapterBlocksFromChapterBody({
         'text': 'Before\n\n![A map](https://x.test/map.png)\n\nAfter',
       });
       expect(back, hasLength(3));
-      expect(back[1].single.isImage, isTrue);
-      expect(back[1].single.imageUrl, 'https://x.test/map.png');
-      expect(back[1].single.imageAlt, 'A map');
+      expect(back[1], isA<ImageBlock>());
+      expect((back[1] as ImageBlock).url, 'https://x.test/map.png');
+      expect((back[1] as ImageBlock).alt, 'A map');
     });
 
     test('ordinary prose is never mistaken for a marker', () {
-      final back = richParagraphsFromChapterBody({
+      final back = chapterBlocksFromChapterBody({
         'text': 'He shouted "look!" and pointed (over there)',
       });
-      expect(back.single.single.isImage, isFalse);
+      expect(back.single, isA<TextBlock>());
+    });
+  });
+
+  group('a source that sends html keeps its paragraph breaks', () {
+    // The regression that nearly shipped. A plugin returning `html`
+    // REPLACES its own text extraction, because the app prefers `html`
+    // wherever both are present. Rewayat joined its API's content chunks
+    // on a newline — and the parser collapses runs of whitespace, so
+    // every boundary was erased and a whole chapter became one unbroken
+    // wall. Worse, that blob is what the downloader writes to disk.
+    const chunks = ['One.', 'Two.', 'Three.'];
+
+    test('a newline join collapses the chapter into one paragraph', () {
+      // Kept as a live demonstration of WHY the plugin joins on <br>.
+      // If this ever stops being true the parser has changed and the
+      // plugin-side choice should be revisited.
+      final out = chapterBlocksFromHtml(chunks.join('\n'));
+      expect(out, hasLength(1));
+    });
+
+    test('a <br> join preserves them', () {
+      final out = chapterBlocksFromHtml(chunks.join('<br>'));
+      expect(
+        out,
+        hasLength(3),
+        reason: 'the chapter would render as one wall of text',
+      );
+      expect((out[0] as TextBlock).tokens.single.text, 'One.');
+      expect((out[2] as TextBlock).tokens.single.text, 'Three.');
+    });
+
+    test('and the downloaded copy keeps them too', () {
+      // paragraphsFromChapterBody is what is written to disk, so a
+      // collapse here is permanent until the chapter is re-downloaded.
+      final out = paragraphsFromChapterBody({'html': chunks.join('<br>')});
+      expect(out, ['One.', 'Two.', 'Three.']);
     });
   });
 }

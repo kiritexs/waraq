@@ -67,7 +67,7 @@ typedef ReaderState = ({
   ChapterEntity chapter,
   Map<String, dynamic> rawBody,
   List<String> paragraphs,
-  List<RichParagraph> richParagraphs,
+  List<ChapterBlock> blocks,
   List<ChapterEntity> siblings,
 });
 
@@ -131,7 +131,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
       chapter: chapter,
       rawBody: raw,
       paragraphs: paragraphs,
-      richParagraphs: richParagraphsFromChapterBody(raw),
+      blocks: chapterBlocksFromChapterBody(raw),
       siblings: siblings,
     );
   }
@@ -164,7 +164,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
         chapter: chapter,
         rawBody: raw,
         paragraphs: paragraphs,
-        richParagraphs: richParagraphsFromChapterBody(raw),
+        blocks: chapterBlocksFromChapterBody(raw),
         siblings: siblings,
       ));
     } catch (e, st) {
@@ -237,7 +237,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
       chapter: refreshed,
       rawBody: current.rawBody,
       paragraphs: current.paragraphs,
-      richParagraphs: current.richParagraphs,
+      blocks: current.blocks,
       siblings: current.siblings,
     ));
   }

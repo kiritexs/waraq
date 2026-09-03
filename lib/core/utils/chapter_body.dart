@@ -34,18 +34,14 @@ import 'package:html/parser.dart' as html_parser;
 
 /// One paragraph as plain text, with images preserved as markers rather
 /// than dropped.
-String _flattenParagraph(List<InlineToken> para) {
-  final buffer = StringBuffer();
-  for (final t in para) {
-    if (t.isImage) {
-      final alt = (t.imageAlt ?? '').replaceAll(RegExp(r'[\[\]]'), '');
-      buffer.write('![$alt](${t.imageUrl ?? ''})');
-    } else {
-      buffer.write(t.text);
-    }
-  }
-  return buffer.toString().trim();
-}
+String _flattenBlock(ChapterBlock block) => switch (block) {
+  TextBlock(:final tokens) => tokens.map((t) => t.text).join().trim(),
+  // Markdown, because it is lossless (URL and alt both survive),
+  // readable in a .txt somebody opens, and already meaningful here —
+  // `.md` is a recognised local-chapter extension.
+  ImageBlock(:final url, :final alt) =>
+    '![${(alt ?? '').replaceAll(RegExp(r'[\[\]]'), '')}]($url)',
+};
 
 /// The source a lazy-loading site actually means.
 ///
@@ -89,19 +85,12 @@ List<String> paragraphsFromChapterBody(Map<String, dynamic> raw) {
   final markup = raw['html'];
   if (markup is String && markup.trim().isNotEmpty) {
     final flattened = [
-      for (final para in richParagraphsFromHtml(markup))
-        // An image paragraph holds tokens whose text is empty, so a
-        // plain `join()` produced '' and the `isNotEmpty` filter below
-        // DELETED it. This is the surface the downloader writes from, so
-        // downloading a chapter silently destroyed its pictures — the
-        // exact failure the image support exists to end, reintroduced
-        // one function above it.
-        //
-        // Markdown image syntax because it is lossless (the URL and the
-        // alt both survive), human-readable in a .txt somebody opens,
-        // and already meaningful to this app: `.md` is a recognised
-        // local-chapter extension.
-        _flattenParagraph(para),
+      // This is the surface the DOWNLOADER writes from. It used to
+      // flatten each paragraph to its text and drop the empties, and an
+      // image carried no text — so downloading a chapter silently
+      // destroyed its pictures, the exact failure image support exists
+      // to end, one function above the fix.
+      for (final block in chapterBlocksFromHtml(markup)) _flattenBlock(block),
     ].where((p) => p.isNotEmpty).toList();
     if (flattened.isNotEmpty) return flattened;
   }
@@ -137,31 +126,7 @@ class InlineToken {
     this.underline = false,
     this.strike = false,
     this.href,
-    this.imageUrl,
-    this.imageAlt,
   });
-
-  /// An image standing where the source put one.
-  ///
-  /// Novels are prose that OCCASIONALLY carries a picture — a map, an
-  /// illustration, a character sheet — which is a different thing from
-  /// `novels.isManga`, where images are the whole chapter. Nothing here
-  /// touches that column.
-  ///
-  /// Carried as a token rather than a separate node type because the
-  /// paragraph model is already a flat list of runs, and an image is a
-  /// run that happens to paint a picture instead of glyphs. A parallel
-  /// tree would mean every consumer — reader, downloader, EPUB export —
-  /// learning a second shape.
-  const InlineToken.image(String url, {String? alt})
-    : text = '',
-      bold = false,
-      italic = false,
-      underline = false,
-      strike = false,
-      href = null,
-      imageUrl = url,
-      imageAlt = alt;
 
   final String text;
   final bool bold;
@@ -172,18 +137,7 @@ class InlineToken {
   /// Link target as the source wrote it, or null for plain text.
   final String? href;
 
-  /// Image source as the source wrote it — may be relative. Null on
-  /// every text run.
-  final String? imageUrl;
-
-  /// The source's `alt`, shown when the image cannot be drawn. Worth
-  /// keeping: it is the only description of what the reader is missing.
-  final String? imageAlt;
-
-  bool get isImage => imageUrl != null;
-
-  bool get isPlain =>
-      !bold && !italic && !underline && !strike && href == null && !isImage;
+  bool get isPlain => !bold && !italic && !underline && !strike && href == null;
 
   InlineToken copyWith({String? text}) => InlineToken(
     text ?? this.text,
@@ -192,8 +146,6 @@ class InlineToken {
     underline: underline,
     strike: strike,
     href: href,
-    imageUrl: imageUrl,
-    imageAlt: imageAlt,
   );
 
   @override
@@ -201,8 +153,7 @@ class InlineToken {
       'InlineToken("$text"'
       '${bold ? ", b" : ""}${italic ? ", i" : ""}'
       '${underline ? ", u" : ""}${strike ? ", s" : ""}'
-      '${href != null ? ", href=$href" : ""}'
-      '${imageUrl != null ? "img=$imageUrl" : ""})';
+      '${href != null ? ", href=$href" : ""})';
 
   @override
   bool operator ==(Object other) =>
@@ -212,25 +163,82 @@ class InlineToken {
       other.italic == italic &&
       other.underline == underline &&
       other.strike == strike &&
-      other.href == href &&
-      other.imageUrl == imageUrl &&
-      other.imageAlt == imageAlt;
+      other.href == href;
 
   @override
-  int get hashCode => Object.hash(
-    text,
-    bold,
-    italic,
-    underline,
-    strike,
-    href,
-    imageUrl,
-    imageAlt,
-  );
+  int get hashCode => Object.hash(text, bold, italic, underline, strike, href);
 }
 
 /// A paragraph as a list of styled runs.
 typedef RichParagraph = List<InlineToken>;
+
+/// One element of a chapter: a paragraph of prose, or a picture.
+///
+/// SEALED, so every consumer is forced by the compiler to say what it
+/// does with an image. The first version of image support made an image
+/// an `InlineToken` with no text, which cost more than it saved:
+/// `_mergeAndTrim` needed an exception to stop deleting textless runs,
+/// `_sameStyle` needed one to stop merging two pictures into one, and
+/// the reader had to SNIFF `tokens.length == 1 && tokens.single.isImage`
+/// — an invariant only the parser upheld and nothing enforced. Worst of
+/// all, the plain-text serialiser silently dropped images, because a
+/// textless token flattens to nothing.
+///
+/// None of those are possible here: an image is not a run of text, so no
+/// function that works on runs of text can be handed one.
+///
+/// Not `novels.isManga`. That is for chapters which ARE images,
+/// page-based. This is prose that occasionally carries a map.
+sealed class ChapterBlock {
+  const ChapterBlock();
+}
+
+/// A paragraph of styled text.
+final class TextBlock extends ChapterBlock {
+  const TextBlock(this.tokens);
+
+  final RichParagraph tokens;
+
+  @override
+  String toString() => 'TextBlock($tokens)';
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextBlock &&
+      other.tokens.length == tokens.length &&
+      List.generate(
+        tokens.length,
+        (i) => other.tokens[i] == tokens[i],
+      ).every((e) => e);
+
+  @override
+  int get hashCode => Object.hashAll(tokens);
+}
+
+/// A picture the source placed between paragraphs.
+final class ImageBlock extends ChapterBlock {
+  const ImageBlock(this.url, {this.alt});
+
+  /// As the source wrote it — may be relative, and may be EMPTY when the
+  /// tag carried no usable source. Empty is kept rather than dropped so
+  /// the reader can still say something was here; deleting it is the
+  /// silent loss this whole model exists to prevent.
+  final String url;
+
+  /// The source's `alt` — the only description of what a reader who
+  /// cannot see the picture is missing.
+  final String? alt;
+
+  @override
+  String toString() => 'ImageBlock($url${alt != null ? ", alt=$alt" : ""})';
+
+  @override
+  bool operator ==(Object other) =>
+      other is ImageBlock && other.url == url && other.alt == alt;
+
+  @override
+  int get hashCode => Object.hash(url, alt);
+}
 
 /// Rich paragraphs for [raw], falling back to unstyled runs when the
 /// plugin sent plain text.
@@ -238,10 +246,10 @@ typedef RichParagraph = List<InlineToken>;
 /// Always returns something renderable: a plugin that never adopts
 /// `html` still gets exactly the paragraphs it always did, each as a
 /// single plain token.
-List<RichParagraph> richParagraphsFromChapterBody(Map<String, dynamic> raw) {
+List<ChapterBlock> chapterBlocksFromChapterBody(Map<String, dynamic> raw) {
   final markup = raw['html'];
   if (markup is String && markup.trim().isNotEmpty) {
-    final parsed = richParagraphsFromHtml(markup);
+    final parsed = chapterBlocksFromHtml(markup);
     // Markup that yields nothing (a stray wrapper, an empty div) must
     // not blank the chapter — fall through to the plain fields.
     if (parsed.isNotEmpty) return parsed;
@@ -253,9 +261,9 @@ List<RichParagraph> richParagraphsFromChapterBody(Map<String, dynamic> raw) {
       // offline shows a literal `![alt](url)` line, which is not silent
       // but is not right either.
       if (_imageMarker.firstMatch(p) case final m?)
-        [InlineToken.image(m.group(2) ?? '', alt: m.group(1))]
+        ImageBlock(m.group(2) ?? '', alt: m.group(1))
       else
-        [InlineToken(p)],
+        TextBlock([InlineToken(p)]),
   ];
 }
 
@@ -282,7 +290,7 @@ const Set<String> _blockTags = {
 const Set<String> _dropTags = {'script', 'style', 'noscript'};
 
 /// Parses [markup] into paragraphs of styled runs.
-List<RichParagraph> richParagraphsFromHtml(String markup) {
+List<ChapterBlock> chapterBlocksFromHtml(String markup) {
   final dom.DocumentFragment fragment;
   try {
     fragment = html_parser.parseFragment(markup);
@@ -293,12 +301,12 @@ List<RichParagraph> richParagraphsFromHtml(String markup) {
     return const [];
   }
 
-  final paragraphs = <RichParagraph>[];
+  final blocks = <ChapterBlock>[];
   var current = <InlineToken>[];
 
   void flush() {
     final merged = _mergeAndTrim(current);
-    if (merged.isNotEmpty) paragraphs.add(merged);
+    if (merged.isNotEmpty) blocks.add(TextBlock(merged));
     current = <InlineToken>[];
   }
 
@@ -326,16 +334,15 @@ List<RichParagraph> richParagraphsFromHtml(String markup) {
       // `data-src` before `src`: lazy-loading sites put a placeholder
       // (or a 1px spacer) in `src` and the real file in `data-src`, so
       // reading `src` first gets a chapter of grey squares.
-      final url = _imageSrc(node);
-      // NO early return on an unusable source. Returning here dropped
-      // the tag with no token and no placeholder — the same silent
-      // vanish this whole change exists to end, and a test in the
-      // original commit asserted it as correct. An image token with an
-      // empty URL renders as the marker carrying `alt`, which is the
-      // honest outcome: something was here, and it could not be shown.
+      // NO early return on an unusable source. Returning dropped the
+      // tag with nothing left behind — the same silent vanish this
+      // model exists to end, and a test once asserted it as correct. An
+      // empty URL renders as the marker carrying `alt`: something was
+      // here, and it could not be shown.
       flush();
-      current.add(InlineToken.image(url, alt: node.attributes['alt']?.trim()));
-      flush();
+      blocks.add(
+        ImageBlock(_imageSrc(node), alt: node.attributes['alt']?.trim()),
+      );
       return;
     }
 
@@ -361,7 +368,7 @@ List<RichParagraph> richParagraphsFromHtml(String markup) {
     walk(node, const InlineToken(''));
   }
   flush();
-  return paragraphs;
+  return blocks;
 }
 
 /// HTML collapses runs of whitespace — including the newlines and tabs
@@ -392,20 +399,11 @@ List<InlineToken> _mergeAndTrim(List<InlineToken> tokens) {
   merged[merged.length - 1] = merged.last.copyWith(
     text: merged.last.text.trimRight(),
   );
-  // An image carries no text, so an unqualified "drop the empty runs"
-  // deletes it the instant after it is parsed.
-  merged.removeWhere((t) => t.text.isEmpty && !t.isImage);
+  merged.removeWhere((t) => t.text.isEmpty);
   return merged;
 }
 
 bool _sameStyle(InlineToken a, InlineToken b) =>
-    // Images never merge — with each other or with text. Both sides of
-    // a merge keep the FIRST token's fields and concatenate the text, so
-    // two pictures in a row would otherwise become one (the second's URL
-    // silently discarded) and a picture next to a caption would swallow
-    // the caption's run.
-    !a.isImage &&
-    !b.isImage &&
     a.bold == b.bold &&
     a.italic == b.italic &&
     a.underline == b.underline &&
