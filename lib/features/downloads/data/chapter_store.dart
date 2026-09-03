@@ -227,15 +227,24 @@ String chapterImageFileName(String imageUrl) =>
 
 /// Where one chapter image lives, as segments from the storage root.
 ///
-/// Built from [novelFolderName] — the SAME function that names the
-/// chapter folder — so the images land beside the chapters they belong
-/// to and cannot drift to a parallel directory if that naming ever
-/// changes.
+/// Mirrors `writeChapter`'s directory EXACTLY —
+/// `<chapters>/<sourceId>/<novel>/` — and then an `images/` folder inside
+/// it. An earlier version used only `novelFolderName`, which put the
+/// files in a parallel top-level directory that had nothing to do with
+/// the chapters; its test passed because the write and the read shared
+/// the same wrong helper, so the code agreed with itself while
+/// disagreeing with the store.
+///
+/// Every segment above the image name comes from the same functions
+/// `writeChapter` uses, so the two cannot drift.
 List<String> chapterImageSegments({
+  required String sourceId,
   required String novelUrl,
   required String novelTitle,
   required String imageUrl,
 }) => [
+  kChaptersDirName,
+  sanitizeFileName(sourceId),
   novelFolderName(novelUrl, novelTitle),
   kChapterImagesDirName,
   chapterImageFileName(imageUrl),

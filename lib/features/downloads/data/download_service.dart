@@ -1237,6 +1237,8 @@ class DownloadService {
     // the user's photos — the same courtesy the cover and plugin-icon
     // stores already extend.
     await store.writeAuxFile([
+      kChaptersDirName,
+      sanitizeFileName(novel.sourceId),
       novelFolderName(novel.url, novel.title),
       kChapterImagesDirName,
       '.nomedia',
@@ -1248,6 +1250,7 @@ class DownloadService {
         if (bytes == null || bytes.isEmpty) continue;
         await store.writeAuxFile(
           chapterImageSegments(
+            sourceId: novel.sourceId,
             novelUrl: novel.url,
             novelTitle: novel.title,
             imageUrl: url,

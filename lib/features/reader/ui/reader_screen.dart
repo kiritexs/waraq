@@ -742,6 +742,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                                             _readerParagraphSpacing,
                                                         imageBaseUrl:
                                                             cached.chapter.url,
+                                                        sourceId: cached
+                                                            .novel
+                                                            .sourceId,
                                                         novelUrl:
                                                             cached.novel.url,
                                                         novelTitle:
@@ -1025,6 +1028,7 @@ Widget _blockWidget(
   required ReaderTextAlign textAlign,
   required double paragraphSpacingEm,
   required String? imageBaseUrl,
+  required String sourceId,
   required String novelUrl,
   required String novelTitle,
 }) => switch (block) {
@@ -1041,6 +1045,7 @@ Widget _blockWidget(
     child: _ChapterImage(
       block: block,
       baseUrl: imageBaseUrl,
+      sourceId: sourceId,
       novelUrl: novelUrl,
       novelTitle: novelTitle,
       textColor: overrideTextColor,
@@ -1061,6 +1066,7 @@ class _ChapterImage extends ConsumerWidget {
   const _ChapterImage({
     required this.block,
     required this.baseUrl,
+    required this.sourceId,
     required this.novelUrl,
     required this.novelTitle,
     required this.textColor,
@@ -1073,6 +1079,7 @@ class _ChapterImage extends ConsumerWidget {
   /// Identifies the novel's folder, so a downloaded picture can be found
   /// beside its chapters. Built with the same `novelFolderName` the
   /// downloader used, so the two cannot point at different directories.
+  final String sourceId;
   final String novelUrl;
   final String novelTitle;
   final Color? textColor;
@@ -1105,8 +1112,16 @@ class _ChapterImage extends ConsumerWidget {
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: _LocalOrNetworkImage(
         url: resolved,
+        sourceId: sourceId,
         novelUrl: novelUrl,
         novelTitle: novelTitle,
+        pending: (context) => _Placeholder(
+          label: block.alt?.isNotEmpty == true
+              ? block.alt!
+              : t.readerImageLoading,
+          textColor: textColor,
+          fontSize: fontSize,
+        ),
         fallback: (context) => CachedNetworkImage(
           imageUrl: resolved,
           // Full width, natural height: an illustration in prose is a
@@ -1176,15 +1191,26 @@ class _ChapterImage extends ConsumerWidget {
 class _LocalOrNetworkImage extends ConsumerStatefulWidget {
   const _LocalOrNetworkImage({
     required this.url,
+    required this.sourceId,
     required this.novelUrl,
     required this.novelTitle,
     required this.fallback,
+    required this.pending,
   });
 
   final String url;
+  final String sourceId;
   final String novelUrl;
   final String novelTitle;
   final WidgetBuilder fallback;
+
+  /// Drawn while the local lookup is still running.
+  ///
+  /// NOT the network tier: starting a download before knowing whether a
+  /// saved copy exists means the image can lay out three times — marker,
+  /// then network, then local — and every one of those changes the list's
+  /// extent under the reader's thumb.
+  final WidgetBuilder pending;
 
   @override
   ConsumerState<_LocalOrNetworkImage> createState() =>
@@ -1204,6 +1230,7 @@ class _LocalOrNetworkImageState extends ConsumerState<_LocalOrNetworkImage> {
       if (!store.isReady) return null;
       return await store.readAuxFile(
         chapterImageSegments(
+          sourceId: widget.sourceId,
           novelUrl: widget.novelUrl,
           novelTitle: widget.novelTitle,
           imageUrl: widget.url,
@@ -1221,10 +1248,11 @@ class _LocalOrNetworkImageState extends ConsumerState<_LocalOrNetworkImage> {
     return FutureBuilder<List<int>?>(
       future: _local,
       builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return widget.pending(context);
+        }
         final bytes = snap.data;
-        if (snap.connectionState == ConnectionState.done &&
-            bytes != null &&
-            bytes.isNotEmpty) {
+        if (bytes != null && bytes.isNotEmpty) {
           return Image.memory(
             Uint8List.fromList(bytes),
             width: double.infinity,
@@ -1236,8 +1264,8 @@ class _LocalOrNetworkImageState extends ConsumerState<_LocalOrNetworkImage> {
             errorBuilder: (context, _, _) => widget.fallback(context),
           );
         }
-        // Still looking, or nothing saved: the network tier draws its own
-        // placeholder, so there is no second spinner here.
+        // Nothing saved — go to the network, which draws its own
+        // placeholder while it loads.
         return widget.fallback(context);
       },
     );

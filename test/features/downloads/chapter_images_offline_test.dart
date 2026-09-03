@@ -102,6 +102,7 @@ void main() {
   }
 
   List<String> segs() => chapterImageSegments(
+        sourceId: 'src',
         novelUrl: _novelUrl,
         novelTitle: _novelTitle,
         imageUrl: _imageUrl,
@@ -121,14 +122,25 @@ void main() {
       expect(requested, [_imageUrl]);
     });
 
-    test('it lands in the SAME folder as the chapter, not a parallel one', () {
-      // The failure this guards: the downloader and the reader deriving
-      // the novel folder separately, and drifting apart.
-      expect(
-        expectedFile().path,
-        contains(novelFolderName(_novelUrl, _novelTitle)),
-      );
-      expect(expectedFile().parent.path, endsWith(kChapterImagesDirName));
+    test('it sits inside the chapter directory, not a parallel one', () async {
+      // The bug this exists for: the first version built the path from
+      // `novelFolderName` alone, so images went to `<root>/<novel>/images`
+      // while chapters live at `<root>/chapters/<source>/<novel>/`. The
+      // test passed anyway, because the write and the read shared the
+      // same wrong helper — it proved the code agreed with itself.
+      //
+      // So this compares against the directory the STORE actually wrote a
+      // chapter into, not against the helper under test.
+      final chapterId = await seed();
+      await build(saveImages: true).enqueue(chapterId);
+      await settle();
+
+      final row = await (db.select(db.downloads)
+            ..where((t) => t.chapterId.equals(chapterId)))
+          .getSingle();
+      final chapterDir = File(row.localPath!).parent.path;
+
+      expect(expectedFile().parent.path, p.join(chapterDir, 'images'));
     });
 
     test('a .nomedia keeps them out of the gallery', () async {
@@ -197,6 +209,7 @@ void main() {
       expect(
         LocalChapterStore(tmp).readAuxFile(
           chapterImageSegments(
+            sourceId: 'src',
             novelUrl: _novelUrl,
             novelTitle: _novelTitle,
             imageUrl: 'https://x.test/never-saved.png',

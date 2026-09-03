@@ -100,9 +100,7 @@ class _RestoreBodyState extends ConsumerState<_RestoreBody> {
     } catch (e) {
       if (!mounted) return;
       messenger?.showErrorSnackBar(
-        SnackBar(
-          content: Text(t.backupRestoreFailed),
-        ),
+        SnackBar(content: Text(t.backupRestoreFailed)),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -157,9 +155,9 @@ class _RestoreBodyState extends ConsumerState<_RestoreBody> {
               // The one thing a restore cannot bring back, said where
               // the user is about to be asked for it.
               t.onboardingRestoreStorageNote,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
       ],

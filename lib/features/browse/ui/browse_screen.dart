@@ -503,108 +503,108 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
         // `extensions_refresh_test.dart`.
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-      ),
-      children: [
-        // Search first, because it filters what is below it. Buried
-        // behind a magnifier icon it was invisible to anyone with more
-        // than a handful of extensions installed — which is exactly
-        // who needs it.
-        Row(
-          children: [
-            Expanded(
-              child: _ExtensionSearchField(
-                controller: _controller,
-                focusNode: _focusNode,
-                query: _query,
-                onSubmitted: _onSubmitted,
-                onClear: _clearSearch,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          // Search first, because it filters what is below it. Buried
+          // behind a magnifier icon it was invisible to anyone with more
+          // than a handful of extensions installed — which is exactly
+          // who needs it.
+          Row(
+            children: [
+              Expanded(
+                child: _ExtensionSearchField(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  query: _query,
+                  onSubmitted: _onSubmitted,
+                  onClear: _clearSearch,
+                ),
+              ),
+              // Offered from the languages actually present across BOTH
+              // lists — an option for a language nothing is written in
+              // filters to an empty screen.
+              ExtensionLanguageFilterButton(
+                available: {
+                  for (final p in pluginsAsync.valueOrNull ?? const [])
+                    p.language,
+                  for (final a
+                      in ref.watch(availablePluginsProvider).valueOrNull ??
+                          const [])
+                    a.entry.language,
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          // Pending updates lead — the only actionable item on the page.
+          const PluginUpdatesSection(),
+          // INSTALLED above AVAILABLE. What you already have is what you
+          // came to check on, search through and manage; the catalogue is
+          // for the rarer trip. The previous order made the list of things
+          // you don't have the first thing on the screen.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: Text(
+              t.browseInstalledSection,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
-            // Offered from the languages actually present across BOTH
-            // lists — an option for a language nothing is written in
-            // filters to an empty screen.
-            ExtensionLanguageFilterButton(
-              available: {
-                for (final p in pluginsAsync.valueOrNull ?? const [])
-                  p.language,
-                for (final a
-                    in ref.watch(availablePluginsProvider).valueOrNull ??
-                        const [])
-                  a.entry.language,
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        // Pending updates lead — the only actionable item on the page.
-        const PluginUpdatesSection(),
-        // INSTALLED above AVAILABLE. What you already have is what you
-        // came to check on, search through and manage; the catalogue is
-        // for the rarer trip. The previous order made the list of things
-        // you don't have the first thing on the screen.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: Text(
-            t.browseInstalledSection,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        pluginsAsync.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.all(AppSpacing.lg),
-            child: Center(child: AdaptiveProgressIndicator()),
-          ),
-          error: (e, _) => Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: ErrorState(
-              message: t.browseLoadSourcesFailed,
-              details: e.toString(),
-              retryLabel: t.commonRetry,
-              onRetry: () => ref.invalidate(allInstalledPluginsProvider),
+          const SizedBox(height: AppSpacing.sm),
+          pluginsAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(AppSpacing.lg),
+              child: Center(child: AdaptiveProgressIndicator()),
             ),
-          ),
-          data: (plugins) {
-            if (plugins.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Text(
-                  t.browseExtensionsEmpty,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+            error: (e, _) => Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: ErrorState(
+                message: t.browseLoadSourcesFailed,
+                details: e.toString(),
+                retryLabel: t.commonRetry,
+                onRetry: () => ref.invalidate(allInstalledPluginsProvider),
+              ),
+            ),
+            data: (plugins) {
+              if (plugins.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Text(
+                    t.browseExtensionsEmpty,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              );
-            }
-            final filtered = _filter(plugins, languageFilter);
-            if (filtered.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Text(
-                  t.browseExtensionsNoMatch(_query),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                );
+              }
+              final filtered = _filter(plugins, languageFilter);
+              if (filtered.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Text(
+                    t.browseExtensionsNoMatch(_query),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                );
+              }
+              return LanguageGroupedList(
+                items: filtered,
+                languageOf: (p) => p.language,
+                nameOf: (p) => p.name,
+                shrinkWrap: true,
+                rowBuilder: (p) => _ExtensionRow(plugin: p),
               );
-            }
-            return LanguageGroupedList(
-              items: filtered,
-              languageOf: (p) => p.language,
-              nameOf: (p) => p.name,
-              shrinkWrap: true,
-              rowBuilder: (p) => _ExtensionRow(plugin: p),
-            );
-          },
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        const AvailablePluginsSection(),
+            },
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          const AvailablePluginsSection(),
           const SizedBox(height: AppSpacing.xl),
           const _DevInstallCard(),
         ],

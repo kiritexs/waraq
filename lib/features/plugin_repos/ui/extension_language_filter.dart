@@ -43,7 +43,9 @@ List<T> applyLanguageFilter<T>(
 ) {
   if (languages.isEmpty) return items;
   final wanted = languages.map((l) => l.toLowerCase()).toSet();
-  return items.where((i) => wanted.contains(languageOf(i).toLowerCase())).toList();
+  return items
+      .where((i) => wanted.contains(languageOf(i).toLowerCase()))
+      .toList();
 }
 
 /// Filter icon for the Extensions tab — carries a dot while a filter is

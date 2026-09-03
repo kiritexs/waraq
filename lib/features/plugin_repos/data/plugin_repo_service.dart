@@ -119,9 +119,7 @@ class RepoManifest {
       // Skip what we cannot read instead of rejecting everything. A
       // repo is a list of independent plugins; one bad row says
       // nothing about the other two hundred.
-      plugins: [
-        for (final raw in plugins) ?_tryParseEntry(raw),
-      ],
+      plugins: [for (final raw in plugins) ?_tryParseEntry(raw)],
     );
   }
 

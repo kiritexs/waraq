@@ -379,8 +379,15 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     if (!mounted) return; // dialog await — screen may have popped
     _exitSelection();
     final svc = await ref.read(downloadServiceProvider.future);
-    for (final id in ids) {
-      await svc.remove(id);
+    for (var i = 0; i < ids.length; i++) {
+      await svc.remove(ids[i]);
+      // Yield between removals so the UI can draw and stay touchable.
+      // Each one deletes a file, and on Android that is a content-provider
+      // round trip — a few hundred selected chapters ran the whole chain
+      // without ever returning to the event loop, which is
+      // indistinguishable from the app having hung. Same reason the
+      // library refresh yields between novels.
+      if (i < ids.length - 1) await Future<void>.delayed(Duration.zero);
     }
   }
 
