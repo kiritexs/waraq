@@ -6,6 +6,7 @@
 //     bucket headers when entries exist.
 //   - Clear-history action wipes the table after confirmation.
 
+import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,9 +54,13 @@ Future<void> _seedHistory(
       );
 }
 
-Widget _wrap({required AppDatabase db, Locale? locale}) {
+Widget _wrap({
+  required AppDatabase db,
+  Locale? locale,
+  List<Override> overrides = const [],
+}) {
   return ProviderScope(
-    overrides: [databaseProvider.overrideWithValue(db)],
+    overrides: [databaseProvider.overrideWithValue(db), ...overrides],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -485,6 +490,90 @@ void main() {
         left.map((r) => r.novel.title),
         ['Spared'],
         reason: "the novel's other entry survived the novel-scope remove",
+      );
+
+      await _settle(tester);
+    });
+
+    testWidgets('leaving the mode mid-delete still offers Undo', (
+      tester,
+    ) async {
+      // The delete is not instant — it is a transaction on a database
+      // that now lives on a background isolate — and the contextual bar
+      // is unmounted the moment the selection empties. So the user can
+      // tap X, or press back, while their own removal is still in
+      // flight.
+      //
+      // When that happened, the handler reached for a provider off `ref`
+      // AFTER the await. Riverpod asserts the element is not disposed,
+      // so it threw — out of an unawaited gesture callback, taking the
+      // SnackBar with it. The delete had already committed. The user
+      // pressed cancel and got an irreversible removal with no way back.
+      final db = await seedNovels(3);
+      addTearDown(db.close);
+
+      // Holds the delete open so the test can act during it.
+      final gate = Completer<void>();
+      final deleted = <HistoryEntity>[];
+
+      await tester.pumpWidget(
+        _wrap(
+          db: db,
+          overrides: [
+            deleteHistoryEntriesProvider.overrideWithValue((
+              Set<int> ids,
+            ) async {
+              final rows = await (db.select(
+                db.historyEntries,
+              )..where((t) => t.id.isIn(ids))).get();
+              await gate.future;
+              await (db.delete(
+                db.historyEntries,
+              )..where((t) => t.id.isIn(ids))).go();
+              deleted.addAll(rows);
+              return rows;
+            }),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Novel 0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Novel 1'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pump();
+
+      // The user changes their mind while it is still running.
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('selected'),
+        findsNothing,
+        reason: 'the bar should be gone — that is the whole point',
+      );
+
+      // Now the delete lands, against an unmounted bar.
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(deleted, hasLength(2), reason: 'the delete did commit');
+      expect(
+        find.text('Undo'),
+        findsOneWidget,
+        reason:
+            'the removal committed but the Undo never appeared — the '
+            'handler threw after the await',
+      );
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(
+        await readHistoryFeed(db),
+        hasLength(3),
+        reason: 'Undo did not put the removed rows back',
       );
 
       await _settle(tester);
