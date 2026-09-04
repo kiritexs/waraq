@@ -420,6 +420,10 @@ class BackupService {
         // `novelIdByKey` is consulted first so a backup listing the same
         // novel twice reuses the row the first pass inserted — which is
         // what the old per-row SELECT did implicitly.
+        // ACCEPTED DIFFERENCE, same class as `seenUrls` below:
+        // `existingNovelByKey` is a snapshot taken before this loop, so a
+        // novel listed TWICE in one file no longer ORs `inLibrary` with
+        // its own first pass. Unreachable from a backup this app wrote.
         var novelId = novelIdByKey[key];
         if (novelId == null) {
           if (existing == null) {
@@ -507,6 +511,12 @@ class BackupService {
             // queue two INSERTs in one batch and trip the (novelId, url)
             // unique key. The old code could not hit this, because its
             // SELECT saw the first insert.
+            // ACCEPTED DIFFERENCE: the old row-by-row code re-SELECTed
+            // and so MERGED a repeated chapter's state; this drops the
+            // later copy. Our own exporter cannot emit one — chapters
+            // are unique on (novelId, url) — so this only differs for a
+            // hand-edited file, and merging would mean carrying a
+            // pending companion just for that case.
             if (!seenUrls.add(chUrl)) continue;
             final existingCh = chapterByUrl[chUrl];
             // Reading state is OR-merged so restoring an OLDER backup can

@@ -144,6 +144,10 @@ typedef ImageBytesFetcher = Future<List<int>?> Function(String url);
 /// these are the same host the chapter came from, and the point is to
 /// stop paying one full round trip per illustration, not to hammer a
 /// source that is already serving a bulk download.
+///
+/// This is now a PER-CHAPTER number and several chapters of a source can
+/// be in flight together, so it no longer bounds what one host sees. The
+/// ceiling that does is `maxConnectionsPerHost` on the shared Dio.
 const int _kImageFetchConcurrency = 4;
 
 /// Resolves the plugin engine, on demand.
@@ -353,8 +357,14 @@ class DownloadService {
   /// only for `queued`. A row already being fetched is best-effort in
   /// exactly the way cancelling is — the plugin call lives in a worker
   /// isolate and cannot be aborted across that boundary — so it may
-  /// still finish, and `_process`'s conditional commit means a finished
-  /// one lands as `done` rather than being lost.
+  /// still finish — but its commit is conditional on the row still being
+  /// `downloading`, so a chapter that lands after the pause is DISCARDED,
+  /// not kept. That wastes the fetch; it is the same trade cancelling
+  /// makes, and the alternative (a paused row silently completing) is
+  /// worse. `_markFailed` and the retry loop both treat `paused` the way
+  /// they treat `cancelled`, so a pause cannot come back as `failed` —
+  /// which would have stranded the row, since Resume only re-queues what
+  /// is paused.
   Future<void> pause(int chapterId) async {
     final row = await _row(chapterId);
     if (row == null) return;

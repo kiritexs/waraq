@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:path/path.dart' as p;
@@ -63,6 +64,22 @@ Dio buildAppDio({required CookieJar cookieJar}) {
       followRedirects: true,
       maxRedirects: 5,
     ),
+  );
+
+  // Cap concurrent sockets PER HOST.
+  //
+  // dart:io's default is unlimited, which was fine while downloads were
+  // one chapter per source. They are not: three chapters can now drain
+  // at once and each fetches its images four-wide, so one site could see
+  // fifteen simultaneous connections from a phone. That is not a
+  // throughput win — it is what a rate limiter and a Cloudflare rule are
+  // built to notice, and the resulting block is per host and lands on
+  // the cookie jar, so it takes ordinary browsing down with the
+  // download.
+  //
+  // Six is what browsers have settled on for the same trade-off.
+  dio.httpClientAdapter = IOHttpClientAdapter(
+    createHttpClient: () => HttpClient()..maxConnectionsPerHost = 6,
   );
 
   // Order matters: cookies first so logging sees cookie-bearing
