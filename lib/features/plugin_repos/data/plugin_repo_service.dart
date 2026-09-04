@@ -178,6 +178,21 @@ class PluginRepoInvalidException implements Exception {
   String toString() => 'PluginRepoInvalidException($url): $cause';
 }
 
+/// Hard wall-clock budget for one repository network call.
+///
+/// The shared Dio already sets `connectTimeout` and `receiveTimeout`,
+/// and neither is a deadline. Dio's own documentation describes
+/// `receiveTimeout` as "the duration during data transfer of each byte
+/// event, rather than the total duration of the receiving" — so a server
+/// that dribbles one byte every 29 seconds keeps a request alive
+/// forever. `listAvailable` waits on EVERY enabled repo and swallows
+/// per-repo errors, so one such server held the whole Extensions list,
+/// and its spinner, indefinitely — indistinguishable from a slow one.
+///
+/// 30 s is generous for a JSON manifest and short enough that a user
+/// watching a spinner gets an answer rather than a guess.
+const Duration kRepoFetchDeadline = Duration(seconds: 30);
+
 /// CRUD + sync + install operations against the plugin-repository
 /// system. Stateless — wraps the [AppDatabase], [Dio], and the
 /// existing [PluginInstaller].
@@ -186,13 +201,59 @@ class PluginRepoService {
     required AppDatabase db,
     required Dio dio,
     required PluginInstaller installer,
+    Duration fetchDeadline = kRepoFetchDeadline,
   }) : _db = db,
        _dio = dio,
-       _installer = installer;
+       _installer = installer,
+       _deadline = fetchDeadline;
 
   final AppDatabase _db;
   final Dio _dio;
   final PluginInstaller _installer;
+  final Duration _deadline;
+
+  /// Runs [send] under a hard wall-clock deadline, cancelling the
+  /// request when it expires.
+  ///
+  /// The cancel matters as much as the timeout. A deadline that only
+  /// stops WAITING leaves the socket open, still reading a body nobody
+  /// will use — on mobile data, for a repo that is never going to
+  /// answer. Handing the [CancelToken] down means the request is torn
+  /// down, not orphaned.
+  ///
+  /// Written with a [Completer] rather than `Future.timeout` on purpose:
+  /// once the deadline has fired, the underlying future still completes
+  /// later with the cancellation error, and with `.timeout` that lands
+  /// as an unhandled async error. Here it arrives at an already-completed
+  /// completer and is dropped, which is the correct handling — it is an
+  /// error we caused deliberately and have already reported.
+  Future<T> _withDeadline<T>(Future<T> Function(CancelToken) send) {
+    final token = CancelToken();
+    final completer = Completer<T>();
+    final timer = Timer(_deadline, () {
+      if (completer.isCompleted) return;
+      // Cancel BEFORE reporting, so the socket is already being torn
+      // down by the time the caller reacts to the timeout.
+      token.cancel('Waraq: repository fetch deadline');
+      completer.completeError(
+        TimeoutException('Repository did not respond', _deadline),
+      );
+    });
+    // `Future.sync`, not a bare call: a `send` that threw SYNCHRONOUSLY
+    // would escape before `whenComplete(timer.cancel)` below is attached,
+    // leaving the timer armed to complete a completer nobody listens to
+    // — an unhandled TimeoutException 30 s later. Every current caller is
+    // async, so this guards the invariant rather than a live bug.
+    Future.sync(() => send(token)).then(
+      (value) {
+        if (!completer.isCompleted) completer.complete(value);
+      },
+      onError: (Object e, StackTrace s) {
+        if (!completer.isCompleted) completer.completeError(e, s);
+      },
+    );
+    return completer.future.whenComplete(timer.cancel);
+  }
 
   // ─── Repo lifecycle ────────────────────────────────────────────────
 
@@ -356,16 +417,22 @@ class PluginRepoService {
     // schemes, no loopback / private / link-local hosts, redirects
     // re-validated per hop, and a response-size cap (the body is
     // buffered as a String, so an endless endpoint is an OOM otherwise).
-    final response = await guardedFetch<String>(
-      _dio,
-      codeUrl,
-      options: Options(responseType: ResponseType.plain),
-      // The repo's OWN host is exempt from the private-address rule,
-      // because the user typed that URL — the same reason
-      // `_fetchManifest` below is unguarded. Without this the two
-      // disagreed: the manifest on a self-hosted address loaded, and
-      // the plugin.js beside it did not.
-      trustedHosts: trustedHostsFor(plugin.repoUrl),
+    // Same deadline as the manifest fetch, for the same reason: without
+    // one the Install button spins forever against a repo that has
+    // stopped answering.
+    final response = await _withDeadline(
+      (token) => guardedFetch<String>(
+        _dio,
+        codeUrl,
+        cancelToken: token,
+        options: Options(responseType: ResponseType.plain),
+        // The repo's OWN host is exempt from the private-address rule,
+        // because the user typed that URL — the same reason
+        // `_fetchManifest` below is unguarded. Without this the two
+        // disagreed: the manifest on a self-hosted address loaded, and
+        // the plugin.js beside it did not.
+        trustedHosts: trustedHostsFor(plugin.repoUrl),
+      ),
     );
     final jsCode = response.data ?? '';
     final checksum = _usableChecksum(plugin.entry.checksum);
@@ -393,11 +460,14 @@ class PluginRepoService {
       // JS reaching the LAN, which is a different situation. The size
       // cap still applies, because an endless response is an OOM
       // regardless of who chose the address.
-      final response = await _dio.get<String>(
-        url,
-        options: Options(
-          receiveTimeout: const Duration(seconds: 30),
-          maxRedirects: kMaxGuardedRedirects,
+      final response = await _withDeadline(
+        (token) => _dio.get<String>(
+          url,
+          cancelToken: token,
+          options: Options(
+            receiveTimeout: const Duration(seconds: 30),
+            maxRedirects: kMaxGuardedRedirects,
+          ),
         ),
       );
       final body = response.data ?? '{}';

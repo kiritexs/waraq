@@ -50,6 +50,12 @@ Future<Response<T>> guardedFetch<T>(
   Options? options,
   int maxRedirects = kMaxGuardedRedirects,
   Set<String> trustedHosts = const {},
+  // Threaded through every hop, so a caller enforcing a deadline can
+  // tear the request down rather than leave it reading in the
+  // background. Redirects are followed manually here, so without this
+  // a cancel would only ever reach the hop that happened to be in
+  // flight.
+  CancelToken? cancelToken,
 }) async {
   var current = url;
 
@@ -66,6 +72,7 @@ Future<Response<T>> guardedFetch<T>(
     final response = await dio.request<T>(
       current,
       data: data,
+      cancelToken: cancelToken,
       options: base.copyWith(
         // The whole point — never let HttpClient walk the chain for us.
         followRedirects: false,

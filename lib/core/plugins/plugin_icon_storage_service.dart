@@ -51,6 +51,10 @@ Future<Directory> _defaultIconsDir() async {
   return dir;
 }
 
+/// Total budget for one icon fetch. Shorter than the repo deadline: an
+/// icon is decoration, and the install it blocks has already succeeded.
+const Duration kIconFetchDeadline = Duration(seconds: 15);
+
 class PluginIconStorageService {
   PluginIconStorageService({
     required Dio dio,
@@ -147,15 +151,33 @@ class PluginIconStorageService {
     try {
       // Guarded: manifest icon URLs are attacker-influenced, and the
       // guard must be re-run on every redirect hop.
-      final resp = await guardedFetch<List<int>>(
-        _dio,
-        iconUrl,
-        options: Options(
-          responseType: ResponseType.bytes,
-          extra: {'pluginId': id},
-        ),
-        trustedHosts: trustedHosts,
+      // Deadline + cancel, for the same reason the manifest and plugin
+      // fetches have one: dio's `receiveTimeout` is a per-byte-event idle
+      // timeout, not a total budget, so a host that dribbles bytes keeps
+      // this alive indefinitely. Install AWAITS this, so without a
+      // deadline a slow icon leaves the Install button spinning after the
+      // plugin itself is already installed — and `_inFlight` stays set,
+      // silently skipping every later icon save for this plugin.
+      final token = CancelToken();
+      final timer = Timer(
+        kIconFetchDeadline,
+        () => token.cancel('Waraq: icon fetch deadline'),
       );
+      final Response<List<int>> resp;
+      try {
+        resp = await guardedFetch<List<int>>(
+          _dio,
+          iconUrl,
+          cancelToken: token,
+          options: Options(
+            responseType: ResponseType.bytes,
+            extra: {'pluginId': id},
+          ),
+          trustedHosts: trustedHosts,
+        );
+      } finally {
+        timer.cancel();
+      }
       final bytes = resp.data;
       // Content-type is logged so a mis-served icon (e.g. an HTML error /
       // redirect page arriving as `text/html`) is diagnosable — those bytes
