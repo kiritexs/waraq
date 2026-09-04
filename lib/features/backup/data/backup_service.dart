@@ -39,6 +39,7 @@
 // needed. Merging is additive and never deletes the user's existing data.
 
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart';
@@ -102,6 +103,29 @@ const Set<String> kDeviceLocalSettingKeys = {
   // closed — so a backup from a phone with a fingerprint would lock the
   // user out of a device that has no enrolled credential, permanently.
   'security_app_lock_mode',
+  // "This device has been through first-run setup." Restore is the FIRST
+  // step of that setup, and the gate watches this key LIVE — so a backup
+  // from a device that had finished setup ENDED THE SETUP IT WAS BEING
+  // RESTORED INSIDE. The gate swapped the flow out for the app the
+  // instant the row landed, skipping language, theme, notifications,
+  // sources and — the one that actually breaks things — STORAGE. On
+  // Android nothing can be written until that folder grant exists, so
+  // the user arrived in an app whose downloads failed silently until
+  // they found the setting on their own.
+  'onboarding_done',
+  // An autoincrement `categories.id`. This file's own header says row
+  // ids are meaningless across devices, and this is one stored in a
+  // settings row. The library falls back to the first tab when the id is
+  // unknown, so nothing breaks today — but it silently starts selecting
+  // a DIFFERENT category the moment this device's autoincrement reaches
+  // that number.
+  'library_category_id',
+  // Both mean "hide anything I have not downloaded". Restored onto a
+  // device with no downloads yet, a restore that just reported "412
+  // novels" opens on an empty library — the same "it looks like the
+  // restore lost everything" failure `storage_root` used to cause.
+  'library_downloaded_filter',
+  'downloaded_only_mode',
 };
 
 /// Name of the JSON entry inside the ZIP.
@@ -290,23 +314,11 @@ class BackupService {
     List<int> bytes, {
     bool restoreSettings = true,
   }) async {
-    final Map<String, dynamic> json;
-    try {
-      final archive = ZipDecoder().decodeBytes(bytes);
-      final entry = archive.files.firstWhere(
-        (f) => f.name == kBackupEntryName,
-        orElse: () => throw BackupFormatException(
-          'Not a Waraq backup — no $kBackupEntryName inside',
-        ),
-      );
-      json =
-          jsonDecode(utf8.decode(entry.content as List<int>))
-              as Map<String, dynamic>;
-    } on BackupFormatException {
-      rethrow;
-    } catch (e) {
-      throw BackupFormatException('Could not read this backup file ($e)');
-    }
+    // Off the UI isolate. Inflating the zip and parsing the JSON are
+    // both synchronous and both scale with the library — on a big backup
+    // they block long enough to freeze the restore spinner mid-frame,
+    // which reads as a hang rather than as work.
+    final json = await Isolate.run(() => _decodeBackup(bytes));
     return restoreFromJson(json, restoreSettings: restoreSettings);
   }
 
@@ -346,7 +358,20 @@ class BackupService {
     // One transaction: a half-applied restore is worse than none.
     await _db.transaction(() async {
       // ── Categories (by name) ──
+      //
+      // Everything below reads what already exists in ONE query per
+      // table and writes through `batch`, rather than a select-then-write
+      // per row. That is not premature tuning. The database moved onto a
+      // background isolate in 02a0706, so every `await` in here is an
+      // isolate round-trip; row-by-row this issued roughly three per
+      // chapter — tens of thousands of them for a real library — which
+      // saturated the UI isolate's event loop. The spinner froze and the
+      // restore ran for minutes. Measured at 22,500 chapters on desktop:
+      // 19.6 s row-by-row, and a phone is several times slower again.
       final categoryIdByName = <String, int>{};
+      for (final c in await _db.select(_db.categories).get()) {
+        categoryIdByName[c.name] = c.id;
+      }
       for (final raw in (json['categories'] as List? ?? const [])) {
         // A single malformed entry skips itself. Aborting the
         // whole restore over one bad row would lose everything
@@ -357,27 +382,27 @@ class BackupService {
         final m = raw;
         final name = m['name'] as String?;
         if (name == null || name.isEmpty) continue;
-        final existing = await (_db.select(
-          _db.categories,
-        )..where((t) => t.name.equals(name))).getSingleOrNull();
-        if (existing != null) {
-          categoryIdByName[name] = existing.id;
-        } else {
-          categoryIdByName[name] = await _db
-              .into(_db.categories)
-              .insert(
-                CategoriesCompanion.insert(
-                  name: name,
-                  sortOrder: Value((m['sortOrder'] as num?)?.toInt() ?? 0),
-                ),
-              );
-          categoryCount++;
-        }
+        if (categoryIdByName.containsKey(name)) continue;
+        // One at a time, because we need the generated id back — and a
+        // library has a handful of categories, not thousands.
+        categoryIdByName[name] = await _db
+            .into(_db.categories)
+            .insert(
+              CategoriesCompanion.insert(
+                name: name,
+                sortOrder: Value((m['sortOrder'] as num?)?.toInt() ?? 0),
+              ),
+            );
+        categoryCount++;
       }
 
       // ── Novels + their chapters ──
       // novelId lookup for the history pass, keyed by (sourceId, url).
       final novelIdByKey = <String, int>{};
+      final existingNovelByKey = <String, NovelEntity>{
+        for (final n in await _db.select(_db.novels).get())
+          '${n.sourceId}\u0000${n.url}': n,
+      };
       for (final raw in (json['novels'] as List? ?? const [])) {
         // A single malformed entry skips itself. Aborting the
         // whole restore over one bad row would lose everything
@@ -390,31 +415,34 @@ class BackupService {
         final url = m['url'] as String?;
         if (sourceId == null || url == null) continue;
 
-        final existing =
-            await (_db.select(_db.novels)..where(
-                  (t) => t.sourceId.equals(sourceId) & t.url.equals(url),
-                ))
-                .getSingleOrNull();
-        final int novelId;
-        if (existing == null) {
-          novelId = await _db
-              .into(_db.novels)
-              .insert(
-                NovelsCompanion.insert(
-                  sourceId: sourceId,
-                  url: url,
-                  title: (m['title'] as String?) ?? url,
-                ),
-              );
-          novelCount++;
-        } else {
-          novelId = existing.id;
+        final key = '$sourceId\u0000$url';
+        final existing = existingNovelByKey[key];
+        // `novelIdByKey` is consulted first so a backup listing the same
+        // novel twice reuses the row the first pass inserted — which is
+        // what the old per-row SELECT did implicitly.
+        var novelId = novelIdByKey[key];
+        if (novelId == null) {
+          if (existing == null) {
+            novelId = await _db
+                .into(_db.novels)
+                .insert(
+                  NovelsCompanion.insert(
+                    sourceId: sourceId,
+                    url: url,
+                    title: (m['title'] as String?) ?? url,
+                  ),
+                );
+            novelCount++;
+          } else {
+            novelId = existing.id;
+          }
+          novelIdByKey[key] = novelId;
         }
-        novelIdByKey['$sourceId\u0000$url'] = novelId;
+        final resolvedNovelId = novelId;
 
         await (_db.update(
           _db.novels,
-        )..where((t) => t.id.equals(novelId))).write(
+        )..where((t) => t.id.equals(resolvedNovelId))).write(
           NovelsCompanion(
             title: Value((m['title'] as String?) ?? url),
             author: Value(m['author'] as String?),
@@ -446,47 +474,44 @@ class BackupService {
               .into(_db.novelCategories)
               .insert(
                 NovelCategoriesCompanion.insert(
-                  novelId: novelId,
+                  novelId: resolvedNovelId,
                   categoryId: catId,
                 ),
                 mode: InsertMode.insertOrIgnore,
               );
         }
 
-        // Chapters, keyed by (novelId, url).
-        for (final rawCh in (m['chapters'] as List? ?? const [])) {
-          // One bad chapter must not cost the user the novel it belongs
-          // to, let alone the rest of the library.
-          if (rawCh is! Map<String, dynamic>) continue;
-          final c = rawCh;
-          final chUrl = c['url'] as String?;
-          if (chUrl == null) continue;
-          final existingCh =
-              await (_db.select(_db.chapters)..where(
-                    (t) => t.novelId.equals(novelId) & t.url.equals(chUrl),
-                  ))
-                  .getSingleOrNull();
-          final int chapterId;
-          if (existingCh == null) {
-            chapterId = await _db
-                .into(_db.chapters)
-                .insert(
-                  ChaptersCompanion.insert(
-                    novelId: novelId,
-                    url: chUrl,
-                    name: (c['name'] as String?) ?? chUrl,
-                  ),
-                );
-            chapterCount++;
-          } else {
-            chapterId = existingCh.id;
-          }
-          // Reading state is OR-merged so restoring an OLDER backup can
-          // never un-read a chapter you've since finished.
-          await (_db.update(
+        // Chapters, keyed by (novelId, url). One read of what this novel
+        // already has, then one batch — two round-trips for the whole
+        // chapter list instead of three per chapter.
+        final rawChapters = [
+          for (final rawCh in (m['chapters'] as List? ?? const []))
+            // One bad chapter must not cost the user the novel it belongs
+            // to, let alone the rest of the library.
+            if (rawCh is Map<String, dynamic> && rawCh['url'] is String) rawCh,
+        ];
+        if (rawChapters.isEmpty) continue;
+
+        final chapterByUrl = <String, ChapterEntity>{
+          for (final c in await (_db.select(
             _db.chapters,
-          )..where((t) => t.id.equals(chapterId))).write(
-            ChaptersCompanion(
+          )..where((t) => t.novelId.equals(resolvedNovelId))).get())
+            c.url: c,
+        };
+        final seenUrls = <String>{};
+
+        await _db.batch((b) {
+          for (final c in rawChapters) {
+            final chUrl = c['url'] as String;
+            // A backup listing the same chapter twice would otherwise
+            // queue two INSERTs in one batch and trip the (novelId, url)
+            // unique key. The old code could not hit this, because its
+            // SELECT saw the first insert.
+            if (!seenUrls.add(chUrl)) continue;
+            final existingCh = chapterByUrl[chUrl];
+            // Reading state is OR-merged so restoring an OLDER backup can
+            // never un-read a chapter you've since finished.
+            final values = ChaptersCompanion(
               name: Value((c['name'] as String?) ?? chUrl),
               chapterNumber: Value((c['chapterNumber'] as num?)?.toDouble()),
               dateUpload: Value(_date(c['dateUpload'])),
@@ -507,49 +532,80 @@ class BackupService {
               lastReadAt: Value(_date(c['lastReadAt'])),
               sourceOrder: Value((c['sourceOrder'] as num?)?.toInt()),
               dateFetch: Value(_date(c['dateFetch'])),
-            ),
-          );
-        }
+            );
+            if (existingCh == null) {
+              b.insert(
+                _db.chapters,
+                values.copyWith(
+                  novelId: Value(resolvedNovelId),
+                  url: Value(chUrl),
+                ),
+              );
+              chapterCount++;
+            } else {
+              b.update(
+                _db.chapters,
+                values,
+                where: (t) => t.id.equals(existingCh.id),
+              );
+            }
+          }
+        });
       }
 
       // ── History ──
-      for (final raw in (json['history'] as List? ?? const [])) {
-        // A single malformed entry skips itself. Aborting the
-        // whole restore over one bad row would lose everything
-        // else in a file the user may have no other copy of —
-        // and skipping is still deterministic, so it is not the
-        // half-applied restore the transaction exists to prevent.
-        if (raw is! Map<String, dynamic>) continue;
-        final m = raw;
-        final novelId = novelIdByKey['${m['sourceId']}\u0000${m['novelUrl']}'];
-        final chUrl = m['chapterUrl'] as String?;
-        final readAt = _date(m['readAt']);
-        if (novelId == null || chUrl == null || readAt == null) continue;
-        final ch =
-            await (_db.select(_db.chapters)..where(
-                  (t) => t.novelId.equals(novelId) & t.url.equals(chUrl),
-                ))
-                .getSingleOrNull();
-        if (ch == null) continue;
-        // Skip an entry we already have for the same chapter + instant.
-        final dupe =
-            await (_db.select(_db.historyEntries)..where(
-                  (t) => t.chapterId.equals(ch.id) & t.readAt.equals(readAt),
-                ))
-                .getSingleOrNull();
-        if (dupe != null) continue;
-        await _db
-            .into(_db.historyEntries)
-            .insert(
+      // Same shape as the chapters above: resolve every chapter id and
+      // every existing entry in two queries, then write once. Per entry
+      // this used to be two SELECTs and an INSERT.
+      final rawHistory = [
+        // A single malformed entry skips itself, as everywhere else here.
+        for (final raw in (json['history'] as List? ?? const []))
+          if (raw is Map<String, dynamic>) raw,
+      ];
+      if (rawHistory.isNotEmpty && novelIdByKey.isNotEmpty) {
+        final novelIds = novelIdByKey.values.toSet().toList();
+        final chapterIdByKey = <String, int>{
+          for (final c in await (_db.select(
+            _db.chapters,
+          )..where((t) => t.novelId.isIn(novelIds))).get())
+            '${c.novelId}\u0000${c.url}': c.id,
+        };
+        // Drift stores DateTime as unix SECONDS, so `readAt.equals(...)`
+        // — what the old dupe check ran — compared at second
+        // granularity. Key on seconds to match it exactly.
+        final seen = <String>{
+          for (final h in await _db.select(_db.historyEntries).get())
+            '${h.chapterId}\u0000${h.readAt.millisecondsSinceEpoch ~/ 1000}',
+        };
+
+        await _db.batch((b) {
+          for (final m in rawHistory) {
+            final novelId =
+                novelIdByKey['${m['sourceId']}\u0000${m['novelUrl']}'];
+            final chUrl = m['chapterUrl'] as String?;
+            final readAt = _date(m['readAt']);
+            if (novelId == null || chUrl == null || readAt == null) continue;
+            final chapterId = chapterIdByKey['$novelId\u0000$chUrl'];
+            if (chapterId == null) continue;
+            // Skip an entry we already have for the same chapter +
+            // instant. `seen` grows as we go, so a backup carrying the
+            // same read twice still lands once.
+            final dupeKey =
+                '$chapterId\u0000${readAt.millisecondsSinceEpoch ~/ 1000}';
+            if (!seen.add(dupeKey)) continue;
+            b.insert(
+              _db.historyEntries,
               HistoryEntriesCompanion.insert(
-                chapterId: ch.id,
+                chapterId: chapterId,
                 readAt: readAt,
                 readingDurationMs: Value(
                   (m['readingDurationMs'] as num?)?.toInt(),
                 ),
               ),
             );
-        historyCount++;
+            historyCount++;
+          }
+        });
       }
 
       // ── Plugin repositories (by url) ──
@@ -647,6 +703,29 @@ class BackupService {
 
   static DateTime? _date(Object? v) =>
       v is String ? DateTime.tryParse(v) : null;
+}
+
+/// Unzips a backup and parses its JSON. Top-level so it can run in the
+/// isolate [BackupService.restoreFromBytes] spawns.
+///
+/// [BackupFormatException] carries only a String, so it crosses the
+/// isolate boundary intact and the caller's error handling is unchanged.
+Map<String, dynamic> _decodeBackup(List<int> bytes) {
+  try {
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final entry = archive.files.firstWhere(
+      (f) => f.name == kBackupEntryName,
+      orElse: () => throw BackupFormatException(
+        'Not a Waraq backup — no $kBackupEntryName inside',
+      ),
+    );
+    return jsonDecode(utf8.decode(entry.content as List<int>))
+        as Map<String, dynamic>;
+  } on BackupFormatException {
+    rethrow;
+  } catch (e) {
+    throw BackupFormatException('Could not read this backup file ($e)');
+  }
 }
 
 final backupServiceProvider = Provider<BackupService>(

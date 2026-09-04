@@ -15,6 +15,7 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/security/app_lock_service.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/features/backup/data/backup_service.dart';
+import 'package:novel/features/onboarding/data/onboarding_service.dart';
 
 void main() {
   late AppDatabase db;
@@ -41,6 +42,16 @@ void main() {
     'updates_previous_refreshed_at': 'the same, for the NEW markers',
     'security_app_lock_mode':
         'locks a device that has no enrolled credential, permanently',
+    'onboarding_done':
+        'ends first-run setup the instant a backup is restored INSIDE it, '
+        'so the storage step never runs and nothing can be written',
+    'library_category_id':
+        'an autoincrement category id — silently selects a DIFFERENT '
+        "category once this device's ids reach that number",
+    'library_downloaded_filter':
+        'hides everything not downloaded, so a restore that reported 412 '
+        'novels opens on an empty library',
+    'downloaded_only_mode': 'the same, app-wide',
   };
 
   test('the device-local set covers all of them', () {
@@ -103,6 +114,33 @@ void main() {
       'settings': {'security_app_lock_mode': 'immediately'},
     });
     expect(await settings.getAppLockMode(), AppLockMode.never);
+  });
+
+  test('a restore cannot end the setup flow it is running inside', () async {
+    // The one that shipped. Restore is the FIRST step of onboarding, on
+    // purpose — someone arriving with a backup should not pick a theme,
+    // a language and a set of sources by hand and only then be offered
+    // the restore that would have set all three.
+    //
+    // But `onboarding_done` is an ordinary `app_settings` row, and the
+    // gate watches it LIVE. So a backup made on a device that had
+    // finished setup carried `onboarding_done = 'true'`, the restore
+    // wrote it, the stream re-emitted, and the gate swapped setup out
+    // for the app mid-flow. Language, theme, STORAGE, notifications and
+    // sources were all skipped — and on Android nothing can be written
+    // until the storage grant exists, so the user landed in an app whose
+    // downloads silently failed until they found the setting themselves.
+    await BackupService(db).restoreFromJson({
+      'version': 1,
+      'novels': <dynamic>[],
+      'settings': {'onboarding_done': 'true'},
+    });
+
+    expect(
+      await OnboardingService(settings).isComplete(),
+      isFalse,
+      reason: 'restoring a backup tore down the setup flow around it',
+    );
   });
 
   test('a restore cannot suppress the download reindex', () async {

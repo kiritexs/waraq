@@ -22,6 +22,7 @@ import 'package:novel/app.dart';
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
+import 'package:novel/features/backup/data/backup_service.dart';
 import 'package:novel/features/onboarding/data/onboarding_service.dart';
 import 'package:novel/features/onboarding/ui/onboarding_screen.dart';
 
@@ -96,6 +97,22 @@ void main() {
     await settleShell(tester);
   }
 
+  /// Advances to the step with [heading], deferring storage on the way
+  /// past. For tests that need a step BEYOND the folder gate — use
+  /// [goToStorage] to arrive at the gate itself, un-skipped.
+  Future<void> goToStep(WidgetTester tester, String heading) async {
+    for (var guard = 0; guard < 8; guard++) {
+      if (find.text(heading).evaluate().isNotEmpty) return;
+      if (find.text('Set this up later').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Set this up later'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+    }
+    fail('never reached "$heading"');
+  }
+
   /// Advances to the storage step, wherever it sits in the flow.
   Future<void> goToStorage(WidgetTester tester) async {
     for (var guard = 0; guard < 6; guard++) {
@@ -136,6 +153,56 @@ void main() {
 
     expect(find.byType(OnboardingScreen), findsNothing);
     expect(find.text('Your library is empty'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a restore does not end the setup it is running inside', (
+    tester,
+  ) async {
+    // Restore is step ONE, so it writes settings while the gate that
+    // decides whether setup shows at all is still watching them. A
+    // backup from a device that had finished setup carries
+    // `onboarding_done = 'true'`, and that row landing tore the flow
+    // down mid-way — skipping storage, which on Android is the folder
+    // grant without which nothing can be written. The user reached the
+    // library and had to find the setting themselves.
+    await pumpApp(tester);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+
+    // Exactly what the restore step does, minus the file picker.
+    await BackupService(db).restoreFromJson({
+      'version': 1,
+      'novels': <dynamic>[],
+      'settings': {'onboarding_done': 'true', 'reader_font_size': '22'},
+    });
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byType(OnboardingScreen),
+      findsOneWidget,
+      reason: 'the restore closed the setup flow around it',
+    );
+    // And the step that actually matters is still ahead of the user.
+    await goToStorage(tester);
+    expect(find.text('Choose where files go'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('the folder is asked right after the backup question', (
+    tester,
+  ) async {
+    // Storage is the ONE answer a backup cannot carry, so it belongs
+    // next to the restore step that just said so — not after language
+    // and theme, which for a restoring user the restore has already set.
+    await pumpApp(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Choose where files go'),
+      findsOneWidget,
+      reason: 'storage drifted away from the restore step it belongs beside',
+    );
     await unmount(tester);
   });
 
@@ -194,19 +261,22 @@ void main() {
   testWidgets('back walks the steps rather than leaving the app', (
     tester,
   ) async {
+    // Which step is second is pinned by its own test above; this one
+    // only cares that Back returns to whichever step came before.
     await pumpApp(tester);
-    // Restore leads, language second, theme third.
+    expect(find.text('Have you used Waraq before?'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Choose your language'), findsOneWidget);
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pick a look'), findsOneWidget);
+    expect(find.text('Choose where files go'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text('Choose your language'), findsOneWidget);
+    expect(
+      find.text('Have you used Waraq before?'),
+      findsOneWidget,
+      reason: 'back did not return to the step before',
+    );
     // And a further back on step one does NOT close the app — setup is
     // the whole app at that point, so there is nowhere to go.
     await tester.binding.handlePopRoute();
@@ -217,9 +287,10 @@ void main() {
 
   testWidgets('choices made during setup are kept', (tester) async {
     await pumpApp(tester);
-    // Past the restore step, which now leads the flow.
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
+    // Walks to the language step wherever it sits, rather than counting
+    // taps — the flow has been reordered twice now, and a fixed count
+    // fails the next time in a way that reads as "the feature broke".
+    await goToStep(tester, 'Choose your language');
 
     await tester.tap(find.text('العربية'));
     await tester.pumpAndSettle();

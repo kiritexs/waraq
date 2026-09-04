@@ -2,12 +2,12 @@
 //
 // SHAPE, AND WHY
 // --------------
-// One frame, four steps, one primary action. The frame never moves:
+// One frame, six steps, one primary action. The frame never moves:
 // brand mark and heading at the top, the step's own content in the
 // middle, progress and the action at the bottom. Only the middle
 // changes between steps, so the button the user is reaching for stays
 // exactly where it was — a setup flow that re-lays-out under the thumb
-// on every tap is the fastest way to make four steps feel like ten.
+// on every tap is the fastest way to make six steps feel like twenty.
 //
 // WHAT GATES THE BUTTON
 // ---------------------
@@ -55,9 +55,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   /// contradicts the gesture.
   bool _forward = true;
 
-  /// Notifications sit between storage and sources: both of the steps
-  /// around it are about content, and burying a permission ask at the
-  /// very end is how it gets tapped past.
+  /// Notifications sit second-to-last — after the look-and-feel steps,
+  /// before sources. Not last, because burying a permission ask at the
+  /// very end is how it gets tapped past; not earlier, because it is the
+  /// one ask here that nothing breaks without.
   ///
   /// Built rather than const, because the notifications step does not
   /// exist on platforms with no runtime grant to ask for — a step whose
@@ -67,9 +68,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     // theme, a language and a set of sources by hand and only then be
     // offered the restore that would have set all three.
     const RestoreStep(),
+    // Storage comes SECOND, immediately after restore, because it is the
+    // one answer a backup cannot carry: `storage_root` names a folder on
+    // the device the backup was made on, and an Android tree URI
+    // restored onto a desktop points at nothing. Asking it here puts it
+    // next to the note the restore step just showed saying exactly that
+    // — rather than two unrelated questions later, by which point the
+    // connection is gone.
+    //
+    // Language and theme follow, because for a restoring user the
+    // restore has already set both, so they cost that user nothing where
+    // they are. Mihon orders it the same way for the same reason
+    // (Theme → Storage → Permissions → restore last); it just reaches it
+    // from the other side, since it does not offer restore during setup
+    // at all.
+    const StorageStep(),
     const LanguageStep(),
     const ThemeStep(),
-    const StorageStep(),
     if (notificationsAskable) const NotificationsStep(),
     const SourcesStep(),
   ];
