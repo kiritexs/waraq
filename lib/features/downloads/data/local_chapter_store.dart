@@ -334,4 +334,14 @@ class LocalChapterStore implements ChapterStore {
       log.w('[chapters] aux delete failed: $e');
     }
   }
+
+  @override
+  Future<void> deleteAuxAt(List<String> segments) async {
+    try {
+      final f = File(p.joinAll([root.path, ...segments]));
+      if (await f.exists()) await f.delete();
+    } catch (e) {
+      log.w('[chapters] aux delete failed for ${segments.join("/")}: $e');
+    }
+  }
 }

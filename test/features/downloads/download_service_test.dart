@@ -302,6 +302,101 @@ void main() {
     });
   });
 
+  group('DownloadService.pause + resume', () {
+    test(
+      'a paused row is skipped by the worker, and keeps its place',
+      () async {
+        final (:db, :svc, tmp: _) = _make();
+        final seeded = await _seed(db);
+        final target = seeded.chapterIds.first;
+
+        // Queue it, then set it aside BEFORE the worker reaches it.
+        await db
+            .into(db.downloads)
+            .insert(
+              DownloadsCompanion.insert(
+                chapterId: target,
+                status: DownloadStatus.queued.key,
+              ),
+            );
+        await svc.pause(target);
+
+        var row = await (db.select(
+          db.downloads,
+        )..where((t) => t.chapterId.equals(target))).getSingle();
+        expect(row.status, 'paused');
+
+        // The worker only ever asks for `queued`, so a drain must leave
+        // this row exactly where it was rather than downloading it.
+        await svc.enqueue(seeded.chapterIds.last);
+        await _waitForWorkerIdle(db);
+
+        row = await (db.select(
+          db.downloads,
+        )..where((t) => t.chapterId.equals(target))).getSingle();
+        expect(row.status, 'paused', reason: 'the worker took a paused row');
+        expect(row.localPath, isNull);
+      },
+    );
+
+    test('resume puts it back in line and it downloads', () async {
+      final (:db, :svc, tmp: _) = _make();
+      final seeded = await _seed(db);
+      final target = seeded.chapterIds.first;
+
+      await db
+          .into(db.downloads)
+          .insert(
+            DownloadsCompanion.insert(
+              chapterId: target,
+              status: DownloadStatus.paused.key,
+            ),
+          );
+
+      await svc.resume(target);
+      await _waitForWorkerIdle(db);
+
+      final row = await (db.select(
+        db.downloads,
+      )..where((t) => t.chapterId.equals(target))).getSingle();
+      expect(row.status, 'done');
+      expect(row.localPath, isNotNull);
+    });
+
+    test('pausing a finished download does nothing', () async {
+      // There is no way back from `paused` for a row that already has its
+      // file, so offering it would strand the download in a state the
+      // user did not ask for.
+      final (:db, :svc, tmp: _) = _make();
+      final seeded = await _seed(db);
+      final target = seeded.chapterIds.first;
+      await svc.enqueue(target);
+      await _waitForWorkerIdle(db);
+
+      await svc.pause(target);
+
+      final row = await (db.select(
+        db.downloads,
+      )..where((t) => t.chapterId.equals(target))).getSingle();
+      expect(row.status, 'done');
+    });
+
+    test('resume ignores a row that is not paused', () async {
+      final (:db, :svc, tmp: _) = _make();
+      final seeded = await _seed(db);
+      final target = seeded.chapterIds.first;
+      await svc.enqueue(target);
+      await _waitForWorkerIdle(db);
+
+      await svc.resume(target);
+
+      final row = await (db.select(
+        db.downloads,
+      )..where((t) => t.chapterId.equals(target))).getSingle();
+      expect(row.status, 'done');
+    });
+  });
+
   group('DownloadService.watchStatuses', () {
     test('emits empty map initially, then updates as rows land', () async {
       final (:db, :svc, tmp: _) = _make();
@@ -467,18 +562,32 @@ void main() {
       expect(plugins.maxConcurrent, greaterThan(1));
     });
 
-    test('one source never runs two downloads at once', () async {
-      // The invariant that makes raising the limit safe — it is enforced
-      // by the scheduler, not by the setting.
+    test('one source never exceeds the per-source limit', () async {
+      // This used to assert exactly 1, which was the deliberate design:
+      // never hit one site with more than one request. It cost the user
+      // the thing they actually noticed — a chapter is network-bound, so
+      // "one at a time" meant a 200-chapter novel took 200 round-trips
+      // end to end.
+      //
+      // The invariant that replaced it is the one worth keeping: however
+      // deep the queue, a source is never hit harder than the setting
+      // allows, and that ceiling is enforced by the SCHEDULER rather
+      // than by whatever the queue happens to contain. `parallel_chapters
+      // _test.dart` covers the other half — that it really does overlap.
       final plugins = _ConcurrencyProbe();
       final (:db, :svc, tmp: _) = _make(plugins: plugins);
-      await _seedSource(db, 'alpha', chapterCount: 4);
+      await AppSettingsService(db).setParallelChapterLimit(2);
+      await _seedSource(db, 'alpha', chapterCount: 6);
 
       final all = await db.select(db.chapters).get();
       await svc.enqueueMany(all.map((c) => c.id));
       await _waitForWorkerIdle(db, timeout: const Duration(seconds: 20));
 
-      expect(plugins.maxConcurrentPerSource['alpha'], 1);
+      expect(
+        plugins.maxConcurrentPerSource['alpha'],
+        lessThanOrEqualTo(2),
+        reason: 'the scheduler hit one site harder than the user allowed',
+      );
     });
   });
 

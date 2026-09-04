@@ -156,6 +156,13 @@ abstract class ChapterStore {
   /// Best-effort delete of an aux file (backup rotation).
   Future<void> deleteAux(String locator);
 
+  /// Deletes a file addressed the same way [writeAuxFile] wrote it.
+  ///
+  /// [deleteAux] needs a locator, which only the writer ever held. A
+  /// caller that knows WHERE a file should be — the image cleanup on
+  /// chapter delete — has segments and nothing else. Absent is success.
+  Future<void> deleteAuxAt(List<String> segments);
+
   /// Entries directly inside `<root>/<dirName>`. Empty when absent.
   ///
   /// Generic listing, added so features that browse the user's folder
@@ -249,6 +256,69 @@ List<String> chapterImageSegments({
   kChapterImagesDirName,
   chapterImageFileName(imageUrl),
 ];
+
+/// Per-novel record of which chapters claimed which image files.
+///
+/// Needed because [chapterImageFileName] is content-addressed: a
+/// recurring illustration is stored ONCE and shared by every chapter that
+/// uses it. That sharing is exactly why deleting a chapter cannot just
+/// delete the images its text mentions — another downloaded chapter may
+/// still be relying on them. This index records the owners, so a delete
+/// can drop precisely the files nothing references any more.
+///
+/// Dot-prefixed so it sorts out of the way and reads as metadata to
+/// someone browsing the folder by hand.
+const String kChapterImageIndexFile = '.images.json';
+
+/// Where that index lives — inside the novel's `images/` folder, beside
+/// the files it describes, so moving or deleting the folder takes it too.
+List<String> chapterImageIndexSegments({
+  required String sourceId,
+  required String novelUrl,
+  required String novelTitle,
+}) => [
+  kChaptersDirName,
+  sanitizeFileName(sourceId),
+  novelFolderName(novelUrl, novelTitle),
+  kChapterImagesDirName,
+  kChapterImageIndexFile,
+];
+
+/// Identifies the chapter that claimed an image. The chapter URL is the
+/// only handle available at BOTH write time (the downloader has it) and
+/// delete time (the chapter row has it), which a file locator is not.
+String chapterImageOwnerKey(String chapterUrl) => shortKey(chapterUrl);
+
+/// `{imageFileName: {ownerKey, ...}}`.
+///
+/// Tolerant by construction: anything unparseable yields an EMPTY index
+/// rather than throwing. A damaged index then means "no ownership known",
+/// which the caller treats as "keep the file" — wasting disk is a far
+/// better failure than deleting images a chapter still needs.
+Map<String, Set<String>> decodeChapterImageIndex(String raw) {
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return {};
+    final out = <String, Set<String>>{};
+    for (final entry in decoded.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      if (key is! String || value is! List) continue;
+      out[key] = {
+        for (final owner in value)
+          if (owner is String) owner,
+      };
+    }
+    return out;
+  } catch (_) {
+    return {};
+  }
+}
+
+String encodeChapterImageIndex(Map<String, Set<String>> index) => jsonEncode({
+  for (final entry in index.entries)
+    if (entry.value.isNotEmpty) entry.key: entry.value.toList()..sort(),
+});
 
 /// `0001 - Chapter name [a1b2c3d4].txt`
 ///

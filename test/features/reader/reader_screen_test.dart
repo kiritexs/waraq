@@ -15,7 +15,6 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart' as p;
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/settings/app_settings_service.dart';

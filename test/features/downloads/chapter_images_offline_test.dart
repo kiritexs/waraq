@@ -33,12 +33,13 @@ const _novelTitle = 'A Novel';
 class _FakePlugins implements PluginService {
   @override
   Future<Map<String, dynamic>> getChapter(String sourceId, String url) async =>
-      {'html': '<p>Before</p><img src="IMG" alt="A map"><p>After</p>'
-          .replaceAll('IMG', _imageUrl)};
+      {
+        'html': '<p>Before</p><img src="IMG" alt="A map"><p>After</p>'
+            .replaceAll('IMG', _imageUrl),
+      };
 
   @override
-  dynamic noSuchMethod(Invocation i) =>
-      throw UnimplementedError('NO_IMPL');
+  dynamic noSuchMethod(Invocation i) => throw UnimplementedError('NO_IMPL');
 }
 
 void main() {
@@ -73,7 +74,9 @@ void main() {
   }
 
   Future<int> seed() async {
-    final novelId = await db.into(db.novels).insert(
+    final novelId = await db
+        .into(db.novels)
+        .insert(
           NovelsCompanion.insert(
             sourceId: 'src',
             url: _novelUrl,
@@ -81,7 +84,9 @@ void main() {
             inLibrary: const Value(true),
           ),
         );
-    return db.into(db.chapters).insert(
+    return db
+        .into(db.chapters)
+        .insert(
           ChaptersCompanion.insert(
             novelId: novelId,
             url: 'https://x.test/novel/1',
@@ -92,9 +97,9 @@ void main() {
 
   Future<void> settle() async {
     for (var i = 0; i < 300; i++) {
-      final pending = await (db.select(db.downloads)
-            ..where((t) => t.status.isIn(['queued', 'downloading'])))
-          .get();
+      final pending = await (db.select(
+        db.downloads,
+      )..where((t) => t.status.isIn(['queued', 'downloading']))).get();
       if (pending.isEmpty) return;
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
@@ -102,11 +107,11 @@ void main() {
   }
 
   List<String> segs() => chapterImageSegments(
-        sourceId: 'src',
-        novelUrl: _novelUrl,
-        novelTitle: _novelTitle,
-        imageUrl: _imageUrl,
-      );
+    sourceId: 'src',
+    novelUrl: _novelUrl,
+    novelTitle: _novelTitle,
+    imageUrl: _imageUrl,
+  );
 
   File expectedFile() => File(p.joinAll([tmp.path, ...segs()]));
 
@@ -135,9 +140,9 @@ void main() {
       await build(saveImages: true).enqueue(chapterId);
       await settle();
 
-      final row = await (db.select(db.downloads)
-            ..where((t) => t.chapterId.equals(chapterId)))
-          .getSingle();
+      final row = await (db.select(
+        db.downloads,
+      )..where((t) => t.chapterId.equals(chapterId))).getSingle();
       final chapterDir = File(row.localPath!).parent.path;
 
       expect(expectedFile().parent.path, p.join(chapterDir, 'images'));
@@ -158,9 +163,9 @@ void main() {
       await build(saveImages: true).enqueue(chapterId);
       await settle();
 
-      final row = await (db.select(db.downloads)
-            ..where((t) => t.chapterId.equals(chapterId)))
-          .getSingle();
+      final row = await (db.select(
+        db.downloads,
+      )..where((t) => t.chapterId.equals(chapterId))).getSingle();
       expect(row.status, 'done');
       final text = File(row.localPath!).readAsStringSync();
       expect(text, contains('![A map](' + _imageUrl + ')'));
@@ -186,9 +191,9 @@ void main() {
       final chapterId = await seed();
       await build(saveImages: false).enqueue(chapterId);
       await settle();
-      final row = await (db.select(db.downloads)
-            ..where((t) => t.chapterId.equals(chapterId)))
-          .getSingle();
+      final row = await (db.select(
+        db.downloads,
+      )..where((t) => t.chapterId.equals(chapterId))).getSingle();
       expect(row.status, 'done');
     });
   });
@@ -218,5 +223,126 @@ void main() {
         completion(isNull),
       );
     });
+  });
+
+  // ── Deleting the chapter must reclaim its images ───────────────────
+  //
+  // The files are content-addressed, so one illustration can be SHARED by
+  // several chapters. That is why deleting a chapter cannot simply delete
+  // every image its text mentions — and why, before the ownership index,
+  // it deleted none of them and the folder grew forever.
+  group('removing a download', () {
+    Future<int> seedSecondChapter() async {
+      final novel = await db.select(db.novels).getSingle();
+      return db
+          .into(db.chapters)
+          .insert(
+            ChaptersCompanion.insert(
+              novelId: novel.id,
+              url: 'https://x.test/novel/2',
+              name: 'Chapter 2',
+            ),
+          );
+    }
+
+    test('an image only this chapter used is deleted with it', () async {
+      final chapterId = await seed();
+      final svc = build(saveImages: true);
+      await svc.enqueue(chapterId);
+      await settle();
+      expect(expectedFile().existsSync(), isTrue, reason: 'nothing to delete');
+
+      await svc.remove(chapterId);
+
+      expect(
+        expectedFile().existsSync(),
+        isFalse,
+        reason: 'the image outlived the chapter that owned it',
+      );
+    });
+
+    test('an image another chapter still uses is KEPT', () async {
+      // Both chapters reference the same URL, so both resolve to the same
+      // content-addressed file. Removing one must not blind the other.
+      final first = await seed();
+      final second = await seedSecondChapter();
+      final svc = build(saveImages: true);
+      await svc.enqueue(first);
+      await settle();
+      await svc.enqueue(second);
+      await settle();
+
+      await svc.remove(first);
+
+      expect(
+        expectedFile().existsSync(),
+        isTrue,
+        reason: 'chapter 2 still shows this image',
+      );
+
+      // ...and once the last owner goes, so does the file.
+      await svc.remove(second);
+      expect(expectedFile().existsSync(), isFalse);
+    });
+
+    test(
+      'the index itself is cleaned up, not left holding dead keys',
+      () async {
+        final chapterId = await seed();
+        final svc = build(saveImages: true);
+        await svc.enqueue(chapterId);
+        await settle();
+
+        final indexFile = File(
+          p.joinAll([
+            tmp.path,
+            ...chapterImageIndexSegments(
+              sourceId: 'src',
+              novelUrl: _novelUrl,
+              novelTitle: _novelTitle,
+            ),
+          ]),
+        );
+        expect(indexFile.existsSync(), isTrue, reason: 'no ownership recorded');
+        expect(
+          decodeChapterImageIndex(indexFile.readAsStringSync()),
+          isNotEmpty,
+        );
+
+        await svc.remove(chapterId);
+
+        expect(
+          decodeChapterImageIndex(indexFile.readAsStringSync()),
+          isEmpty,
+          reason: 'the index kept a key whose file is gone',
+        );
+      },
+    );
+
+    test(
+      'a damaged index keeps the images rather than deleting blindly',
+      () async {
+        final chapterId = await seed();
+        final svc = build(saveImages: true);
+        await svc.enqueue(chapterId);
+        await settle();
+
+        File(
+          p.joinAll([
+            tmp.path,
+            ...chapterImageIndexSegments(
+              sourceId: 'src',
+              novelUrl: _novelUrl,
+              novelTitle: _novelTitle,
+            ),
+          ]),
+        ).writeAsStringSync('{ this is not json');
+
+        await svc.remove(chapterId);
+
+        // Unknown ownership must read as "someone might need this".
+        expect(expectedFile().existsSync(), isTrue);
+      },
+    );
   });
 }

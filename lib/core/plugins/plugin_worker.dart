@@ -440,6 +440,20 @@ class _PooledRuntime {
   /// then surface a misleading "timed out" error to the user.
   bool disposedMidFlight = false;
 
+  /// Set when this runtime's plugin source changed while it was BUSY.
+  ///
+  /// Disposing it there would be a self-inflicted [disposedMidFlight] —
+  /// and worse in this fork than it looks: `dispose()` nulls the engine,
+  /// but the next `evaluate` silently CREATES A NEW ONE rather than
+  /// throwing, so the flag never gets set, the invocation's completer
+  /// never fires, and the pump loop spins to its 60 s timeout while the
+  /// resurrected engine leaks. The window used to be tiny; downloads now
+  /// hold runtimes busy for minutes at a time.
+  ///
+  /// So: drop it from the pool immediately (nothing new is handed it),
+  /// and dispose in [run]'s `finally` once the last call finishes.
+  bool retired = false;
+
   Future<void> _previousCall = Future.value();
 
   /// When this runtime was last handed out. Drives LRU eviction.
@@ -467,6 +481,11 @@ class _PooledRuntime {
         completer.completeError(e, st);
       } finally {
         inFlight--;
+        if (retired && inFlight == 0) {
+          try {
+            runtime.dispose();
+          } catch (_) {}
+        }
       }
     });
     return completer.future;
@@ -486,6 +505,29 @@ class _PooledRuntime {
 /// a runtime costs a compile, so evicting too eagerly would make every
 /// page load slower — while putting a ceiling on the worst case.
 const int kMaxPooledRuntimes = 6;
+
+/// How many runtimes ONE plugin may hold at once.
+///
+/// [_PooledRuntime.run] serializes per runtime, and it has to: the
+/// invocation body clears `docRegistry` in its `finally`, which is only
+/// safe because nothing else can be mid-flight on that runtime. So with
+/// one runtime per plugin, one source could only ever do one thing at a
+/// time — and since a chapter's HTTP request happens INSIDE the JS call,
+/// that meant downloads from a source were strictly sequential no matter
+/// how many the user queued.
+///
+/// Three, not more: the global ceiling is [kMaxPooledRuntimes], and a
+/// plugin that could claim all six would evict every other source's warm
+/// runtime the moment a download started. Three leaves half the pool for
+/// whatever the user is browsing while the queue drains.
+const int kMaxRuntimesPerPlugin = 3;
+
+/// Makes each pooled runtime's key unique for the life of the worker.
+///
+/// Slots cannot be keyed by index: eviction leaves holes, and reusing an
+/// index would silently hand a caller a runtime that a still-running
+/// invocation owns.
+int _runtimeSlotSeq = 0;
 
 // Pending host-API call completers (worker-side). Keyed by the
 // request id we send to main. (The DOM handle registry is now
@@ -617,7 +659,14 @@ Future<void> _handleInvoke(
           '__pluginInvoke(${jsonEncode(method)}, $argsJson, $jsReqId);',
         );
         const timeout = Duration(seconds: 60);
-        final deadline = DateTime.now().add(timeout);
+        // A Stopwatch, NOT `DateTime.now()`. Android freezes a
+        // backgrounded process, and a wall-clock deadline keeps counting
+        // through the freeze — so a download that was perfectly healthy
+        // when the user switched apps threw "timed out after 60s" on the
+        // very first loop iteration after thawing, however briefly it had
+        // actually been running. A Stopwatch measures time this isolate
+        // was awake, which is the thing the timeout is actually about.
+        final elapsed = Stopwatch()..start();
         while (!completer.isCompleted) {
           // Fail fast if the runtime got disposed mid-flight (the
           // host-bridge callback chain caught a `runtime.evaluate`
@@ -628,7 +677,7 @@ Future<void> _handleInvoke(
           if (pooled.disposedMidFlight) {
             throw Exception('Plugin runtime was disposed mid-invocation');
           }
-          if (DateTime.now().isAfter(deadline)) {
+          if (elapsed.elapsed > timeout) {
             throw Exception(
               'Plugin invocation timed out after ${timeout.inSeconds}s',
             );
@@ -722,20 +771,80 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
   required String jsCode,
   required Map<String, String> settings,
 }) async {
-  // Key on pluginId alone and compare the FULL source on a hit — a
-  // `jsCode.hashCode` key could collide and silently reuse the wrong
-  // compiled runtime. On a version/code change the source differs, so
-  // we dispose the stale runtime and rebuild.
-  final cached = pool[pluginId];
-  if (cached != null) {
-    if (cached.jsCode == jsCode) {
-      cached.lastUsed = DateTime.now();
-      return cached;
+  // A plugin may hold several runtimes — see [kMaxRuntimesPerPlugin].
+  // The FULL source is compared rather than a hash: a `jsCode.hashCode`
+  // key could collide and silently reuse the wrong compiled runtime.
+  var slots = [
+    for (final e in pool.entries)
+      if (e.value.pluginId == pluginId) e,
+  ];
+
+  // A source change invalidates EVERY slot at once — they were all
+  // compiled from bytes that are no longer installed. Disposing only
+  // the one we happened to look at would leave the rest running the old
+  // build, which is the stale-code bug this comparison exists to stop.
+  //
+  // EVERY slot is checked, not just the first: a caller that read
+  // `plugin.jsCode` before an update landed can arrive with stale source
+  // while newer slots are live, and disposing those would ping-pong the
+  // pool between two builds.
+  final stale = [
+    for (final e in slots)
+      if (e.value.jsCode != jsCode) e,
+  ];
+  if (stale.isNotEmpty) {
+    for (final e in stale) {
+      pool.remove(e.key);
+      if (e.value.isBusy) {
+        // In flight — see [_PooledRuntime.retired].
+        e.value.retired = true;
+      } else {
+        try {
+          e.value.runtime.dispose();
+        } catch (_) {}
+      }
     }
-    try {
-      pool.remove(pluginId)?.runtime.dispose();
-    } catch (_) {}
+    slots = [
+      for (final e in slots)
+        if (e.value.jsCode == jsCode) e,
+    ];
   }
+
+  // An IDLE slot first — that is the entire point of having more than
+  // one. `run` queues behind whatever a busy runtime is doing, and a
+  // plugin holds its runtime for the whole chapter fetch.
+  for (final e in slots) {
+    if (!e.value.isBusy) {
+      e.value.lastUsed = DateTime.now();
+      return e.value;
+    }
+  }
+
+  // All busy and at a ceiling: queue behind the least loaded rather than
+  // growing without bound.
+  //
+  // TWO ceilings, and the global one matters. `kMaxRuntimesPerPlugin`
+  // alone would let `parallelSourceLimit` sources x 3 runtimes sit busy
+  // — up to 15 against a pool meant to hold 6 — because eviction quite
+  // correctly refuses to touch a busy runtime, so the pool would simply
+  // overshoot. An EXTRA slot for a plugin is an optimisation, not a
+  // requirement: when the pool is full of runtimes that cannot be
+  // evicted, take the slot we already have instead of growing.
+  final poolIsFull =
+      pool.length >= kMaxPooledRuntimes &&
+      runtimeEvictionCandidates([
+        for (final e in pool.entries)
+          (key: e.key, lastUsed: e.value.lastUsed, busy: e.value.isBusy),
+      ]).isEmpty;
+  if (slots.isNotEmpty &&
+      (slots.length >= kMaxRuntimesPerPlugin || poolIsFull)) {
+    final least = slots.reduce(
+      (a, b) => a.value.inFlight <= b.value.inFlight ? a : b,
+    );
+    least.value.lastUsed = DateTime.now();
+    return least.value;
+  }
+
   _evictColdRuntimes(pool);
 
   final runtime = getJavascriptRuntime();
@@ -935,7 +1044,7 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
     }
   });
 
-  pool[pluginId] = pooled;
+  pool['$pluginId#${++_runtimeSlotSeq}'] = pooled;
   return pooled;
 }
 

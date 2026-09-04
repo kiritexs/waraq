@@ -3,4 +3,8 @@
      set to Arabic. Waraq is the Latin rendering of ورق ("paper"). -->
 <resources>
     <string name="app_name">ورق</string>
+    <!-- Foreground-service notification shown while the download
+         queue is draining. Device language, like app_name. -->
+    <string name="download_service_title">تنزيل الفصول</string>
+    <string name="download_service_channel">تنزيلات الفصول</string>
 </resources>

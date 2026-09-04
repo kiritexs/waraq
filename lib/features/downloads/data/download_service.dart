@@ -28,6 +28,7 @@
 // `LocalChapterStore` over a temp directory.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
@@ -41,6 +42,7 @@ import '../../../core/network/network_providers.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/notifications/notification_service.dart';
+import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/logger.dart';
 import '../../../core/plugins/plugin_service.dart';
 import '../../../core/settings/app_settings_service.dart';
@@ -48,18 +50,25 @@ import '../../../core/utils/chapter_body.dart';
 import '../../reader/data/reader_notifier.dart';
 import '../../local_source/data/local_library_service.dart';
 import 'chapter_store.dart';
+import 'download_foreground_service.dart';
 import 'storage_location_service.dart';
 
 /// Persisted enum-as-string for `downloads.status`.
 ///
 ///   - `queued`      — waiting for the worker to pick it up.
 ///   - `downloading` — actively being fetched (one at a time per v1).
+///   - `paused`      — set aside by the user; keeps its place and its
+///                     file, and the worker steps over it until resumed.
 ///   - `done`        — file written; row's `localPath` points at it.
 ///   - `failed`      — last attempt threw; `error` has the message.
 ///   - `cancelled`   — user-cancelled; file deleted if it existed.
+///
+/// Stored as TEXT, so adding a member needs no schema migration — an
+/// older build simply reads an unknown key as `queued` via [fromKey].
 enum DownloadStatus {
   queued,
   downloading,
+  paused,
   done,
   failed,
   cancelled;
@@ -68,6 +77,7 @@ enum DownloadStatus {
     return switch (raw) {
       'queued' => DownloadStatus.queued,
       'downloading' => DownloadStatus.downloading,
+      'paused' => DownloadStatus.paused,
       'done' => DownloadStatus.done,
       'failed' => DownloadStatus.failed,
       'cancelled' => DownloadStatus.cancelled,
@@ -130,6 +140,12 @@ Duration defaultRetryBackoff(int attempt) =>
 /// untrusted as a cover URL.
 typedef ImageBytesFetcher = Future<List<int>?> Function(String url);
 
+/// How many of a chapter's images are fetched at once. Small on purpose:
+/// these are the same host the chapter came from, and the point is to
+/// stop paying one full round trip per illustration, not to hammer a
+/// source that is already serving a bulk download.
+const int _kImageFetchConcurrency = 4;
+
 /// Resolves the plugin engine, on demand.
 ///
 /// A FUNCTION and not a `PluginService`, because constructing one spins
@@ -152,7 +168,9 @@ class DownloadService {
     NotificationService notifications = const NoopNotificationService(),
     AppSettingsService? settings,
     ImageBytesFetcher? fetchImageBytes,
+    DownloadForegroundService foreground = const DownloadForegroundService(),
   }) : _db = db,
+       _foreground = foreground,
        _plugins = plugins,
        _storeProvider = storeProvider,
        _cachedChapterBody = cachedChapterBody,
@@ -175,6 +193,51 @@ class DownloadService {
   /// Null when images should not be saved at all — no fetcher, no
   /// requests, and the chapter still downloads.
   final ImageBytesFetcher? _fetchImageBytes;
+
+  /// Holds the process at foreground priority while a drain runs.
+  /// A no-op off Android.
+  final DownloadForegroundService _foreground;
+
+  /// Novels whose images folder already has its  this session.
+  final Set<String> _nomediaWritten = <String>{};
+
+  /// Serialises writers that share one FILE.
+  ///
+  /// Several of the writes below are read-modify-write on a file two
+  /// chapters of the same novel can touch at once — the image ownership
+  /// index, the novel's `index.json`, and a shared image whose temp file
+  /// is named after its destination. Those were safe for exactly one
+  /// reason: the drain ran one chapter per source at a time, so "two
+  /// writers on one novel" could not happen. Widening the drain to N
+  /// chapters removed that guarantee, and a lost update here is not a
+  /// cosmetic bug — an image whose owner list loses an entry gets
+  /// DELETED out from under a chapter that still shows it.
+  ///
+  /// Keyed by the file, not by the novel, so chapters of one novel still
+  /// fetch in parallel; only the moment they touch the same bytes is
+  /// ordered.
+  final Map<String, Future<void>> _fileLocks = {};
+
+  Future<T> _withFileLock<T>(String key, Future<T> Function() body) {
+    final prior = _fileLocks[key] ?? Future<void>.value();
+    final completer = Completer<T>();
+    final chained = completer.future.then<void>((_) {}, onError: (_) {});
+    _fileLocks[key] = chained;
+    () async {
+      try {
+        await prior;
+        completer.complete(await body());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    }();
+    return completer.future.whenComplete(() {
+      // Drop the entry once this is the last waiter, so the map does not
+      // grow for the life of the service.
+      if (identical(_fileLocks[key], chained)) _fileLocks.remove(key);
+    });
+  }
+
   final PluginServiceResolver _plugins;
   final ChapterStoreProvider _storeProvider;
   final NotificationService _notifications;
@@ -283,6 +346,38 @@ class DownloadService {
   /// never writes a file and never flips to `done`/`failed`, even though
   /// the bytes may already be on the wire. True mid-flight abort is a
   /// future enhancement (thread a CancelToken main→worker→Dio).
+  /// Sets a download aside without giving up on it.
+  ///
+  /// Unlike [cancel] this keeps any partial work and the row's place in
+  /// the queue: the worker skips `paused` because `_nextQueuedFor` asks
+  /// only for `queued`. A row already being fetched is best-effort in
+  /// exactly the way cancelling is — the plugin call lives in a worker
+  /// isolate and cannot be aborted across that boundary — so it may
+  /// still finish, and `_process`'s conditional commit means a finished
+  /// one lands as `done` rather than being lost.
+  Future<void> pause(int chapterId) async {
+    final row = await _row(chapterId);
+    if (row == null) return;
+    final status = DownloadStatus.fromKey(row.status);
+    // Only work that has not landed yet can be paused. Pausing a `done`
+    // or `failed` row would put it in a state with no way back that the
+    // user never asked for.
+    if (status != DownloadStatus.queued &&
+        status != DownloadStatus.downloading) {
+      return;
+    }
+    await _upsertStatus(chapterId, DownloadStatus.paused, clearError: true);
+  }
+
+  /// Puts a paused row back in line and restarts the worker.
+  Future<void> resume(int chapterId) async {
+    final row = await _row(chapterId);
+    if (row == null) return;
+    if (DownloadStatus.fromKey(row.status) != DownloadStatus.paused) return;
+    await _upsertStatus(chapterId, DownloadStatus.queued, clearError: true);
+    unawaited(_kick());
+  }
+
   Future<void> cancel(int chapterId) async {
     final row = await _row(chapterId);
     if (row == null) return;
@@ -322,7 +417,12 @@ class DownloadService {
       // which is the honest outcome: you cannot un-download a book you
       // put in the folder yourself.)
       if (row.localPath != null && !await _isLocalChapter(chapterId)) {
-        await (await _storeProvider()).deleteChapter(row.localPath!);
+        final store = await _storeProvider();
+        await store.deleteChapter(row.localPath!);
+        await _forgetChapterImages(chapterId, store);
+        // The chapter's images live in a shared, content-addressed folder
+        // beside it, so deleting the .txt alone used to strand them there
+        // forever — the user's "deleted chapters, images stayed".
       }
       await (_db.delete(
         _db.downloads,
@@ -377,6 +477,10 @@ class DownloadService {
     _workerRunning = true;
     _runCompleted = 0;
     _runFailed = 0;
+    // Raised for the whole drain, not per chapter. Fire-and-forget so it
+    // cannot add latency to the queue, and so nothing awaits inside the
+    // `_workerRunning` guard (see the INVARIANT in the finally below).
+    unawaited(_foreground.start(''));
     int completed = 0;
     int failed = 0;
     try {
@@ -401,6 +505,9 @@ class DownloadService {
       failed = _runFailed;
       _workerRunning = false;
     }
+    // Dropped only once the loop is genuinely done. Outside the finally
+    // because the guard must be released with no await in between.
+    await _foreground.stop();
     // Reported OUTSIDE the guard, from the captured tally. Reading the
     // fields here instead would report whatever the NEXT run had
     // counted so far: this awaits, a fresh `_kick` resets them to zero,
@@ -443,10 +550,20 @@ class DownloadService {
   /// counted to a total fixed at the beginning would sit at "12 of 12"
   /// while still downloading.
   Future<void> _reportProgress(String chapterName) async {
+    final remaining = await _queuedCount();
+    // Read AFTER the count, not before: with several chapters in flight
+    // two reports can otherwise interleave and show the total going
+    // backwards ("6/16" then "6/15").
+    final finished = _runCompleted + _runFailed;
+    // The foreground service's own notification, which is the one that
+    // actually keeps the process alive. Updated even when the user has
+    // download notifications switched off: it is not an alert, it is the
+    // thing Android requires in exchange for not freezing us.
+    unawaited(
+      _foreground.update('$chapterName  ·  $finished/${finished + remaining}'),
+    );
     if (!await _notificationsWanted()) return;
     try {
-      final remaining = await _queuedCount();
-      final finished = _runCompleted + _runFailed;
       await _notifications.showDownloadProgress(
         chapterName: chapterName,
         current: finished,
@@ -455,11 +572,23 @@ class DownloadService {
     } catch (_) {}
   }
 
+  /// Rows still to finish: queued AND in flight.
+  ///
+  /// `downloading` used to be excluded, which was exact when the drain
+  /// ran one chapter at a time — the reporting chapter was the only one
+  /// in flight. With N pullers the others are invisible to this count,
+  /// so the bar reached 100% with chapters still running and then grew
+  /// past its own total.
   Future<int> _queuedCount() async {
     final count = _db.downloads.chapterId.count();
     final query = _db.selectOnly(_db.downloads)
       ..addColumns([count])
-      ..where(_db.downloads.status.equals(DownloadStatus.queued.key));
+      ..where(
+        _db.downloads.status.isIn([
+          DownloadStatus.queued.key,
+          DownloadStatus.downloading.key,
+        ]),
+      );
     final row = await query.getSingleOrNull();
     return row?.read(count) ?? 0;
   }
@@ -488,8 +617,31 @@ class DownloadService {
     return seen.toList(growable: false);
   }
 
-  /// Processes every queued row for one source, one after another.
+  /// Processes every queued row for one source.
+  ///
+  /// Runs `parallelChapterLimit` pullers against the same queue rather
+  /// than one. This is the fix for "200 chapters of one novel takes
+  /// forever": a chapter is network-bound, and the HTTP request happens
+  /// INSIDE the plugin's JS call, so a single puller meant the source
+  /// fetched strictly one chapter at a time no matter how deep the
+  /// queue was.
+  ///
+  /// The pullers race for rows, and that is safe because [_process]
+  /// already CLAIMS its row with a conditional update — two pullers can
+  /// select the same row, but only one flips it out of `queued`; the
+  /// loser sees `claimed == 0` and moves on. That claim predates this
+  /// change (it was there for the service-rebuild case), which is why
+  /// widening the drain needed no new locking.
   Future<void> _drainSource(String sourceId) async {
+    final limit = await _parallelChapterLimit();
+    if (limit <= 1) return _pullChapters(sourceId);
+    await Future.wait([
+      for (var i = 0; i < limit; i++) _pullChapters(sourceId),
+    ]);
+  }
+
+  /// One puller: takes queued rows for [sourceId] until there are none.
+  Future<void> _pullChapters(String sourceId) async {
     while (true) {
       final next = await _nextQueuedFor(sourceId);
       if (next == null) return;
@@ -524,6 +676,14 @@ class DownloadService {
       return await AppSettingsService(_db).getParallelSourceLimit();
     } catch (_) {
       // A settings read must never be able to stall the queue.
+      return 3;
+    }
+  }
+
+  Future<int> _parallelChapterLimit() async {
+    try {
+      return await AppSettingsService(_db).getParallelChapterLimit();
+    } catch (_) {
       return 3;
     }
   }
@@ -601,16 +761,23 @@ class DownloadService {
         body: body,
       );
       final text = paragraphsFromChapterBody(body).join('\n\n');
-      final locator = await store.writeChapter(
-        ChapterRef(
-          sourceId: novel.sourceId,
-          novelUrl: novel.url,
-          novelTitle: novel.title,
-          chapterUrl: chapter.url,
-          chapterName: chapter.name,
-          order: chapter.sourceOrder ?? row.chapterId,
+      // Locked per novel: `writeChapter` also rewrites that novel's
+      // `index.json`, read-modify-write, and two chapters of one novel
+      // now run at once. The chapter file itself is local I/O next to a
+      // network fetch, so ordering it costs nothing measurable.
+      final locator = await _withFileLock(
+        'chapter-index:${novel.sourceId}\u0000${novel.url}',
+        () => store.writeChapter(
+          ChapterRef(
+            sourceId: novel.sourceId,
+            novelUrl: novel.url,
+            novelTitle: novel.title,
+            chapterUrl: chapter.url,
+            chapterName: chapter.name,
+            order: chapter.sourceOrder ?? row.chapterId,
+          ),
+          text,
         ),
-        text,
       );
       if (locator == null) throw StateError('Could not write the chapter file');
 
@@ -640,7 +807,9 @@ class DownloadService {
         // rows means the user cancelled in the gap, and a cancellation
         // is not a completed download.
         _runCompleted++;
-        await _reportProgress(chapter.name);
+        // Not awaited: two DB reads and a platform-channel post,
+        // which the chapter's own fetch has no reason to wait for.
+        unawaited(_reportProgress(chapter.name));
       }
     } catch (e, st) {
       if (kDebugMode) {
@@ -865,6 +1034,18 @@ class DownloadService {
         return await (await _plugins()).getChapter(sourceId, chapterUrl);
       } catch (e) {
         if (attempt >= _maxFetchAttempts - 1) rethrow;
+        // A Cloudflare challenge or an outright block is NOT transient,
+        // and retrying it is actively harmful: nothing about waiting two
+        // seconds makes the next request more welcome, and repeated
+        // failed challenges are what escalates a site to an IP-level
+        // 1015/1020 ban. That ban is per host and the cookie jar is per
+        // host, so it takes browsing down with it.
+        //
+        // The download layer used to retry these because it retries
+        // everything; the Dio interceptor already treats them as
+        // non-transient. With N chapters draining per source this became
+        // hundreds of challenge hits for one queue instead of a handful.
+        if (isCloudflareError(e) || isCloudflareBlocked(e)) rethrow;
         if (kDebugMode) {
           debugPrint(
             'Download attempt ${attempt + 1} failed for chapter '
@@ -873,8 +1054,13 @@ class DownloadService {
         }
         await Future<void>.delayed(_retryBackoff(attempt));
         // Cancelling during the wait must not be undone by the retry.
+        // Cancelled OR paused: both mean the user asked for this to
+        // stop, and a retry that ignores either restarts work they told
+        // us to put down.
         final live = await _row(chapterId);
-        if (live == null || live.status == DownloadStatus.cancelled.key) {
+        if (live == null ||
+            live.status == DownloadStatus.cancelled.key ||
+            live.status == DownloadStatus.paused.key) {
           return null;
         }
       }
@@ -924,11 +1110,14 @@ class DownloadService {
     // `failed` row the user never asked for — a deleted download
     // reappearing in the queue with an error. Nothing to mark; bail.
     if (row == null) return;
-    // Don't overwrite a user cancellation (or an already-complete
-    // download) with `failed`: when the user cancels mid-flight the
-    // in-flight fetch still runs to completion and may throw on the way
-    // out — that exception must not revive the row to `failed`.
+    // Don't overwrite a user cancellation, a PAUSE, or an
+    // already-complete download with `failed`: when the user cancels or
+    // pauses mid-flight the in-flight fetch still runs to completion and
+    // may throw on the way out — that exception must not revive the row
+    // to `failed`. A paused row that came back as `failed` also lost its
+    // way home: Resume only re-queues what is paused.
     if (row.status == DownloadStatus.cancelled.key ||
+        row.status == DownloadStatus.paused.key ||
         row.status == DownloadStatus.done.key) {
       return;
     }
@@ -1246,31 +1435,211 @@ class DownloadService {
 
     // A marker so the gallery does not index a novel's illustrations into
     // the user's photos — the same courtesy the cover and plugin-icon
-    // stores already extend.
-    await store.writeAuxFile([
-      kChaptersDirName,
-      sanitizeFileName(novel.sourceId),
-      novelFolderName(novel.url, novel.title),
-      kChapterImagesDirName,
-      '.nomedia',
-    ], const <int>[]);
+    // stores already extend. Once per novel per session: this was being
+    // rewritten for EVERY chapter that had images, and on SAF that is a
+    // four-level mkdirp plus a document write to recreate a file that is
+    // already there.
+    final novelKey = '${novel.sourceId}|${novel.url}';
+    if (_nomediaWritten.add(novelKey)) {
+      await store.writeAuxFile([
+        kChaptersDirName,
+        sanitizeFileName(novel.sourceId),
+        novelFolderName(novel.url, novel.title),
+        kChapterImagesDirName,
+        '.nomedia',
+      ], const <int>[]);
+    }
 
-    for (final url in urls) {
-      try {
-        final bytes = await fetch(url);
-        if (bytes == null || bytes.isEmpty) continue;
-        await store.writeAuxFile(
-          chapterImageSegments(
-            sourceId: novel.sourceId,
-            novelUrl: novel.url,
-            novelTitle: novel.title,
-            imageUrl: url,
-          ),
-          bytes,
-        );
-      } catch (e) {
-        log.w('[downloads] image failed, chapter still saved: $url ($e)');
+    // Fetched a few at a time. These were strictly sequential, so a
+    // chapter with five illustrations paid five round trips end to end —
+    // inside the source's single serial slot, with the chapter's own
+    // commit waiting behind them.
+    final saved = <String>[];
+    for (var i = 0; i < urls.length; i += _kImageFetchConcurrency) {
+      final batch = urls.skip(i).take(_kImageFetchConcurrency);
+      final names = await Future.wait(
+        batch.map((url) => _saveOneImage(store: store, novel: novel, url: url)),
+      );
+      for (final name in names) {
+        if (name != null) saved.add(name);
       }
+    }
+    if (saved.isEmpty) return;
+
+    // Claim the files for this chapter. Without this the delete path
+    // cannot tell a shared illustration from an exclusive one, and had
+    // to leave every image behind rather than risk deleting one another
+    // chapter still needs.
+    await _updateChapterImageIndex(
+      store: store,
+      novel: novel,
+      edit: (index) {
+        final owner = chapterImageOwnerKey(chapterUrl);
+        for (final name in saved) {
+          (index[name] ??= <String>{}).add(owner);
+        }
+      },
+    );
+  }
+
+  /// Saves one image, or returns null if there was nothing to save.
+  ///
+  /// Skips the fetch entirely when the file is already on disk. The name
+  /// is content-addressed by URL, so a banner or author avatar that
+  /// appears in every chapter resolves to the SAME file — without this
+  /// check it was re-downloaded and rewritten once per chapter, for the
+  /// whole novel.
+  Future<String?> _saveOneImage({
+    required ChapterStore store,
+    required NovelEntity novel,
+    required String url,
+  }) async {
+    final segments = chapterImageSegments(
+      sourceId: novel.sourceId,
+      novelUrl: novel.url,
+      novelTitle: novel.title,
+      imageUrl: url,
+    );
+    final name = chapterImageFileName(url);
+    // Locked on the DESTINATION file. Two chapters referencing the same
+    // banner would otherwise both find it absent and both write through
+    // the store's shared `<file>.tmp`, and the loser's rename throws
+    // after the winner consumed the temp — so that chapter silently
+    // recorded no image at all.
+    return _withFileLock(
+      segments.join('/'),
+      () => _saveOneImageLocked(
+        store: store,
+        segments: segments,
+        url: url,
+        name: name,
+      ),
+    );
+  }
+
+  Future<String?> _saveOneImageLocked({
+    required ChapterStore store,
+    required List<String> segments,
+    required String url,
+    required String name,
+  }) async {
+    try {
+      final existing = await store.readAuxFile(segments);
+      // Claim it regardless: another chapter already fetched the bytes,
+      // but this chapter is now an owner too, and the delete path needs
+      // to know that.
+      if (existing != null && existing.isNotEmpty) return name;
+    } catch (_) {
+      // Unreadable is the same as absent — fall through and fetch.
+    }
+    try {
+      final bytes = await _fetchImageBytes!(url);
+      if (bytes == null || bytes.isEmpty) return null;
+      await store.writeAuxFile(segments, bytes);
+      return name;
+    } catch (e) {
+      log.w('[downloads] image failed, chapter still saved: $url ($e)');
+      return null;
+    }
+  }
+
+  /// Read-modify-write of a novel's image ownership index.
+  ///
+  /// Held under [_withFileLock]. This used to be safe because the drain
+  /// ran one chapter per source; it is not any more, and an interleaved
+  /// read-modify-write here silently drops an owner — after which
+  /// removing that owner's chapter deletes an image another downloaded
+  /// chapter still displays.
+  Future<Map<String, Set<String>>> _updateChapterImageIndex({
+    required ChapterStore store,
+    required NovelEntity novel,
+    required void Function(Map<String, Set<String>> index) edit,
+  }) {
+    final segments = chapterImageIndexSegments(
+      sourceId: novel.sourceId,
+      novelUrl: novel.url,
+      novelTitle: novel.title,
+    );
+    return _withFileLock(
+      segments.join('/'),
+      () => _updateChapterImageIndexLocked(
+        store: store,
+        segments: segments,
+        edit: edit,
+      ),
+    );
+  }
+
+  Future<Map<String, Set<String>>> _updateChapterImageIndexLocked({
+    required ChapterStore store,
+    required List<String> segments,
+    required void Function(Map<String, Set<String>> index) edit,
+  }) async {
+    Map<String, Set<String>> index = {};
+    try {
+      final raw = await store.readAuxFile(segments);
+      if (raw != null && raw.isNotEmpty) {
+        index = decodeChapterImageIndex(utf8.decode(raw, allowMalformed: true));
+      }
+    } catch (e) {
+      // A missing or damaged index means "no ownership known", which the
+      // delete path reads as "keep the file". Wasting disk beats deleting
+      // an image some other chapter is still showing.
+      log.w('[downloads] image index unreadable: $e');
+    }
+    edit(index);
+    try {
+      await store.writeAuxFile(
+        segments,
+        utf8.encode(encodeChapterImageIndex(index)),
+      );
+    } catch (e) {
+      log.w('[downloads] image index write failed: $e');
+    }
+    return index;
+  }
+
+  /// Releases this chapter's claim on its images and deletes the ones
+  /// nothing references any more. Best-effort throughout: failing to
+  /// reclaim disk must never block removing the download itself.
+  Future<void> _forgetChapterImages(int chapterId, ChapterStore store) async {
+    try {
+      final chapter = await (_db.select(
+        _db.chapters,
+      )..where((t) => t.id.equals(chapterId))).getSingleOrNull();
+      if (chapter == null) return;
+      final novel = await (_db.select(
+        _db.novels,
+      )..where((t) => t.id.equals(chapter.novelId))).getSingleOrNull();
+      if (novel == null) return;
+
+      final owner = chapterImageOwnerKey(chapter.url);
+      final orphaned = <String>[];
+      await _updateChapterImageIndex(
+        store: store,
+        novel: novel,
+        edit: (index) {
+          for (final entry in index.entries.toList()) {
+            if (!entry.value.remove(owner)) continue;
+            if (entry.value.isEmpty) {
+              orphaned.add(entry.key);
+              index.remove(entry.key);
+            }
+          }
+        },
+      );
+
+      for (final name in orphaned) {
+        await store.deleteAuxAt([
+          kChaptersDirName,
+          sanitizeFileName(novel.sourceId),
+          novelFolderName(novel.url, novel.title),
+          kChapterImagesDirName,
+          name,
+        ]);
+      }
+    } catch (e) {
+      log.w('[downloads] image cleanup skipped for $chapterId: $e');
     }
   }
 

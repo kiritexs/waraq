@@ -43,9 +43,33 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // Downloads keep the process alive through a foreground service
+        // while the queue drains. Same reasoning as the channel above:
+        // one service, three commands, not worth a dependency.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            DOWNLOAD_SERVICE_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                // `start` doubles as the update: re-issuing it while the
+                // service is up just refreshes the notification text.
+                "start", "update" -> {
+                    val text = call.argument<String>("text").orEmpty()
+                    DownloadForegroundService.start(this, text)
+                    result.success(null)
+                }
+                "stop" -> {
+                    DownloadForegroundService.stop(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     private companion object {
         const val SECURE_SCREEN_CHANNEL = "app.waraq.reader/secure_screen"
+        const val DOWNLOAD_SERVICE_CHANNEL = "app.waraq.reader/download_service"
     }
 }

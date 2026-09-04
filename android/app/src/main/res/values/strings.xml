@@ -4,4 +4,8 @@
      own locale picker via Flutter l10n (`appName`). -->
 <resources>
     <string name="app_name">Waraq</string>
+    <!-- Foreground-service notification shown while the download
+         queue is draining. Device language, like app_name. -->
+    <string name="download_service_title">Downloading chapters</string>
+    <string name="download_service_channel">Chapter downloads</string>
 </resources>

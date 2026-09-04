@@ -63,9 +63,22 @@ class SafChapterStore implements ChapterStore {
         ref.chapterName,
         ref.chapterUrl,
       );
+      // Written to `.part` first, then renamed into place.
+      //
+      // Not decoration: this used to write straight to the final name, so
+      // being killed mid-write (which Android does freely to a
+      // backgrounded app) left a TRUNCATED chapter under the correct name
+      // carrying the correct `[key]`. `reindexStorage` then adopted it as
+      // a completed download on the next resume — a chapter that reads as
+      // downloaded but stops halfway, and that the queue refuses to fetch
+      // again because it is already `done`. A `.part` file has no `[key]`
+      // suffix, so `scan()` ignores it and a crash leaves harmless litter
+      // instead. The local store has always done temp-then-rename; this
+      // brings SAF in line.
+      final partName = '$fileName.part';
       final written = await _stream.writeFileBytes(
         dir.uri,
-        fileName,
+        partName,
         'text/plain',
         Uint8List.fromList(utf8.encode(text)),
         // MUST be true. Without it SAF does NOT replace a same-named
@@ -76,8 +89,19 @@ class SafChapterStore implements ChapterStore {
         // `scan()` and un-deletable through `remove()`.
         overwrite: true,
       );
+      // `rename` will NOT overwrite either — it invents the same `(1)`
+      // suffix — so the previous copy has to go first.
+      final previous = await _util.child(dir.uri, [fileName]);
+      if (previous != null && !previous.isDir) {
+        await _util.delete(previous.uri, false);
+      }
+      final renamed = await _util.rename(
+        written.uri.toString(),
+        false,
+        fileName,
+      );
       await _updateIndex(dir.uri, ref, fileName);
-      return written.uri.toString();
+      return renamed.uri.toString();
     } catch (e) {
       log.w('[chapters/saf] write failed for ${ref.chapterUrl}: $e');
       return null;
@@ -314,8 +338,21 @@ class SafChapterStore implements ChapterStore {
     }
   }
 
-  /// Document URIs directly inside `<tree>/<dirName>`, sorted by name.
   @override
+  Future<void> deleteAuxAt(List<String> segments) async {
+    final root = treeUri;
+    if (root == null) return;
+    try {
+      // `child` walks the whole segment list in one call, and returns
+      // null when any level is missing — which is already success here.
+      final doc = await _util.child(root, segments);
+      if (doc == null || doc.isDir) return;
+      await _util.delete(doc.uri, false);
+    } catch (e) {
+      log.w('[chapters/saf] aux delete failed for ${segments.join("/")}: $e');
+    }
+  }
+
   @override
   Future<List<int>?> readAuxFile(List<String> segments) async {
     final root = treeUri;

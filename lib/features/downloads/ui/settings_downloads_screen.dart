@@ -240,6 +240,8 @@ class _SettingsDownloadsScreenState
     final canPick = ref.read(storageLocationServiceProvider).supportsPicker;
     final parallelLimit =
         ref.watch(parallelSourceLimitProvider).valueOrNull ?? 3;
+    final chapterLimit =
+        ref.watch(parallelChapterLimitProvider).valueOrNull ?? 3;
     final downloadAhead = ref.watch(downloadAheadProvider).valueOrNull ?? 0;
     final keepRead = ref.watch(keepReadChaptersProvider).valueOrNull ?? -1;
     final autoCheck =
@@ -324,6 +326,23 @@ class _SettingsDownloadsScreenState
                         onChanged: (v) => ref
                             .read(appSettingsServiceProvider)
                             .setParallelSourceLimit(v),
+                      ),
+                    ),
+                    // The one that actually decides how fast a single
+                    // novel downloads. Capped at 3 because that is how
+                    // many runtimes a plugin may hold in the worker —
+                    // asking for more would just queue inside it.
+                    AppListRow(
+                      title: t.settingsParallelChapters,
+                      subtitle: t.settingsParallelChaptersSubtitle,
+                      leadingIcon: Icons.layers_outlined,
+                      trailing: _StepperControl(
+                        value: chapterLimit,
+                        min: 1,
+                        max: 3,
+                        onChanged: (v) => ref
+                            .read(appSettingsServiceProvider)
+                            .setParallelChapterLimit(v),
                       ),
                     ),
                   ],

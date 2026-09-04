@@ -106,6 +106,9 @@ class _DownloadsBuckets extends StatelessWidget {
     const order = [
       DownloadStatus.downloading,
       DownloadStatus.queued,
+      // Paused sits between the live work and the dead ends: it is not
+      // running, but unlike failed or cancelled it is still going to.
+      DownloadStatus.paused,
       DownloadStatus.failed,
       DownloadStatus.cancelled,
       DownloadStatus.done,
@@ -159,6 +162,7 @@ class _StatusSection extends StatelessWidget {
     final label = switch (status) {
       DownloadStatus.downloading => t.downloadsSectionDownloading,
       DownloadStatus.queued => t.downloadsSectionQueued,
+      DownloadStatus.paused => t.downloadsSectionPaused,
       DownloadStatus.failed => t.downloadsSectionFailed,
       DownloadStatus.cancelled => t.downloadsSectionCancelled,
       DownloadStatus.done => t.downloadsSectionDone,
@@ -349,22 +353,67 @@ class _BulkActionButton extends ConsumerWidget {
         );
       case DownloadStatus.downloading:
       case DownloadStatus.queued:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.pause_circle_outline),
+              iconSize: 20,
+              tooltip: t.downloadsBulkPauseTooltip,
+              color: scheme.onSurfaceVariant,
+              onPressed: () => _pauseAll(ref),
+            ),
+            IconButton(
+              icon: const Icon(Icons.stop_circle_outlined),
+              iconSize: 20,
+              tooltip: t.downloadsBulkCancelTooltip,
+              color: scheme.onSurfaceVariant,
+              onPressed: () => _cancelAll(ref),
+            ),
+          ],
+        );
+      case DownloadStatus.paused:
         return IconButton(
-          icon: const Icon(Icons.stop_circle_outlined),
+          icon: const Icon(Icons.play_circle_outline),
           iconSize: 20,
-          tooltip: t.downloadsBulkCancelTooltip,
+          tooltip: t.downloadsBulkResumeTooltip,
           color: scheme.onSurfaceVariant,
-          onPressed: () => _cancelAll(ref),
+          onPressed: () => _resumeAll(ref),
         );
       case DownloadStatus.failed:
       case DownloadStatus.cancelled:
-        return IconButton(
-          icon: const Icon(Icons.refresh),
-          iconSize: 20,
-          tooltip: t.downloadsBulkRetryTooltip,
-          color: scheme.onSurfaceVariant,
-          onPressed: () => _retryAll(ref),
+        // TWO actions here, unlike the other buckets. These rows are the
+        // only ones holding nothing on disk, and retry was their only
+        // affordance — so a cancelled download had no way off the list
+        // except to run it again.
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              iconSize: 20,
+              tooltip: t.downloadsBulkRetryTooltip,
+              color: scheme.onSurfaceVariant,
+              onPressed: () => _retryAll(ref),
+            ),
+            IconButton(
+              icon: const Icon(Icons.playlist_remove),
+              iconSize: 20,
+              tooltip: t.downloadsBulkRemoveEntries,
+              color: scheme.onSurfaceVariant,
+              // No confirm, unlike delete-all above: there is no file to
+              // lose, so this drops list entries and nothing else.
+              onPressed: () => _removeAll(ref),
+            ),
+          ],
         );
+    }
+  }
+
+  Future<void> _removeAll(WidgetRef ref) async {
+    final svc = await ref.read(downloadServiceProvider.future);
+    for (final row in rows) {
+      await svc.remove(row.chapter.id);
     }
   }
 
@@ -379,6 +428,20 @@ class _BulkActionButton extends ConsumerWidget {
     final svc = await ref.read(downloadServiceProvider.future);
     for (final row in rows) {
       await svc.remove(row.chapter.id);
+    }
+  }
+
+  Future<void> _pauseAll(WidgetRef ref) async {
+    final svc = await ref.read(downloadServiceProvider.future);
+    for (final row in rows) {
+      await svc.pause(row.chapter.id);
+    }
+  }
+
+  Future<void> _resumeAll(WidgetRef ref) async {
+    final svc = await ref.read(downloadServiceProvider.future);
+    for (final row in rows) {
+      await svc.resume(row.chapter.id);
     }
   }
 
@@ -488,19 +551,34 @@ class _RowAction extends ConsumerWidget {
           color: scheme.onSurfaceVariant,
           onPressed: () => _cancel(ref),
         );
-      case DownloadStatus.failed:
-        return IconButton(
-          icon: const Icon(Icons.refresh),
-          tooltip: t.chapterDownloadRetry,
-          color: scheme.error,
-          onPressed: () => _retry(ref),
+      case DownloadStatus.paused:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.play_arrow),
+              tooltip: t.chapterDownloadResume,
+              color: scheme.primary,
+              onPressed: () => _resume(ref),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: t.downloadsRemoveEntry,
+              color: scheme.onSurfaceVariant,
+              onPressed: () => _removeEntry(ref),
+            ),
+          ],
         );
+      // Retry AND remove. Neither state has a file, so removing is just
+      // dropping the entry -- and without it a cancelled row was stuck on
+      // the list permanently, since retry was the only thing offered.
+      case DownloadStatus.failed:
+        return _retryOrRemove(context, ref, retryColor: scheme.error);
       case DownloadStatus.cancelled:
-        return IconButton(
-          icon: const Icon(Icons.refresh),
-          tooltip: t.chapterDownloadRetry,
-          color: scheme.onSurfaceVariant,
-          onPressed: () => _retry(ref),
+        return _retryOrRemove(
+          context,
+          ref,
+          retryColor: scheme.onSurfaceVariant,
         );
       case DownloadStatus.done:
         return IconButton(
@@ -512,9 +590,45 @@ class _RowAction extends ConsumerWidget {
     }
   }
 
+  Widget _retryOrRemove(
+    BuildContext context,
+    WidgetRef ref, {
+    required Color retryColor,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: t.chapterDownloadRetry,
+          color: retryColor,
+          onPressed: () => _retry(ref),
+        ),
+        IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: t.downloadsRemoveEntry,
+          color: scheme.onSurfaceVariant,
+          // Straight through, no confirm: `_remove` below asks first
+          // because it destroys a downloaded file. There is none here.
+          onPressed: () => _removeEntry(ref),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _removeEntry(WidgetRef ref) async {
+    final svc = await ref.read(downloadServiceProvider.future);
+    await svc.remove(row.chapter.id);
+  }
+
   Future<void> _cancel(WidgetRef ref) async {
     final svc = await ref.read(downloadServiceProvider.future);
     await svc.cancel(row.chapter.id);
+  }
+
+  Future<void> _resume(WidgetRef ref) async {
+    final svc = await ref.read(downloadServiceProvider.future);
+    await svc.resume(row.chapter.id);
   }
 
   Future<void> _retry(WidgetRef ref) async {

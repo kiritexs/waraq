@@ -345,11 +345,26 @@ class AppSettingKeys {
   /// user paste their real browser's UA when a source's anti-bot is picky.
   static const String userAgent = 'network_user_agent';
 
-  /// How many DIFFERENT sources may download at once. Never more than
-  /// one download per source, so raising this stays polite to any one
-  /// site — it only widens how many sites are worked in parallel.
-  /// Clamped 1–5, default 3.
+  /// How many DIFFERENT sources may download at once. Raising this
+  /// widens how many sites are worked in parallel; how hard any ONE
+  /// site is hit is [parallelChapterLimit]. Clamped 1–5, default 3.
   static const String parallelSourceLimit = 'download_parallel_source_limit';
+
+  /// How many chapters may download at once FROM THE SAME source.
+  ///
+  /// This used to be hard-wired to 1, which is why "download 200
+  /// chapters of one novel" was fully serial: a chapter's HTTP request
+  /// happens INSIDE the plugin's JS call, so the source's single runtime
+  /// was held for the whole round-trip and the next chapter could not
+  /// start until it landed. Queue depth made no difference — the work
+  /// was network-bound and the network was single-file.
+  ///
+  /// Clamped 1–3, default 3. The ceiling is not arbitrary: it matches
+  /// `kMaxRuntimesPerPlugin` in the plugin worker, and asking for more
+  /// than there are runtimes just re-serializes inside the worker. Set
+  /// it to 1 for a source that rate-limits or throws Cloudflare
+  /// challenges under concurrency.
+  static const String parallelChapterLimit = 'download_parallel_chapter_limit';
 
   /// Boolean — keep the screen awake while the reader is open. Default
   /// OFF, because a wakelock the user didn't ask for is a battery
@@ -378,7 +393,6 @@ class AppSettingKeys {
   /// on screen without adding them to a four-hundred-chapter offline
   /// download, and one switch would force a choice neither answer needs.
   static const String downloadChapterImages = 'downloads_chapter_images';
-
 
   /// Boolean — when ON, reading a chapter records NO history entry and
   /// does not advance read state. Default OFF.
@@ -860,6 +874,24 @@ class AppSettingsService {
   ).map((v) => _clampParallelSources(int.tryParse(v ?? '')));
 
   static int _clampParallelSources(int? v) => (v ?? 3).clamp(1, 5);
+
+  /// Chapters downloaded at once from ONE source — see
+  /// [AppSettingKeys.parallelChapterLimit].
+  Future<int> getParallelChapterLimit() async {
+    final raw = await get(AppSettingKeys.parallelChapterLimit);
+    return _clampParallelChapters(int.tryParse(raw ?? ''));
+  }
+
+  Future<void> setParallelChapterLimit(int value) => set(
+    AppSettingKeys.parallelChapterLimit,
+    '${_clampParallelChapters(value)}',
+  );
+
+  Stream<int> watchParallelChapterLimit() => watch(
+    AppSettingKeys.parallelChapterLimit,
+  ).map((v) => _clampParallelChapters(int.tryParse(v ?? '')));
+
+  static int _clampParallelChapters(int? v) => (v ?? 3).clamp(1, 3);
 
   /// Chapters to queue ahead of the one being read (0 = off).
   ///
@@ -1416,6 +1448,11 @@ final userAgentProvider = StreamProvider<String>((ref) {
 /// How many sources may download concurrently (1–5, default 3).
 final parallelSourceLimitProvider = StreamProvider<int>((ref) {
   return ref.watch(appSettingsServiceProvider).watchParallelSourceLimit();
+});
+
+/// How many chapters one source may download at once (1–3, default 3).
+final parallelChapterLimitProvider = StreamProvider<int>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchParallelChapterLimit();
 });
 
 /// Chapters queued ahead of the one being read (0 = off).

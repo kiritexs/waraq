@@ -64,6 +64,11 @@ class FakeChapterStore implements ChapterStore {
   Future<void> deleteAux(String locator) async {}
 
   @override
+  Future<void> deleteAuxAt(List<String> segments) async {
+    aux.remove(_key(segments));
+  }
+
+  @override
   Future<List<StoredEntry>> listRoot(String dirName) async => const [];
 
   @override
