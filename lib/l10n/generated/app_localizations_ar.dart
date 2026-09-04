@@ -944,6 +944,37 @@ class AppLocalizationsAr extends AppLocalizations {
   String get historyRemove => 'إزالة';
 
   @override
+  String historySelectedCount(int count) {
+    return 'تم تحديد $count';
+  }
+
+  @override
+  String get historySelectAll => 'تحديد الكل';
+
+  @override
+  String get historySelectNone => 'إلغاء التحديد';
+
+  @override
+  String get historyScopeChapters => 'هذه الفصول';
+
+  @override
+  String get historyScopeNovels => 'رواياتها كاملة';
+
+  @override
+  String historyRemovedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تمت إزالة $count مدخل',
+      many: 'تمت إزالة $count مدخلًا',
+      few: 'تمت إزالة $count مداخل',
+      two: 'تمت إزالة مدخلين',
+      one: 'تمت إزالة مدخل واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get historyRemoved => 'تمت الإزالة من السجل';
 
   @override
@@ -951,6 +982,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get historyRemovedAll => 'تم حذف هذه الرواية من السجل';
+
+  @override
+  String get historyRemoveSheetTitle => 'إزالة من السجل';
+
+  @override
+  String get historyRemoveThisChapter => 'إزالة هذا الفصل';
+
+  @override
+  String get historyRemoveThisNovel => 'إزالة سجل هذه الرواية';
+
+  @override
+  String get historyRowActions => 'إزالة…';
 
   @override
   String get commonUndo => 'تراجع';
@@ -1030,6 +1073,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get downloadsSectionCancelled => 'ملغاة';
 
   @override
+  String get downloadsSectionPaused => 'موقوفة مؤقتاً';
+
+  @override
+  String get chapterDownloadPause => 'إيقاف التنزيل مؤقتاً';
+
+  @override
+  String get chapterDownloadResume => 'استئناف التنزيل';
+
+  @override
+  String get chapterDownloadPaused => 'موقوف مؤقتاً';
+
+  @override
+  String get downloadsBulkPauseTooltip => 'إيقاف الكل مؤقتاً لهذه الرواية';
+
+  @override
+  String get downloadsBulkResumeTooltip => 'استئناف الكل لهذه الرواية';
+
+  @override
   String get downloadsSectionDone => 'اكتملت';
 
   @override
@@ -1065,6 +1126,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get downloadsBulkRetryTooltip => 'إعادة المحاولة للكل في هذه الرواية';
+
+  @override
+  String get downloadsRemoveEntry => 'إزالة من القائمة';
+
+  @override
+  String get downloadsBulkRemoveEntries => 'إزالة هذه من القائمة';
 
   @override
   String get downloadsBulkDeleteConfirmTitle => 'حذف كل التنزيلات؟';
@@ -1465,7 +1532,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsParallelDownloadsSubtitle =>
-      'عدد المصادر التي تُنزَّل في وقت واحد. لا يزيد أبدًا عن فصل واحد لكل مصدر.';
+      'عدد المصادر المختلفة التي تُنزَّل في وقت واحد.';
+
+  @override
+  String get settingsParallelChapters => 'الفصول المتزامنة';
+
+  @override
+  String get settingsParallelChaptersSubtitle =>
+      'عدد الفصول التي تُنزَّل في وقت واحد من المصدر نفسه. قلّلها إذا كان المصدر يحدّ من الطلبات أو يطلب تحقق Cloudflare.';
 
   @override
   String get settingsDownloadAhead => 'التنزيل المسبق';
@@ -1550,6 +1624,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get readerImageHidden => 'صورة مخفية';
+
+  @override
+  String get readerImageShowThis => 'إظهار هذه الصورة';
 
   @override
   String get readerImageLoading => 'جارٍ تحميل الصورة…';

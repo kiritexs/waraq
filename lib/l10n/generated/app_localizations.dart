@@ -1790,6 +1790,42 @@ abstract class AppLocalizations {
   /// **'Remove'**
   String get historyRemove;
 
+  /// Title of the History contextual bar while picking rows
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String historySelectedCount(int count);
+
+  /// Picks every visible history row
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get historySelectAll;
+
+  /// Unpicks every history row
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get historySelectNone;
+
+  /// Selection scope — remove only the picked entries
+  ///
+  /// In en, this message translates to:
+  /// **'These chapters'**
+  String get historyScopeChapters;
+
+  /// Selection scope — remove all history for the picked rows' novels
+  ///
+  /// In en, this message translates to:
+  /// **'Their whole novels'**
+  String get historyScopeNovels;
+
+  /// Snackbar after a bulk history removal
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry removed} other{{count} entries removed}}'**
+  String historyRemovedCount(int count);
+
   /// Snackbar shown after swiping a single History entry away
   ///
   /// In en, this message translates to:
@@ -1807,6 +1843,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed this novel from history'**
   String get historyRemovedAll;
+
+  /// Title of the sheet offering the two removal scopes on a History row
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from history'**
+  String get historyRemoveSheetTitle;
+
+  /// Removes only the visible entry, so the row falls back to the chapter read before it
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this chapter'**
+  String get historyRemoveThisChapter;
+
+  /// Removes every history entry for the novel
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this novel\'s history'**
+  String get historyRemoveThisNovel;
+
+  /// Tooltip on the per-row button that opens the removal sheet. Exists so removal is not swipe-only, which is undiscoverable and fails WCAG 2.5.1 (pointer gestures need a single-pointer alternative).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove…'**
+  String get historyRowActions;
 
   /// Generic Undo action (e.g. undo removing a History entry)
   ///
@@ -1952,6 +2012,42 @@ abstract class AppLocalizations {
   /// **'Cancelled'**
   String get downloadsSectionCancelled;
 
+  /// Section header for downloads the user set aside
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get downloadsSectionPaused;
+
+  /// Tooltip: pause one download
+  ///
+  /// In en, this message translates to:
+  /// **'Pause download'**
+  String get chapterDownloadPause;
+
+  /// Tooltip: resume one paused download
+  ///
+  /// In en, this message translates to:
+  /// **'Resume download'**
+  String get chapterDownloadResume;
+
+  /// Tooltip on a chapter row whose download is paused
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get chapterDownloadPaused;
+
+  /// Bulk pause tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Pause all for this novel'**
+  String get downloadsBulkPauseTooltip;
+
+  /// Bulk resume tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Resume all for this novel'**
+  String get downloadsBulkResumeTooltip;
+
   /// Section header for chapters whose download finished
   ///
   /// In en, this message translates to:
@@ -1999,6 +2095,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry all for this novel'**
   String get downloadsBulkRetryTooltip;
+
+  /// Tooltip on the action that drops a cancelled or failed download from the Downloads list. Nothing is on disk for these, so it removes the entry only.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from list'**
+  String get downloadsRemoveEntry;
+
+  /// Tooltip on the bulk action clearing a novel’s cancelled or failed download entries
+  ///
+  /// In en, this message translates to:
+  /// **'Remove these from the list'**
+  String get downloadsBulkRemoveEntries;
 
   /// Title of the destructive confirm dialog before deleting every downloaded chapter of one novel
   ///
@@ -2669,8 +2777,20 @@ abstract class AppLocalizations {
   /// No description provided for @settingsParallelDownloadsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'How many sources download at once. Never more than one chapter per source.'**
+  /// **'How many different sources download at once.'**
   String get settingsParallelDownloadsSubtitle;
+
+  /// No description provided for @settingsParallelChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters at once'**
+  String get settingsParallelChapters;
+
+  /// No description provided for @settingsParallelChaptersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How many chapters download at once from the same source. Lower it if a source rate-limits you or asks for a Cloudflare check.'**
+  String get settingsParallelChaptersSubtitle;
 
   /// No description provided for @settingsDownloadAhead.
   ///
@@ -2821,6 +2941,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Image hidden'**
   String get readerImageHidden;
+
+  /// Button on a hidden-image placeholder in the reader that fetches and shows that one image, leaving the setting off
+  ///
+  /// In en, this message translates to:
+  /// **'Show this image'**
+  String get readerImageShowThis;
 
   /// Marker shown while a chapter image is being fetched
   ///

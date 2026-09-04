@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import 'package:novel/features/history/data/history_providers.dart';
 import 'package:novel/features/history/ui/history_screen.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
@@ -52,12 +53,13 @@ Future<void> _seedHistory(
       );
 }
 
-Widget _wrap({required AppDatabase db}) {
+Widget _wrap({required AppDatabase db, Locale? locale}) {
   return ProviderScope(
     overrides: [databaseProvider.overrideWithValue(db)],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      locale: locale,
       home: const HistoryScreen(),
     ),
   );
@@ -165,6 +167,431 @@ void main() {
       await _settle(tester);
     },
   );
+
+  // ── The non-gesture route ──────────────────────────────────────────
+  //
+  // Swipe-to-remove cannot be the ONLY way in: it is invisible until you
+  // try it, unusable with a screen reader, and WCAG 2.5.1 requires a
+  // single-pointer alternative to a path-based gesture. These pin that
+  // the alternative exists and reaches the same two scopes.
+  group('explicit remove control', () {
+    testWidgets('every row offers a non-swipe way to remove', (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final seeded = await _seedNovel(db);
+      final chapterId = await _seedChapter(
+        db,
+        novelId: seeded.novelId,
+        name: 'Chapter 1',
+        url: 'https://example.test/ch1',
+      );
+      await _seedHistory(db, chapterId: chapterId, readAt: DateTime.now());
+
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      // Both scopes, each its own single-pointer target, rather than
+      // implied by how far you happen to drag.
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(find.byIcon(Icons.delete_forever_outlined), findsOneWidget);
+
+      await _settle(tester);
+    });
+
+    testWidgets('choosing "this chapter" removes exactly that entry', (
+      tester,
+    ) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final seeded = await _seedNovel(db);
+      final older = await _seedChapter(
+        db,
+        novelId: seeded.novelId,
+        name: 'Chapter 1',
+        url: 'https://example.test/ch1',
+      );
+      final newer = await _seedChapter(
+        db,
+        novelId: seeded.novelId,
+        name: 'Chapter 2',
+        url: 'https://example.test/ch2',
+      );
+      final now = DateTime.now();
+      await _seedHistory(
+        db,
+        chapterId: older,
+        readAt: now.subtract(const Duration(minutes: 5)),
+      );
+      await _seedHistory(db, chapterId: newer, readAt: now);
+
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+      expect(find.text('Chapter 2'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+
+      // Falls back to the chapter read before it, exactly like the
+      // medium swipe — the two routes share one handler.
+      expect(find.text('Chapter 1'), findsOneWidget);
+      final left = await db.select(db.historyEntries).get();
+      expect(left, hasLength(1));
+      expect(left.single.chapterId, older);
+
+      await _settle(tester);
+    });
+  });
+
+  // ── Where the actions sit ──────────────────────────────────────────
+  //
+  // The frequent, undoable action takes the OUTERMOST target because it
+  // is the easiest to hit one-handed; the novel-wide delete sits inboard
+  // so it takes intent. Expressed as child ORDER, never a hardcoded
+  // side — under RTL the row mirrors, and a fixed side would put the
+  // destructive one under the thumb in the locale this app is for.
+  group('action placement', () {
+    Future<AppDatabase> seedOne() async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final seeded = await _seedNovel(db);
+      final chapterId = await _seedChapter(
+        db,
+        novelId: seeded.novelId,
+        name: 'Chapter 1',
+        url: 'https://example.test/ch1',
+      );
+      await _seedHistory(db, chapterId: chapterId, readAt: DateTime.now());
+      return db;
+    }
+
+    testWidgets('the chapter action is the outermost target (LTR)', (
+      tester,
+    ) async {
+      final db = await seedOne();
+      addTearDown(db.close);
+      await tester.pumpWidget(_wrap(db: db, locale: const Locale('en')));
+      await tester.pumpAndSettle();
+
+      final chapter = tester.getCenter(find.byIcon(Icons.delete_outline));
+      final novel = tester.getCenter(
+        find.byIcon(Icons.delete_forever_outlined),
+      );
+      expect(
+        chapter.dx,
+        greaterThan(novel.dx),
+        reason: 'the destructive action is nearer the thumb than the safe one',
+      );
+
+      await _settle(tester);
+    });
+
+    testWidgets('and mirrors under RTL rather than staying right', (
+      tester,
+    ) async {
+      // The real check: if the order were hardcoded to a side, Arabic
+      // would hand the thumb the novel-wide delete.
+      final db = await seedOne();
+      addTearDown(db.close);
+      await tester.pumpWidget(_wrap(db: db, locale: const Locale('ar')));
+      await tester.pumpAndSettle();
+
+      final chapter = tester.getCenter(find.byIcon(Icons.delete_outline));
+      final novel = tester.getCenter(
+        find.byIcon(Icons.delete_forever_outlined),
+      );
+      expect(
+        chapter.dx,
+        lessThan(novel.dx),
+        reason: 'the row did not mirror — the side is hardcoded somewhere',
+      );
+
+      await _settle(tester);
+    });
+
+    testWidgets('both targets clear the 44dp floor', (tester) async {
+      // Apple asks 44x44, Material 48x48dp. `visualDensity: compact`
+      // landed around 40 and was under both.
+      final db = await seedOne();
+      addTearDown(db.close);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      for (final icon in [
+        Icons.delete_outline,
+        Icons.delete_forever_outlined,
+      ]) {
+        final size = tester.getSize(
+          find.ancestor(
+            of: find.byIcon(icon),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(size.width, greaterThanOrEqualTo(44.0), reason: '$icon width');
+        expect(size.height, greaterThanOrEqualTo(44.0), reason: '$icon height');
+      }
+
+      await _settle(tester);
+    });
+  });
+
+  // ── Selection mode ───────────────────────────────
+  //
+  // The per-row buttons only ever scale to one row. Clearing three
+  // novels meant six taps and six confirmations, or the AppBar's
+  // clear-everything — nothing in between. Long-press opens a mode
+  // where the scope is picked ONCE, in words, for the whole selection.
+  group('selection mode', () {
+    /// Seeds [count] novels, one read chapter each.
+    Future<AppDatabase> seedNovels(int count) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      for (var n = 0; n < count; n++) {
+        final seeded = await _seedNovel(db, title: 'Novel $n', url: '/n$n');
+        final chapterId = await _seedChapter(
+          db,
+          novelId: seeded.novelId,
+          name: 'Chapter of $n',
+          url: 'https://example.test/n$n/c1',
+        );
+        await _seedHistory(
+          db,
+          chapterId: chapterId,
+          readAt: DateTime.now().subtract(Duration(minutes: n)),
+        );
+      }
+      return db;
+    }
+
+    testWidgets('a long press starts it and a tap adds to it', (tester) async {
+      final db = await seedNovels(3);
+      addTearDown(db.close);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Novel 0'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('1 selected'),
+        findsOneWidget,
+        reason: 'long press did not open selection',
+      );
+
+      // A plain tap now picks rather than opening the reader.
+      await tester.tap(find.text('Novel 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+
+      // And tapping a picked row again lets it go.
+      await tester.tap(find.text('Novel 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+
+      await _settle(tester);
+    });
+
+    testWidgets('the per-row buttons step aside while selecting', (
+      tester,
+    ) async {
+      // Two scopes per row PLUS a scope switch for the selection would
+      // be two ways to answer the same question on one screen.
+      final db = await seedNovels(2);
+      addTearDown(db.close);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.delete_outline), findsNWidgets(2));
+
+      await tester.longPress(find.text('Novel 0'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byIcon(Icons.delete_forever_outlined),
+        findsNothing,
+        reason: 'the per-row novel action is still on screen',
+      );
+      await _settle(tester);
+    });
+
+    testWidgets('removing the picked rows takes only those entries', (
+      tester,
+    ) async {
+      final db = await seedNovels(3);
+      addTearDown(db.close);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Novel 0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Novel 2'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+
+      final left = await readHistoryFeed(db);
+      expect(left.map((r) => r.novel.title), [
+        'Novel 1',
+      ], reason: 'the wrong rows were removed');
+      // And the mode closes itself once there is nothing selected.
+      expect(find.textContaining('selected'), findsNothing);
+
+      await _settle(tester);
+    });
+
+    testWidgets('the novel scope takes everything those novels wrote', (
+      tester,
+    ) async {
+      // One picked row, but the novel behind it has TWO entries in the
+      // feed. Chapter scope would leave the other; novel scope must not.
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final seeded = await _seedNovel(db, title: 'Doomed', url: '/doomed');
+      for (var i = 0; i < 2; i++) {
+        final chapterId = await _seedChapter(
+          db,
+          novelId: seeded.novelId,
+          name: 'Chapter $i',
+          url: 'https://example.test/doomed/c$i',
+        );
+        await _seedHistory(
+          db,
+          chapterId: chapterId,
+          readAt: DateTime.now().subtract(Duration(minutes: i)),
+        );
+      }
+      final other = await _seedNovel(db, title: 'Spared', url: '/spared');
+      final spared = await _seedChapter(
+        db,
+        novelId: other.novelId,
+        name: 'Only chapter',
+        url: 'https://example.test/spared/c1',
+      );
+      await _seedHistory(
+        db,
+        chapterId: spared,
+        readAt: DateTime.now().subtract(const Duration(hours: 1)),
+      );
+
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Doomed').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Their whole novels'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+
+      final left = await readHistoryFeed(db);
+      expect(
+        left.map((r) => r.novel.title),
+        ['Spared'],
+        reason: "the novel's other entry survived the novel-scope remove",
+      );
+
+      await _settle(tester);
+    });
+
+    testWidgets('an entry that leaves the feed is dropped from the pick', (
+      tester,
+    ) async {
+      // The feed shows the LATEST entry per novel, so reading another
+      // chapter of a picked novel inserts a new row and hides the picked
+      // one. Unpruned, the bar kept counting an id nothing could show —
+      // and novel-scope Remove, which resolves novels by looking the id
+      // up IN THE FEED, then found none and silently did nothing.
+      final db = await seedNovels(2);
+      addTearDown(db.close);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Novel 0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Novel 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+
+      // Novel 0 is read again, at a different chapter.
+      final novel0 = (await db.select(db.novels).get()).firstWhere(
+        (n) => n.title == 'Novel 0',
+      );
+      final newer = await _seedChapter(
+        db,
+        novelId: novel0.id,
+        name: 'A later chapter',
+        url: 'https://example.test/n0/c2',
+      );
+      await _seedHistory(
+        db,
+        chapterId: newer,
+        readAt: DateTime.now().add(const Duration(minutes: 5)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('1 selected'),
+        findsOneWidget,
+        reason: 'the stale id is still being counted',
+      );
+      await _settle(tester);
+    });
+
+    testWidgets('the destructive scope does not stay armed', (tester) async {
+      // Both scopes share the word "Remove"; only the icon differs. A
+      // scope left on "their whole novels" from a previous selection
+      // turns the next ordinary removal into a novel-wide wipe on a
+      // button that looks identical.
+      final db = await seedNovels(3);
+      addTearDown(db.close);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Novel 0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Their whole novels'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+
+      // Next selection must open on the safe scope.
+      await tester.longPress(find.text('Novel 1'));
+      await tester.pumpAndSettle();
+      final segmented = tester.widget<SegmentedButton<HistoryRemoveScope>>(
+        find.byType(SegmentedButton<HistoryRemoveScope>),
+      );
+      expect(
+        segmented.selected.single,
+        HistoryRemoveScope.chapters,
+        reason: 'the novel-wide scope stayed armed for the next removal',
+      );
+
+      await _settle(tester);
+    });
+
+    testWidgets('and a bulk remove is undoable in one go', (tester) async {
+      final db = await seedNovels(3);
+      addTearDown(db.close);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Novel 0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Novel 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+
+      expect(await readHistoryFeed(db), hasLength(1));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(
+        await readHistoryFeed(db),
+        hasLength(3),
+        reason: 'Undo must put the whole selection back, not one row',
+      );
+
+      await _settle(tester);
+    });
+  });
 
   // ── The two swipe tiers ────────────────────────────────────────────
   //

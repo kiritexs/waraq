@@ -171,6 +171,62 @@ final deleteNovelHistoryProvider =
       };
     });
 
+/// Deletes a SET of entries — selection mode, chapter scope.
+///
+/// One statement rather than a loop of single deletes: the feed is a
+/// stream, so N deletes would make it re-emit and rebuild N times while
+/// the user watches. Returns the removed rows so one Undo puts the whole
+/// selection back.
+final deleteHistoryEntriesProvider =
+    Provider<Future<List<HistoryEntity>> Function(Set<int>)>((ref) {
+      final db = ref.watch(databaseProvider);
+      return (Set<int> ids) async {
+        if (ids.isEmpty) return const [];
+        return db.transaction(() async {
+          final rows = await (db.select(
+            db.historyEntries,
+          )..where((t) => t.id.isIn(ids))).get();
+          if (rows.isEmpty) return rows;
+          await (db.delete(
+            db.historyEntries,
+          )..where((t) => t.id.isIn(ids))).go();
+          return rows;
+        });
+      };
+    });
+
+/// Deletes every entry belonging to the NOVELS the given entries came
+/// from — selection mode, novel scope. Picking three rows and choosing
+/// "their whole novels" clears everything those three novels ever put in
+/// the feed, which is the point of naming the scope in words.
+final deleteHistoryNovelsProvider =
+    Provider<Future<List<HistoryEntity>> Function(Set<int>)>((ref) {
+      final db = ref.watch(databaseProvider);
+      return (Set<int> novelIds) async {
+        if (novelIds.isEmpty) return const [];
+        return db.transaction(() async {
+          final rows =
+              await (db.select(db.historyEntries).join([
+                    innerJoin(
+                      db.chapters,
+                      db.chapters.id.equalsExp(db.historyEntries.chapterId),
+                    ),
+                  ])..where(db.chapters.novelId.isIn(novelIds)))
+                  .map((row) => row.readTable(db.historyEntries))
+                  .get();
+          if (rows.isEmpty) return rows;
+          await db.customUpdate(
+            'DELETE FROM history_entries WHERE chapter_id IN '
+            '(SELECT id FROM chapters WHERE novel_id IN '
+            '(${List.filled(novelIds.length, '?').join(',')}))',
+            variables: [for (final id in novelIds) Variable.withInt(id)],
+            updates: {db.historyEntries},
+          );
+          return rows;
+        });
+      };
+    });
+
 /// Re-inserts a whole novel's worth of removed entries (Undo for the
 /// full swipe). One batch so the feed re-emits once rather than per row.
 final restoreHistoryEntriesProvider =

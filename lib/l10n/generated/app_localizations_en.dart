@@ -945,6 +945,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyRemove => 'Remove';
 
   @override
+  String historySelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get historySelectAll => 'Select all';
+
+  @override
+  String get historySelectNone => 'Clear selection';
+
+  @override
+  String get historyScopeChapters => 'These chapters';
+
+  @override
+  String get historyScopeNovels => 'Their whole novels';
+
+  @override
+  String historyRemovedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries removed',
+      one: '1 entry removed',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get historyRemoved => 'Removed from history';
 
   @override
@@ -952,6 +980,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyRemovedAll => 'Removed this novel from history';
+
+  @override
+  String get historyRemoveSheetTitle => 'Remove from history';
+
+  @override
+  String get historyRemoveThisChapter => 'Remove this chapter';
+
+  @override
+  String get historyRemoveThisNovel => 'Remove this novel\'s history';
+
+  @override
+  String get historyRowActions => 'Remove…';
 
   @override
   String get commonUndo => 'Undo';
@@ -1031,6 +1071,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadsSectionCancelled => 'Cancelled';
 
   @override
+  String get downloadsSectionPaused => 'Paused';
+
+  @override
+  String get chapterDownloadPause => 'Pause download';
+
+  @override
+  String get chapterDownloadResume => 'Resume download';
+
+  @override
+  String get chapterDownloadPaused => 'Paused';
+
+  @override
+  String get downloadsBulkPauseTooltip => 'Pause all for this novel';
+
+  @override
+  String get downloadsBulkResumeTooltip => 'Resume all for this novel';
+
+  @override
   String get downloadsSectionDone => 'Completed';
 
   @override
@@ -1064,6 +1122,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadsBulkRetryTooltip => 'Retry all for this novel';
+
+  @override
+  String get downloadsRemoveEntry => 'Remove from list';
+
+  @override
+  String get downloadsBulkRemoveEntries => 'Remove these from the list';
 
   @override
   String get downloadsBulkDeleteConfirmTitle => 'Delete all downloads?';
@@ -1463,7 +1527,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsParallelDownloadsSubtitle =>
-      'How many sources download at once. Never more than one chapter per source.';
+      'How many different sources download at once.';
+
+  @override
+  String get settingsParallelChapters => 'Chapters at once';
+
+  @override
+  String get settingsParallelChaptersSubtitle =>
+      'How many chapters download at once from the same source. Lower it if a source rate-limits you or asks for a Cloudflare check.';
 
   @override
   String get settingsDownloadAhead => 'Download ahead';
@@ -1549,6 +1620,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readerImageHidden => 'Image hidden';
+
+  @override
+  String get readerImageShowThis => 'Show this image';
 
   @override
   String get readerImageLoading => 'Loading image…';

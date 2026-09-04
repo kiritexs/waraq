@@ -1213,6 +1213,40 @@
     "description": "Headline of the inline ErrorState on History when the DB stream errors"
   },
   "historyRemove": "Remove",
+  "historySelectedCount": "{count} selected",
+  "@historySelectedCount": {
+    "description": "Title of the History contextual bar while picking rows",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historySelectAll": "Select all",
+  "@historySelectAll": {
+    "description": "Picks every visible history row"
+  },
+  "historySelectNone": "Clear selection",
+  "@historySelectNone": {
+    "description": "Unpicks every history row"
+  },
+  "historyScopeChapters": "These chapters",
+  "@historyScopeChapters": {
+    "description": "Selection scope — remove only the picked entries"
+  },
+  "historyScopeNovels": "Their whole novels",
+  "@historyScopeNovels": {
+    "description": "Selection scope — remove all history for the picked rows' novels"
+  },
+  "historyRemovedCount": "{count, plural, =1{1 entry removed} other{{count} entries removed}}",
+  "@historyRemovedCount": {
+    "description": "Snackbar after a bulk history removal",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@historyRemove": {
     "description": "Swipe-to-remove reveal label behind a single History row"
   },
@@ -1227,6 +1261,22 @@
   "historyRemovedAll": "Removed this novel from history",
   "@historyRemovedAll": {
     "description": "Snackbar shown after a full swipe removed every history entry for a novel"
+  },
+  "historyRemoveSheetTitle": "Remove from history",
+  "@historyRemoveSheetTitle": {
+    "description": "Title of the sheet offering the two removal scopes on a History row"
+  },
+  "historyRemoveThisChapter": "Remove this chapter",
+  "@historyRemoveThisChapter": {
+    "description": "Removes only the visible entry, so the row falls back to the chapter read before it"
+  },
+  "historyRemoveThisNovel": "Remove this novel's history",
+  "@historyRemoveThisNovel": {
+    "description": "Removes every history entry for the novel"
+  },
+  "historyRowActions": "Remove…",
+  "@historyRowActions": {
+    "description": "Tooltip on the per-row button that opens the removal sheet. Exists so removal is not swipe-only, which is undiscoverable and fails WCAG 2.5.1 (pointer gestures need a single-pointer alternative)."
   },
   "commonUndo": "Undo",
   "@commonUndo": {
@@ -1329,6 +1379,30 @@
   "@downloadsSectionCancelled": {
     "description": "Section header for chapters whose download was cancelled by the user"
   },
+  "downloadsSectionPaused": "Paused",
+  "@downloadsSectionPaused": {
+    "description": "Section header for downloads the user set aside"
+  },
+  "chapterDownloadPause": "Pause download",
+  "@chapterDownloadPause": {
+    "description": "Tooltip: pause one download"
+  },
+  "chapterDownloadResume": "Resume download",
+  "@chapterDownloadResume": {
+    "description": "Tooltip: resume one paused download"
+  },
+  "chapterDownloadPaused": "Paused",
+  "@chapterDownloadPaused": {
+    "description": "Tooltip on a chapter row whose download is paused"
+  },
+  "downloadsBulkPauseTooltip": "Pause all for this novel",
+  "@downloadsBulkPauseTooltip": {
+    "description": "Bulk pause tooltip"
+  },
+  "downloadsBulkResumeTooltip": "Resume all for this novel",
+  "@downloadsBulkResumeTooltip": {
+    "description": "Bulk resume tooltip"
+  },
   "downloadsSectionDone": "Completed",
   "@downloadsSectionDone": {
     "description": "Section header for chapters whose download finished"
@@ -1365,6 +1439,14 @@
   "downloadsBulkRetryTooltip": "Retry all for this novel",
   "@downloadsBulkRetryTooltip": {
     "description": "Tooltip on the trailing icon of a Failed/Cancelled-bucket novel row; re-queues every chapter in that bucket"
+  },
+  "downloadsRemoveEntry": "Remove from list",
+  "@downloadsRemoveEntry": {
+    "description": "Tooltip on the action that drops a cancelled or failed download from the Downloads list. Nothing is on disk for these, so it removes the entry only."
+  },
+  "downloadsBulkRemoveEntries": "Remove these from the list",
+  "@downloadsBulkRemoveEntries": {
+    "description": "Tooltip on the bulk action clearing a novel’s cancelled or failed download entries"
   },
   "downloadsBulkDeleteConfirmTitle": "Delete all downloads?",
   "@downloadsBulkDeleteConfirmTitle": {
@@ -1799,7 +1881,9 @@
   "settingsDownloadedOnlyMode": "Downloaded only",
   "settingsDownloadedOnlySubtitle": "Hide novels with nothing saved, and never fetch from a source",
   "settingsParallelDownloads": "Simultaneous sources",
-  "settingsParallelDownloadsSubtitle": "How many sources download at once. Never more than one chapter per source.",
+  "settingsParallelDownloadsSubtitle": "How many different sources download at once.",
+  "settingsParallelChapters": "Chapters at once",
+  "settingsParallelChaptersSubtitle": "How many chapters download at once from the same source. Lower it if a source rate-limits you or asks for a Cloudflare check.",
   "settingsDownloadAhead": "Download ahead",
   "settingsDownloadAheadSubtitle": "Queue the next chapters while you read. Off keeps downloads manual.",
   "settingsDownloadAheadOff": "Off",
@@ -1833,6 +1917,10 @@
   "readerImageHidden": "Image hidden",
   "@readerImageHidden": {
     "description": "Marker shown where a chapter image would be, when images are turned off. A visible marker rather than nothing: an image that silently vanishes is indistinguishable from a chapter that lost its text."
+  },
+  "readerImageShowThis": "Show this image",
+  "@readerImageShowThis": {
+    "description": "Button on a hidden-image placeholder in the reader that fetches and shows that one image, leaving the setting off"
   },
   "readerImageLoading": "Loading image…",
   "@readerImageLoading": {

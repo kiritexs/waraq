@@ -31,7 +31,7 @@
 
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value, Variable;
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1134,7 +1134,7 @@ const int _kChapterImageDecodeWidth = 1440;
 /// Not `novels.isManga` — that is for chapters which ARE images. This
 /// is a novel that occasionally carries a map or an illustration, and
 /// the two want opposite defaults.
-class _ChapterImage extends ConsumerWidget {
+class _ChapterImage extends ConsumerStatefulWidget {
   const _ChapterImage({
     required this.block,
     required this.baseUrl,
@@ -1158,9 +1158,31 @@ class _ChapterImage extends ConsumerWidget {
   final double fontSize;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ChapterImage> createState() => _ChapterImageState();
+}
+
+class _ChapterImageState extends ConsumerState<_ChapterImage> {
+  /// Set when the reader taps "Show this image" on the placeholder.
+  ///
+  /// Deliberately per-widget and not persisted: the setting stays off,
+  /// and this reveals ONE picture. Someone reading on mobile data wants
+  /// to see the map in this chapter, not to opt back into every
+  /// illustration in the novel.
+  bool _revealed = false;
+
+  ImageBlock get block => widget.block;
+  String? get baseUrl => widget.baseUrl;
+  String get sourceId => widget.sourceId;
+  String get novelUrl => widget.novelUrl;
+  String get novelTitle => widget.novelTitle;
+  Color? get textColor => widget.textColor;
+  double get fontSize => widget.fontSize;
+
+  @override
+  Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final show = ref.watch(readerShowImagesProvider).valueOrNull ?? true;
+    final show =
+        (ref.watch(readerShowImagesProvider).valueOrNull ?? true) || _revealed;
     final resolved = _absolute(block.url, baseUrl);
 
     // Turned off, unusable, or pointing somewhere we refuse to fetch —
@@ -1173,6 +1195,11 @@ class _ChapterImage extends ConsumerWidget {
         label: block.alt?.isNotEmpty == true ? block.alt! : t.readerImageHidden,
         textColor: textColor,
         fontSize: fontSize,
+        // Offered only when the image is merely HIDDEN. A blocked one has
+        // nowhere to load from, and a button that cannot work is worse
+        // than no button.
+        actionLabel: blocked ? null : t.readerImageShowThis,
+        onAction: blocked ? null : () => setState(() => _revealed = true),
       );
     }
 
@@ -1396,11 +1423,19 @@ class _Placeholder extends StatelessWidget {
     required this.label,
     required this.textColor,
     required this.fontSize,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String label;
   final Color? textColor;
   final double fontSize;
+
+  /// Optional affordance rendered under the label. Used by the
+  /// hidden-image placeholder to fetch just that one picture without
+  /// turning the setting back on.
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -1416,23 +1451,48 @@ class _Placeholder extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: ink.withValues(alpha: 0.28)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.image_outlined, size: fontSize * 1.1, color: ink),
-          const SizedBox(width: AppSpacing.sm),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: ink.withValues(alpha: 0.85),
-                fontSize: fontSize * 0.82,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.image_outlined, size: fontSize * 1.1, color: ink),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: ink.withValues(alpha: 0.85),
+                    fontSize: fontSize * 0.82,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (onAction != null && actionLabel != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            TextButton.icon(
+              onPressed: onAction,
+              icon: Icon(Icons.download_outlined, size: fontSize * 0.95),
+              label: Text(
+                actionLabel!,
+                style: TextStyle(fontSize: fontSize * 0.82),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: ink,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

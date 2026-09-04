@@ -1716,6 +1716,18 @@ class _ChapterRow extends StatelessWidget {
           tooltip: t.chapterActionDownload,
           onPressed: onDownload,
         );
+      case DownloadStatus.paused:
+        return IconButton(
+          icon: const Icon(Icons.pause_circle_outline),
+          iconSize: 20,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          color: scheme.onSurfaceVariant,
+          tooltip: t.chapterDownloadPaused,
+          // Tapping a paused row re-downloads it, which is what the
+          // download affordance means everywhere else on this screen.
+          onPressed: onDownload,
+        );
       case DownloadStatus.queued:
         return IconButton(
           icon: const Icon(Icons.hourglass_top_outlined),
