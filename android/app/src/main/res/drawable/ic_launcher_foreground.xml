@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Waraq's mark: an open spread, two leaves meeting at the spine.
+
+  Drawn on the 108dp adaptive-icon canvas. Every point sits inside the
+  centre 66dp circle, so no launcher mask — circle, squircle, teardrop —
+  can clip a corner off it. Colours are AppPalette's: the near leaf is
+  paper white, the far one indigo-200, which is also what gives the
+  spread its depth at 48dp where a stroke would disappear.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,33 L53,39 L53,75 L32,69 Z" />
+    <path
+        android:fillColor="#C7D2FE"
+        android:pathData="M76,33 L55,39 L55,75 L76,69 Z" />
+</vector>

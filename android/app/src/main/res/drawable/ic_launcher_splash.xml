@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The launcher icon as one drawable — indigo tile plus the mark — for the
+  pre-API-31 launch window, where there is no system splash to compose an
+  adaptive icon for us. API 31+ ignores this and uses @mipmap/ic_launcher
+  through windowSplashScreenAnimatedIcon instead (see values-v31).
+
+  Same 108-unit geometry as ic_launcher_foreground, so the two cannot
+  drift apart.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#4F46E5"
+        android:pathData="M29,9 L79,9 A20,20 0 0 1 99,29 L99,79 A20,20 0 0 1 79,99 L29,99 A20,20 0 0 1 9,79 L9,29 A20,20 0 0 1 29,9 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,33 L53,39 L53,75 L32,69 Z" />
+    <path
+        android:fillColor="#C7D2FE"
+        android:pathData="M76,33 L55,39 L55,75 L76,69 Z" />
+</vector>

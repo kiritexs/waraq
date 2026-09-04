@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppPalette.indigo — the icon tile. -->
+    <color name="ic_launcher_background">#4F46E5</color>
+    <!--
+      AppPalette.lightSurface ("sugar / raw paper"). The launch window
+      paints the app's OWN background, not white, so the handover to the
+      first Flutter frame is invisible rather than a flash.
+      values-night overrides this with darkSurface.
+    -->
+    <color name="splash_background">#FBF8F1</color>
+</resources>
