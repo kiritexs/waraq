@@ -141,6 +141,41 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
   late bool _showProgress = widget.bundle.showProgress;
   late bool _showImages = widget.bundle.showImages;
 
+  /// Re-syncs the mirrors when the HOST changes a value.
+  ///
+  /// The mirrors exist so a slider moves without a round-trip to the
+  /// database, and `late` initialises them once. That is right for the
+  /// sheet, which is handed a snapshot the reader has already loaded.
+  /// It was wrong for Settings → Reader, which is handed STREAMS: that
+  /// screen gates only on the theme preset and falls back to defaults
+  /// for the other eight, so the mirrors latched those defaults while
+  /// the streams were still loading and kept them. The screen showed 18
+  /// sp for a reader set to 24, and Full screen ON for a reader that had
+  /// it off — a settings page lying about the settings.
+  ///
+  /// Compares against the PREVIOUS BUNDLE, not against the mirror. The
+  /// mirror deliberately runs ahead of the host while a slider is being
+  /// dragged; syncing on mirror-difference would yank the thumb back on
+  /// every echo from the database.
+  @override
+  void didUpdateWidget(ReaderSettingsControls old) {
+    super.didUpdateWidget(old);
+    final b = widget.bundle;
+    final o = old.bundle;
+    if (b.preset != o.preset) _preset = b.preset;
+    if (b.fontSize != o.fontSize) _fontSize = b.fontSize;
+    if (b.lineHeight != o.lineHeight) _lineHeight = b.lineHeight;
+    if (b.paragraphSpacing != o.paragraphSpacing) {
+      _paragraphSpacing = b.paragraphSpacing;
+    }
+    if (b.textAlign != o.textAlign) _textAlign = b.textAlign;
+    if (b.margin != o.margin) _margin = b.margin;
+    if (b.immersive != o.immersive) _immersive = b.immersive;
+    if (b.keepScreenOn != o.keepScreenOn) _keepScreenOn = b.keepScreenOn;
+    if (b.showProgress != o.showProgress) _showProgress = b.showProgress;
+    if (b.showImages != o.showImages) _showImages = b.showImages;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);

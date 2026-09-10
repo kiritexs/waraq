@@ -33,6 +33,7 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
+  _storedValuesReachTheScreen();
   testWidgets('renders Reader section + Typography section + all preset rows', (
     tester,
   ) async {
@@ -97,6 +98,72 @@ void main() {
 
     final svc = AppSettingsService(db);
     expect(await svc.getReaderThemePreset(), ReaderThemePreset.sepia);
+
+    await _settle(tester);
+  });
+}
+
+// ── Stored values must actually reach the screen ─────────────────────
+//
+// The screen renders the SAME `ReaderSettingsControls` as the in-reader
+// sheet, which is a CONTROLLED widget: it mirrors the bundle into
+// `late` fields so a slider can move smoothly without a round-trip to
+// the database.
+//
+// `late` initialisers run exactly once. The sheet is fine — the reader
+// hands it a snapshot it has already loaded. This screen hands it
+// STREAMS, and gates only on the theme preset, falling back to defaults
+// for the other eight while their streams are still loading. If the
+// mirror latches during that window it keeps the default forever and
+// shows the user a value the app is not using.
+void _storedValuesReachTheScreen() {
+  testWidgets('a stored font size is shown, not the default', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await AppSettingsService(db).setReaderFontSize(24);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('24sp'),
+      findsOneWidget,
+      reason:
+          'the screen latched the 18sp default while the stream was still '
+          'loading — it is showing a font size the reader does not use',
+    );
+    expect(find.text('18sp'), findsNothing);
+
+    await _settle(tester);
+  });
+
+  testWidgets('and a stored toggle is shown, not the default', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    // Default is ON; store OFF and it must render OFF.
+    await AppSettingsService(db).setReaderImmersive(false);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+
+    await tester.dragUntilVisible(
+      find.text('Full screen'),
+      find.byType(Scrollable).first,
+      const Offset(0, -220),
+    );
+    final sw = tester.widget<Switch>(
+      find.descendant(
+        of: find
+            .ancestor(of: find.text('Full screen'), matching: find.byType(Row))
+            .first,
+        matching: find.byType(Switch),
+      ),
+    );
+    expect(
+      sw.value,
+      isFalse,
+      reason: 'the toggle latched its default instead of the stored value',
+    );
 
     await _settle(tester);
   });
