@@ -10,10 +10,21 @@
 // so Android's status and navigation bars stayed put. "Distraction-free"
 // still spent two strips of a phone screen on a clock and three buttons.
 //
-// The restore is the part worth guarding hardest: the mode is process-
-// wide, so a reader that leaves without putting `edgeToEdge` back takes
-// the system bars away from the ENTIRE APP, with no way for the user to
-// get them back short of restarting it.
+// The first attempt used `SystemChrome.setEnabledSystemUIMode(
+// immersiveSticky)` and shipped a BLACK BAR where the status bar had
+// been: Flutter takes its legacy path for that mode, turning
+// `setDecorFitsSystemWindows` back ON so the window stops drawing under
+// the bars, then applying `View.SYSTEM_UI_FLAG_*` flags its own source
+// says Android ignores at API 36 — which this app targets. Bars stayed,
+// window shrank, the gap rendered as window background.
+//
+// So the reader drives `WindowInsetsControllerCompat` through a channel
+// instead, exactly as Mihon does. These tests watch that channel.
+//
+// The restore is the part worth guarding hardest: the window state is
+// process-wide, so a reader that leaves without putting the bars back
+// takes them from the ENTIRE APP, with no way for the user to get them
+// back short of restarting it.
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -43,23 +54,25 @@ class _FakePlugins implements PluginService {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-/// Records every `SystemChrome.setEnabledSystemUIMode` the app makes.
+/// Records every `setImmersive` the reader asks the platform for.
 class _SystemUiRecorder {
-  final List<String> modes = [];
+  static const _channel = MethodChannel('app.waraq.reader/immersive');
+
+  /// true = hide the bars, false = restore them.
+  final List<bool> modes = [];
 
   void install(WidgetTester tester) {
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
-          modes.add(call.arguments as String);
-        }
-        return null;
-      },
-    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (
+      call,
+    ) async {
+      if (call.method == 'setImmersive') {
+        modes.add((call.arguments as Map)['enabled'] as bool);
+      }
+      return null;
+    });
   }
 
-  String? get last => modes.isEmpty ? null : modes.last;
+  bool? get last => modes.isEmpty ? null : modes.last;
 }
 
 Future<({AppDatabase db, int chapterId})> _seed() async {
@@ -109,10 +122,11 @@ void main() {
   setUp(() => ui = _SystemUiRecorder());
   tearDown(() {
     // Leave the channel as we found it for whatever runs next.
-    TestDefaultBinaryMessengerBinding
-        .instance
-        .defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('app.waraq.reader/immersive'),
+          null,
+        );
   });
 
   PluginService plugins() => _FakePlugins(const {
@@ -129,15 +143,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Chrome starts visible → normal edge-to-edge.
-    expect(ui.last, 'SystemUiMode.edgeToEdge');
+    // Chrome starts visible → bars shown.
+    expect(ui.last, isFalse);
 
     await tester.tap(find.text('The hammer fell.'));
     await tester.pumpAndSettle();
 
     expect(
       ui.last,
-      'SystemUiMode.immersiveSticky',
+      isTrue,
       reason:
           'the app chrome hid but the status and navigation bars stayed — '
           'that is the half-immersive reader this exists to prevent',
@@ -146,7 +160,7 @@ void main() {
     // And tapping back brings them with it.
     await tester.tap(find.text('The hammer fell.'));
     await tester.pumpAndSettle();
-    expect(ui.last, 'SystemUiMode.edgeToEdge');
+    expect(ui.last, isFalse);
   });
 
   testWidgets('leaving the reader always puts the bars back', (tester) async {
@@ -163,7 +177,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('The hammer fell.'));
     await tester.pumpAndSettle();
-    expect(ui.last, 'SystemUiMode.immersiveSticky');
+    expect(ui.last, isTrue);
 
     // Tear the reader down mid-immersion.
     await tester.pumpWidget(const SizedBox());
@@ -171,7 +185,7 @@ void main() {
 
     expect(
       ui.last,
-      'SystemUiMode.edgeToEdge',
+      isFalse,
       reason:
           'the reader left the whole app without system bars, and nothing '
           'short of a restart would bring them back',
@@ -197,7 +211,7 @@ void main() {
 
     expect(
       ui.modes,
-      isNot(contains('SystemUiMode.immersiveSticky')),
+      isNot(contains(true)),
       reason: 'the setting was off and the system bars were hidden anyway',
     );
   });

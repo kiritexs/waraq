@@ -32,10 +32,8 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/foundation.dart'
-    show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show SystemChrome, SystemUiMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -63,6 +61,7 @@ import '../../downloads/data/chapter_store.dart';
 import '../../downloads/data/storage_location_service.dart';
 import '../../downloads/data/download_service.dart';
 import '../../webview/ui/site_webview_screen.dart';
+import '../data/immersive_mode.dart';
 import '../data/reader_notifier.dart';
 import 'reader_bottom_bar.dart';
 import 'reader_chapters_sheet.dart';
@@ -238,50 +237,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   /// Shows or hides the system bars for the current chrome state.
   ///
-  /// `immersiveSticky` is the direct equivalent of what Mihon asks
-  /// Android for — `hide(systemBars)` plus
-  /// `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`: the bars go, and a swipe
-  /// from an edge brings them back briefly before they slide away again.
-  /// `edgeToEdge` is the app's normal mode, set once in `main`.
-  ///
-  /// Android and iOS only. On desktop there is nothing to hide and the
-  /// call is a no-op, but skipping it keeps the intent obvious.
+  /// Goes through a platform channel, not `SystemChrome` — see
+  /// `immersive_mode.dart` for why the obvious call renders a black bar
+  /// on this target SDK.
   void _applySystemBars() {
-    if (kIsWeb) return;
-    final platform = defaultTargetPlatform;
-    if (platform != TargetPlatform.android && platform != TargetPlatform.iOS) {
-      return;
-    }
-    final hide = _immersive && !_chromeVisible;
-    unawaited(
-      SystemChrome.setEnabledSystemUIMode(
-        hide ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-      ).catchError((Object e) {
-        if (kDebugMode) debugPrint('[reader] system UI mode failed: $e');
-      }),
-    );
+    unawaited(setImmersiveMode(_immersive && !_chromeVisible));
   }
 
   /// Puts the system bars back, whatever state the reader was in.
   ///
   /// UNCONDITIONAL, for the same reason `applyKeepScreenOn(false)` is:
   /// if the setting changed mid-chapter, or the reader died partway
-  /// through `initState`, the flag and the real system-UI mode can
+  /// through `initState`, the flag and the real window state can
   /// disagree — and the failure here is that the REST OF THE APP loses
   /// its status and navigation bars with no way to get them back.
   void _restoreSystemBars() {
-    if (kIsWeb) return;
-    final platform = defaultTargetPlatform;
-    if (platform != TargetPlatform.android && platform != TargetPlatform.iOS) {
-      return;
-    }
-    unawaited(
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).catchError((
-        Object e,
-      ) {
-        if (kDebugMode) debugPrint('[reader] system UI restore failed: $e');
-      }),
-    );
+    unawaited(setImmersiveMode(false));
   }
 
   /// Applies the keep-awake setting, swallowing platform failures.

@@ -1,6 +1,9 @@
 package app.waraq.reader
 
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -66,10 +69,56 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // Full-screen reading.
+        //
+        // NOT `SystemChrome.setEnabledSystemUIMode(immersiveSticky)`.
+        // That takes Flutter's legacy path: it first calls
+        // `disableEdgeToEdge()` — `setDecorFitsSystemWindows(window,
+        // true)`, so the window STOPS drawing under the bars — and then
+        // applies `View.SYSTEM_UI_FLAG_*`, which Flutter's own source
+        // says "the Android system will ignore" when the app targets
+        // API 36, as this one does. The result is the worst of both:
+        // the bars stay, the window shrinks away from them, and the
+        // strip they sit in renders as the window background — a black
+        // bar where the status bar used to be.
+        //
+        // So do what Mihon does, with the API that is not deprecated:
+        // keep the decor edge-to-edge and drive the bars through
+        // `WindowInsetsControllerCompat`, with the transient-by-swipe
+        // behaviour that lets a swipe from an edge peek at them.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            IMMERSIVE_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setImmersive" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    runOnUiThread {
+                        // Re-asserted every time: Flutter resets this
+                        // whenever it applies a system UI mode of its own.
+                        WindowCompat.setDecorFitsSystemWindows(window, false)
+                        val controller =
+                            WindowInsetsControllerCompat(window, window.decorView)
+                        controller.systemBarsBehavior =
+                            WindowInsetsControllerCompat
+                                .BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        if (enabled) {
+                            controller.hide(WindowInsetsCompat.Type.systemBars())
+                        } else {
+                            controller.show(WindowInsetsCompat.Type.systemBars())
+                        }
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     private companion object {
         const val SECURE_SCREEN_CHANNEL = "app.waraq.reader/secure_screen"
         const val DOWNLOAD_SERVICE_CHANNEL = "app.waraq.reader/download_service"
+        const val IMMERSIVE_CHANNEL = "app.waraq.reader/immersive"
     }
 }
