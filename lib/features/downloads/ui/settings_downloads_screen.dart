@@ -13,7 +13,6 @@
 // app's Documents folder, browsable in the Files app), so the picker is
 // hidden there.
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -64,13 +63,13 @@ class _SettingsDownloadsScreenState
     final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() => _busy = true);
     try {
-      final service = ref.read(storageLocationServiceProvider)
-        // Desktop uses the native directory dialog; Android goes through
-        // SAF inside the service itself.
-        ..localDirectoryPicker = () => FilePicker.platform.getDirectoryPath(
-          dialogTitle: t.downloadsLocationSection,
-        );
-      final picked = await service.pick();
+      // The picker lives in the service, for both platforms. Assigning
+      // it from here is what left first-run setup on desktop with a
+      // button that did nothing — the service is shared, so onboarding
+      // only worked if the user had opened THIS screen first.
+      final picked = await ref
+          .read(storageLocationServiceProvider)
+          .pick(dialogTitle: t.downloadsLocationSection);
       if (!mounted) return;
       if (picked == null) return; // cancelled
       // The store is derived from the saved root, so it must be rebuilt.

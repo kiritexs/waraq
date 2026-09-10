@@ -17,6 +17,7 @@
 
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -102,7 +103,7 @@ class StorageLocationService {
 
   /// Opens the platform folder picker and persists the choice.
   /// Returns the new root, or null when the user cancelled.
-  Future<String?> pick() async {
+  Future<String?> pick({String? dialogTitle}) async {
     try {
       if (requiresPicker) {
         final dir = await _safUtil.pickDirectory(
@@ -116,7 +117,7 @@ class StorageLocationService {
         return dir.uri;
       }
       // Desktop: a plain directory path is enough.
-      final picked = await _pickLocalDirectory();
+      final picked = await _pickLocalDirectory(dialogTitle: dialogTitle);
       if (picked == null) return null;
       await setRoot(picked);
       return picked;
@@ -126,13 +127,26 @@ class StorageLocationService {
     }
   }
 
-  /// Injected in tests; the real implementation uses `file_picker`.
+  /// Test seam ONLY. Leave it null and the real dialog is used.
+  ///
+  /// This used to be the only implementation — the field was null unless
+  /// a screen assigned it, and exactly one screen did (Settings →
+  /// Downloads). So on Windows, Linux and macOS the FIRST-RUN storage
+  /// step offered a "Choose folder" button that silently did nothing:
+  /// `pick()` fell through to a null picker, returned null, and every
+  /// caller reads null as "the user cancelled". Worse, the service is a
+  /// plain `Provider` and therefore shared, so whether onboarding worked
+  /// depended on whether the user had visited Settings first.
+  ///
+  /// The real implementation lives here now, next to the SAF branch it
+  /// mirrors — a picker is the service's job, not a screen's.
+  @visibleForTesting
   Future<String?> Function()? localDirectoryPicker;
 
-  Future<String?> _pickLocalDirectory() async {
-    final picker = localDirectoryPicker;
-    if (picker != null) return picker();
-    return null;
+  Future<String?> _pickLocalDirectory({String? dialogTitle}) async {
+    final injected = localDirectoryPicker;
+    if (injected != null) return injected();
+    return FilePicker.platform.getDirectoryPath(dialogTitle: dialogTitle);
   }
 
   /// Human-readable description of the current location for the UI.

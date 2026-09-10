@@ -92,7 +92,9 @@ class _StorageBodyState extends ConsumerState<_StorageBody> {
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
-      final picked = await ref.read(storageLocationServiceProvider).pick();
+      final picked = await ref
+          .read(storageLocationServiceProvider)
+          .pick(dialogTitle: t.onboardingStorageChoose);
       if (picked == null) return; // cancelled — not an error
       // The store is built from the root, so it has to be rebuilt before
       // anything reads it.

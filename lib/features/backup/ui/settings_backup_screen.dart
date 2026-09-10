@@ -116,16 +116,28 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
   Future<void> _importFromFile() async {
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final picked = await FilePicker.platform.pickFiles(
-      dialogTitle: t.backupRestoreTitle,
-      withData: true,
-    );
-    if (!mounted || picked == null || picked.files.isEmpty) return;
+    // Busy while the file is CHOSEN and READ, not just while it is
+    // restored. `withData: true` pulls the whole backup into memory
+    // inside `pickFiles`, and the native dialog is slow to appear on
+    // Windows — both used to happen with the row still looking idle.
+    final List<int>? bytes;
+    setState(() => _busy = true);
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        dialogTitle: t.backupRestoreTitle,
+        withData: true,
+      );
+      if (!mounted || picked == null || picked.files.isEmpty) return;
 
-    final file = picked.files.first;
-    final bytes =
-        file.bytes ??
-        (file.path != null ? await File(file.path!).readAsBytes() : null);
+      final file = picked.files.first;
+      bytes =
+          file.bytes ??
+          (file.path != null ? await File(file.path!).readAsBytes() : null);
+    } finally {
+      // Dropped BEFORE the confirm dialog: a modal over a spinning row
+      // is noise, and `_runRestore` raises it again for the real work.
+      if (mounted) setState(() => _busy = false);
+    }
     if (bytes == null) {
       messenger?.showErrorSnackBar(
         SnackBar(content: Text(t.backupRestoreFailed)),

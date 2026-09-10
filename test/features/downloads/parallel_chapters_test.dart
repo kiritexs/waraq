@@ -256,8 +256,7 @@ void main() {
       orElse: () => fail('no image index was written at all'),
     );
     final index = decodeChapterImageIndex(utf8.decode(store.aux[indexKey]!));
-    expect(index, isNotNull);
-    final owners = index!.values.single;
+    final owners = index.values.single;
     expect(
       owners.length,
       6,

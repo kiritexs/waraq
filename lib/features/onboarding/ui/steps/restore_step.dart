@@ -55,29 +55,37 @@ class _RestoreBodyState extends ConsumerState<_RestoreBody> {
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
 
-    final picked = await FilePicker.platform.pickFiles(
-      dialogTitle: t.backupRestoreTitle,
-      withData: true,
-    );
-    if (!mounted || picked == null || picked.files.isEmpty) return;
-
-    final file = picked.files.first;
-    // `bytes` is null on desktop unless the picker was asked to load
-    // them, and null on Android for a large file — read the path as the
-    // fallback rather than reporting a failure the user cannot act on.
-    final bytes =
-        file.bytes ??
-        (file.path != null ? await File(file.path!).readAsBytes() : null);
-    if (!mounted) return;
-    if (bytes == null) {
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.backupRestoreFailed)),
-      );
-      return;
-    }
-
+    // Busy from the FIRST tap, not from the restore.
+    //
+    // Everything before the restore takes real time and used to show
+    // nothing: the native dialog can take a moment to appear on Windows,
+    // and `withData: true` loads the whole backup into memory before
+    // `pickFiles` even returns — seconds for a large library. The screen
+    // sat inert through all of it, so the tap read as "the button is
+    // broken" and people tapped again.
     setState(() => _busy = true);
     try {
+      final picked = await FilePicker.platform.pickFiles(
+        dialogTitle: t.backupRestoreTitle,
+        withData: true,
+      );
+      if (!mounted || picked == null || picked.files.isEmpty) return;
+
+      final file = picked.files.first;
+      // `bytes` is null on desktop unless the picker was asked to load
+      // them, and null on Android for a large file — read the path as the
+      // fallback rather than reporting a failure the user cannot act on.
+      final bytes =
+          file.bytes ??
+          (file.path != null ? await File(file.path!).readAsBytes() : null);
+      if (!mounted) return;
+      if (bytes == null) {
+        messenger?.showErrorSnackBar(
+          SnackBar(content: Text(t.backupRestoreFailed)),
+        );
+        return;
+      }
+
       // No confirm dialog here, unlike Settings: this database is empty
       // and the user just asked for exactly this. A destructive-style
       // warning about overwriting nothing would only teach them to tap
