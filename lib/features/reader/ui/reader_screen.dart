@@ -228,6 +228,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     super.dispose();
   }
 
+  /// The strip at the bottom of the screen the reader must not write
+  /// into: the system inset when the bars are up, the gesture region
+  /// when they are not.
+  ///
+  /// These are NOT the same number in full screen. Hiding the bars zeroes
+  /// `padding.bottom`, but the swipe-up region survives — it is how the
+  /// user gets the bars back — so text placed there is both cramped
+  /// against the bezel and sitting under a gesture that is not scrolling.
+  double _bottomSafeStrip(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final gesture = mq.systemGestureInsets.bottom;
+    return mq.padding.bottom > gesture ? mq.padding.bottom : gesture;
+  }
+
   /// One tap on the page: the reader's bars and the system's move
   /// together, which is the whole point of the mode.
   void _toggleChrome() {
@@ -806,12 +820,27 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                                 // the last paragraph and the
                                                 // 95 %-read region aren't stuck
                                                 // behind it.
+                                                //
+                                                // In full screen the system
+                                                // inset collapses to zero, and
+                                                // the text then runs into the
+                                                // strip a swipe-up owns — the
+                                                // gesture bar normally, and in
+                                                // immersive mode the gesture
+                                                // that brings the bars back.
+                                                // Android's edge-to-edge
+                                                // guidance is explicit that
+                                                // swipeable regions want
+                                                // `systemGestures()` insets and
+                                                // that READABLE content gets
+                                                // protected while decorative
+                                                // content may bleed; a novel is
+                                                // the readable case. So take
+                                                // whichever inset is larger.
                                                 bottom:
                                                     AppSpacing.lg +
                                                     (isWide ? 24 : 88) +
-                                                    MediaQuery.paddingOf(
-                                                      context,
-                                                    ).bottom,
+                                                    _bottomSafeStrip(context),
                                               ),
                                               itemCount:
                                                   cached.blocks.length + 1,

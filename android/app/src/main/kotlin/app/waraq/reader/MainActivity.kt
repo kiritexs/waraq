@@ -1,5 +1,6 @@
 package app.waraq.reader
 
+import android.os.Build
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -98,6 +99,46 @@ class MainActivity : FlutterFragmentActivity() {
                         // Re-asserted every time: Flutter resets this
                         // whenever it applies a system UI mode of its own.
                         WindowCompat.setDecorFitsSystemWindows(window, false)
+
+                        // THE piece Flutter never sets, and the reason
+                        // Mihon can take the whole screen while we could
+                        // not. Mihon calls androidx's `enableEdgeToEdge()`,
+                        // which opts the window into the display cutout;
+                        // Flutter's edge-to-edge is only
+                        // `setDecorFitsSystemWindows(false)` and leaves the
+                        // cutout mode at DEFAULT.
+                        //
+                        // Under DEFAULT, Android will not let a window into
+                        // the cutout region in portrait — so hiding the
+                        // status bar does not hand that strip to the app,
+                        // it letterboxes it and paints it with the window
+                        // background. That is the black bar: not a failure
+                        // to hide the bar, a refusal to give us the space
+                        // the bar was using.
+                        //
+                        // Confirmed by diffing the two live windows on the
+                        // same phone: Mihon's reader reports
+                        // `layoutInDisplayCutoutMode=always`, ours reported
+                        // nothing at all.
+                        //
+                        // Text still keeps clear of the punch-hole: Flutter
+                        // reports `max(systemBars, cutout.safeInset)` as
+                        // padding, so `SafeArea` accounts for it even with
+                        // the bars gone.
+                        window.attributes = window.attributes.apply {
+                            layoutInDisplayCutoutMode = when {
+                                !enabled ->
+                                    WindowManager.LayoutParams
+                                        .LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                                    WindowManager.LayoutParams
+                                        .LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
+                                    WindowManager.LayoutParams
+                                        .LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                                else -> layoutInDisplayCutoutMode
+                            }
+                        }
                         val controller =
                             WindowInsetsControllerCompat(window, window.decorView)
                         controller.systemBarsBehavior =
