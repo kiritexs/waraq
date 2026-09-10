@@ -33,6 +33,7 @@ class ReaderSettingsBundle {
     required this.paragraphSpacing,
     required this.textAlign,
     required this.margin,
+    required this.immersive,
     required this.keepScreenOn,
     required this.showProgress,
     required this.showImages,
@@ -42,6 +43,7 @@ class ReaderSettingsBundle {
     required this.onParagraphSpacingChanged,
     required this.onTextAlignChanged,
     required this.onMarginChanged,
+    required this.onImmersiveChanged,
     required this.onKeepScreenOnChanged,
     required this.onShowProgressChanged,
     required this.onShowImagesChanged,
@@ -53,6 +55,10 @@ class ReaderSettingsBundle {
   final double paragraphSpacing;
   final ReaderTextAlign textAlign;
   final ReaderMargin margin;
+
+  /// Hide the SYSTEM bars along with the reader's own chrome.
+  final bool immersive;
+
   final bool keepScreenOn;
   final bool showProgress;
 
@@ -67,6 +73,7 @@ class ReaderSettingsBundle {
   final ValueChanged<double> onParagraphSpacingChanged;
   final ValueChanged<ReaderTextAlign> onTextAlignChanged;
   final ValueChanged<ReaderMargin> onMarginChanged;
+  final ValueChanged<bool> onImmersiveChanged;
   final ValueChanged<bool> onKeepScreenOnChanged;
   final ValueChanged<bool> onShowProgressChanged;
   final ValueChanged<bool> onShowImagesChanged;
@@ -83,33 +90,53 @@ Future<void> showReaderSettingsSheet(
   await showResponsiveSheet<void>(
     context,
     title: t.readerSettingsTitle,
-    body: (_, scrollController) => _ReaderSettingsSheet(
+    body: (_, scrollController) => ReaderSettingsControls(
       bundle: bundle,
       scrollController: scrollController,
     ),
   );
 }
 
-class _ReaderSettingsSheet extends StatefulWidget {
-  const _ReaderSettingsSheet({
+/// Every reader control, rendered identically wherever it appears.
+///
+/// There used to be two of these. The in-reader sheet carried the full
+/// set; Settings → Reader re-implemented three of them (font size, line
+/// height, theme) and simply lacked the other six — paragraph spacing,
+/// text alignment, margin, keep-screen-on, progress, images. A user who
+/// went looking in Settings for a knob they had seen mid-chapter did not
+/// find it, and the two copies of the shared three had already started
+/// to drift; the old preset row here even carried a comment saying it
+/// "mirrors the version on SettingsReaderScreen", which is the problem
+/// stated as a feature.
+///
+/// One widget, two hosts. The sheet supplies the reader's live values so
+/// the open chapter repaints as you drag; the settings screen supplies
+/// the persisted ones. Adding a control here adds it to both.
+class ReaderSettingsControls extends StatefulWidget {
+  const ReaderSettingsControls({
+    super.key,
     required this.bundle,
-    required this.scrollController,
+    this.scrollController,
   });
 
   final ReaderSettingsBundle bundle;
-  final ScrollController scrollController;
+
+  /// The sheet passes its draggable controller so the list scrolls with
+  /// the sheet; a plain screen leaves it null.
+  final ScrollController? scrollController;
 
   @override
-  State<_ReaderSettingsSheet> createState() => _ReaderSettingsSheetState();
+  State<ReaderSettingsControls> createState() => _ReaderSettingsControlsState();
 }
 
-class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
+class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
   late ReaderThemePreset _preset = widget.bundle.preset;
   late int _fontSize = widget.bundle.fontSize;
   late double _lineHeight = widget.bundle.lineHeight;
   late double _paragraphSpacing = widget.bundle.paragraphSpacing;
   late ReaderTextAlign _textAlign = widget.bundle.textAlign;
   late ReaderMargin _margin = widget.bundle.margin;
+  late bool _immersive = widget.bundle.immersive;
   late bool _keepScreenOn = widget.bundle.keepScreenOn;
   late bool _showProgress = widget.bundle.showProgress;
   late bool _showImages = widget.bundle.showImages;
@@ -220,6 +247,18 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
           AppSectionHeader(t.readerSettingsReadingSection),
           AppPanel(
             children: [
+              AppListRow(
+                title: t.readerSettingsImmersive,
+                subtitle: t.readerSettingsImmersiveSubtitle,
+                leadingIcon: Icons.fullscreen_outlined,
+                trailing: AdaptiveSwitch(
+                  value: _immersive,
+                  onChanged: (v) {
+                    setState(() => _immersive = v);
+                    widget.bundle.onImmersiveChanged(v);
+                  },
+                ),
+              ),
               AppListRow(
                 title: t.readerSettingsKeepScreenOn,
                 subtitle: t.readerSettingsKeepScreenOnSubtitle,

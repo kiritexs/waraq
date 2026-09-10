@@ -1500,6 +1500,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'منع خفوت الشاشة أثناء القراءة';
 
   @override
+  String get readerSettingsImmersive => 'ملء الشاشة';
+
+  @override
+  String get readerSettingsImmersiveSubtitle =>
+      'إخفاء شريط الحالة وشريط التنقل أيضًا. اسحب من الحافة لإظهارهما.';
+
+  @override
   String get readerSettingsShowProgress => 'إظهار التقدم';
 
   @override

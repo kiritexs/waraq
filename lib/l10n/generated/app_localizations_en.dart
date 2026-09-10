@@ -1495,6 +1495,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Stop the screen dimming while you read';
 
   @override
+  String get readerSettingsImmersive => 'Full screen';
+
+  @override
+  String get readerSettingsImmersiveSubtitle =>
+      'Hide the status and navigation bars too. Swipe from an edge to bring them back.';
+
+  @override
   String get readerSettingsShowProgress => 'Show progress';
 
   @override

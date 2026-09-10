@@ -1869,6 +1869,14 @@
   },
   "readerSettingsKeepScreenOn": "Keep screen on",
   "readerSettingsKeepScreenOnSubtitle": "Stop the screen dimming while you read",
+  "readerSettingsImmersive": "Full screen",
+  "@readerSettingsImmersive": {
+    "description": "Reader toggle — hide the system bars while reading"
+  },
+  "readerSettingsImmersiveSubtitle": "Hide the status and navigation bars too. Swipe from an edge to bring them back.",
+  "@readerSettingsImmersiveSubtitle": {
+    "description": "Subtitle for the reader full-screen toggle"
+  },
   "readerSettingsShowProgress": "Show progress",
   "readerSettingsShowProgressSubtitle": "Percentage read, next to the chapter counter",
   "errorDownloadedOnlyMode": "Downloaded-only mode is on, so nothing was fetched. Turn it off in Settings to load this from the source.",

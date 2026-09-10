@@ -2720,6 +2720,18 @@ abstract class AppLocalizations {
   /// **'Stop the screen dimming while you read'**
   String get readerSettingsKeepScreenOnSubtitle;
 
+  /// Reader toggle — hide the system bars while reading
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen'**
+  String get readerSettingsImmersive;
+
+  /// Subtitle for the reader full-screen toggle
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the status and navigation bars too. Swipe from an edge to bring them back.'**
+  String get readerSettingsImmersiveSubtitle;
+
   /// No description provided for @readerSettingsShowProgress.
   ///
   /// In en, this message translates to:

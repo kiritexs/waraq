@@ -56,12 +56,31 @@ void main() {
     // Followapp is selected by default → exactly one checkmark.
     expect(find.byIcon(Icons.check), findsOneWidget);
 
-    // Two sliders for font size + line height.
-    expect(find.byType(Slider), findsNWidgets(2));
+    // Three sliders: font size, line height, paragraph spacing.
+    //
+    // This asserted TWO for as long as this screen re-implemented a
+    // subset of the reader's controls by hand. It now renders the same
+    // `ReaderSettingsControls` the in-reader sheet does, so paragraph
+    // spacing — and text align, margin, full screen, keep screen on,
+    // progress, images — are here too. A user who used a knob mid-read
+    // can now find it in Settings.
+    expect(find.byType(Slider), findsNWidgets(3));
 
     // Defaults visible in the trailing chip.
     expect(find.text('18sp'), findsOneWidget);
     expect(find.text('1.70'), findsOneWidget);
+
+    // The controls that used to exist ONLY in the sheet. They sit below
+    // the fold, and a ListView does not build what it cannot show — so
+    // scroll to them, which asserts they exist as a side effect.
+    for (final label in const ['Full screen', 'Keep screen on']) {
+      await tester.dragUntilVisible(
+        find.text(label),
+        find.byType(Scrollable).first,
+        const Offset(0, -220),
+      );
+      expect(find.text(label), findsOneWidget);
+    }
 
     await _settle(tester);
   });

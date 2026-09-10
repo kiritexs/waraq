@@ -371,6 +371,15 @@ class AppSettingKeys {
   /// complaint waiting to happen.
   static const String readerKeepScreenOn = 'reader_keep_screen_on';
 
+  /// Boolean — hide the SYSTEM status and navigation bars along with the
+  /// app's own chrome while reading. Default ON, matching Mihon.
+  ///
+  /// Without it, tapping to hide the reader's bars gave back the app's
+  /// top bar and dock but left Android's status and navigation bars on
+  /// screen, so "distraction-free" still spent two strips of a phone
+  /// screen on a clock and three buttons.
+  static const String readerImmersive = 'reader_immersive';
+
   /// Boolean — show a "42%" progress readout in the reader's bottom
   /// bar. Default ON: it's the cheapest possible answer to "how much of
   /// this chapter is left", and it costs no space we weren't using.
@@ -929,6 +938,15 @@ class AppSettingsService {
   static int _clampKeepRead(int? v) => (v ?? -1).clamp(-1, 20);
 
   // ─── Reader behaviour ──────────────────────────────────────────────
+
+  Future<bool> getReaderImmersive() =>
+      _getBool(AppSettingKeys.readerImmersive, orElse: true);
+
+  Future<void> setReaderImmersive(bool v) =>
+      _setBool(AppSettingKeys.readerImmersive, v);
+
+  Stream<bool> watchReaderImmersive() =>
+      _watchBool(AppSettingKeys.readerImmersive, orElse: true);
 
   Future<bool> getReaderKeepScreenOn() =>
       _getBool(AppSettingKeys.readerKeepScreenOn, orElse: false);
@@ -1504,6 +1522,11 @@ final libraryBookmarkedFilterProvider = StreamProvider<TriState>((ref) {
 });
 
 /// Keep the screen awake while the reader is open. Default OFF.
+/// Whether the reader hides the system bars with its own chrome.
+final readerImmersiveProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderImmersive();
+});
+
 final readerKeepScreenOnProvider = StreamProvider<bool>((ref) {
   return ref.watch(appSettingsServiceProvider).watchReaderKeepScreenOn();
 });

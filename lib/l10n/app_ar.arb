@@ -561,6 +561,8 @@
   "readerSettingsReadingSection": "القراءة",
   "readerSettingsKeepScreenOn": "إبقاء الشاشة مضاءة",
   "readerSettingsKeepScreenOnSubtitle": "منع خفوت الشاشة أثناء القراءة",
+  "readerSettingsImmersive": "ملء الشاشة",
+  "readerSettingsImmersiveSubtitle": "إخفاء شريط الحالة وشريط التنقل أيضًا. اسحب من الحافة لإظهارهما.",
   "readerSettingsShowProgress": "إظهار التقدم",
   "readerSettingsShowProgressSubtitle": "نسبة ما قرأته بجانب عدّاد الفصول",
   "errorDownloadedOnlyMode": "وضع المحتوى المنزَّل فقط مُفعَّل، لذا لم يتم جلب أي شيء. عطِّله من الإعدادات لتحميل هذا من المصدر.",

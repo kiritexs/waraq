@@ -32,8 +32,10 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart'
+    show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemChrome, SystemUiMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -158,6 +160,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   ReaderMargin _readerMargin = ReaderMargin.normal;
   bool _keepScreenOn = false;
 
+  /// Hide the SYSTEM bars along with the reader's own chrome.
+  ///
+  /// Mihon's model: one gesture takes the whole screen. Its
+  /// `setMenuVisibility` shows the system bars when the menu appears and
+  /// hides them when it goes, gated on a `fullscreen` preference that
+  /// defaults on. Ours did half of that — the app's bars went, Android's
+  /// stayed — so "distraction-free" still spent a clock and three
+  /// buttons' worth of screen.
+  bool _immersive = true;
+
   @override
   void initState() {
     super.initState();
@@ -174,9 +186,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final textAlign = await svc.getReaderTextAlign();
       final margin = await svc.getReaderMargin();
       final keepScreenOn = await svc.getReaderKeepScreenOn();
+      final immersive = await svc.getReaderImmersive();
       if (!mounted) return;
       applyKeepScreenOn(keepScreenOn);
       setState(() {
+        _immersive = immersive;
         _readerPreset = preset;
         _readerFontSize = fontSize;
         _readerLineHeight = lineHeight;
@@ -185,6 +199,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _readerMargin = margin;
         _keepScreenOn = keepScreenOn;
       });
+      // Applied after the snapshot lands, so a reader opened with the
+      // chrome already hidden is right on the first frame.
+      _applySystemBars();
     });
   }
 
@@ -208,7 +225,63 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     // disagree; releasing either way means a wakelock can never outlive
     // the reader. Disabling one that was never taken is a no-op.
     applyKeepScreenOn(false);
+    _restoreSystemBars();
     super.dispose();
+  }
+
+  /// One tap on the page: the reader's bars and the system's move
+  /// together, which is the whole point of the mode.
+  void _toggleChrome() {
+    setState(() => _chromeVisible = !_chromeVisible);
+    _applySystemBars();
+  }
+
+  /// Shows or hides the system bars for the current chrome state.
+  ///
+  /// `immersiveSticky` is the direct equivalent of what Mihon asks
+  /// Android for — `hide(systemBars)` plus
+  /// `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`: the bars go, and a swipe
+  /// from an edge brings them back briefly before they slide away again.
+  /// `edgeToEdge` is the app's normal mode, set once in `main`.
+  ///
+  /// Android and iOS only. On desktop there is nothing to hide and the
+  /// call is a no-op, but skipping it keeps the intent obvious.
+  void _applySystemBars() {
+    if (kIsWeb) return;
+    final platform = defaultTargetPlatform;
+    if (platform != TargetPlatform.android && platform != TargetPlatform.iOS) {
+      return;
+    }
+    final hide = _immersive && !_chromeVisible;
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        hide ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+      ).catchError((Object e) {
+        if (kDebugMode) debugPrint('[reader] system UI mode failed: $e');
+      }),
+    );
+  }
+
+  /// Puts the system bars back, whatever state the reader was in.
+  ///
+  /// UNCONDITIONAL, for the same reason `applyKeepScreenOn(false)` is:
+  /// if the setting changed mid-chapter, or the reader died partway
+  /// through `initState`, the flag and the real system-UI mode can
+  /// disagree — and the failure here is that the REST OF THE APP loses
+  /// its status and navigation bars with no way to get them back.
+  void _restoreSystemBars() {
+    if (kIsWeb) return;
+    final platform = defaultTargetPlatform;
+    if (platform != TargetPlatform.android && platform != TargetPlatform.iOS) {
+      return;
+    }
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).catchError((
+        Object e,
+      ) {
+        if (kDebugMode) debugPrint('[reader] system UI restore failed: $e');
+      }),
+    );
   }
 
   /// Applies the keep-awake setting, swallowing platform failures.
@@ -262,11 +335,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     // Auto-hide chrome on direction-aware scroll.
     if (pos.pixels <= 24) {
       // Always visible near the top — no chrome to "uncover".
-      if (!_chromeVisible) setState(() => _chromeVisible = true);
+      if (!_chromeVisible) {
+        setState(() => _chromeVisible = true);
+        _applySystemBars();
+        _applySystemBars();
+      }
     } else {
       final delta = pos.pixels - _lastScrollOffset;
       if (delta > 12 && _chromeVisible) {
         setState(() => _chromeVisible = false);
+        _applySystemBars();
       } else if (delta < -12 && !_chromeVisible) {
         setState(() => _chromeVisible = true);
       }
@@ -405,6 +483,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     // Backgrounding the app stops the clock; returning restarts it.
     if (state == AppLifecycleState.resumed) {
       if (!_readingTime.isRunning) _readingTime.start();
+      // Android restores the system bars when the app comes back to the
+      // foreground, so the mode has to be re-asserted or the reader
+      // quietly loses full screen after any trip to another app.
+      _applySystemBars();
     } else {
       _readingTime.stop();
     }
@@ -665,8 +747,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                     Positioned.fill(
                       child: GestureDetector(
                         behavior: HitTestBehavior.translucent,
-                        onTap: () =>
-                            setState(() => _chromeVisible = !_chromeVisible),
+                        onTap: () => _toggleChrome(),
                         child: Padding(
                           // Dock clearance is applied on the ListView's own
                           // padding below, so text scrolls BEHIND the floating
@@ -896,6 +977,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         paragraphSpacing: _readerParagraphSpacing,
         textAlign: _readerTextAlign,
         margin: _readerMargin,
+        immersive: _immersive,
         keepScreenOn: _keepScreenOn,
         // Read live rather than from a mirrored field: this one is also
         // reachable from the app's own Settings screen, so a snapshot
@@ -921,6 +1003,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         onTextAlignChanged: (v) {
           svc.setReaderTextAlign(v);
           setState(() => _readerTextAlign = v);
+        },
+        onImmersiveChanged: (v) {
+          svc.setReaderImmersive(v);
+          setState(() => _immersive = v);
+          // Live: turning it on mid-chapter should take the screen
+          // now, not on the next tap.
+          _applySystemBars();
         },
         onKeepScreenOnChanged: (v) {
           svc.setReaderKeepScreenOn(v);
