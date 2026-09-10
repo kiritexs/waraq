@@ -125,18 +125,34 @@ class MainActivity : FlutterFragmentActivity() {
                         // reports `max(systemBars, cutout.safeInset)` as
                         // padding, so `SafeArea` accounts for it even with
                         // the bars gone.
-                        window.attributes = window.attributes.apply {
-                            layoutInDisplayCutoutMode = when {
-                                !enabled ->
-                                    WindowManager.LayoutParams
-                                        .LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                                    WindowManager.LayoutParams
-                                        .LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
-                                    WindowManager.LayoutParams
-                                        .LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                                else -> layoutInDisplayCutoutMode
+                        // The VERSION GUARD WRAPS THE WHOLE BLOCK, not just
+                        // the value. `layoutInDisplayCutoutMode` is API 28,
+                        // `minSdk` here is 24, and Kotlin compiles both the
+                        // read and the write to direct field access — so on
+                        // Android 7.0-8.1 this threw `NoSuchFieldError`. That
+                        // is an Error, not a RuntimeException, so Flutter's
+                        // MethodChannel handler does not catch it and the
+                        // PROCESS DIES: on every chapter opened, and again on
+                        // every chapter closed, because the restore path runs
+                        // the same assignment with `enabled = false`.
+                        //
+                        // Devices below API 28 have no cutout to lay out
+                        // into, so skipping this entirely is also correct —
+                        // `WindowInsetsControllerCompat` below still hides
+                        // the bars there.
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            window.attributes = window.attributes.apply {
+                                layoutInDisplayCutoutMode = when {
+                                    !enabled ->
+                                        WindowManager.LayoutParams
+                                            .LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                                        WindowManager.LayoutParams
+                                            .LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                                    else ->
+                                        WindowManager.LayoutParams
+                                            .LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                                }
                             }
                         }
                         val controller =

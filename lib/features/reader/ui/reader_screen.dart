@@ -212,6 +212,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     // fraction rather than re-reading the (already detached) controller.
     // `_persistFraction` writes through the captured `_db` handle, so it is
     // safe after the auto-disposing notifier is gone.
+    // FIRST, ahead of everything else in here. This is the only
+    // teardown step whose failure is process-wide — a reader that exits
+    // without it leaves the WHOLE APP with no system bars — and the
+    // statements below, while individually guarded, are not worth
+    // betting the app's chrome on.
+    _restoreSystemBars();
     if (!_markedAsRead && _sawScroll) _persistFraction(_lastFraction);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
@@ -224,7 +230,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     // disagree; releasing either way means a wakelock can never outlive
     // the reader. Disabling one that was never taken is a no-op.
     applyKeepScreenOn(false);
-    _restoreSystemBars();
     super.dispose();
   }
 
@@ -237,9 +242,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   /// user gets the bars back — so text placed there is both cramped
   /// against the bezel and sitting under a gesture that is not scrolling.
   double _bottomSafeStrip(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    final gesture = mq.systemGestureInsets.bottom;
-    return mq.padding.bottom > gesture ? mq.padding.bottom : gesture;
+    // Aspect accessors, not `MediaQuery.of`. The whole-data dependency
+    // re-runs this (very large) build on every textScaler, brightness,
+    // keyboard-inset and accessibility change, where these two rebuild
+    // only when the inset they name actually moves.
+    final padding = MediaQuery.paddingOf(context).bottom;
+    final gesture = MediaQuery.systemGestureInsetsOf(context).bottom;
+    return padding > gesture ? padding : gesture;
   }
 
   /// One tap on the page: the reader's bars and the system's move
@@ -255,6 +264,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   /// `immersive_mode.dart` for why the obvious call renders a black bar
   /// on this target SDK.
   void _applySystemBars() {
+    // The window is process-wide but this widget is not: the reader's
+    // own top bar can push Novel Details or the WebView ON TOP of a
+    // still-mounted reader, and its lifecycle observer keeps firing
+    // from under there. A covered reader must not decide what the
+    // window looks like for the route above it.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     unawaited(setImmersiveMode(_immersive && !_chromeVisible));
   }
 
@@ -323,7 +338,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       if (!_chromeVisible) {
         setState(() => _chromeVisible = true);
         _applySystemBars();
-        _applySystemBars();
       }
     } else {
       final delta = pos.pixels - _lastScrollOffset;
@@ -332,6 +346,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _applySystemBars();
       } else if (delta < -12 && !_chromeVisible) {
         setState(() => _chromeVisible = true);
+        // EVERY transition has to move the system bars with the app's
+        // own. This branch did not, and it is the commonest gesture in
+        // the reader: scroll down to hide, scroll back up, and the top
+        // bar and dock slid in over a screen that still had no status
+        // or navigation bar — the exact half-immersive state the
+        // feature exists to remove.
+        _applySystemBars();
       }
     }
     _lastScrollOffset = pos.pixels;
@@ -1007,8 +1028,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         onImmersiveChanged: (v) {
           svc.setReaderImmersive(v);
           setState(() => _immersive = v);
-          // Live: turning it on mid-chapter should take the screen
-          // now, not on the next tap.
+          // Applied immediately, which in practice only ever means
+          // turning it OFF: the sheet opens from the dock, so the chrome
+          // is visible while it is up and `_immersive && !_chromeVisible`
+          // is false. Switching it on takes effect on the next tap.
           _applySystemBars();
         },
         onKeepScreenOnChanged: (v) {

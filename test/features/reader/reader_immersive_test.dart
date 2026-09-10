@@ -116,6 +116,12 @@ Widget _wrap({
   );
 }
 
+/// Drift stream cleanup drain.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late _SystemUiRecorder ui;
 
@@ -129,8 +135,13 @@ void main() {
         );
   });
 
-  PluginService plugins() => _FakePlugins(const {
-    'paragraphs': <String>['The hammer fell.', 'Sparks scattered.'],
+  /// Long enough to actually scroll — the auto-hide logic only engages
+  /// past 24px, so a two-line chapter can never exercise it.
+  PluginService plugins() => _FakePlugins({
+    'paragraphs': <String>[
+      'The hammer fell.',
+      for (var i = 0; i < 40; i++) 'Sparks scattered across the floor. $i',
+    ],
   });
 
   testWidgets('tapping the page hides the system bars too', (tester) async {
@@ -161,6 +172,49 @@ void main() {
     await tester.tap(find.text('The hammer fell.'));
     await tester.pumpAndSettle();
     expect(ui.last, isFalse);
+  });
+
+  testWidgets('scrolling back up brings the system bars with it', (
+    tester,
+  ) async {
+    // The commonest gesture in the reader, and the one transition that
+    // did not move the bars: read forward (chrome and bars hide), then
+    // scroll back up. The top bar and dock slid in over a screen that
+    // still had no status or navigation bar — half-immersive, which is
+    // the state this whole feature exists to remove.
+    final seeded = await _seed();
+    addTearDown(seeded.db.close);
+    ui.install(tester);
+
+    await tester.pumpWidget(
+      _wrap(db: seeded.db, service: plugins(), chapterId: seeded.chapterId),
+    );
+    await tester.pumpAndSettle();
+
+    final list = find.byType(Scrollable).first;
+    // Down past the 24px "near the top" band and the 12px direction
+    // threshold, so the chrome auto-hides.
+    await tester.drag(list, const Offset(0, -260));
+    await tester.pumpAndSettle();
+    expect(
+      ui.last,
+      isTrue,
+      reason: 'scrolling down should have hidden the bars',
+    );
+
+    // Back up.
+    await tester.drag(list, const Offset(0, 120));
+    await tester.pumpAndSettle();
+
+    expect(
+      ui.last,
+      isFalse,
+      reason:
+          'the chrome came back but the system bars stayed hidden — the '
+          'half-immersive state again',
+    );
+
+    await _settle(tester);
   });
 
   testWidgets('leaving the reader always puts the bars back', (tester) async {

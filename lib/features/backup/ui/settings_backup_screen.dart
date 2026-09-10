@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/logger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
@@ -133,6 +134,19 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
       bytes =
           file.bytes ??
           (file.path != null ? await File(file.path!).readAsBytes() : null);
+    } catch (e) {
+      // The picker itself can fail — a missing dialog helper on Linux, a
+      // COM failure on Windows, an unreadable file. Without this the
+      // exception went only to the global logger and the user was told
+      // nothing at all. The onboarding copy of this flow already
+      // reported it; this one did not.
+      log.w('[backup] could not read the chosen file: $e');
+      if (mounted) {
+        messenger?.showErrorSnackBar(
+          SnackBar(content: Text(t.backupRestoreFailed)),
+        );
+      }
+      return;
     } finally {
       // Dropped BEFORE the confirm dialog: a modal over a spinning row
       // is noise, and `_runRestore` raises it again for the real work.

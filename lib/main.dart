@@ -62,11 +62,16 @@ void main() {
       // the custom WindowTitleBar can take over (no-op on mobile / web).
       await initDesktopWindow();
       // WorkManager registration used to be awaited HERE, and it cost
-      // every cold start on every device: `Workmanager().initialize()`
-      // crosses to the plugin, which brings up WorkManager itself —
-      // thread pools and its own Room database — before `runApp` had
-      // been called, so not a single pixel could be drawn until it
-      // finished. Nothing about the first frame depends on it.
+      // every cold start on every device: ~176 ms measured with
+      // `--trace-startup`, before `runApp` had been called, so not a
+      // single pixel could be drawn until it finished.
+      //
+      // The cost is NOT WorkManager booting — the plugin already calls
+      // `WorkManager.getInstance()` from `onAttachedToEngine`, before
+      // Dart `main()` runs, and `initialize()` itself is little more
+      // than a SharedPreferences write. It is the platform-channel
+      // round trip: `await`ing a reply from a platform thread that is
+      // busy with activity startup, at the one moment it is busiest.
       //
       // The constraint it was protecting is real but narrower than the
       // old comment implied: the headless entry point must be registered

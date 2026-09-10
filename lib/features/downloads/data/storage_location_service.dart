@@ -103,7 +103,21 @@ class StorageLocationService {
 
   /// Opens the platform folder picker and persists the choice.
   /// Returns the new root, or null when the user cancelled.
+  /// Throws on a genuine failure. Returning null means the user
+  /// CANCELLED, and only that.
+  ///
+  /// This used to swallow everything into null, which made a broken
+  /// picker indistinguishable from a deliberate back-out — the same
+  /// silent-nothing this method was just fixed for. It is not
+  /// hypothetical: on Linux `file_picker` shells out to zenity/kdialog/
+  /// qarma and throws when none is installed, and on Windows the COM
+  /// dialog can fail to instantiate. Both callers already have a catch
+  /// with a localized error snackbar; those branches were unreachable.
   Future<String?> pick({String? dialogTitle}) async {
+    // Belt and braces: iOS hides the button, but reaching here by API
+    // would open a document picker whose security-scoped path is invalid
+    // after relaunch — and `setRoot` would persist it.
+    if (!supportsPicker) return null;
     try {
       if (requiresPicker) {
         final dir = await _safUtil.pickDirectory(
@@ -123,7 +137,7 @@ class StorageLocationService {
       return picked;
     } catch (e) {
       log.w('[storage] folder pick failed: $e');
-      return null;
+      rethrow;
     }
   }
 

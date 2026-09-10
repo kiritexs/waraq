@@ -140,6 +140,12 @@ class _NovelAppState extends ConsumerState<NovelApp>
         // pre-`runApp` path: WorkManager's init is not free, and nothing
         // it does is needed to draw the first frame.
         await registerBackgroundUpdates();
+        // `ref` after an await needs this: Riverpod THROWS (not asserts)
+        // on a disposed element. Unreachable in production — this is the
+        // root widget — but a widget test that unmounts while the real
+        // WorkManager channel is still in flight would fail on an
+        // unawaited StateError.
+        if (!mounted) return;
         await syncUpdateSchedule(
           settings: ref.read(appSettingsServiceProvider),
           scheduler: ref.read(updateSchedulerProvider),

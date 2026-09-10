@@ -183,6 +183,12 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: ListView(
         controller: widget.scrollController,
+        // The sheet has its own chrome below; a full screen does not, and
+        // under edge-to-edge the last row would sit under the gesture
+        // pill. Every sibling settings screen adds this.
+        padding: EdgeInsets.only(
+          bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           AppSectionHeader(t.settingsAppearanceReaderSection),
           AppPanel(children: _buildPresetRows()),
@@ -339,17 +345,23 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
 
   List<Widget> _buildPresetRows() {
     final t = AppLocalizations.of(context);
-    Widget tile(String label, ReaderThemePreset value) => _PresetRow(
-      label: label,
-      preset: value,
-      selected: _preset == value,
-      onTap: () {
-        setState(() => _preset = value);
-        widget.bundle.onPresetChanged(value);
-      },
-    );
+    Widget tile(String label, ReaderThemePreset value, {String? subtitle}) =>
+        _PresetRow(
+          label: label,
+          subtitle: subtitle,
+          preset: value,
+          selected: _preset == value,
+          onTap: () {
+            setState(() => _preset = value);
+            widget.bundle.onPresetChanged(value);
+          },
+        );
     return [
-      tile(t.readerThemeFollowApp, ReaderThemePreset.followApp),
+      tile(
+        t.readerThemeFollowApp,
+        ReaderThemePreset.followApp,
+        subtitle: t.readerThemeFollowAppSubtitle,
+      ),
       tile(t.readerThemeLight, ReaderThemePreset.light),
       tile(t.readerThemeSepia, ReaderThemePreset.sepia),
       tile(t.readerThemeDark, ReaderThemePreset.dark),
@@ -358,17 +370,22 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
   }
 }
 
-/// Reader-preset row with a swatch leading — mirrors the version on
-/// `SettingsReaderScreen` so the two surfaces look identical.
+/// Reader-preset row with a swatch leading.
 class _PresetRow extends StatelessWidget {
   const _PresetRow({
     required this.label,
     required this.preset,
     required this.selected,
     required this.onTap,
+    this.subtitle,
   });
 
   final String label;
+
+  /// Only "Follow app" carries one — it is the preset whose behaviour is
+  /// not obvious from a colour swatch. The explainer existed on the old
+  /// settings screen and was lost when the two surfaces merged.
+  final String? subtitle;
   final ReaderThemePreset preset;
   final bool selected;
   final VoidCallback onTap;
@@ -378,6 +395,7 @@ class _PresetRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return AppListRow(
       title: label,
+      subtitle: subtitle,
       leading: _PresetSwatch(preset: preset),
       onTap: onTap,
       trailing: selected
