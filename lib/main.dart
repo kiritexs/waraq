@@ -19,7 +19,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
-import 'features/updates/data/background_updates.dart';
 import 'core/utils/logger.dart';
 import 'core/window/desktop_window.dart';
 
@@ -62,12 +61,24 @@ void main() {
       // Desktop: hide the native OS title bar before the first frame so
       // the custom WindowTitleBar can take over (no-op on mobile / web).
       await initDesktopWindow();
-      // Hand WorkManager the headless entry point BEFORE the first
-      // frame. The OS can start that engine at any time, including
-      // while the app is not running, and it looks the callback up by
-      // name — registering it later would mean a scheduled check that
-      // silently does nothing until the user next opens the app.
-      await registerBackgroundUpdates();
+      // WorkManager registration used to be awaited HERE, and it cost
+      // every cold start on every device: `Workmanager().initialize()`
+      // crosses to the plugin, which brings up WorkManager itself —
+      // thread pools and its own Room database — before `runApp` had
+      // been called, so not a single pixel could be drawn until it
+      // finished. Nothing about the first frame depends on it.
+      //
+      // The constraint it was protecting is real but narrower than the
+      // old comment implied: the headless entry point must be registered
+      // before anything SCHEDULES work, or the scheduled check looks up
+      // a callback that was never handed over and silently does nothing.
+      // It does not have to precede the first frame — the callback
+      // handle is persisted, so work scheduled in an earlier session
+      // still resolves without this session having registered yet.
+      //
+      // So it moved to the post-frame block in `app.dart`, immediately
+      // before `syncUpdateSchedule`, which is the thing that actually
+      // depends on it.
       runApp(const ProviderScope(child: NovelApp()));
     },
     (error, stack) {

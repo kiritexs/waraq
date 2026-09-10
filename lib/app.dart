@@ -22,6 +22,7 @@ import 'core/security/app_lock_gate.dart';
 import 'features/onboarding/ui/onboarding_gate.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/utils/logger.dart';
+import 'features/updates/data/background_updates.dart';
 import 'features/updates/data/update_scheduler.dart';
 import 'features/downloads/data/download_service.dart';
 import 'widgets/app_state_banners.dart';
@@ -133,12 +134,17 @@ class _NovelAppState extends ConsumerState<NovelApp>
       // in Settings schedules it once; nothing re-created it after an
       // app-data clear or an OEM "optimisation" dropped the WorkManager
       // queue, so the setting could read "Daily" while nothing ran.
-      unawaited(
-        syncUpdateSchedule(
+      unawaited(() async {
+        // Registration FIRST — `syncUpdateSchedule` enqueues work and
+        // needs WorkManager initialised to do it. Both moved off the
+        // pre-`runApp` path: WorkManager's init is not free, and nothing
+        // it does is needed to draw the first frame.
+        await registerBackgroundUpdates();
+        await syncUpdateSchedule(
           settings: ref.read(appSettingsServiceProvider),
           scheduler: ref.read(updateSchedulerProvider),
-        ),
-      );
+        );
+      }());
     });
   }
 
