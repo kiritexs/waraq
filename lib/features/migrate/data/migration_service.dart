@@ -187,48 +187,76 @@ class MigrationService {
     final matches = _matchChapters(oldChapters, newChapters);
 
     // ── e/f. Copy reading state + move history / downloads onto the match.
-    for (final old in oldChapters) {
-      final match = matches[old.id];
-      if (match == null || match.id == old.id) continue;
+    //
+    // One read and one batch for the whole novel. This used to await four
+    // statements per chapter — each a round trip to the database isolate —
+    // so a 3,000-chapter novel took about 12,000 of them. The batch runs
+    // its statements in this order, so history repointing chains exactly
+    // as the per-chapter loop did.
+    //
+    // Downloads: `chapterId` is UNIQUE, so one only moves when the target
+    // chapter has none; otherwise the old row stays, and its file with the
+    // old, now-unlibraried novel. The loop used to look that up after
+    // every earlier move, so the set below is kept up to date as moves
+    // are queued rather than read once: it gives the same answer even in
+    // the merge-into-self case, where a chapter can be both.
+    final hasDownload = <int>{
+      for (final r
+          in await (_db.selectOnly(_db.downloads).join([
+                  innerJoin(
+                    _db.chapters,
+                    _db.chapters.id.equalsExp(_db.downloads.chapterId),
+                    useColumns: false,
+                  ),
+                ])
+                ..addColumns([_db.downloads.chapterId])
+                ..where(_db.chapters.novelId.isIn([source.id, newId])))
+              .get())
+        r.read(_db.downloads.chapterId)!,
+    };
+    await _db.batch((b) {
+      for (final old in oldChapters) {
+        final match = matches[old.id];
+        if (match == null || match.id == old.id) continue;
 
-      await (_db.update(
-        _db.chapters,
-      )..where((t) => t.id.equals(match.id))).write(
-        ChaptersCompanion(
-          // OR-merge so a pre-existing target row that was already read
-          // doesn't lose that when the old row was unread.
-          isRead: Value(old.isRead || match.isRead),
-          isBookmarked: Value(old.isBookmarked || match.isBookmarked),
-          // Only overwrite progress when the old chapter actually had
-          // some — otherwise keep whatever the target row had.
-          scrollPosition: old.scrollPosition > 0.0
-              ? Value(old.scrollPosition)
-              : const Value.absent(),
-          lastReadAt: old.lastReadAt != null
-              ? Value(old.lastReadAt)
-              : const Value.absent(),
-        ),
-      );
+        b.update(
+          _db.chapters,
+          ChaptersCompanion(
+            // OR-merge so a pre-existing target row that was already read
+            // doesn't lose that when the old row was unread.
+            isRead: Value(old.isRead || match.isRead),
+            isBookmarked: Value(old.isBookmarked || match.isBookmarked),
+            // Only overwrite progress when the old chapter actually had
+            // some — otherwise keep whatever the target row had.
+            scrollPosition: old.scrollPosition > 0.0
+                ? Value(old.scrollPosition)
+                : const Value.absent(),
+            lastReadAt: old.lastReadAt != null
+                ? Value(old.lastReadAt)
+                : const Value.absent(),
+          ),
+          where: (t) => t.id.equals(match.id),
+        );
 
-      // History: repoint every entry from the old chapter to the new one.
-      await (_db.update(_db.historyEntries)
-            ..where((t) => t.chapterId.equals(old.id)))
-          .write(HistoryEntriesCompanion(chapterId: Value(match.id)));
+        // History: repoint every entry from the old chapter to the new one.
+        b.update(
+          _db.historyEntries,
+          HistoryEntriesCompanion(chapterId: Value(match.id)),
+          where: (t) => t.chapterId.equals(old.id),
+        );
 
-      // Downloads: `chapterId` is UNIQUE, so only move when the target
-      // chapter has none (otherwise leave the old row — its file stays on
-      // the old, now-unlibraried novel). The .txt path stays valid on move.
-      final targetHasDownload =
-          await (_db.select(_db.downloads)
-                ..where((t) => t.chapterId.equals(match.id))
-                ..limit(1))
-              .getSingleOrNull();
-      if (targetHasDownload == null) {
-        await (_db.update(_db.downloads)
-              ..where((t) => t.chapterId.equals(old.id)))
-            .write(DownloadsCompanion(chapterId: Value(match.id)));
+        if (hasDownload.contains(old.id) && !hasDownload.contains(match.id)) {
+          b.update(
+            _db.downloads,
+            DownloadsCompanion(chapterId: Value(match.id)),
+            where: (t) => t.chapterId.equals(old.id),
+          );
+          hasDownload
+            ..remove(old.id)
+            ..add(match.id);
+        }
       }
-    }
+    });
 
     // Resume pointer: map the old "last read chapter" onto its match.
     final oldLastRead = source.lastReadChapterId;
@@ -245,17 +273,18 @@ class MigrationService {
     final cats = await (_db.select(
       _db.novelCategories,
     )..where((t) => t.novelId.equals(source.id))).get();
-    for (final cat in cats) {
-      await _db
-          .into(_db.novelCategories)
-          .insert(
-            NovelCategoriesCompanion.insert(
-              novelId: newId,
-              categoryId: cat.categoryId,
-            ),
-            mode: InsertMode.insertOrIgnore,
-          );
-    }
+    await _db.batch((b) {
+      for (final cat in cats) {
+        b.insert(
+          _db.novelCategories,
+          NovelCategoriesCompanion.insert(
+            novelId: newId,
+            categoryId: cat.categoryId,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
     await (_db.delete(
       _db.novelCategories,
     )..where((t) => t.novelId.equals(source.id))).go();
