@@ -8,9 +8,10 @@
 
 import 'dart:typed_data';
 
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel/core/network/cloudflare/cloudflare_interceptor.dart';
+import 'package:novel/core/network/app_dio.dart';
 import 'package:novel/core/network/cloudflare/cloudflare_store.dart';
 import 'package:novel/core/network/user_agent.dart';
 
@@ -39,11 +40,11 @@ void main() {
     CloudflareStore.instance.resetForTest();
     UserAgentStore.instance.set('GlobalUA/1.0');
     adapter = _Capture();
-    // The production order: global UA first, then the Cloudflare pin.
-    dio = Dio()
-      ..interceptors.add(UserAgentInterceptor())
-      ..interceptors.add(CloudflareInterceptor())
-      ..httpClientAdapter = adapter;
+    // The app's own Dio, not a bare one: its base options and interceptor
+    // order are what decide the header. A bare `Dio()` hid that the base
+    // options' UA reached the interceptor as if a plugin had named it, so
+    // the user's UA setting was never applied.
+    dio = buildAppDio(cookieJar: CookieJar())..httpClientAdapter = adapter;
   });
   tearDown(() {
     CloudflareStore.instance.resetForTest();

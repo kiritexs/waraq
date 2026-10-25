@@ -54,8 +54,12 @@ Dio buildAppDio({required CookieJar cookieJar}) {
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 30),
       sendTimeout: const Duration(seconds: 15),
+      // No `User-Agent` here. Dio merges these headers into every request
+      // BEFORE interceptors run, so one set here reached
+      // UserAgentInterceptor looking exactly like a UA a plugin had chosen,
+      // and the user's UA setting was never applied. The interceptor sets
+      // it, from that setting, whenever a request does not name its own.
       headers: {
-        'User-Agent': defaultUserAgent,
         'Accept': '*/*',
         // Neutral — don't bias content negotiation toward English. An
         // Arabic-first source serves Arabic by default; a hardcoded
