@@ -63,6 +63,7 @@ import '../../downloads/data/download_service.dart';
 import '../../webview/ui/site_webview_screen.dart';
 import '../data/immersive_mode.dart';
 import '../data/reader_notifier.dart';
+import 'chapter_image_cache.dart';
 import 'reader_bottom_bar.dart';
 import 'reader_chapters_sheet.dart';
 import 'reader_settings_sheet.dart';
@@ -172,6 +173,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   @override
   void initState() {
     super.initState();
+    // A picture found missing while reading another chapter may have been
+    // saved since — a chapter read online, then downloaded. Look again.
+    chapterImageCache.clearMisses();
     WidgetsBinding.instance.addObserver(this);
     _readingTime.start();
     _scrollController.addListener(_onScroll);
@@ -1396,25 +1400,6 @@ class _ChapterImageState extends ConsumerState<_ChapterImage> {
   }
 }
 
-/// Saved chapter images already resolved this session, keyed by their
-/// storage segments.
-///
-/// Two problems this solves, both reported as the reader "reloading
-/// images and lagging":
-///
-///   * `ListView.builder` destroys an off-screen item's State and builds
-///     a fresh one when it scrolls back, so every pass over the same
-///     picture re-read it from disk — and on Android that is a
-///     content-provider round trip, mid-scroll.
-///   * `Image.memory(Uint8List.fromList(bytes))` mints a NEW provider
-///     identity on every build, which misses Flutter's image cache and
-///     re-DECODES the picture each time. Holding one `MemoryImage`
-///     instance per image keeps that identity stable, so it decodes once.
-///
-/// A miss is cached too (as null), so a chapter with no saved copy does
-/// not re-check the store on every scroll.
-final Map<String, MemoryImage?> _savedChapterImages = <String, MemoryImage?>{};
-
 /// Draws the copy saved beside the chapter when there is one, and only
 /// then falls back to the network.
 ///
@@ -1475,7 +1460,7 @@ class _LocalOrNetworkImageState extends ConsumerState<_LocalOrNetworkImage> {
   @override
   void initState() {
     super.initState();
-    if (!_savedChapterImages.containsKey(_key)) _pending = _read();
+    if (!chapterImageCache.contains(_key)) _pending = _read();
   }
 
   Future<MemoryImage?> _read() async {
@@ -1492,8 +1477,14 @@ class _LocalOrNetworkImageState extends ConsumerState<_LocalOrNetworkImage> {
     }
   }
 
+  /// Resolved images go through [chapterImageCache] — see there for why it
+  /// exists and why it is bounded.
   MemoryImage? _remember(MemoryImage? image) {
-    _savedChapterImages[_key] = image;
+    if (image == null) {
+      chapterImageCache.putMiss(_key);
+    } else {
+      chapterImageCache.putHit(_key, image);
+    }
     return image;
   }
 
@@ -1523,9 +1514,14 @@ class _LocalOrNetworkImageState extends ConsumerState<_LocalOrNetworkImage> {
   @override
   Widget build(BuildContext context) {
     // Seen before: draw immediately, no placeholder, no store round trip.
-    if (_savedChapterImages.containsKey(_key)) {
-      return _draw(context, _savedChapterImages[_key]);
+    if (chapterImageCache.contains(_key)) {
+      return _draw(context, chapterImageCache[_key]);
     }
+    // Not known — or known at initState and gone since: the cache is
+    // bounded, and misses are cleared when a chapter opens. Without this
+    // the FutureBuilder below would wait on a null future and show the
+    // placeholder for good.
+    _pending ??= _read();
     return FutureBuilder<MemoryImage?>(
       future: _pending,
       builder: (context, snap) => snap.connectionState == ConnectionState.done

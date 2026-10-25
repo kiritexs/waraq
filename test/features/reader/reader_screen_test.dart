@@ -8,7 +8,10 @@
 //   - Plugin returning `{text: '...'}` is split into paragraphs.
 //   - `textDirectionForLanguage` covers Arabic / Persian / Hebrew / Urdu.
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -28,6 +31,10 @@ import 'package:novel/features/downloads/data/local_chapter_store.dart';
 import 'package:novel/features/downloads/data/storage_location_service.dart';
 import 'package:novel/features/reader/data/reader_notifier.dart';
 import 'package:novel/features/reader/ui/reader_screen.dart';
+import 'package:novel/features/reader/ui/chapter_image_cache.dart';
+import 'package:novel/features/downloads/data/chapter_store.dart'
+    show chapterImageSegments;
+import '../../support/fake_chapter_store.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
 class _FakePluginService implements PluginService {
@@ -500,6 +507,64 @@ void main() {
     expect(chapter.scrollPosition, greaterThan(0.0));
     expect(chapter.isRead, isFalse);
   });
+
+  testWidgets(
+    'a saved chapter image still draws after the cache has let it go',
+    (tester) async {
+      // The cache is bounded now, so an image already cached when its
+      // widget was created can be evicted before the next rebuild. Such a
+      // widget skipped its own read, then waited on a future it had never
+      // started: the placeholder, for good.
+      chapterImageCache.clear();
+      addTearDown(chapterImageCache.clear);
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      const imageUrl = 'https://example.test/pic.png';
+      final store = FakeChapterStore();
+      store.aux[chapterImageSegments(
+        sourceId: 'test_plugin',
+        novelUrl: 'https://example.test/novel/abc',
+        novelTitle: 'Test Novel',
+        imageUrl: imageUrl,
+      ).join('/')] = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
+        'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      );
+      final service = _FakePluginService(
+        chapterResult: const {
+          'html': '<p>Before</p><img src="$imageUrl" alt="Map"><p>After</p>',
+        },
+      );
+
+      Widget reader() => _wrap(
+        db: seeded.db,
+        service: service,
+        chapterId: seeded.chapterId,
+        store: store,
+      );
+      await tester.pumpWidget(reader());
+      await tester.pumpAndSettle();
+      // Reopen it: this image widget is born with its picture cached.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(reader());
+      await tester.pumpAndSettle();
+      final saved = find.byWidgetPredicate(
+        (w) => w is Image && w.image is ResizeImage,
+      );
+      expect(saved, findsOneWidget, reason: 'the saved copy was not drawn');
+
+      // Push it out of the cache, then rebuild everything.
+      for (var i = 0; i < chapterImageCache.maxEntries; i++) {
+        chapterImageCache.putHit('other$i', MemoryImage(Uint8List(1)));
+      }
+      // Not awaited: its future completes on the next frame, which only
+      // a pump produces here.
+      unawaited(tester.binding.reassembleApplication());
+      await tester.pumpAndSettle();
+
+      expect(saved, findsOneWidget, reason: 'stuck on the placeholder');
+    },
+  );
 
   testWidgets('incognito mode leaves no trace of the session', (tester) async {
     // The whole promise of incognito is negative — nothing is written.
