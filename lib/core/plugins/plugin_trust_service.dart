@@ -58,6 +58,12 @@ class PluginTrustService {
   /// `app_settings` key holding a JSON map of `pluginId -> trust key`.
   static const String storageKey = 'plugin_trusted_versions';
 
+  /// Recorded in place of a trust key by [revokeAll]. It can never equal
+  /// a real key (`id:version:hash`), so the plugin is untrusted — and
+  /// because it is a record, [backfillExisting], which fills in only
+  /// plugins with NO record, leaves it alone.
+  static const String _revoked = '!revoked';
+
   /// The trust key for a specific plugin build.
   static String keyFor({
     required String id,
@@ -113,7 +119,16 @@ class PluginTrustService {
 
   /// Forgets every trusted build. Every installed plugin then needs
   /// re-trusting — the "I think something got at my plugins" button.
-  Future<void> revokeAll() => _write({});
+  ///
+  /// Marks each installed plugin revoked rather than deleting its
+  /// record. Deleting was undone by the very next launch: the startup
+  /// backfill trusts every installed plugin that has no record, so
+  /// emptying the store quietly re-approved everything the user had just
+  /// revoked. Reinstalling a plugin trusts it again, as before.
+  Future<void> revokeAll() async {
+    final plugins = await _db.select(_db.plugins).get();
+    await _write({for (final p in plugins) p.id: _revoked});
+  }
 
   /// Trusts every currently-installed plugin that has no record yet.
   ///

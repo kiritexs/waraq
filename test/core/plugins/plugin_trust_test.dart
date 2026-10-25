@@ -169,6 +169,26 @@ void main() {
   });
 
   group('revoke and forget', () {
+    test('a revoke survives the next launch', () async {
+      // The startup backfill trusts installed plugins that have no
+      // record. Revoking used to delete the records, so the next launch
+      // re-approved everything the user had just revoked.
+      await install();
+      await trust.revokeAll();
+
+      expect(await trust.backfillExisting(), 0);
+      expect(await trust.isTrusted(await row('s')), isFalse);
+
+      // Reinstalling is how a source is approved again.
+      final plugin = await row('s');
+      await trust.trust(
+        id: plugin.id,
+        version: plugin.version,
+        jsCode: plugin.jsCode,
+      );
+      expect(await trust.isTrusted(await row('s')), isTrue);
+    });
+
     test('revokeAll un-approves everything', () async {
       await install();
       await trust.revokeAll();
