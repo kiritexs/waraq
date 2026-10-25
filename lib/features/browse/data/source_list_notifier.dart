@@ -9,6 +9,13 @@
 //   - `build(arg)` fetches page 1, sets _nextPage = 2, hasMore = items.isNotEmpty.
 //   - `loadMore()` appends the next page via `state = AsyncData([...prev, ...more])`.
 //     Guarded by `_isLoadingMore` so concurrent scroll events don't double-fetch.
+//   - Novels already on screen are dropped from a new page (by URL). A
+//     "latest" list shifts as novels are posted between two page fetches,
+//     and some sources reshuffle "popular" between requests, so pages
+//     overlap; without this the grid showed the same novel twice. A page
+//     that adds NOTHING new ends paging — a source that ignores the page
+//     number returns page 1 for ever, and infinite scroll would keep
+//     requesting it while the list never grew.
 //   - `refresh()` re-fetches page 1, preserving the previous list via
 //     `copyWithPrevious(state)` so the UI keeps showing data while loading.
 //
@@ -75,7 +82,7 @@ class SourceListNotifier
     _nextPage = 1;
     _hasMore = true;
     _isLoadingMore = false;
-    final items = await _fetchPage(arg, 1);
+    final items = _unique(await _fetchPage(arg, 1));
     _nextPage = 2;
     _hasMore = items.isNotEmpty;
     return items;
@@ -90,8 +97,9 @@ class SourceListNotifier
       final more = await _fetchPage(arg, _nextPage);
       if (_disposed) return;
       _nextPage++;
-      _hasMore = more.isNotEmpty;
-      state = AsyncData<List<NovelCardItem>>([...current, ...more]);
+      final fresh = _unique(more, already: current);
+      _hasMore = fresh.isNotEmpty;
+      state = AsyncData<List<NovelCardItem>>([...current, ...fresh]);
     } finally {
       _isLoadingMore = false;
     }
@@ -105,7 +113,7 @@ class SourceListNotifier
     _refreshing = true;
     state = const AsyncLoading<List<NovelCardItem>>().copyWithPrevious(state);
     try {
-      final items = await _fetchPage(arg, 1);
+      final items = _unique(await _fetchPage(arg, 1));
       if (_disposed) return;
       _nextPage = 2;
       _hasMore = items.isNotEmpty;
@@ -116,6 +124,19 @@ class SourceListNotifier
     } finally {
       _refreshing = false;
     }
+  }
+
+  /// [items] without any novel already in [already] or earlier in
+  /// [items] itself, keyed by URL — the identity the library uses too.
+  static List<NovelCardItem> _unique(
+    List<NovelCardItem> items, {
+    List<NovelCardItem> already = const [],
+  }) {
+    final seen = {for (final n in already) n.url};
+    return [
+      for (final n in items)
+        if (seen.add(n.url)) n,
+    ];
   }
 
   Future<List<NovelCardItem>> _fetchPage(SourceListKey key, int page) async {
