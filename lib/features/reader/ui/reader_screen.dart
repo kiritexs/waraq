@@ -1164,9 +1164,10 @@ class _ChapterTitleBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // Muted helpers when no override — preserve the existing M3 look.
+    // Muted helpers when no override. `onSurfaceVariant`, not `outline`:
+    // outline is a border colour and fails text contrast (1.22:1).
     final mutedColor =
-        overrideTextColor?.withValues(alpha: 0.55) ?? scheme.outline;
+        overrideTextColor?.withValues(alpha: 0.55) ?? scheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       child: Column(

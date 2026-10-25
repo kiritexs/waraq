@@ -8,6 +8,7 @@
 //   - Tapping a chapter row shows the Phase 3 placeholder SnackBar.
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
@@ -15,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:novel/core/theme/app_theme.dart';
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/plugins/plugin_filters_schema.dart';
@@ -157,6 +159,13 @@ Widget _wrap({
   );
 }
 
+/// WCAG contrast ratio between two opaque colours.
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
+
 void main() {
   testWidgets('renders novel header + genres + chapter list', (tester) async {
     final seeded = await _makeSeeded();
@@ -200,6 +209,76 @@ void main() {
     expect(find.text('Chapter 2'), findsOneWidget);
     expect(find.text('Add to library'), findsOneWidget);
   });
+
+  // A read chapter's title was drawn in `outline`, the hairline BORDER
+  // colour: 1.22:1 in light and 1.38:1 in dark, so a finished chapter
+  // all but disappeared. Measured in the app's real themes. Built for iOS,
+  // whose type scale uses the system font rather than google_fonts, so
+  // nothing reaches for the network.
+  for (final (name, theme) in [
+    ('light', buildLightTheme(platform: TargetPlatform.iOS)),
+    ('dark', buildDarkTheme(platform: TargetPlatform.iOS)),
+  ]) {
+    testWidgets('a read chapter title stays legible ($name)', (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await seeded.db
+          .into(seeded.db.chapters)
+          .insert(
+            ChaptersCompanion.insert(
+              novelId: seeded.novelId,
+              url: 'https://example.test/ch1',
+              name: 'Chapter 1',
+              isRead: const Value(true),
+            ),
+          );
+      final service = _FakePluginService(
+        details: const {
+          'title': 'Test',
+          'status': 'unknown',
+          'genres': <String>[],
+          'chapters': [
+            {'url': 'https://example.test/ch1', 'name': 'Chapter 1'},
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(seeded.db),
+            pluginServiceProvider.overrideWith((ref) async => service),
+          ],
+          child: MaterialApp(
+            theme: theme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NovelDetailsScreen(novelId: seeded.novelId),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final title = tester.widget<Text>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.data == 'Chapter 1' &&
+              w.style?.decoration == TextDecoration.lineThrough,
+        ),
+      );
+      final ratio = _contrast(
+        title.style!.color!,
+        theme.scaffoldBackgroundColor,
+      );
+      expect(
+        ratio,
+        greaterThanOrEqualTo(4.5),
+        reason:
+            'WCAG AA needs 4.5:1 for body text; got ${ratio.toStringAsFixed(2)}',
+      );
+    });
+  }
 
   testWidgets('Add to library toggle flips visible state and persists to DB', (
     tester,

@@ -1586,7 +1586,12 @@ class _ChapterRow extends StatelessWidget {
       title: Text(
         title,
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: dimmed ? scheme.outline : null,
+          // `onSurfaceVariant`, never `outline`: outline is a hairline
+          // BORDER colour, and as text it measured 1.22:1 in light and
+          // 1.38:1 in dark — read chapters all but vanished. This is
+          // 5.1:1 and 7.7:1, past WCAG AA, and still visibly dimmer than
+          // an unread title.
+          color: dimmed ? scheme.onSurfaceVariant : null,
           decoration: dimmed ? TextDecoration.lineThrough : null,
         ),
         // 1 line keeps every row the same height (the prototype-extent

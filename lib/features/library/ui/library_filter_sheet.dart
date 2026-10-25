@@ -290,7 +290,12 @@ class _TriStateRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final (icon, color) = switch (value) {
-      TriState.ignored => (Icons.check_box_outline_blank, scheme.outline),
+      // Not `outline`: a control needs 3:1 against its background, and
+      // the hairline border colour is 1.22:1.
+      TriState.ignored => (
+        Icons.check_box_outline_blank,
+        scheme.onSurfaceVariant,
+      ),
       TriState.included => (Icons.check_box_outlined, scheme.primary),
       // Distinct GLYPH, not just a distinct colour — "exclude" has to be
       // legible without relying on colour vision.
