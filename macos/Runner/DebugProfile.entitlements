@@ -28,5 +28,16 @@
 	-->
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<!--
+		REQUIRED for every file and folder picker: Restore, backup export,
+		and choosing the downloads folder. Inside the sandbox NSOpenPanel /
+		NSSavePanel return nothing without it, which callers read as
+		"cancelled" — the same silent-nothing failure the Windows folder
+		picker had. Read-write because export and the downloads folder
+		both write. The grant lasts for the session only; keeping a picked
+		folder across launches needs security-scoped bookmarks.
+	-->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
 </dict>
 </plist>
