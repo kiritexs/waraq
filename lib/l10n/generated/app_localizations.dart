@@ -1430,6 +1430,36 @@ abstract class AppLocalizations {
   /// **'Wide'**
   String get readerMarginWide;
 
+  /// Reader setting: how wide the text column may grow on a wide window (desktop / tablet)
+  ///
+  /// In en, this message translates to:
+  /// **'Text width'**
+  String get readerSettingsTextWidth;
+
+  /// Text width preset — about 55 characters per line
+  ///
+  /// In en, this message translates to:
+  /// **'Narrow'**
+  String get readerTextWidthNarrow;
+
+  /// Text width preset — about 70 characters per line (default)
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get readerTextWidthNormal;
+
+  /// Text width preset — about 95 characters per line
+  ///
+  /// In en, this message translates to:
+  /// **'Wide'**
+  String get readerTextWidthWide;
+
+  /// Text width preset — the whole window
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get readerTextWidthFull;
+
   /// Title of the chapters list sheet
   ///
   /// In en, this message translates to:

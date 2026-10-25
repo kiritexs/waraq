@@ -141,16 +141,73 @@ enum ReaderMargin {
 
   /// Horizontal padding in logical pixels applied around the reader
   /// body column. Wider spread than the original 12/24/40 so the
-  /// difference reads on both phone and desktop. The reader body is
-  /// also max-width-capped (see ReaderScreen) so on wide windows the
-  /// margin acts against a sensible 700dp column instead of the full
-  /// window width.
+  /// difference reads on both phone and desktop. On a wide window the
+  /// column itself is capped by [ReaderTextWidth], so the margin acts
+  /// against that column rather than the whole window.
   double get marginPx => switch (this) {
     ReaderMargin.narrow => 8,
     ReaderMargin.normal => 28,
     ReaderMargin.wide => 64,
   };
 }
+
+/// How wide the reading column may grow on a wide window, in characters
+/// per line.
+///
+/// The column used to be a fixed 720 px, centred, with nothing to change
+/// it: on a maximised desktop window the chapter sat in a strip in the
+/// middle of the screen. The cap itself is right — a full 1920 px line is
+/// ~190 characters at 18 sp, three times the 45–75 that reads well, which
+/// is why desktop readers (Kindle, Calibre, Readest) keep a column and let
+/// you size it. So it is sized, not removed.
+///
+/// Counted in CHARACTERS, not pixels, so the line length stays put when
+/// the font grows; a pixel cap held fewer and fewer characters as the
+/// text got bigger. Only a phone-narrow window is never wide enough for
+/// any of these to apply.
+enum ReaderTextWidth {
+  narrow,
+  normal,
+  wide,
+  full;
+
+  static ReaderTextWidth fromKey(String? raw) {
+    return switch (raw) {
+      'narrow' => ReaderTextWidth.narrow,
+      'wide' => ReaderTextWidth.wide,
+      'full' => ReaderTextWidth.full,
+      _ => ReaderTextWidth.normal,
+    };
+  }
+
+  String get key => name;
+
+  /// Characters per line, or null for the whole window.
+  int? get charsPerLine => switch (this) {
+    ReaderTextWidth.narrow => 55,
+    ReaderTextWidth.normal => 70,
+    ReaderTextWidth.wide => 95,
+    ReaderTextWidth.full => null,
+  };
+
+  /// The widest the reading column may be, margins included.
+  ///
+  /// [fontSize] is the size the text is actually drawn at — after the
+  /// system text scale — so "70 characters" means 70 of the glyphs on
+  /// screen. A glyph averages about half an em across, the usual
+  /// typographic estimate for body text in Latin and Arabic alike. At
+  /// 18 sp with normal margins, `normal` comes to 686 px — where the old
+  /// fixed 720 px cap sat.
+  double maxColumnWidth({required double fontSize, required double marginPx}) {
+    final chars = charsPerLine;
+    if (chars == null) return double.infinity;
+    return chars * fontSize * kReaderGlyphEm + 2 * marginPx;
+  }
+}
+
+/// The average advance of a body-text glyph, as a fraction of the font
+/// size. See [ReaderTextWidth.maxColumnWidth].
+const double kReaderGlyphEm = 0.5;
 
 /// Reader-screen theme preset — INDEPENDENT of the app chrome theme.
 /// A user can read in Sepia while the rest of the app sits in Dark,
@@ -295,6 +352,10 @@ class AppSettingKeys {
   /// / `wide`). Default `normal`. The screen converts this to a
   /// concrete pixel padding (16 / 24 / 40 dp).
   static const String readerMargin = 'reader_margin';
+
+  /// Reader column width on wide windows — `ReaderTextWidth.key`
+  /// (`narrow` / `normal` / `wide` / `full`). Default `normal`.
+  static const String readerTextWidth = 'reader_text_width';
 
   /// Paragraph spacing in em — clamped 0.4–1.5, default 0.7 per §19.5.
   /// Stored as a fixed-point string ('0.7').
@@ -679,6 +740,17 @@ class AppSettingsService {
 
   Stream<ReaderMargin> watchReaderMargin() {
     return watch(AppSettingKeys.readerMargin).map(ReaderMargin.fromKey);
+  }
+
+  Future<ReaderTextWidth> getReaderTextWidth() async {
+    return ReaderTextWidth.fromKey(await get(AppSettingKeys.readerTextWidth));
+  }
+
+  Future<void> setReaderTextWidth(ReaderTextWidth value) =>
+      set(AppSettingKeys.readerTextWidth, value.key);
+
+  Stream<ReaderTextWidth> watchReaderTextWidth() {
+    return watch(AppSettingKeys.readerTextWidth).map(ReaderTextWidth.fromKey);
   }
 
   /// Paragraph spacing in em — clamped 0.4–1.5, default 0.7 (§19.5).
@@ -1408,6 +1480,10 @@ final readerTextAlignProvider = StreamProvider<ReaderTextAlign>((ref) {
 
 final readerMarginProvider = StreamProvider<ReaderMargin>((ref) {
   return ref.watch(appSettingsServiceProvider).watchReaderMargin();
+});
+
+final readerTextWidthProvider = StreamProvider<ReaderTextWidth>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderTextWidth();
 });
 
 /// Reactive paragraph spacing in em (double, 0.4–1.5).

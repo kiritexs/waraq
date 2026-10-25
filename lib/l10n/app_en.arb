@@ -960,6 +960,26 @@
   "@readerMarginWide": {
     "description": "Horizontal margin preset — generous padding"
   },
+  "readerSettingsTextWidth": "Text width",
+  "@readerSettingsTextWidth": {
+    "description": "Reader setting: how wide the text column may grow on a wide window (desktop / tablet)"
+  },
+  "readerTextWidthNarrow": "Narrow",
+  "@readerTextWidthNarrow": {
+    "description": "Text width preset — about 55 characters per line"
+  },
+  "readerTextWidthNormal": "Normal",
+  "@readerTextWidthNormal": {
+    "description": "Text width preset — about 70 characters per line (default)"
+  },
+  "readerTextWidthWide": "Wide",
+  "@readerTextWidthWide": {
+    "description": "Text width preset — about 95 characters per line"
+  },
+  "readerTextWidthFull": "Full",
+  "@readerTextWidthFull": {
+    "description": "Text width preset — the whole window"
+  },
   "readerChaptersTitle": "Chapters",
   "@readerChaptersTitle": {
     "description": "Title of the chapters list sheet"

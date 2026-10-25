@@ -65,6 +65,9 @@ class SettingsReaderScreen extends ConsumerWidget {
               margin:
                   ref.watch(readerMarginProvider).valueOrNull ??
                   ReaderMargin.normal,
+              textWidth:
+                  ref.watch(readerTextWidthProvider).valueOrNull ??
+                  ReaderTextWidth.normal,
               immersive: ref.watch(readerImmersiveProvider).valueOrNull ?? true,
               keepScreenOn:
                   ref.watch(readerKeepScreenOnProvider).valueOrNull ?? false,
@@ -78,6 +81,7 @@ class SettingsReaderScreen extends ConsumerWidget {
               onParagraphSpacingChanged: svc.setReaderParagraphSpacing,
               onTextAlignChanged: svc.setReaderTextAlign,
               onMarginChanged: svc.setReaderMargin,
+              onTextWidthChanged: svc.setReaderTextWidth,
               onImmersiveChanged: svc.setReaderImmersive,
               onKeepScreenOnChanged: svc.setReaderKeepScreenOn,
               onShowProgressChanged: svc.setReaderShowProgress,

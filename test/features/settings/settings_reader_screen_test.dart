@@ -34,6 +34,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   _storedValuesReachTheScreen();
+  _textWidth();
   testWidgets('renders Reader section + Typography section + all preset rows', (
     tester,
   ) async {
@@ -99,6 +100,96 @@ void main() {
     final svc = AppSettingsService(db);
     expect(await svc.getReaderThemePreset(), ReaderThemePreset.sepia);
 
+    await _settle(tester);
+  });
+}
+
+// ── Text width: only where it can matter ─────────────────────────────
+//
+// On a phone-narrow window no width option changes anything, so the row
+// is not offered there; on a desktop window it is, and the choice sticks.
+void _textWidth() {
+  void sizeWindow(WidgetTester tester, Size size) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+  }
+
+  Future<void> scrollTo(WidgetTester tester, String label) =>
+      tester.dragUntilVisible(
+        find.text(label),
+        find.byType(Scrollable).first,
+        const Offset(0, -220),
+      );
+
+  testWidgets('a desktop window offers Text width, and Full persists', (
+    tester,
+  ) async {
+    sizeWindow(tester, const Size(1280, 900));
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'Text width');
+    // The label can be on screen with its segments still below the fold.
+    await tester.ensureVisible(find.text('Full'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Full'));
+    await tester.pumpAndSettle();
+
+    expect(
+      await AppSettingsService(db).getReaderTextWidth(),
+      ReaderTextWidth.full,
+    );
+    await _settle(tester);
+  });
+
+  testWidgets('a phone does not show a control that would do nothing', (
+    tester,
+  ) async {
+    sizeWindow(tester, const Size(400, 900));
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+    // Margin sits just above where Text width would be.
+    await scrollTo(tester, 'Margin');
+
+    expect(find.text('Text width'), findsNothing);
+    await _settle(tester);
+  });
+
+  testWidgets('four width options fit the 400 px desktop side panel', (
+    tester,
+  ) async {
+    // The in-reader sheet becomes a 400 px side panel on a wide window —
+    // the tightest place these four labelled segments render.
+    sizeWindow(tester, const Size(1280, 900));
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(width: 400, child: SettingsReaderScreen()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'Text width');
+
+    expect(find.text('Full'), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'the segments overflowed');
     await _settle(tester);
   });
 }

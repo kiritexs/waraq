@@ -742,6 +742,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerMarginWide => 'Wide';
 
   @override
+  String get readerSettingsTextWidth => 'Text width';
+
+  @override
+  String get readerTextWidthNarrow => 'Narrow';
+
+  @override
+  String get readerTextWidthNormal => 'Normal';
+
+  @override
+  String get readerTextWidthWide => 'Wide';
+
+  @override
+  String get readerTextWidthFull => 'Full';
+
+  @override
   String get readerChaptersTitle => 'Chapters';
 
   @override

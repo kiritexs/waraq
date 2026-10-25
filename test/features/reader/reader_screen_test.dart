@@ -566,6 +566,64 @@ void main() {
     },
   );
 
+  // On a wide window the text column used to be a fixed 720 px, centred,
+  // whatever the window and whatever the font: a maximised desktop reader
+  // was a strip in the middle of the screen with no way to widen it.
+  group('text column on a wide window', () {
+    Future<double> columnWidth(
+      WidgetTester tester, {
+      ReaderTextWidth? textWidth,
+      int? fontSize,
+    }) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      final svc = AppSettingsService(seeded.db);
+      if (textWidth != null) await svc.setReaderTextWidth(textWidth);
+      if (fontSize != null) await svc.setReaderFontSize(fontSize);
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: const {
+              'paragraphs': ['A paragraph of the chapter.'],
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final width = tester.getSize(find.byType(ListView)).width;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      return width;
+    }
+
+    testWidgets('by default it is a readable ~70 characters, centred', (
+      tester,
+    ) async {
+      expect(
+        await columnWidth(tester),
+        ReaderTextWidth.normal.maxColumnWidth(fontSize: 18, marginPx: 28),
+      );
+    });
+
+    testWidgets('Full gives the text the whole window', (tester) async {
+      expect(await columnWidth(tester, textWidth: ReaderTextWidth.full), 1920);
+    });
+
+    testWidgets('a bigger font gets a wider column, not shorter lines', (
+      tester,
+    ) async {
+      expect(
+        await columnWidth(tester, fontSize: 24),
+        ReaderTextWidth.normal.maxColumnWidth(fontSize: 24, marginPx: 28),
+      );
+    });
+  });
+
   testWidgets('incognito mode leaves no trace of the session', (tester) async {
     // The whole promise of incognito is negative — nothing is written.
     // That is only checkable by exercising the same session that DOES

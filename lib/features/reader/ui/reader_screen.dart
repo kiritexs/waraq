@@ -158,6 +158,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   double _readerParagraphSpacing = 0.7;
   ReaderTextAlign _readerTextAlign = ReaderTextAlign.start;
   ReaderMargin _readerMargin = ReaderMargin.normal;
+  ReaderTextWidth _readerTextWidth = ReaderTextWidth.normal;
   bool _keepScreenOn = false;
 
   /// Hide the SYSTEM bars along with the reader's own chrome.
@@ -188,6 +189,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final paragraphSpacing = await svc.getReaderParagraphSpacing();
       final textAlign = await svc.getReaderTextAlign();
       final margin = await svc.getReaderMargin();
+      final textWidth = await svc.getReaderTextWidth();
       final keepScreenOn = await svc.getReaderKeepScreenOn();
       final immersive = await svc.getReaderImmersive();
       if (!mounted) return;
@@ -200,6 +202,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _readerParagraphSpacing = paragraphSpacing;
         _readerTextAlign = textAlign;
         _readerMargin = margin;
+        _readerTextWidth = textWidth;
         _keepScreenOn = keepScreenOn;
       });
       // Applied after the snapshot lands, so a reader opened with the
@@ -716,11 +719,19 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final isOffline = cached.fromDownload;
 
     final marginPx = _readerMargin.marginPx;
+    // The column cap in characters, measured at the size the text is
+    // actually drawn — the system text scale included.
+    final columnMaxWidth = _readerTextWidth.maxColumnWidth(
+      fontSize: MediaQuery.textScalerOf(
+        context,
+      ).scale(_readerFontSize.toDouble()),
+      marginPx: marginPx,
+    );
     // ≥ 600 dp → desktop / tablet: floating dock anchored to the
     // bottom-trailing corner (BR in LTR, BL in RTL). Compact pill,
     // mouse-reachable. < 600 dp → mobile: full-width bottom bar in
     // the thumb zone.
-    final isWide = MediaQuery.sizeOf(context).width >= 600;
+    final isWide = MediaQuery.sizeOf(context).width >= kReaderWideWindow;
 
     return Directionality(
       textDirection: direction,
@@ -834,14 +845,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                         controller: _scrollController,
                                         thumbVisibility:
                                             isDesktopPlatform && _chromeVisible,
-                                        // Cap the reader column to a book-page width on
-                                        // desktop/tablets (lines > ~75 chars hurt
-                                        // readability); the scrollbar above stays at the
-                                        // window edge regardless.
+                                        // Cap the reader column on wide windows to the
+                                        // chosen line length (`ReaderTextWidth`, in
+                                        // characters — a fixed 720 px used to strand the
+                                        // text in the middle of a desktop window with no
+                                        // way to widen it). The scrollbar above stays at
+                                        // the window edge regardless.
                                         child: Center(
                                           child: ConstrainedBox(
-                                            constraints: const BoxConstraints(
-                                              maxWidth: 720,
+                                            constraints: BoxConstraints(
+                                              maxWidth: columnMaxWidth,
                                             ),
                                             child: ListView.builder(
                                               controller: _scrollController,
@@ -1011,6 +1024,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         paragraphSpacing: _readerParagraphSpacing,
         textAlign: _readerTextAlign,
         margin: _readerMargin,
+        textWidth: _readerTextWidth,
         immersive: _immersive,
         keepScreenOn: _keepScreenOn,
         // Read live rather than from a mirrored field: this one is also
@@ -1057,6 +1071,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         onMarginChanged: (v) {
           svc.setReaderMargin(v);
           setState(() => _readerMargin = v);
+        },
+        onTextWidthChanged: (v) {
+          svc.setReaderTextWidth(v);
+          setState(() => _readerTextWidth = v);
         },
       ),
     );

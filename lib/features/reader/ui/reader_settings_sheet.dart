@@ -33,6 +33,7 @@ class ReaderSettingsBundle {
     required this.paragraphSpacing,
     required this.textAlign,
     required this.margin,
+    required this.textWidth,
     required this.immersive,
     required this.keepScreenOn,
     required this.showProgress,
@@ -43,6 +44,7 @@ class ReaderSettingsBundle {
     required this.onParagraphSpacingChanged,
     required this.onTextAlignChanged,
     required this.onMarginChanged,
+    required this.onTextWidthChanged,
     required this.onImmersiveChanged,
     required this.onKeepScreenOnChanged,
     required this.onShowProgressChanged,
@@ -55,6 +57,9 @@ class ReaderSettingsBundle {
   final double paragraphSpacing;
   final ReaderTextAlign textAlign;
   final ReaderMargin margin;
+
+  /// How wide the text column may grow on a wide window.
+  final ReaderTextWidth textWidth;
 
   /// Hide the SYSTEM bars along with the reader's own chrome.
   final bool immersive;
@@ -73,11 +78,17 @@ class ReaderSettingsBundle {
   final ValueChanged<double> onParagraphSpacingChanged;
   final ValueChanged<ReaderTextAlign> onTextAlignChanged;
   final ValueChanged<ReaderMargin> onMarginChanged;
+  final ValueChanged<ReaderTextWidth> onTextWidthChanged;
   final ValueChanged<bool> onImmersiveChanged;
   final ValueChanged<bool> onKeepScreenOnChanged;
   final ValueChanged<bool> onShowProgressChanged;
   final ValueChanged<bool> onShowImagesChanged;
 }
+
+/// The window width from which the reader lays out for desktop / tablet:
+/// a corner dock instead of a full-width bar, and a text column that
+/// [ReaderTextWidth] can size.
+const double kReaderWideWindow = 600;
 
 /// Opens the reader settings sheet — bottom modal on phones,
 /// trailing-edge side panel on tablet / desktop. See
@@ -136,6 +147,7 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
   late double _paragraphSpacing = widget.bundle.paragraphSpacing;
   late ReaderTextAlign _textAlign = widget.bundle.textAlign;
   late ReaderMargin _margin = widget.bundle.margin;
+  late ReaderTextWidth _textWidth = widget.bundle.textWidth;
   late bool _immersive = widget.bundle.immersive;
   late bool _keepScreenOn = widget.bundle.keepScreenOn;
   late bool _showProgress = widget.bundle.showProgress;
@@ -170,6 +182,7 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
     }
     if (b.textAlign != o.textAlign) _textAlign = b.textAlign;
     if (b.margin != o.margin) _margin = b.margin;
+    if (b.textWidth != o.textWidth) _textWidth = b.textWidth;
     if (b.immersive != o.immersive) _immersive = b.immersive;
     if (b.keepScreenOn != o.keepScreenOn) _keepScreenOn = b.keepScreenOn;
     if (b.showProgress != o.showProgress) _showProgress = b.showProgress;
@@ -283,6 +296,40 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
                   widget.bundle.onMarginChanged(v);
                 },
               ),
+              // Only where it can matter: no width option changes anything
+              // on a phone-narrow window, and a control that visibly does
+              // nothing reads as broken.
+              if (MediaQuery.sizeOf(context).width >= kReaderWideWindow)
+                _SegmentedRow(
+                  label: t.readerSettingsTextWidth,
+                  options: [
+                    (
+                      ReaderTextWidth.narrow,
+                      t.readerTextWidthNarrow,
+                      Icons.compress_outlined,
+                    ),
+                    (
+                      ReaderTextWidth.normal,
+                      t.readerTextWidthNormal,
+                      Icons.width_normal_outlined,
+                    ),
+                    (
+                      ReaderTextWidth.wide,
+                      t.readerTextWidthWide,
+                      Icons.width_wide_outlined,
+                    ),
+                    (
+                      ReaderTextWidth.full,
+                      t.readerTextWidthFull,
+                      Icons.width_full_outlined,
+                    ),
+                  ],
+                  selected: _textWidth,
+                  onChanged: (v) {
+                    setState(() => _textWidth = v);
+                    widget.bundle.onTextWidthChanged(v);
+                  },
+                ),
             ],
           ),
           AppSectionHeader(t.readerSettingsReadingSection),

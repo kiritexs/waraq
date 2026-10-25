@@ -743,6 +743,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get readerMarginWide => 'واسعة';
 
   @override
+  String get readerSettingsTextWidth => 'عرض النص';
+
+  @override
+  String get readerTextWidthNarrow => 'ضيق';
+
+  @override
+  String get readerTextWidthNormal => 'عادي';
+
+  @override
+  String get readerTextWidthWide => 'واسع';
+
+  @override
+  String get readerTextWidthFull => 'كامل';
+
+  @override
   String get readerChaptersTitle => 'الفصول';
 
   @override
