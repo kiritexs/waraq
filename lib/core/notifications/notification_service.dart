@@ -25,9 +25,13 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale, basicLocaleListResolution;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+import '../database/database_provider.dart';
+import '../settings/app_settings_service.dart';
 import '../utils/logger.dart';
 
 /// Stable ids. Reusing an id REPLACES the notification rather than
@@ -117,6 +121,26 @@ abstract class NotificationService {
   Future<void> cancelAll();
 }
 
+/// The language notifications are written in.
+///
+/// The user's in-app choice, else the system's preferences, resolved
+/// against what the app ships exactly the way `MaterialApp` resolves it,
+/// so the notification shade and the app never disagree. Read from the
+/// settings table rather than the widget tree because the background
+/// update job posts with no widget tree at all.
+Future<Locale> resolveNotificationLocale(AppSettingsService settings) async {
+  Locale? chosen;
+  try {
+    chosen = await settings.getLocale();
+  } catch (_) {
+    // Fall through to the system's languages.
+  }
+  return basicLocaleListResolution(
+    chosen != null ? [chosen] : PlatformDispatcher.instance.locales,
+    AppLocalizations.supportedLocales,
+  );
+}
+
 /// How many chapter names a per-novel notification lists before it
 /// summarises. Mihon's number, and for the same reason: past a handful
 /// the list stops being readable at a glance and the count carries more
@@ -124,11 +148,23 @@ abstract class NotificationService {
 const int kMaxListedChapters = 5;
 
 class LocalNotificationService implements NotificationService {
-  LocalNotificationService([FlutterLocalNotificationsPlugin? plugin])
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  LocalNotificationService({
+    FlutterLocalNotificationsPlugin? plugin,
+    Future<Locale> Function()? locale,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+       _locale =
+           locale ??
+           (() async => basicLocaleListResolution(
+             PlatformDispatcher.instance.locales,
+             AppLocalizations.supportedLocales,
+           ));
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final Future<Locale> Function() _locale;
   bool _ready = false;
+
+  /// The language the channels were last created in. See [_strings].
+  Locale? _channelsLocale;
 
   /// Held so two callers that both `init()` before either finishes wait
   /// on the SAME initialization rather than each running one. The
@@ -178,7 +214,9 @@ class LocalNotificationService implements NotificationService {
         onDidReceiveNotificationResponse: (response) =>
             onTap?.call(response.payload),
       );
-      await _createChannels();
+      final locale = await _currentLocale();
+      await _createChannels(lookupAppLocalizations(locale));
+      _channelsLocale = locale;
       _ready = true;
     } catch (e) {
       // A device that cannot do notifications must not take the app
@@ -191,22 +229,59 @@ class LocalNotificationService implements NotificationService {
     }
   }
 
-  Future<void> _createChannels() async {
+  Future<Locale> _currentLocale() async {
+    try {
+      return await _locale();
+    } catch (_) {
+      return const Locale('en');
+    }
+  }
+
+  /// The strings for the language the app is in right now.
+  ///
+  /// Resolved per post, not once, so a change of language shows on the
+  /// very next notification. Android fixes a channel's name when the
+  /// channel is created, and the name and description are the one thing
+  /// an app may still update by creating it again — so a change of
+  /// language re-creates the channels too, and system settings follow.
+  Future<AppLocalizations> _strings() async {
+    final locale = await _currentLocale();
+    final t = lookupAppLocalizations(locale);
+    if (locale != _channelsLocale) {
+      try {
+        await _createChannels(t);
+        _channelsLocale = locale;
+      } catch (e) {
+        // Posting still works under the old names; try again next time.
+        log.w('[notifications] could not rename channels: $e');
+      }
+    }
+    return t;
+  }
+
+  static String _channelName(AppLocalizations t, String channel) =>
+      switch (channel) {
+        NotificationChannels.newChapters => t.notificationChannelNewChapters,
+        NotificationChannels.progress => t.notificationChannelProgress,
+        _ => t.notificationChannelDownloads,
+      };
+
+  Future<void> _createChannels(AppLocalizations t) async {
     final android = _android;
     if (android == null) return;
     await android.createNotificationChannel(
-      const AndroidNotificationChannel(
+      AndroidNotificationChannel(
         NotificationChannels.newChapters,
-        'New chapters',
-        description: 'Chapters found for novels in your library.',
+        t.notificationChannelNewChapters,
+        description: t.notificationChannelNewChaptersDescription,
         importance: Importance.defaultImportance,
       ),
     );
     await android.createNotificationChannel(
-      const AndroidNotificationChannel(
+      AndroidNotificationChannel(
         NotificationChannels.progress,
-        'Checking for updates',
-        description: 'The progress bar shown while your library is checked.',
+        t.notificationChannelProgress,
+        description: t.notificationChannelProgressDescription,
         // Low: a progress bar that pings and lights the screen for
         // something the user did not ask for in this moment is the
         // fastest way to get every channel muted.
@@ -215,10 +290,10 @@ class LocalNotificationService implements NotificationService {
       ),
     );
     await android.createNotificationChannel(
-      const AndroidNotificationChannel(
+      AndroidNotificationChannel(
         NotificationChannels.downloads,
-        'Downloads',
-        description: 'Download completion and failures.',
+        t.notificationChannelDownloads,
+        description: t.notificationChannelDownloadsDescription,
         importance: Importance.low,
         showBadge: false,
       ),
@@ -270,11 +345,16 @@ class LocalNotificationService implements NotificationService {
     required int totalNew,
   }) async {
     if (!_ready) return;
+    final t = await _strings();
     final listed = chapterNames.take(kMaxListedChapters).toList();
     final remaining = totalNew - listed.length;
-    final lines = [...listed, if (remaining > 0) '+ $remaining more'];
+    final lines = [
+      ...listed,
+      if (remaining > 0) t.notificationMoreChapters(remaining),
+    ];
 
     await _post(
+      t,
       // Offsetting by the novel id keeps one notification PER NOVEL:
       // a second sweep updates that novel's entry rather than adding a
       // duplicate beside it.
@@ -294,10 +374,15 @@ class LocalNotificationService implements NotificationService {
     required int chapterCount,
   }) async {
     if (!_ready) return;
+    final t = await _strings();
     await _post(
+      t,
       id: NotificationIds.newChaptersSummary,
-      title: 'New chapters',
-      body: '$chapterCount chapters in $novelCount novels',
+      title: t.notificationNewChaptersTitle,
+      body: t.notificationNewChaptersSummary(
+        t.notificationChapterCount(chapterCount),
+        t.notificationNovelCount(novelCount),
+      ),
       channel: NotificationChannels.newChapters,
       payload: jsonEncode({'type': 'updates'}),
       group: NotificationChannels.newChaptersGroup,
@@ -312,9 +397,11 @@ class LocalNotificationService implements NotificationService {
     required int total,
   }) async {
     if (!_ready) return;
+    final t = await _strings();
     await _post(
+      t,
       id: NotificationIds.librarySweepProgress,
-      title: 'Checking for updates',
+      title: t.notificationChannelProgress,
       body: novelTitle,
       channel: NotificationChannels.progress,
       // Ongoing + not-dismissible while it runs, so it behaves like the
@@ -328,10 +415,12 @@ class LocalNotificationService implements NotificationService {
   @override
   Future<void> showSweepFailed({required int failedCount}) async {
     if (!_ready) return;
+    final t = await _strings();
     await _post(
+      t,
       id: NotificationIds.librarySweepError,
-      title: "Some sources didn't respond",
-      body: '$failedCount novels could not be checked',
+      title: t.notificationSweepFailedTitle,
+      body: t.notificationSweepFailedBody(failedCount),
       channel: NotificationChannels.progress,
       payload: jsonEncode({'type': 'updates'}),
     );
@@ -344,9 +433,11 @@ class LocalNotificationService implements NotificationService {
     required int total,
   }) async {
     if (!_ready) return;
+    final t = await _strings();
     await _post(
+      t,
       id: NotificationIds.downloadProgress,
-      title: 'Downloading',
+      title: t.notificationDownloading,
       body: chapterName,
       channel: NotificationChannels.downloads,
       ongoing: true,
@@ -361,20 +452,23 @@ class LocalNotificationService implements NotificationService {
     required int failed,
   }) async {
     if (!_ready) return;
+    final t = await _strings();
     await _post(
+      t,
       id: NotificationIds.downloadComplete,
       title: failed == 0
-          ? 'Downloads finished'
-          : 'Downloads finished with errors',
+          ? t.notificationDownloadsFinished
+          : t.notificationDownloadsFinishedWithErrors,
       body: failed == 0
-          ? '$completed chapters downloaded'
-          : '$completed downloaded, $failed failed',
+          ? t.notificationDownloadsDoneBody(completed)
+          : t.notificationDownloadsPartialBody(completed, failed),
       channel: NotificationChannels.downloads,
       payload: jsonEncode({'type': 'downloads'}),
     );
   }
 
-  Future<void> _post({
+  Future<void> _post(
+    AppLocalizations t, {
     required int id,
     required String title,
     required String body,
@@ -395,7 +489,7 @@ class LocalNotificationService implements NotificationService {
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             channel,
-            channel,
+            _channelName(t, channel),
             styleInformation: style,
             groupKey: group,
             setAsGroupSummary: isGroupSummary,
@@ -494,7 +588,11 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
     case TargetPlatform.android:
     case TargetPlatform.iOS:
     case TargetPlatform.macOS:
-      return LocalNotificationService();
+      return LocalNotificationService(
+        locale: () => resolveNotificationLocale(
+          AppSettingsService(ref.read(databaseProvider)),
+        ),
+      );
     case TargetPlatform.windows:
     case TargetPlatform.linux:
     case TargetPlatform.fuchsia:

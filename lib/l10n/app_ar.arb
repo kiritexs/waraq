@@ -1071,5 +1071,23 @@
         "type": "int"
       }
     }
-  }
+  },
+  "notificationChannelNewChapters": "فصول جديدة",
+  "notificationChannelNewChaptersDescription": "فصول جديدة عُثر عليها لروايات في مكتبتك.",
+  "notificationChannelProgress": "التحقق من التحديثات",
+  "notificationChannelProgressDescription": "شريط التقدّم الذي يظهر أثناء فحص مكتبتك.",
+  "notificationChannelDownloads": "التنزيلات",
+  "notificationChannelDownloadsDescription": "اكتمال التنزيلات وإخفاقها.",
+  "notificationNewChaptersTitle": "فصول جديدة",
+  "notificationMoreChapters": "+ {count} أخرى",
+  "notificationChapterCount": "{count, plural, zero{لا فصول} one{فصل واحد} two{فصلان} few{{count} فصول} many{{count} فصلًا} other{{count} فصل}}",
+  "notificationNovelCount": "{count, plural, zero{لا روايات} one{رواية واحدة} two{روايتان} few{{count} روايات} many{{count} رواية} other{{count} رواية}}",
+  "notificationNewChaptersSummary": "{chapters} في {novels}",
+  "notificationSweepFailedTitle": "لم تستجب بعض المصادر",
+  "notificationSweepFailedBody": "{count, plural, zero{لم يتعذّر فحص أي رواية} one{تعذّر فحص رواية واحدة} two{تعذّر فحص روايتين} few{تعذّر فحص {count} روايات} many{تعذّر فحص {count} رواية} other{تعذّر فحص {count} رواية}}",
+  "notificationDownloading": "جارٍ التنزيل",
+  "notificationDownloadsFinished": "اكتملت التنزيلات",
+  "notificationDownloadsFinishedWithErrors": "اكتملت التنزيلات مع أخطاء",
+  "notificationDownloadsDoneBody": "{count, plural, zero{لم يُنزَّل أي فصل} one{نُزِّل فصل واحد} two{نُزِّل فصلان} few{نُزِّلت {count} فصول} many{نُزِّل {count} فصلًا} other{نُزِّل {count} فصل}}",
+  "notificationDownloadsPartialBody": "نُزِّل {completed}، وفشل {failed}"
 }

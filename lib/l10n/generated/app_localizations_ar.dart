@@ -2306,4 +2306,116 @@ class AppLocalizationsAr extends AppLocalizations {
   String settingsCleanupDone(int novels) {
     return 'تمت إزالة $novels رواية.';
   }
+
+  @override
+  String get notificationChannelNewChapters => 'فصول جديدة';
+
+  @override
+  String get notificationChannelNewChaptersDescription =>
+      'فصول جديدة عُثر عليها لروايات في مكتبتك.';
+
+  @override
+  String get notificationChannelProgress => 'التحقق من التحديثات';
+
+  @override
+  String get notificationChannelProgressDescription =>
+      'شريط التقدّم الذي يظهر أثناء فحص مكتبتك.';
+
+  @override
+  String get notificationChannelDownloads => 'التنزيلات';
+
+  @override
+  String get notificationChannelDownloadsDescription =>
+      'اكتمال التنزيلات وإخفاقها.';
+
+  @override
+  String get notificationNewChaptersTitle => 'فصول جديدة';
+
+  @override
+  String notificationMoreChapters(int count) {
+    return '+ $count أخرى';
+  }
+
+  @override
+  String notificationChapterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فصل',
+      many: '$count فصلًا',
+      few: '$count فصول',
+      two: 'فصلان',
+      one: 'فصل واحد',
+      zero: 'لا فصول',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notificationNovelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count رواية',
+      many: '$count رواية',
+      few: '$count روايات',
+      two: 'روايتان',
+      one: 'رواية واحدة',
+      zero: 'لا روايات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notificationNewChaptersSummary(String chapters, String novels) {
+    return '$chapters في $novels';
+  }
+
+  @override
+  String get notificationSweepFailedTitle => 'لم تستجب بعض المصادر';
+
+  @override
+  String notificationSweepFailedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تعذّر فحص $count رواية',
+      many: 'تعذّر فحص $count رواية',
+      few: 'تعذّر فحص $count روايات',
+      two: 'تعذّر فحص روايتين',
+      one: 'تعذّر فحص رواية واحدة',
+      zero: 'لم يتعذّر فحص أي رواية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notificationDownloading => 'جارٍ التنزيل';
+
+  @override
+  String get notificationDownloadsFinished => 'اكتملت التنزيلات';
+
+  @override
+  String get notificationDownloadsFinishedWithErrors =>
+      'اكتملت التنزيلات مع أخطاء';
+
+  @override
+  String notificationDownloadsDoneBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'نُزِّل $count فصل',
+      many: 'نُزِّل $count فصلًا',
+      few: 'نُزِّلت $count فصول',
+      two: 'نُزِّل فصلان',
+      one: 'نُزِّل فصل واحد',
+      zero: 'لم يُنزَّل أي فصل',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notificationDownloadsPartialBody(int completed, int failed) {
+    return 'نُزِّل $completed، وفشل $failed';
+  }
 }

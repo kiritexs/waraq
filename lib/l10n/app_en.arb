@@ -2476,5 +2476,118 @@
         "type": "int"
       }
     }
+  },
+  "notificationChannelNewChapters": "New chapters",
+  "@notificationChannelNewChapters": {
+    "description": "Android notification channel name, shown in system settings"
+  },
+  "notificationChannelNewChaptersDescription": "Chapters found for novels in your library.",
+  "@notificationChannelNewChaptersDescription": {
+    "description": "Android notification channel description, shown in system settings"
+  },
+  "notificationChannelProgress": "Checking for updates",
+  "@notificationChannelProgress": {
+    "description": "Android notification channel name for the library-check progress bar"
+  },
+  "notificationChannelProgressDescription": "The progress bar shown while your library is checked.",
+  "@notificationChannelProgressDescription": {
+    "description": "Android notification channel description for the library-check progress bar"
+  },
+  "notificationChannelDownloads": "Downloads",
+  "@notificationChannelDownloads": {
+    "description": "Android notification channel name for download results"
+  },
+  "notificationChannelDownloadsDescription": "Download completion and failures.",
+  "@notificationChannelDownloadsDescription": {
+    "description": "Android notification channel description for download results"
+  },
+  "notificationNewChaptersTitle": "New chapters",
+  "@notificationNewChaptersTitle": {
+    "description": "Title of the notification that summarises a library check's new chapters"
+  },
+  "notificationMoreChapters": "+ {count} more",
+  "@notificationMoreChapters": {
+    "description": "Last line of a novel's new-chapters notification when more chapters were found than are listed",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationChapterCount": "{count, plural, one{1 chapter} other{{count} chapters}}",
+  "@notificationChapterCount": {
+    "description": "Chapter count inside notificationNewChaptersSummary",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationNovelCount": "{count, plural, one{1 novel} other{{count} novels}}",
+  "@notificationNovelCount": {
+    "description": "Novel count inside notificationNewChaptersSummary",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationNewChaptersSummary": "{chapters} in {novels}",
+  "@notificationNewChaptersSummary": {
+    "description": "Body of the new-chapters summary notification, e.g. '12 chapters in 3 novels'",
+    "placeholders": {
+      "chapters": {
+        "type": "String"
+      },
+      "novels": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationSweepFailedTitle": "Some sources didn't respond",
+  "@notificationSweepFailedTitle": {
+    "description": "Title of the notification posted when a library check could not reach some sources"
+  },
+  "notificationSweepFailedBody": "{count, plural, one{1 novel could not be checked} other{{count} novels could not be checked}}",
+  "@notificationSweepFailedBody": {
+    "description": "Body of the notification posted when a library check could not reach some sources",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationDownloading": "Downloading",
+  "@notificationDownloading": {
+    "description": "Title of the in-place download progress notification"
+  },
+  "notificationDownloadsFinished": "Downloads finished",
+  "@notificationDownloadsFinished": {
+    "description": "Title of the notification posted when a download run finishes cleanly"
+  },
+  "notificationDownloadsFinishedWithErrors": "Downloads finished with errors",
+  "@notificationDownloadsFinishedWithErrors": {
+    "description": "Title of the notification posted when a download run finishes with failures"
+  },
+  "notificationDownloadsDoneBody": "{count, plural, one{1 chapter downloaded} other{{count} chapters downloaded}}",
+  "@notificationDownloadsDoneBody": {
+    "description": "Body of the notification posted when a download run finishes cleanly",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationDownloadsPartialBody": "{completed} downloaded, {failed} failed",
+  "@notificationDownloadsPartialBody": {
+    "description": "Body of the notification posted when a download run finishes with failures",
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
   }
 }

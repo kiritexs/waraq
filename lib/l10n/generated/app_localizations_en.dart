@@ -2286,4 +2286,100 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsCleanupDone(int novels) {
     return 'Removed $novels novels.';
   }
+
+  @override
+  String get notificationChannelNewChapters => 'New chapters';
+
+  @override
+  String get notificationChannelNewChaptersDescription =>
+      'Chapters found for novels in your library.';
+
+  @override
+  String get notificationChannelProgress => 'Checking for updates';
+
+  @override
+  String get notificationChannelProgressDescription =>
+      'The progress bar shown while your library is checked.';
+
+  @override
+  String get notificationChannelDownloads => 'Downloads';
+
+  @override
+  String get notificationChannelDownloadsDescription =>
+      'Download completion and failures.';
+
+  @override
+  String get notificationNewChaptersTitle => 'New chapters';
+
+  @override
+  String notificationMoreChapters(int count) {
+    return '+ $count more';
+  }
+
+  @override
+  String notificationChapterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chapters',
+      one: '1 chapter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notificationNovelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count novels',
+      one: '1 novel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notificationNewChaptersSummary(String chapters, String novels) {
+    return '$chapters in $novels';
+  }
+
+  @override
+  String get notificationSweepFailedTitle => 'Some sources didn\'t respond';
+
+  @override
+  String notificationSweepFailedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count novels could not be checked',
+      one: '1 novel could not be checked',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notificationDownloading => 'Downloading';
+
+  @override
+  String get notificationDownloadsFinished => 'Downloads finished';
+
+  @override
+  String get notificationDownloadsFinishedWithErrors =>
+      'Downloads finished with errors';
+
+  @override
+  String notificationDownloadsDoneBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chapters downloaded',
+      one: '1 chapter downloaded',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notificationDownloadsPartialBody(int completed, int failed) {
+    return '$completed downloaded, $failed failed';
+  }
 }

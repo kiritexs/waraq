@@ -4045,6 +4045,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed {novels} novels.'**
   String settingsCleanupDone(int novels);
+
+  /// Android notification channel name, shown in system settings
+  ///
+  /// In en, this message translates to:
+  /// **'New chapters'**
+  String get notificationChannelNewChapters;
+
+  /// Android notification channel description, shown in system settings
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters found for novels in your library.'**
+  String get notificationChannelNewChaptersDescription;
+
+  /// Android notification channel name for the library-check progress bar
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for updates'**
+  String get notificationChannelProgress;
+
+  /// Android notification channel description for the library-check progress bar
+  ///
+  /// In en, this message translates to:
+  /// **'The progress bar shown while your library is checked.'**
+  String get notificationChannelProgressDescription;
+
+  /// Android notification channel name for download results
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get notificationChannelDownloads;
+
+  /// Android notification channel description for download results
+  ///
+  /// In en, this message translates to:
+  /// **'Download completion and failures.'**
+  String get notificationChannelDownloadsDescription;
+
+  /// Title of the notification that summarises a library check's new chapters
+  ///
+  /// In en, this message translates to:
+  /// **'New chapters'**
+  String get notificationNewChaptersTitle;
+
+  /// Last line of a novel's new-chapters notification when more chapters were found than are listed
+  ///
+  /// In en, this message translates to:
+  /// **'+ {count} more'**
+  String notificationMoreChapters(int count);
+
+  /// Chapter count inside notificationNewChaptersSummary
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 chapter} other{{count} chapters}}'**
+  String notificationChapterCount(int count);
+
+  /// Novel count inside notificationNewChaptersSummary
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 novel} other{{count} novels}}'**
+  String notificationNovelCount(int count);
+
+  /// Body of the new-chapters summary notification, e.g. '12 chapters in 3 novels'
+  ///
+  /// In en, this message translates to:
+  /// **'{chapters} in {novels}'**
+  String notificationNewChaptersSummary(String chapters, String novels);
+
+  /// Title of the notification posted when a library check could not reach some sources
+  ///
+  /// In en, this message translates to:
+  /// **'Some sources didn\'t respond'**
+  String get notificationSweepFailedTitle;
+
+  /// Body of the notification posted when a library check could not reach some sources
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 novel could not be checked} other{{count} novels could not be checked}}'**
+  String notificationSweepFailedBody(int count);
+
+  /// Title of the in-place download progress notification
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading'**
+  String get notificationDownloading;
+
+  /// Title of the notification posted when a download run finishes cleanly
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads finished'**
+  String get notificationDownloadsFinished;
+
+  /// Title of the notification posted when a download run finishes with failures
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads finished with errors'**
+  String get notificationDownloadsFinishedWithErrors;
+
+  /// Body of the notification posted when a download run finishes cleanly
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 chapter downloaded} other{{count} chapters downloaded}}'**
+  String notificationDownloadsDoneBody(int count);
+
+  /// Body of the notification posted when a download run finishes with failures
+  ///
+  /// In en, this message translates to:
+  /// **'{completed} downloaded, {failed} failed'**
+  String notificationDownloadsPartialBody(int completed, int failed);
 }
 
 class _AppLocalizationsDelegate
