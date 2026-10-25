@@ -180,7 +180,8 @@ class _NovelAppState extends ConsumerState<NovelApp>
         // needs its rows to exist before the download reconcile runs,
         // or its files would look like orphans for one whole sweep.
         final local = await ref.read(localLibraryServiceProvider.future);
-        await local.scan();
+        // Throttled: this runs on EVERY resume. See kLocalRescanInterval.
+        await local.scanIfStale();
         return service.reindexIfStale();
       });
     } catch (_) {

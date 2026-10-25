@@ -79,16 +79,29 @@ typedef LocalScanResult = ({int novels, int chapters});
 
 const LocalScanResult emptyLocalScan = (novels: 0, chapters: 0);
 
+/// How often the AUTOMATIC sweep may walk the folder.
+///
+/// It runs on every return to the app, and on Android the folder is a SAF
+/// tree where every directory listing is a round trip to another process,
+/// so a big `local/` folder cost real work on every app switch. Kept in
+/// memory on purpose: the first return after a cold start always scans.
+/// The Scan button on the Local source screen ignores it.
+const Duration kLocalRescanInterval = Duration(minutes: 10);
+
 class LocalLibraryService {
   LocalLibraryService({
     required AppDatabase db,
     required ChapterStore store,
     CoverStorageService? covers,
+    DateTime Function()? clock,
   }) : _db = db,
        _store = store,
-       _covers = covers;
+       _covers = covers,
+       _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
+  final DateTime Function() _clock;
+  DateTime? _lastScanAt;
 
   /// Everything goes through the store rather than `dart:io`, because on
   /// Android the folder is a SAF tree that `dart:io` cannot open at all
@@ -107,6 +120,7 @@ class LocalLibraryService {
   /// sweep would be unusable within a day.
   Future<LocalScanResult> scan() async {
     if (!_store.isReady) return emptyLocalScan;
+    _lastScanAt = _clock();
 
     var novels = 0;
     var chapters = 0;
@@ -125,6 +139,16 @@ class LocalLibraryService {
       log.w('[local] scan failed: $e');
     }
     return (novels: novels, chapters: chapters);
+  }
+
+  /// [scan], unless one ran within [kLocalRescanInterval]. For the
+  /// automatic sweep on app resume.
+  Future<LocalScanResult> scanIfStale() async {
+    final last = _lastScanAt;
+    if (last != null && _clock().difference(last) < kLocalRescanInterval) {
+      return emptyLocalScan;
+    }
+    return scan();
   }
 
   /// Imports one novel folder. Returns the chapter count, or null when
@@ -236,27 +260,50 @@ class LocalLibraryService {
     )..where((t) => t.novelId.equals(novelId))).get();
     final idByUrl = {for (final c in rows) c.url: c.id};
 
-    for (final f in files) {
-      final id = idByUrl['local:$title/${f.name}'];
-      if (id == null) continue;
-      await _db
-          .into(_db.downloads)
-          .insert(
-            DownloadsCompanion.insert(
-              chapterId: id,
-              status: 'done',
-              localPath: Value(f.locator),
-              completedAt: Value(DateTime.now()),
+    // What is already linked, read once, so a rescan that finds nothing
+    // new writes nothing. This runs on every return to the app: it used to
+    // upsert every row every time — one awaited round trip to the database
+    // isolate per file, thousands for a big folder — and each write woke
+    // every query watching downloads, for no change at all.
+    final linked = <int, DownloadEntity>{
+      for (final r in await (_db.select(_db.downloads).join([
+        innerJoin(
+          _db.chapters,
+          _db.chapters.id.equalsExp(_db.downloads.chapterId),
+        ),
+      ])..where(_db.chapters.novelId.equals(novelId))).get())
+        r.readTable(_db.downloads).chapterId: r.readTable(_db.downloads),
+    };
+    final changed = <(int chapterId, String locator)>[
+      for (final f in files)
+        if (idByUrl['local:$title/${f.name}'] case final id?)
+          if (linked[id]?.status != 'done' ||
+              linked[id]?.localPath != f.locator)
+            (id, f.locator),
+    ];
+    if (changed.isEmpty) return;
+
+    final now = DateTime.now();
+    await _db.batch((b) {
+      for (final (id, locator) in changed) {
+        b.insert(
+          _db.downloads,
+          DownloadsCompanion.insert(
+            chapterId: id,
+            status: 'done',
+            localPath: Value(locator),
+            completedAt: Value(now),
+          ),
+          onConflict: DoUpdate(
+            (_) => DownloadsCompanion(
+              status: const Value('done'),
+              localPath: Value(locator),
             ),
-            onConflict: DoUpdate(
-              (_) => DownloadsCompanion(
-                status: const Value('done'),
-                localPath: Value(f.locator),
-              ),
-              target: [_db.downloads.chapterId],
-            ),
-          );
-    }
+            target: [_db.downloads.chapterId],
+          ),
+        );
+      }
+    });
   }
 
   /// Copies `cover.*` out of the folder into the app's cover store.

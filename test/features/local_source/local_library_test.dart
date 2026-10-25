@@ -14,7 +14,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:drift/drift.dart' show OrderingTerm, Value;
+import 'package:drift/drift.dart' show OrderingTerm, TableUpdateQuery, Value;
 import 'package:novel/core/covers/cover_storage_service.dart';
 import 'package:novel/core/database/database.dart';
 import 'package:novel/features/downloads/data/local_chapter_store.dart';
@@ -269,6 +269,60 @@ void main() {
       )..where((t) => t.id.equals(chapters.first.id))).getSingle();
       expect(after.isRead, isTrue);
       expect(after.scrollPosition, 0.4);
+    });
+
+    test('a rescan that finds nothing new writes no download rows', () async {
+      // The sweep runs on every return to the app. It used to upsert every
+      // link every time — a round trip per file, and a wake-up for every
+      // query watching downloads — when nothing had changed.
+      novelFolder('N', ['1.txt', '2.txt', '3.txt']);
+      await service.scan();
+
+      final writes = <Object>[];
+      final sub = db
+          .tableUpdates(TableUpdateQuery.onTable(db.downloads))
+          .listen(writes.add);
+      addTearDown(sub.cancel);
+      await service.scan();
+      await pumpEventQueue();
+
+      expect(writes, isEmpty);
+    });
+
+    test('a link that went missing is put back', () async {
+      novelFolder('N', ['1.txt', '2.txt']);
+      await service.scan();
+      final first = (await db.select(db.downloads).get()).first;
+      await (db.delete(db.downloads)..where((t) => t.id.equals(first.id))).go();
+
+      await service.scan();
+
+      expect(await db.select(db.downloads).get(), hasLength(2));
+    });
+
+    test('the automatic sweep walks the folder at most every '
+        '${kLocalRescanInterval.inMinutes} minutes', () async {
+      var now = DateTime(2026, 1, 1, 12);
+      final throttled = LocalLibraryService(
+        db: db,
+        store: LocalChapterStore(root),
+        clock: () => now,
+      );
+      novelFolder('First', ['1.txt']);
+      expect((await throttled.scanIfStale()).novels, 1);
+
+      // Back in the app a minute later, with a new folder added.
+      novelFolder('Second', ['1.txt']);
+      now = now.add(const Duration(minutes: 1));
+      expect((await throttled.scanIfStale()).novels, 0);
+      expect(await db.select(db.novels).get(), hasLength(1));
+
+      // The Scan button is never throttled...
+      expect((await throttled.scan()).novels, 2);
+
+      // ...and the sweep runs again once the interval has passed.
+      now = now.add(kLocalRescanInterval);
+      expect((await throttled.scanIfStale()).novels, 2);
     });
 
     test(
