@@ -180,6 +180,22 @@ Future<void> _waitForWorkerIdle(AppDatabase db, {Duration? timeout}) async {
   throw TimeoutException('Download worker never went idle');
 }
 
+/// Polls [condition] until it holds, or fails the test after 5 s.
+Future<void> _until(FutureOr<bool> Function() condition) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  while (!await condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      throw TimeoutException('condition never held');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+Future<String?> _status(AppDatabase db, int chapterId) async =>
+    (await (db.select(
+      db.downloads,
+    )..where((t) => t.chapterId.equals(chapterId))).getSingleOrNull())?.status;
+
 void main() {
   group('DownloadService.enqueue', () {
     test('inserts a queued row + the worker flips it to done', () async {
@@ -380,6 +396,118 @@ void main() {
       )..where((t) => t.chapterId.equals(target))).getSingle();
       expect(row.status, 'done');
     });
+
+    test(
+      'pause + resume while a chapter is being fetched keeps its file',
+      () async {
+        // The data-loss bug. Pause cannot abort a fetch already running
+        // in the plugin worker, and Resume put the row back to `queued`
+        // while it ran — so a puller freed by another chapter claimed it
+        // AGAIN. Both attempts wrote the same file, one committed `done`,
+        // and the other's failed commit deleted the file the first had
+        // just committed: the row said downloaded and there was no file.
+        // Pause-all then Resume-all during a bulk download did it.
+        final plugins = _GatedPlugins();
+        final (:db, :svc, tmp: _) = _make(plugins: plugins);
+        final seeded = await _seed(db, chapterCount: 2);
+        final target = seeded.chapterIds.first;
+        final other = seeded.chapterIds.last;
+        plugins.gate('https://example.test/ch0');
+        plugins.gate('https://example.test/ch1');
+
+        await svc.enqueueMany([target, other]);
+        await _until(() => plugins.calls.length == 2);
+
+        await svc.pause(target);
+        await svc.resume(target);
+
+        // The other chapter finishes and frees its puller while the
+        // target's first fetch is still out.
+        plugins.release('https://example.test/ch1');
+        await _until(() async => (await _status(db, other)) == 'done');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        plugins.release('https://example.test/ch0');
+        await _waitForWorkerIdle(db);
+
+        final row = await (db.select(
+          db.downloads,
+        )..where((t) => t.chapterId.equals(target))).getSingle();
+        expect(row.status, 'done');
+        expect(
+          File(row.localPath!).existsSync(),
+          isTrue,
+          reason: 'the row says downloaded but its file was deleted',
+        );
+        expect(
+          plugins.calls.where((u) => u.endsWith('/ch0')),
+          hasLength(1),
+          reason: 'the resumed row must not start a second fetch',
+        );
+      },
+    );
+
+    test(
+      'a pause that lands mid-fetch leaves the row paused and no file',
+      () async {
+        final plugins = _GatedPlugins();
+        final (:db, :svc, :tmp) = _make(plugins: plugins);
+        final seeded = await _seed(db, chapterCount: 1);
+        final target = seeded.chapterIds.first;
+        plugins.gate('https://example.test/ch0');
+
+        await svc.enqueue(target);
+        await _until(() => plugins.calls.length == 1);
+        await svc.pause(target);
+        plugins.release('https://example.test/ch0');
+        await _until(() => plugins.finished == 1);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        expect(await _status(db, target), 'paused');
+        final files = tmp
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => !p.basename(f.path).endsWith('.json'));
+        expect(files, isEmpty, reason: 'a paused chapter was written anyway');
+      },
+    );
+
+    test(
+      'a second service on the same database cannot delete the file',
+      () async {
+        // The same race across two service instances (a provider rebuild
+        // while a drain is running): the in-memory rule cannot see the
+        // other instance, so the database state has to stop it.
+        final plugins = _GatedPlugins();
+        final (:db, :svc, :tmp) = _make(plugins: plugins);
+        final second = DownloadService(
+          db: db,
+          plugins: () async => plugins,
+          storeProvider: () async => LocalChapterStore(tmp),
+          retryBackoff: (_) => Duration.zero,
+        );
+        final seeded = await _seed(db, chapterCount: 1);
+        final target = seeded.chapterIds.first;
+        plugins.gate('https://example.test/ch0');
+
+        await svc.enqueue(target);
+        await _until(() => plugins.calls.length == 1);
+        await svc.pause(target);
+        // The second instance resumes it and downloads it in full.
+        await second.resume(target);
+        await _until(() async => (await _status(db, target)) == 'done');
+
+        plugins.release('https://example.test/ch0');
+        await _until(() => plugins.finished == 2);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        final row = await (db.select(
+          db.downloads,
+        )..where((t) => t.chapterId.equals(target))).getSingle();
+        expect(row.status, 'done');
+        expect(File(row.localPath!).existsSync(), isTrue);
+      },
+    );
 
     test('resume ignores a row that is not paused', () async {
       final (:db, :svc, tmp: _) = _make();
@@ -1212,6 +1340,29 @@ class _FlakyPlugins implements PluginService {
 
   @override
   Future<void> warmUp(String pluginId) async {}
+}
+
+/// Holds a chapter's FIRST fetch until the test releases it — the plugin
+/// call that Pause and Cancel cannot abort. Later fetches of the same
+/// chapter answer at once.
+class _GatedPlugins extends _FakePlugins {
+  final List<String> calls = [];
+  int finished = 0;
+  final Map<String, Completer<void>> _gates = {};
+
+  void gate(String url) => _gates[url] = Completer<void>();
+  void release(String url) => _gates[url]!.complete();
+
+  @override
+  Future<Map<String, dynamic>> getChapter(String pluginId, String url) async {
+    final firstCall = !calls.contains(url);
+    calls.add(url);
+    if (firstCall) await _gates[url]?.future;
+    finished++;
+    return const {
+      'paragraphs': <String>['body'],
+    };
+  }
 }
 
 /// Fails the first [failuresBeforeSuccess] calls, then succeeds.

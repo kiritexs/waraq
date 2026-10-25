@@ -272,6 +272,21 @@ class DownloadService {
 
   bool _workerRunning = false;
 
+  /// The attempt in flight for each chapter, in THIS service.
+  ///
+  /// The database claim (`queued` → `downloading`) stops two pullers
+  /// taking the same queued row. It cannot stop a second attempt at a row
+  /// that is already being fetched: Pause and Cancel cannot abort the
+  /// plugin call, and Resume or Retry put the row back to `queued` while
+  /// that call was still running. A free puller then claimed it again,
+  /// both attempts wrote the same file, one committed `done` — and the
+  /// other's failed commit deleted the file that had just been committed.
+  ///
+  /// So a chapter here is not offered by [_nextQueuedFor] at all, and the
+  /// attempt that is still running takes the row back itself if it finds
+  /// it re-queued (see [_stillOurs]). One fetch, one file, one commit.
+  final Map<int, Object> _attempts = {};
+
   // ─── Public API ────────────────────────────────────────────────────
 
   /// Upserts a `queued` row for [chapterId] and starts the worker if
@@ -364,7 +379,9 @@ class DownloadService {
   /// worse. `_markFailed` and the retry loop both treat `paused` the way
   /// they treat `cancelled`, so a pause cannot come back as `failed` —
   /// which would have stranded the row, since Resume only re-queues what
-  /// is paused.
+  /// is paused. Resuming while that fetch is still out does NOT start a
+  /// second one: the running attempt takes the row back and finishes it
+  /// (see `_attempts`).
   Future<void> pause(int chapterId) async {
     final row = await _row(chapterId);
     if (row == null) return;
@@ -637,11 +654,11 @@ class DownloadService {
   /// queue was.
   ///
   /// The pullers race for rows, and that is safe because [_process]
-  /// already CLAIMS its row with a conditional update — two pullers can
-  /// select the same row, but only one flips it out of `queued`; the
-  /// loser sees `claimed == 0` and moves on. That claim predates this
-  /// change (it was there for the service-rebuild case), which is why
-  /// widening the drain needed no new locking.
+  /// CLAIMS its row with a conditional update — two pullers can select the
+  /// same row, but only one flips it out of `queued`; the loser sees
+  /// `claimed == 0` and moves on. The claim alone does not cover a row
+  /// that goes back to `queued` while it is still being fetched (Pause
+  /// then Resume); [_attempts] does.
   Future<void> _drainSource(String sourceId) async {
     final limit = await _parallelChapterLimit();
     if (limit <= 1) return _pullChapters(sourceId);
@@ -660,6 +677,14 @@ class DownloadService {
   }
 
   Future<DownloadEntity?> _nextQueuedFor(String sourceId) async {
+    var where =
+        _db.downloads.status.equals(DownloadStatus.queued.key) &
+        _db.novels.sourceId.equals(sourceId);
+    // A row re-queued while its first attempt is still out belongs to
+    // that attempt — see [_attempts].
+    if (_attempts.isNotEmpty) {
+      where = where & _db.downloads.chapterId.isNotIn(_attempts.keys);
+    }
     final row =
         await (_db.select(_db.downloads).join([
                 innerJoin(
@@ -671,10 +696,7 @@ class DownloadService {
                   _db.novels.id.equalsExp(_db.chapters.novelId),
                 ),
               ])
-              ..where(
-                _db.downloads.status.equals(DownloadStatus.queued.key) &
-                    _db.novels.sourceId.equals(sourceId),
-              )
+              ..where(where)
               ..orderBy([OrderingTerm.asc(_db.downloads.queuedAt)])
               ..limit(1))
             .getSingleOrNull();
@@ -699,10 +721,12 @@ class DownloadService {
   }
 
   Future<void> _process(DownloadEntity row) async {
+    // One attempt per chapter at a time — see [_attempts].
+    if (_attempts.containsKey(row.chapterId)) return;
     // Atomically CLAIM the row: flip queued→downloading only if it's
-    // still queued. If 0 rows change, another worker loop (e.g. after a
-    // service rebuild) already took it — skip to avoid double-fetching
-    // the same chapter.
+    // still queued. If 0 rows change, another puller (or another worker
+    // loop, after a service rebuild) already took it — skip to avoid
+    // double-fetching the same chapter.
     final claimed =
         await (_db.update(_db.downloads)..where(
               (t) =>
@@ -711,6 +735,8 @@ class DownloadService {
             ))
             .write(const DownloadsCompanion(status: Value('downloading')));
     if (claimed == 0) return;
+    final attempt = Object();
+    _attempts[row.chapterId] = attempt;
     try {
       final chapter = await (_db.select(
         _db.chapters,
@@ -727,9 +753,8 @@ class DownloadService {
         return;
       }
 
-      // User may have cancelled while we were awaiting DB reads.
-      final live = await _row(row.chapterId);
-      if (live == null || live.status == DownloadStatus.cancelled.key) return;
+      // User may have paused or cancelled while we were awaiting DB reads.
+      if (!await _stillOurs(row.chapterId)) return;
 
       // Reuse the reader's in-memory body if the user just read this
       // chapter — saves a network round-trip (which is the whole point
@@ -742,12 +767,9 @@ class DownloadService {
       // Null means the user cancelled during a backoff wait.
       if (body == null) return;
 
-      // Re-check cancellation after the (slow) fetch.
-      final stillLive = await _row(row.chapterId);
-      if (stillLive == null ||
-          stillLive.status == DownloadStatus.cancelled.key) {
-        return;
-      }
+      // Re-check after the (slow) fetch. A pause or cancel that landed
+      // meanwhile throws the fetch away BEFORE anything is written.
+      if (!await _stillOurs(row.chapterId)) return;
 
       // Store READABLE PROSE under a human name, not the raw plugin
       // envelope under a database id. Three reasons: the user can open and
@@ -792,9 +814,9 @@ class DownloadService {
       if (locator == null) throw StateError('Could not write the chapter file');
 
       // Commit `done` with a CONDITIONAL update — only if the row is
-      // still `downloading`. If the user cancelled in the gap (status
-      // already `cancelled`), 0 rows change and we delete the file we
-      // just wrote rather than leaving it orphaned + reviving the cancel.
+      // still `downloading`. If the user paused or cancelled in the gap,
+      // 0 rows change and the file we just wrote goes, rather than being
+      // left orphaned or reviving the cancel.
       final updated =
           await (_db.update(_db.downloads)..where(
                 (t) =>
@@ -811,7 +833,16 @@ class DownloadService {
                 ),
               );
       if (updated == 0) {
-        await store.deleteChapter(locator);
+        // Unless a COMMITTED download points at it: that is another
+        // attempt's finished work (a second service instance, or the
+        // background engine), and deleting it leaves a row that says
+        // downloaded with no file behind it.
+        final now = await _row(row.chapterId);
+        final committed =
+            now != null &&
+            now.status == DownloadStatus.done.key &&
+            now.localPath == locator;
+        if (!committed) await store.deleteChapter(locator);
       } else {
         // Counted here, not before the write: an update that changed 0
         // rows means the user cancelled in the gap, and a cancellation
@@ -826,7 +857,34 @@ class DownloadService {
         debugPrint('Download failed for chapter ${row.chapterId}: $e\n$st');
       }
       await _markFailed(row.chapterId, e.toString());
+    } finally {
+      if (identical(_attempts[row.chapterId], attempt)) {
+        _attempts.remove(row.chapterId);
+      }
     }
+  }
+
+  /// Whether the attempt that claimed [chapterId] may carry on.
+  ///
+  /// The claim left the row `downloading`; a Pause or Cancel since then
+  /// changed that, and the attempt stops, throwing away whatever it
+  /// fetched. A Resume or Retry in the meantime put the row back to
+  /// `queued` — and since no other puller will take it while this attempt
+  /// is in [_attempts], this attempt claims it back and finishes with what
+  /// it already has instead of leaving a second fetch to start.
+  Future<bool> _stillOurs(int chapterId) async {
+    final live = await _row(chapterId);
+    if (live == null) return false;
+    if (live.status == DownloadStatus.downloading.key) return true;
+    if (live.status != DownloadStatus.queued.key) return false;
+    final reclaimed =
+        await (_db.update(_db.downloads)..where(
+              (t) =>
+                  t.chapterId.equals(chapterId) &
+                  t.status.equals(DownloadStatus.queued.key),
+            ))
+            .write(const DownloadsCompanion(status: Value('downloading')));
+    return reclaimed == 1;
   }
 
   /// Moves a migrated novel's downloaded files into the folder that now
