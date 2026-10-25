@@ -121,7 +121,40 @@ Future<void> addReadingDuration(
 /// long web-novel chapter weighs.
 const int _kJsonDecodeOffThreadThreshold = 256 * 1024;
 
-class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
+/// How many chapters stay in memory once their reader has closed,
+/// counting the one on screen: it and the two before it.
+///
+/// Enough that prev/next and back are instant, and a hard ceiling. Each
+/// entry holds the chapter text several times over plus the novel's whole
+/// chapter list — about a megabyte for a 3,000-chapter novel — and with
+/// no ceiling, reading through a long novel grew memory with every
+/// chapter for the rest of the session.
+const int kReaderChaptersKept = 3;
+
+/// The keep-alive links for the most recently loaded chapters, oldest
+/// first. Per container, so tests and the background engine each get
+/// their own.
+class _ReaderKeepAlive {
+  final Map<int, KeepAliveLink> _links = {};
+
+  void keep(int chapterId, KeepAliveLink link) {
+    _links.remove(chapterId)?.close();
+    _links[chapterId] = link;
+    while (_links.length > kReaderChaptersKept) {
+      _links.remove(_links.keys.first)!.close();
+    }
+  }
+
+  void forget(int chapterId, KeepAliveLink link) {
+    if (identical(_links[chapterId], link)) _links.remove(chapterId);
+  }
+}
+
+final _readerKeepAliveProvider = Provider<_ReaderKeepAlive>(
+  (ref) => _ReaderKeepAlive(),
+);
+
+class ReaderNotifier extends AutoDisposeFamilyAsyncNotifier<ReaderState, int> {
   AppDatabase get _db => ref.read(databaseProvider);
 
   /// Moves on every time this notifier's state is torn down. An async
@@ -161,7 +194,26 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
 
   @override
   Future<ReaderState> build(int chapterId) async {
-    ref.onDispose(() => _generation++);
+    // Kept from the START of the load, so a reader closed mid-load still
+    // finishes and caches it, and dropped again if the load fails:
+    // reopening a chapter that errored should try again, not replay the
+    // error from memory.
+    final link = ref.keepAlive();
+    final kept = ref.read(_readerKeepAliveProvider)..keep(chapterId, link);
+    ref.onDispose(() {
+      _generation++;
+      kept.forget(chapterId, link);
+    });
+    try {
+      return await _load(chapterId);
+    } catch (_) {
+      kept.forget(chapterId, link);
+      link.close();
+      rethrow;
+    }
+  }
+
+  Future<ReaderState> _load(int chapterId) async {
     final chapter = await _readChapter(chapterId);
     final novel = await _readNovel(chapter.novelId);
     final siblings = await _readSiblings(novel.id);
@@ -447,14 +499,13 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
       paragraphsFromChapterBody(raw);
 }
 
-/// NOT autoDispose — a chapter's fetched text is cached in memory so
-/// reopening it (or going prev/next and back) doesn't re-download from
-/// the source every time. The reader route is keyed by chapterId so
-/// prev/next still remounts the screen; only the cached fetch is reused.
-final readerProvider =
-    AsyncNotifierProvider.family<ReaderNotifier, ReaderState, int>(
-      ReaderNotifier.new,
-    );
+/// autoDispose, with the last [kReaderChaptersKept] chapters held in
+/// memory by keep-alive links: reopening one of those, or going prev/next
+/// and back, reuses the fetched text instead of downloading it again. The
+/// reader route is keyed by chapterId, so prev/next still remounts the
+/// screen; only the cached fetch is reused.
+final readerProvider = AsyncNotifierProvider.autoDispose
+    .family<ReaderNotifier, ReaderState, int>(ReaderNotifier.new);
 
 /// Pure helper — resolves [TextDirection] from a BCP-47 language tag.
 /// Public so tests and other features can reuse the same mapping.
