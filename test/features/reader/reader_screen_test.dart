@@ -32,8 +32,6 @@ import 'package:novel/features/downloads/data/storage_location_service.dart';
 import 'package:novel/features/reader/data/reader_notifier.dart';
 import 'package:novel/features/reader/ui/reader_screen.dart';
 import 'package:novel/features/reader/ui/chapter_image_cache.dart';
-import 'package:novel/features/downloads/data/chapter_store.dart'
-    show chapterImageSegments;
 import '../../support/fake_chapter_store.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 

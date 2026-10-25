@@ -8,8 +8,6 @@
 // sources the user actually reads, the very cookies (`cf_clearance`
 // included) the app relies on.
 
-import 'dart:io';
-
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter_test/flutter_test.dart';
 
