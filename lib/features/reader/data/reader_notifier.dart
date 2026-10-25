@@ -124,10 +124,17 @@ const int _kJsonDecodeOffThreadThreshold = 256 * 1024;
 class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   AppDatabase get _db => ref.read(databaseProvider);
 
-  // Set when the provider auto-disposes (reader popped / replaced).
-  // Guards post-`await` `state =` (Riverpod 2.6 has no `ref.mounted` on
-  // this notifier ref). No watched deps → onDispose means real disposal.
-  bool _disposed = false;
+  /// Moves on every time this notifier's state is torn down. An async
+  /// method captures it before its first await and drops its result if it
+  /// has moved since, because the state it would write belongs to a build
+  /// that no longer exists. (Riverpod 2.6 has no `ref.mounted` here.)
+  ///
+  /// A counter, not a `disposed` flag: `ref.invalidate` runs `onDispose`
+  /// and then calls [build] again ON THIS SAME INSTANCE — the element
+  /// keeps its notifier across rebuilds. A flag set there stayed set, so
+  /// after the first invalidate every Retry, refresh and mark-as-read
+  /// threw its own result away, and Retry left the reader loading forever.
+  int _generation = 0;
 
   /// Incognito suppresses every write that would leave a trace of this
   /// reading session: the History row, the read flag, and the saved
@@ -154,7 +161,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
 
   @override
   Future<ReaderState> build(int chapterId) async {
-    ref.onDispose(() => _disposed = true);
+    ref.onDispose(() => _generation++);
     final chapter = await _readChapter(chapterId);
     final novel = await _readNovel(chapter.novelId);
     final siblings = await _readSiblings(novel.id);
@@ -196,6 +203,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   Future<void> refresh() async {
     if (_refreshing) return;
     _refreshing = true;
+    final generation = _generation;
     state = const AsyncLoading<ReaderState>().copyWithPrevious(state);
     try {
       final chapter = await _readChapter(arg);
@@ -204,7 +212,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
       final service = await ref.read(pluginServiceProvider.future);
       final raw = await service.getChapter(novel.sourceId, chapter.url);
       final paragraphs = _paragraphsFromResult(raw);
-      if (_disposed) return;
+      if (generation != _generation) return;
       state = AsyncData<ReaderState>((
         novel: novel,
         chapter: chapter,
@@ -217,7 +225,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
         fromDownload: false,
       ));
     } catch (e, st) {
-      if (_disposed) return;
+      if (generation != _generation) return;
       state = AsyncError<ReaderState>(e, st).copyWithPrevious(state);
     } finally {
       _refreshing = false;
@@ -281,6 +289,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
   Future<void> markAsRead() async {
     final current = state.valueOrNull;
     if (current == null) return;
+    final generation = _generation;
     if (await _incognito()) return;
     final now = DateTime.now();
     await (_db.update(
@@ -291,7 +300,7 @@ class ReaderNotifier extends FamilyAsyncNotifier<ReaderState, int> {
     // Update local state so the UI reflects the new flag without
     // requiring a re-fetch from the plugin.
     final refreshed = await _readChapter(current.chapter.id);
-    if (_disposed) return;
+    if (generation != _generation) return;
     state = AsyncData<ReaderState>((
       novel: current.novel,
       chapter: refreshed,
