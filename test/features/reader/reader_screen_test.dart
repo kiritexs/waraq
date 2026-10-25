@@ -452,33 +452,70 @@ void main() {
     });
   });
 
-  testWidgets('incognito mode leaves no trace of the session', (tester) async {
-    // The whole promise of incognito is negative — nothing is written.
-    // That is only checkable by exercising the same mount that DOES
-    // write a row normally (the test directly above) and asserting the
-    // table stays empty.
-    final seeded = await _makeSeeded();
-    addTearDown(seeded.db.close);
-    await AppSettingsService(seeded.db).setIncognitoMode(true);
-
+  /// Opens a chapter long enough to scroll, scrolls it partway — short of
+  /// the 95 % that marks it read — lets the 2 s save debounce fire, then
+  /// leaves the reader, which saves once more on the way out. Returns
+  /// the chapter row as it ends up.
+  Future<ChapterEntity> scrollPartwayAndLeave(
+    WidgetTester tester,
+    ({AppDatabase db, int chapterId, int novelId}) seeded,
+  ) async {
     final service = _FakePluginService(
-      chapterResult: const {
-        'paragraphs': ['Short body — no scrolling required.'],
+      chapterResult: {
+        'paragraphs': [
+          for (var i = 0; i < 200; i++)
+            'Paragraph $i, long enough that the chapter has to scroll. ' * 3,
+        ],
       },
     );
-
     await tester.pumpWidget(
       _wrap(db: seeded.db, service: service, chapterId: seeded.chapterId),
     );
     await tester.pumpAndSettle();
 
-    expect(await seeded.db.select(seeded.db.historyEntries).get(), isEmpty);
-    final chapter = await (seeded.db.select(
+    final controller = tester
+        .widget<ListView>(find.byType(ListView))
+        .controller!;
+    controller.jumpTo(controller.position.maxScrollExtent * 0.4);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+
+    return (seeded.db.select(
       seeded.db.chapters,
     )..where((t) => t.id.equals(seeded.chapterId))).getSingle();
+  }
+
+  testWidgets('scrolling partway saves where you stopped', (tester) async {
+    // The control for the incognito test below: the same gesture, which
+    // DOES save outside incognito. Without it that test could pass by
+    // never reaching the save at all — which is exactly how the old
+    // version, with a chapter too short to scroll, passed while
+    // incognito was saving the position the whole time.
+    final seeded = await _makeSeeded();
+    addTearDown(seeded.db.close);
+
+    final chapter = await scrollPartwayAndLeave(tester, seeded);
+
+    expect(chapter.scrollPosition, greaterThan(0.0));
     expect(chapter.isRead, isFalse);
-    // Position is deliberately not saved either: resuming where you left
-    // off is exactly the trace incognito exists to avoid.
+  });
+
+  testWidgets('incognito mode leaves no trace of the session', (tester) async {
+    // The whole promise of incognito is negative — nothing is written.
+    // That is only checkable by exercising the same session that DOES
+    // write normally (the test directly above) and asserting nothing
+    // landed.
+    final seeded = await _makeSeeded();
+    addTearDown(seeded.db.close);
+    await AppSettingsService(seeded.db).setIncognitoMode(true);
+
+    final chapter = await scrollPartwayAndLeave(tester, seeded);
+
+    expect(await seeded.db.select(seeded.db.historyEntries).get(), isEmpty);
+    expect(chapter.isRead, isFalse);
+    // Resuming where you left off is exactly the trace incognito exists
+    // to avoid.
     expect(chapter.scrollPosition, 0.0);
   });
 

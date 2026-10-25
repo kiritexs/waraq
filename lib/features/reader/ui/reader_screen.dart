@@ -365,11 +365,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   void _persistFraction(double fraction) {
     final db = _db;
     if (db == null) return;
+    final chapterId = widget.chapterId;
     final clamped = fraction.isFinite ? fraction.clamp(0.0, 1.0) : 0.0;
-    unawaited(
-      (db.update(db.chapters)..where((t) => t.id.equals(widget.chapterId)))
-          .write(ChaptersCompanion(scrollPosition: Value(clamped))),
-    );
+    unawaited(() async {
+      try {
+        // Incognito has to be honoured HERE: this writes straight to the
+        // row, past the notifier's guard, and where you stopped reading is
+        // exactly the trace incognito promises not to keep.
+        if (await AppSettingsService(db).getIncognitoMode()) return;
+        await (db.update(db.chapters)..where((t) => t.id.equals(chapterId)))
+            .write(ChaptersCompanion(scrollPosition: Value(clamped)));
+      } catch (_) {
+        // A lost resume position must never be able to fail a teardown.
+      }
+    }());
   }
 
   /// On first build with data, jump to the saved scroll fraction. Reads
