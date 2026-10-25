@@ -746,6 +746,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get readerChaptersTitle => 'الفصول';
 
   @override
+  String get readerPreviousChapter => 'الفصل السابق';
+
+  @override
+  String get readerNextChapter => 'الفصل التالي';
+
+  @override
   String get readerChaptersOne => 'فصل';
 
   @override

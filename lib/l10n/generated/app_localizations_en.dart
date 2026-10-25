@@ -745,6 +745,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerChaptersTitle => 'Chapters';
 
   @override
+  String get readerPreviousChapter => 'Previous chapter';
+
+  @override
+  String get readerNextChapter => 'Next chapter';
+
+  @override
   String get readerChaptersOne => 'chapter';
 
   @override

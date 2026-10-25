@@ -964,6 +964,14 @@
   "@readerChaptersTitle": {
     "description": "Title of the chapters list sheet"
   },
+  "readerPreviousChapter": "Previous chapter",
+  "@readerPreviousChapter": {
+    "description": "Tooltip and screen-reader label of the reader bottom bar's previous-chapter button"
+  },
+  "readerNextChapter": "Next chapter",
+  "@readerNextChapter": {
+    "description": "Tooltip and screen-reader label of the reader bottom bar's next-chapter button"
+  },
   "readerChaptersOne": "chapter",
   "@readerChaptersOne": {
     "description": "Singular noun used after the chapter count in the chapters sheet header"

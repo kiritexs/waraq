@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../../core/theme/theme_tokens.dart';
+import '../../../l10n/generated/app_localizations.dart';
 
 class ReaderBottomBar extends StatelessWidget {
   const ReaderBottomBar({
@@ -83,6 +84,7 @@ class ReaderBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fg = foregroundColor ?? scheme.onSurface;
@@ -117,11 +119,13 @@ class ReaderBottomBar extends StatelessWidget {
               children: [
                 _BarButton(
                   icon: Icons.skip_previous_outlined,
+                  label: t.readerPreviousChapter,
                   onPressed: onPrev,
                   color: fg,
                 ),
                 _BarButton(
                   icon: Icons.list_outlined,
+                  label: t.readerChaptersTitle,
                   onPressed: onChaptersList,
                   color: fg,
                 ),
@@ -153,11 +157,13 @@ class ReaderBottomBar extends StatelessWidget {
                   ),
                 _BarButton(
                   icon: Icons.tune_outlined,
+                  label: t.readerSettingsTitle,
                   onPressed: onSettings,
                   color: fg,
                 ),
                 _BarButton(
                   icon: Icons.skip_next_outlined,
+                  label: t.readerNextChapter,
                   onPressed: onNext,
                   color: fg,
                 ),
@@ -173,11 +179,17 @@ class ReaderBottomBar extends StatelessWidget {
 class _BarButton extends StatelessWidget {
   const _BarButton({
     required this.icon,
+    required this.label,
     required this.onPressed,
     required this.color,
   });
 
   final IconData icon;
+
+  /// Required: these are the main reading controls, and an icon-only
+  /// button without one is announced by a screen reader as just
+  /// "button". As the tooltip it is also the semantics label.
+  final String label;
   final VoidCallback? onPressed;
   final Color color;
 
@@ -189,6 +201,7 @@ class _BarButton extends StatelessWidget {
       height: 44,
       child: IconButton(
         iconSize: 22,
+        tooltip: label,
         onPressed: enabled
             ? () {
                 HapticFeedback.lightImpact();

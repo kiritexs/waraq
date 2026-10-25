@@ -1436,6 +1436,18 @@ abstract class AppLocalizations {
   /// **'Chapters'**
   String get readerChaptersTitle;
 
+  /// Tooltip and screen-reader label of the reader bottom bar's previous-chapter button
+  ///
+  /// In en, this message translates to:
+  /// **'Previous chapter'**
+  String get readerPreviousChapter;
+
+  /// Tooltip and screen-reader label of the reader bottom bar's next-chapter button
+  ///
+  /// In en, this message translates to:
+  /// **'Next chapter'**
+  String get readerNextChapter;
+
   /// Singular noun used after the chapter count in the chapters sheet header
   ///
   /// In en, this message translates to:
