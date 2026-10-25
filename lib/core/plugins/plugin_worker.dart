@@ -233,10 +233,14 @@ class PluginWorker {
   /// is wedged — nothing on it can complete — so recycling costs nothing
   /// that was not already lost, and the next call gets a fresh one.
   Future<void> _checkWorkerAlive() {
+    // Checked out here, not inside the closure: a closure that returned
+    // before its first await would run its `finally` — clearing
+    // `_livenessCheck` — BEFORE `??=` stored it, leaving a finished check
+    // in the field and the watchdog silenced for the rest of the session.
+    final port = _toWorker;
+    if (port == null) return Future.value(); // torn down; next call respawns
     return _livenessCheck ??= () async {
       try {
-        final port = _toWorker;
-        if (port == null) return; // already torn down; next call respawns
         final id = ++_pingSeq;
         final pong = Completer<void>();
         _pendingPings[id] = pong;
