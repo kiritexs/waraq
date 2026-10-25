@@ -443,6 +443,9 @@ class BackupService {
           novelIdByKey[key] = novelId;
         }
         final resolvedNovelId = novelId;
+        final inLibrary =
+            (m['inLibrary'] as bool? ?? false) ||
+            (existing?.inLibrary ?? false);
 
         await (_db.update(
           _db.novels,
@@ -458,12 +461,15 @@ class BackupService {
             genres: Value(m['genres'] as String?),
             // OR-merge: a novel already in this device's library stays
             // in it even if the backup predates the add.
-            inLibrary: Value(
-              (m['inLibrary'] as bool? ?? false) ||
-                  (existing?.inLibrary ?? false),
+            inLibrary: Value(inLibrary),
+            dateAdded: Value(existing?.dateAdded ?? _date(m['dateAdded'])),
+            dateAddedToLibrary: Value(
+              _mergedDateAddedToLibrary(
+                existing: existing,
+                backup: _date(m['dateAddedToLibrary']),
+                inLibrary: inLibrary,
+              ),
             ),
-            dateAdded: Value(_date(m['dateAdded'])),
-            dateAddedToLibrary: Value(_date(m['dateAddedToLibrary'])),
             lastUpdateCheck: Value(_date(m['lastUpdateCheck'])),
             isManga: Value(m['isManga'] as bool? ?? false),
             chapterPrefs: Value(m['chapterPrefs'] as String?),
@@ -520,7 +526,15 @@ class BackupService {
             if (!seenUrls.add(chUrl)) continue;
             final existingCh = chapterByUrl[chUrl];
             // Reading state is OR-merged so restoring an OLDER backup can
-            // never un-read a chapter you've since finished.
+            // never un-read a chapter you've since finished. The same rule
+            // for when it was read: the later time wins.
+            //
+            // `sourceOrder` and `dateFetch` keep this device's value when
+            // it has one. The first is the source's CURRENT order, and an
+            // old backup's would reshuffle the chapter list. The second is
+            // when this device first saw the chapter, and the Updates feed
+            // is built from it: a backup's would move chapters in or out
+            // of a feed the user has already seen.
             final values = ChaptersCompanion(
               name: Value((c['name'] as String?) ?? chUrl),
               chapterNumber: Value((c['chapterNumber'] as num?)?.toDouble()),
@@ -539,9 +553,13 @@ class BackupService {
                     ? (c['scrollPosition'] as num).toDouble()
                     : (existingCh?.scrollPosition ?? 0),
               ),
-              lastReadAt: Value(_date(c['lastReadAt'])),
-              sourceOrder: Value((c['sourceOrder'] as num?)?.toInt()),
-              dateFetch: Value(_date(c['dateFetch'])),
+              lastReadAt: Value(
+                _later(existingCh?.lastReadAt, _date(c['lastReadAt'])),
+              ),
+              sourceOrder: Value(
+                existingCh?.sourceOrder ?? (c['sourceOrder'] as num?)?.toInt(),
+              ),
+              dateFetch: Value(existingCh?.dateFetch ?? _date(c['dateFetch'])),
             );
             if (existingCh == null) {
               b.insert(
@@ -713,6 +731,37 @@ class BackupService {
 
   static DateTime? _date(Object? v) =>
       v is String ? DateTime.tryParse(v) : null;
+
+  static DateTime? _later(DateTime? a, DateTime? b) {
+    if (a == null) return b;
+    if (b == null) return a;
+    return b.isAfter(a) ? b : a;
+  }
+
+  /// When the novel joined the library, after a restore.
+  ///
+  /// The Updates feed shows chapters first seen AFTER this date, and a
+  /// NULL date fails that comparison, so a library novel without one is
+  /// hidden from Updates for good. Writing the backup's value straight
+  /// over this device's did exactly that whenever the backup had none.
+  ///
+  /// This device's date wins while the novel is in its library: it is
+  /// what the feed the user already sees was built from. Otherwise the
+  /// backup's. A novel that ends up in the library with neither is dated
+  /// now, which is what the schema migration that introduced the column
+  /// did for every library novel.
+  static DateTime? _mergedDateAddedToLibrary({
+    required NovelEntity? existing,
+    required DateTime? backup,
+    required bool inLibrary,
+  }) {
+    final mine = (existing?.inLibrary ?? false)
+        ? existing?.dateAddedToLibrary
+        : null;
+    final merged = mine ?? backup ?? existing?.dateAddedToLibrary;
+    if (merged == null && inLibrary) return DateTime.now();
+    return merged;
+  }
 }
 
 /// Unzips a backup and parses its JSON. Top-level so it can run in the

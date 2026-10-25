@@ -165,6 +165,100 @@ void main() {
     expect(c2.isRead, isTrue, reason: 'OR-merge must not regress read state');
   });
 
+  test('restoring an OLD backup never rolls reading time back', () async {
+    await seed(source);
+    final bytes = await sourceService.exportToBytes();
+    // Read /c1 again on the device after the backup was taken.
+    await (source.update(source.chapters)..where((t) => t.url.equals('/c1')))
+        .write(ChaptersCompanion(lastReadAt: Value(DateTime(2024, 6, 1))));
+
+    await sourceService.restoreFromBytes(bytes);
+
+    final c1 = await (source.select(
+      source.chapters,
+    )..where((t) => t.url.equals('/c1'))).getSingle();
+    expect(c1.lastReadAt, DateTime(2024, 6, 1));
+  });
+
+  test('a NEWER reading time in the backup is taken', () async {
+    await seed(source);
+    final json = await sourceService.buildBackupJson();
+    final chapters = (json['novels'] as List).first['chapters'] as List;
+    (chapters.firstWhere((c) => c['url'] == '/c1') as Map)['lastReadAt'] =
+        DateTime(2024, 9, 9).toIso8601String();
+
+    await sourceService.restoreFromJson(json);
+
+    final c1 = await (source.select(
+      source.chapters,
+    )..where((t) => t.url.equals('/c1'))).getSingle();
+    expect(c1.lastReadAt, DateTime(2024, 9, 9));
+  });
+
+  test(
+    'a backup without dateAddedToLibrary keeps the novel in Updates',
+    () async {
+      // The Updates feed shows chapters fetched AFTER the novel joined the
+      // library. A null date makes that comparison NULL, so overwriting the
+      // device's date with the backup's null hid the novel from Updates
+      // for good.
+      await seed(source);
+      final json = await sourceService.buildBackupJson();
+      (json['novels'] as List).first['dateAddedToLibrary'] = null;
+
+      await sourceService.restoreFromJson(json);
+
+      final novel = await (source.select(
+        source.novels,
+      )..where((t) => t.url.equals('/novel/1'))).getSingle();
+      expect(novel.dateAddedToLibrary, DateTime(2024, 1, 2));
+    },
+  );
+
+  test('a library novel restored with no date at all is given one', () async {
+    await seed(source);
+    final json = await sourceService.buildBackupJson();
+    (json['novels'] as List).first['dateAddedToLibrary'] = null;
+    final target = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(target.close);
+
+    await BackupService(target).restoreFromJson(json);
+
+    final novel = await (target.select(
+      target.novels,
+    )..where((t) => t.url.equals('/novel/1'))).getSingle();
+    expect(novel.inLibrary, isTrue);
+    expect(
+      novel.dateAddedToLibrary,
+      isNotNull,
+      reason: 'a library novel with no date never appears in Updates',
+    );
+  });
+
+  test("this device's chapter order and first-seen dates survive", () async {
+    // `sourceOrder` is the source's CURRENT order and `dateFetch` is
+    // when this device first saw the chapter, which is what Updates is
+    // built from. An older backup describes neither.
+    await seed(source);
+    final bytes = await sourceService.exportToBytes();
+    await (source.update(
+      source.chapters,
+    )..where((t) => t.url.equals('/c2'))).write(
+      ChaptersCompanion(
+        sourceOrder: const Value(7),
+        dateFetch: Value(DateTime(2024, 8, 1)),
+      ),
+    );
+
+    await sourceService.restoreFromBytes(bytes);
+
+    final c2 = await (source.select(
+      source.chapters,
+    )..where((t) => t.url.equals('/c2'))).getSingle();
+    expect(c2.sourceOrder, 7);
+    expect(c2.dateFetch, DateTime(2024, 8, 1));
+  });
+
   test('restore is idempotent - running it twice adds nothing', () async {
     await seed(source);
     final bytes = await sourceService.exportToBytes();
