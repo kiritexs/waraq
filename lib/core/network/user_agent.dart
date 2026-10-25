@@ -76,13 +76,29 @@ class UserAgentStore {
   }
 }
 
-/// Sets the `User-Agent` header on every request from [UserAgentStore].
-/// MUST be registered BEFORE [CloudflareInterceptor] so a per-host solved
-/// UA (set later in the chain) still wins for Cloudflare-cleared hosts.
+/// Sets the `User-Agent` header from [UserAgentStore] on every request
+/// that does not name its own.
+///
+/// A plugin may name its own, for its own site. Some sites behind
+/// Cloudflare challenge a Chrome User-Agent arriving over Dart's TLS stack
+/// — the mismatch is the bot signal — but serve the same request under a
+/// plainly non-browser UA. Measured over dart:io: Royal Road, NovelFull and
+/// FreeWebNovel all answer the app's Chrome UA with a 403 challenge and a
+/// non-browser UA with the page. Overwriting the plugin's choice made those
+/// sources unreachable however the plugin was written.
+///
+/// MUST be registered BEFORE [CloudflareInterceptor], so a UA pinned for a
+/// Cloudflare-solved host still wins over both: the `cf_clearance` cookie
+/// is bound to the UA that solved it.
 class UserAgentInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    options.headers['User-Agent'] = UserAgentStore.instance.current;
+    // Dio's header map is case-insensitive, so this also sees a plugin's
+    // `user-agent`.
+    final own = options.headers['User-Agent'];
+    if (own is! String || own.trim().isEmpty) {
+      options.headers['User-Agent'] = UserAgentStore.instance.current;
+    }
     handler.next(options);
   }
 }
