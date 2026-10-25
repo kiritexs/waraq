@@ -8,9 +8,10 @@
 //
 // Why the OS gallery never sees them (three layers, best practice per
 // Android docs + how Tachiyomi/Mihon ship it):
-//   1. **App-internal storage** — `getApplicationDocumentsDirectory()`
-//      maps to `/data/user/0/<pkg>/...` on Android, which MediaStore
-//      NEVER scans. (iOS/desktop don't index app documents either.)
+//   1. **App-internal storage** — `appInternalDirectory` (see
+//      `app_internal_storage.dart`) maps to `/data/user/0/<pkg>/...` on
+//      Android, which MediaStore NEVER scans, and to the private,
+//      unsynced app folder elsewhere.
 //   2. **`.nomedia` marker** — written into the covers directory at
 //      init. If the directory is ever relocated to shared/external
 //      storage (e.g. a future "store on SD card" option), any media
@@ -32,12 +33,12 @@ import 'package:flutter/widgets.dart' show FileImage, PaintingBinding;
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../database/database.dart';
 import '../database/database_provider.dart';
 import '../network/network_providers.dart';
 import '../network/url_guard.dart';
+import '../storage/app_internal_storage.dart';
 import '../utils/logger.dart';
 import '../network/guarded_fetch.dart';
 
@@ -45,12 +46,7 @@ import '../network/guarded_fetch.dart';
 /// via the constructor so tests hand in a `Directory.systemTemp`.
 typedef CoversDirectoryProvider = Future<Directory> Function();
 
-Future<Directory> _defaultCoversDir() async {
-  final docs = await getApplicationDocumentsDirectory();
-  final dir = Directory(p.join(docs.path, 'covers'));
-  if (!await dir.exists()) await dir.create(recursive: true);
-  return dir;
-}
+Future<Directory> _defaultCoversDir() => appInternalDirectory('covers');
 
 class CoverStorageService {
   CoverStorageService({

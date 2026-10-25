@@ -8,8 +8,8 @@
 // thing for plugin icons, keyed by the plugin's string id.
 //
 // Gallery-invisibility (same three layers as covers): app-internal
-// `getApplicationDocumentsDirectory()` (never MediaStore-scanned) + a
-// `.nomedia` marker + extensionless filenames.
+// `appInternalDirectory` (never MediaStore-scanned) + a `.nomedia`
+// marker + extensionless filenames.
 //
 // Filenames are the sha1 hex of the plugin id — plugin ids are arbitrary
 // strings (reverse-DNS, slugs) that may contain characters illegal in a
@@ -31,12 +31,12 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show FileImage, PaintingBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../database/database.dart';
 import '../database/database_provider.dart';
 import '../network/network_providers.dart';
 import '../network/url_guard.dart';
+import '../storage/app_internal_storage.dart';
 import '../utils/logger.dart';
 import '../network/guarded_fetch.dart';
 
@@ -44,12 +44,7 @@ import '../network/guarded_fetch.dart';
 /// the constructor so tests can hand in a `Directory.systemTemp`.
 typedef PluginIconsDirectoryProvider = Future<Directory> Function();
 
-Future<Directory> _defaultIconsDir() async {
-  final docs = await getApplicationDocumentsDirectory();
-  final dir = Directory(p.join(docs.path, 'plugin_icons'));
-  if (!await dir.exists()) await dir.create(recursive: true);
-  return dir;
-}
+Future<Directory> _defaultIconsDir() => appInternalDirectory('plugin_icons');
 
 /// Total budget for one icon fetch. Shorter than the repo deadline: an
 /// icon is decoration, and the install it blocks has already succeeded.

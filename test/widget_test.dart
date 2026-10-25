@@ -2,8 +2,8 @@
 // landing screen, and no exceptions surface during build.
 //
 // Overrides `databaseProvider` with an in-memory Drift DB so the real
-// production connection (which calls `getApplicationDocumentsDirectory`
-// via `path_provider` and isn't usable in `flutter test`) is never
+// production connection (which resolves its folder through
+// `path_provider`, not usable in `flutter test`) is never
 // reached. The Library tab streams from this DB and renders the empty
 // state.
 

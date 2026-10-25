@@ -1,5 +1,6 @@
 // Database connection setup. Returns a QueryExecutor that lazily opens
-// the SQLite file under the platform's app-documents directory.
+// the SQLite file in the app's private, unsynced folder (see
+// `app_internal_storage.dart` — it used to live in Documents).
 //
 // Used by `AppDatabase()` in production. Tests use `NativeDatabase.memory()`
 // directly via `AppDatabase.forTesting(...)`.
@@ -8,8 +9,8 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+
+import '../storage/app_internal_storage.dart';
 
 /// Lazy connection. The DB file is opened on first query, not at app boot,
 /// so cold-start time stays low.
@@ -31,13 +32,16 @@ import 'package:path_provider/path_provider.dart';
 ///
 /// `readPool` stays at its default of 0 — a read pool would need WAL
 /// enabled to help, and one background isolate is what this workload
-/// needs. `getApplicationDocumentsDirectory` is resolved HERE, on the
-/// main isolate, because it is a platform channel; only the resulting
-/// file is handed across.
+/// needs. The path is resolved HERE, on the main isolate, because
+/// path_provider is a platform channel; only the resulting file is
+/// handed across. Resolving it also performs the one-time move out of
+/// Documents, before anything has the file open.
 QueryExecutor openAppDatabaseConnection() {
   return LazyDatabase(() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'novel.sqlite'));
-    return NativeDatabase.createInBackground(file);
+    final path = await appInternalPath(
+      'novel.sqlite',
+      sidecarSuffixes: kSqliteSidecars,
+    );
+    return NativeDatabase.createInBackground(File(path));
   });
 }

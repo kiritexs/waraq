@@ -16,10 +16,9 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../utils/logger.dart';
+import '../storage/app_internal_storage.dart';
 import 'cloudflare/cloudflare_interceptor.dart';
 import 'domain_checked_cookie_jar.dart';
 import 'retry_status.dart';
@@ -31,15 +30,12 @@ import 'user_agent.dart';
 // now live in `user_agent.dart` (the UA is user-configurable via
 // Settings → Advanced; the store keeps the running Dio in sync).
 
-/// Builds the persistent cookie jar. Cookies live under
-/// `<appDocs>/cookies/` so they survive app restarts (Cloudflare
-/// `cf_clearance` cookies in particular are valuable to keep).
+/// Builds the persistent cookie jar. Cookies live in the app's private
+/// folder (`app_internal_storage.dart`) so they survive app restarts —
+/// Cloudflare `cf_clearance` cookies in particular are valuable to keep —
+/// and, being session credentials, never in a folder that syncs.
 Future<CookieJar> buildCookieJar() async {
-  final dir = await getApplicationDocumentsDirectory();
-  final cookieDir = Directory(p.join(dir.path, 'cookies'));
-  if (!cookieDir.existsSync()) {
-    cookieDir.createSync(recursive: true);
-  }
+  final cookieDir = await appInternalDirectory('cookies');
   // Wrapped so a response can only set cookies for its own site — see
   // `domain_checked_cookie_jar.dart`. `cookie_jar` itself never checks.
   return DomainCheckedCookieJar(
