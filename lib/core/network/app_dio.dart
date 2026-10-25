@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../utils/logger.dart';
 import 'cloudflare/cloudflare_interceptor.dart';
+import 'domain_checked_cookie_jar.dart';
 import 'retry_status.dart';
 import 'test_fixture_interceptor.dart';
 import 'url_guard.dart';
@@ -39,9 +40,13 @@ Future<CookieJar> buildCookieJar() async {
   if (!cookieDir.existsSync()) {
     cookieDir.createSync(recursive: true);
   }
-  return PersistCookieJar(
-    storage: FileStorage(cookieDir.path),
-    ignoreExpires: false,
+  // Wrapped so a response can only set cookies for its own site — see
+  // `domain_checked_cookie_jar.dart`. `cookie_jar` itself never checks.
+  return DomainCheckedCookieJar(
+    PersistCookieJar(
+      storage: FileStorage(cookieDir.path),
+      ignoreExpires: false,
+    ),
   );
 }
 

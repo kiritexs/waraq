@@ -45,6 +45,7 @@ import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
+import '../js_engine/js_runtime.dart' show newPluginJsRuntime;
 import '../network/url_guard.dart';
 import '../utils/logger.dart';
 import 'plugin_service.dart' show PluginException;
@@ -86,6 +87,14 @@ class PluginWorker {
   // Pending main-side completers for invocations.
   final Map<int, Completer<dynamic>> _invocations = {};
   int _invocationSeq = 0;
+
+  // Liveness pings in flight, keyed by id.
+  final Map<int, Completer<void>> _pendingPings = {};
+  int _pingSeq = 0;
+
+  /// The check already running, so several calls timing out together
+  /// share one ping instead of each recycling the worker.
+  Future<void>? _livenessCheck;
 
   /// Spawn the worker isolate on first use. Subsequent calls are
   /// instant.
@@ -189,14 +198,64 @@ class PluginWorker {
     return completer.future
         .timeout(
           kPluginInvokeTimeout,
-          onTimeout: () => throw PluginException(
-            pluginId: pluginId,
-            message:
-                'This source took longer than '
-                '${kPluginInvokeTimeout.inSeconds}s to respond.',
-          ),
+          onTimeout: () {
+            // A timeout used to throw and stop there. That is fine for a
+            // source that is merely slow — but a plugin stuck in a
+            // SYNCHRONOUS loop (`while (true) {}`) holds the one shared
+            // worker isolate for good, so every later call to EVERY
+            // source queued behind it and timed out too, until the app
+            // was restarted. One bad plugin took the whole app's sources
+            // down. Find out which case this is before deciding anything.
+            unawaited(_checkWorkerAlive());
+            throw PluginException(
+              pluginId: pluginId,
+              message:
+                  'This source took longer than '
+                  '${kPluginInvokeTimeout.inSeconds}s to respond.',
+            );
+          },
         )
         .whenComplete(() => _invocations.remove(reqId));
+  }
+
+  /// How long a live worker gets to answer a ping. Generous: a worker
+  /// that is mid-way through a long but FINITE synchronous parse should
+  /// not be mistaken for a stuck one.
+  static const Duration kPingTimeout = Duration(seconds: 5);
+
+  /// Recycles the worker if, and only if, it has stopped answering.
+  ///
+  /// Killing on every timeout would be wrong: a source that is slow on a
+  /// bad network is awaiting an async host call, the worker's event loop
+  /// is free, and killing it would fail every OTHER plugin's healthy
+  /// in-flight call as collateral. So ask first. A worker that answers
+  /// is alive, and only the one call failed. A worker that cannot answer
+  /// is wedged — nothing on it can complete — so recycling costs nothing
+  /// that was not already lost, and the next call gets a fresh one.
+  Future<void> _checkWorkerAlive() {
+    return _livenessCheck ??= () async {
+      try {
+        final port = _toWorker;
+        if (port == null) return; // already torn down; next call respawns
+        final id = ++_pingSeq;
+        final pong = Completer<void>();
+        _pendingPings[id] = pong;
+        port.send({'kind': 'ping', 'id': id});
+        try {
+          await pong.future.timeout(kPingTimeout);
+        } on TimeoutException {
+          _pendingPings.remove(id);
+          log.w(
+            '[plugin-worker] worker did not answer a ping within '
+            '${kPingTimeout.inSeconds}s — a plugin is stuck in a '
+            'synchronous loop. Recycling the worker.',
+          );
+          dispose();
+        }
+      } finally {
+        _livenessCheck = null;
+      }
+    }();
   }
 
   /// Tear down the worker isolate. After this, `invoke` will respawn
@@ -244,6 +303,10 @@ class PluginWorker {
       }
     }
     _invocations.clear();
+    for (final ping in _pendingPings.values) {
+      if (!ping.isCompleted) ping.complete();
+    }
+    _pendingPings.clear();
   }
 
   void _handleFromWorker(dynamic raw) {
@@ -262,6 +325,10 @@ class PluginWorker {
         // on the main isolate and posts the result back to the worker
         // when done. The worker's JS pump waits for the response.
         unawaited(_handleHostRequest(raw));
+        break;
+      case 'pong':
+        final id = raw['id'];
+        if (id is int) _pendingPings.remove(id)?.complete();
         break;
       case 'workerWarning':
         log.w('[plugin-worker] ${raw['message']}');
@@ -585,6 +652,15 @@ void _pluginWorkerEntryPoint(SendPort mainPort) {
               completer.complete(raw['result']);
             }
             break;
+          case 'ping':
+            // Answered from THIS loop on purpose. A plugin stuck in a
+            // synchronous JS loop is blocking the isolate inside an FFI
+            // call into QuickJS, so this case never runs and the pong
+            // never arrives — which is exactly the signal the main side's
+            // watchdog is listening for. A plugin that is merely SLOW is
+            // awaiting a host call, the loop is free, and it answers.
+            mainPort.send({'kind': 'pong', 'id': raw['id']});
+            break;
           case 'shutdown':
             for (final p in pool.values) {
               try {
@@ -847,7 +923,7 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
 
   _evictColdRuntimes(pool);
 
-  final runtime = getJavascriptRuntime();
+  final runtime = newPluginJsRuntime();
   final pooled = _PooledRuntime(
     runtime: runtime,
     pluginId: pluginId,

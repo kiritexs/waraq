@@ -13,6 +13,8 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// Max bytes accepted for a single plugin HTTP response body. Bodies are
 /// buffered as String, so an unbounded/hostile endpoint could otherwise
 /// exhaust memory. 16 MB is far above any real novel page/chapter/manifest.
@@ -70,6 +72,66 @@ Set<String> trustedHostsFor(String? userSuppliedUrl) {
 
 /// Convenience boolean form of [pluginUrlRejectionReason].
 bool isSafePluginUrl(String rawUrl) => pluginUrlRejectionReason(rawUrl) == null;
+
+/// Resolves a hostname. Swapped for a fake in tests so the suite never
+/// touches real DNS.
+@visibleForTesting
+Future<List<InternetAddress>> Function(String host) hostLookup =
+    InternetAddress.lookup;
+
+/// The DNS half of the guard. Returns a rejection reason when [rawUrl]'s
+/// host RESOLVES to a blocked address, else null.
+///
+/// [pluginUrlRejectionReason] is lexical: it reads the URL text and
+/// parses literal IPs. On its own it waved through any NAME that resolves
+/// to loopback or the LAN — `127.0.0.1.nip.io`, `localtest.me`, or a
+/// domain someone simply points at 192.168.x.x — and Dio then resolved it
+/// and connected to the internal address. Those need no attacker
+/// infrastructure at all; they are public wildcard DNS.
+///
+/// Rejects if ANY returned address is blocked, not just the first: with
+/// several records, which one the OS connects to is not ours to predict.
+///
+/// A lookup that FAILS returns null rather than rejecting. That is safe,
+/// not lax: `HttpClient` resolves through the same OS resolver, so a name
+/// that cannot be resolved here cannot be connected to there either, and
+/// the request then fails with an honest network error instead of a
+/// misleading "blocked host".
+///
+/// RESIDUAL RISK, stated so nobody assumes it is covered: DNS rebinding.
+/// A name an attacker controls can answer this lookup with a public
+/// address and `HttpClient`'s own lookup a moment later with a private
+/// one. Closing that means connecting to the exact address checked here
+/// — a `connectionFactory` on the shared `HttpClient` — which is
+/// recorded in WORK.md as the follow-up. It needs attacker-run DNS with
+/// near-zero TTLs, a far higher bar than the wildcard names above.
+Future<String?> resolvedHostRejectionReason(
+  String rawUrl, {
+  Set<String> trustedHosts = const {},
+}) async {
+  final host = Uri.tryParse(rawUrl.trim())?.host.toLowerCase() ?? '';
+  if (host.isEmpty || trustedHosts.contains(host)) return null;
+  // RFC 6761 special-use names that never resolve publicly. Skipping
+  // them is correct, not a gap: nothing can be reached through them.
+  if (host.endsWith('.test') ||
+      host.endsWith('.example') ||
+      host.endsWith('.invalid')) {
+    return null;
+  }
+  final List<InternetAddress> addresses;
+  try {
+    addresses = await hostLookup(host);
+  } catch (_) {
+    return null;
+  }
+  for (final address in addresses) {
+    if (_isBlockedHost(address.address)) {
+      return 'Blocked host "$host": it resolves to ${address.address} '
+          '(loopback / private / link-local)';
+    }
+  }
+  return null;
+}
 
 bool _isBlockedHost(String host) {
   if (host == 'localhost' || host.endsWith('.localhost')) return true;

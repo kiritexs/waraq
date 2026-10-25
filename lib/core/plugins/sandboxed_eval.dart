@@ -9,20 +9,27 @@
 // ("still runs on main; cheap after the first time").
 //
 // It is only cheap for a well-behaved plugin. Plugins are untrusted
-// third-party code, and the engine gives us no lever to stop one:
-// `getJavascriptRuntime()` in the tachibana-shin fork passes `timeout = 0`,
-// so QuickJS's interrupt handler can never fire and there is no memory
-// limit. A plugin with a top-level `while (true) {}` therefore froze the
+// third-party code. A plugin with a top-level `while (true) {}` froze the
 // UI thread permanently — and worst of all it could not be UNINSTALLED,
 // because the Uninstall action lives inside the very menu whose build
 // triggered the evaluation.
 //
+// (The note that used to be here said the engine "gives us no lever" to
+// stop such a loop. It does: the fork's `getJavascriptRuntime()` simply
+// never pulled it, passing `timeout = 0`. Runtimes now come from
+// `newPluginJsRuntime()`, which sets a slice timeout so QuickJS aborts a
+// runaway loop with `InternalError: interrupted` — verified on real
+// QuickJS. That interrupt is now what stops the loop; the isolate below
+// remains as the second line of defence.)
+//
 // THE FIX
 // -------
 // Evaluate in a short-lived isolate we OWN the handle to, and hold it to a
-// wall-clock deadline. On expiry we `kill(priority: immediate)` — which is
-// the only thing that actually stops a spinning QuickJS loop, since it
-// never yields to let a cooperative cancel run. The UI thread is never
+// wall-clock deadline. On expiry we `kill(priority: immediate)`. Be clear
+// about what that buys: it releases the CALLER, but Dart cannot pre-empt a
+// thread that is inside native QuickJS code, so on its own it would leave
+// that thread spinning. The runtime's slice timeout is what actually ends
+// the loop; this deadline guarantees the caller is never held past it. The UI thread is never
 // involved, so the worst a hostile plugin achieves is its own schema
 // failing to load, and every other control (including Uninstall) stays
 // responsive.

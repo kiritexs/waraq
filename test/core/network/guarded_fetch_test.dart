@@ -8,10 +8,13 @@
 //
 // These use an interceptor-backed fake Dio so no real socket is opened.
 
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/network/guarded_fetch.dart';
+import 'package:novel/core/network/url_guard.dart';
 
 /// Dio whose responses come from [routes] (url -> response builder).
 /// Anything unrouted returns 200 with 'BODY'.
@@ -43,6 +46,7 @@ Response<dynamic> _redirect(RequestOptions o, String to) => Response(
 );
 
 void main() {
+  group('DNS', _dnsGuardTests);
   test('follows an ordinary redirect and returns the final body', () async {
     final dio = _fakeDio({
       'https://example.test/a': (o) => _redirect(o, 'https://example.test/b'),
@@ -148,4 +152,105 @@ void main() {
       expect(res.data, 'nope');
     });
   });
+}
+
+// ── The DNS half of the guard ────────────────────────────────────────
+//
+// The checks above are LEXICAL: they read the URL text and parse literal
+// IPs. A NAME that resolves to loopback or the LAN passed straight
+// through — `127.0.0.1.nip.io`, `localtest.me`, or any name an attacker
+// points at 192.168.x.x. Dio then resolved it and connected to the
+// internal address. So the guard now resolves the host on every hop and
+// rejects if ANY address it gets back is blocked.
+//
+// `hostLookup` is swapped for a fake so this never touches real DNS.
+void _dnsGuardTests() {
+  late Future<List<InternetAddress>> Function(String) realLookup;
+
+  setUp(() => realLookup = hostLookup);
+  tearDown(() => hostLookup = realLookup);
+
+  void resolveTo(Map<String, List<String>> table) {
+    hostLookup = (host) async {
+      final ips = table[host];
+      if (ips == null) throw SocketException('no such host: $host');
+      return [for (final ip in ips) InternetAddress(ip)];
+    };
+  }
+
+  test('BLOCKS a hostname that resolves to loopback', () async {
+    resolveTo({
+      'sneaky.example.com': ['127.0.0.1'],
+    });
+    final dio = _fakeDio({});
+    await expectLater(
+      guardedFetch<String>(dio, 'https://sneaky.example.com/x'),
+      throwsA(isA<BlockedRedirectException>()),
+    );
+  });
+
+  test('BLOCKS a hostname that resolves to the LAN', () async {
+    resolveTo({
+      'router.example.com': ['192.168.1.1'],
+    });
+    await expectLater(
+      guardedFetch<String>(_fakeDio({}), 'https://router.example.com/'),
+      throwsA(isA<BlockedRedirectException>()),
+    );
+  });
+
+  test('BLOCKS when ANY resolved address is private, not just the first', () {
+    // A name with one public and one private record: whichever the OS
+    // picks at connect time is not ours to predict, so one bad address
+    // is enough to refuse.
+    resolveTo({
+      'mixed.example.com': ['93.184.216.34', '10.0.0.5'],
+    });
+    expect(
+      () => guardedFetch<String>(_fakeDio({}), 'https://mixed.example.com/'),
+      throwsA(isA<BlockedRedirectException>()),
+    );
+  });
+
+  test('BLOCKS a public start whose REDIRECT resolves to loopback', () async {
+    resolveTo({
+      'public.example.com': ['93.184.216.34'],
+      'inside.example.com': ['127.0.0.1'],
+    });
+    final dio = _fakeDio({
+      'https://public.example.com/a': (o) =>
+          _redirect(o, 'https://inside.example.com/admin'),
+    });
+    await expectLater(
+      guardedFetch<String>(dio, 'https://public.example.com/a'),
+      throwsA(isA<BlockedRedirectException>()),
+    );
+  });
+
+  test('allows a hostname that resolves to a public address', () async {
+    resolveTo({
+      'site.example.com': ['93.184.216.34'],
+    });
+    final res = await guardedFetch<String>(
+      _fakeDio({}),
+      'https://site.example.com/page',
+    );
+    expect(res.data, 'BODY');
+  });
+
+  test(
+    'a TRUSTED host may resolve to the LAN — it is the user\'s own repo',
+    () async {
+      // Self-hosting a repo on a LAN box is legitimate; the user typed it.
+      resolveTo({
+        'nas.home.example.com': ['192.168.1.50'],
+      });
+      final res = await guardedFetch<String>(
+        _fakeDio({}),
+        'https://nas.home.example.com/index.json',
+        trustedHosts: {'nas.home.example.com'},
+      );
+      expect(res.data, 'BODY');
+    },
+  );
 }

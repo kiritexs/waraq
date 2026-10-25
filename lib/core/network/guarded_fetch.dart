@@ -60,10 +60,12 @@ Future<Response<T>> guardedFetch<T>(
   var current = url;
 
   for (var hop = 0; hop <= maxRedirects; hop++) {
-    final rejection = pluginUrlRejectionReason(
-      current,
-      trustedHosts: trustedHosts,
-    );
+    // Lexical first — it is free and catches literal IPs in every
+    // spelling — then DNS, which catches a NAME that resolves inward.
+    // Both run on EVERY hop: a redirect is a new host.
+    final rejection =
+        pluginUrlRejectionReason(current, trustedHosts: trustedHosts) ??
+        await resolvedHostRejectionReason(current, trustedHosts: trustedHosts);
     if (rejection != null) {
       throw BlockedRedirectException(rejection, current);
     }

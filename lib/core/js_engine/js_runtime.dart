@@ -58,6 +58,47 @@ class JsException implements Exception {
 /// payload sent by JS via `sendMessage(channelName, JSON.stringify(args))`.
 typedef JsChannelHandler = FutureOr<void> Function(dynamic args);
 
+/// The longest a single UNINTERRUPTED stretch of plugin JS may run, in
+/// milliseconds, before QuickJS aborts it.
+///
+/// A budget for one synchronous SLICE, not for a whole call. The fork
+/// restarts this clock at the start of every `evaluate` AND every
+/// `executePendingJob` (`js_begin_call` in cxx/ffi.cpp), so a plugin that
+/// does many short bursts of JS between network waits is never touched.
+/// Only code that refuses to yield — `while (true) {}` — runs into it.
+///
+/// Generous on purpose. On Android the fork measures with `clock()`,
+/// which is PROCESS CPU time summed over every thread, so a busy device
+/// can read up to several times faster than the wall clock. Real plugin
+/// slices (compiling the source, a regex pass over a large chapter) take
+/// milliseconds to a second or two; 15 s of CPU leaves a wide margin for
+/// those while still catching a runaway in seconds rather than never.
+const int kJsSliceTimeoutMs = 15000;
+
+/// Builds a QuickJS runtime that can actually stop runaway plugin code.
+///
+/// THE ONE PLACE runtimes are made. Every one used to come from the
+/// fork's `getJavascriptRuntime()`, which constructs `QuickJsRuntime2()`
+/// with no `timeout` — the native side then gets 0, and its interrupt
+/// handler (`op->timeout && ...`) can never fire. So a plugin that span
+/// in a synchronous loop held its runtime for good. In the shared plugin
+/// worker that meant every later call to EVERY source queued behind it
+/// and timed out until the app was restarted: one bad plugin took the
+/// whole app's sources down.
+///
+/// With a timeout, QuickJS throws an "interrupted" error out of the
+/// stuck evaluation and the runtime stays usable. That is strictly
+/// better than killing the isolate, which cannot pre-empt a thread that
+/// is inside native QuickJS code: it releases the CALLER, but the thread
+/// keeps burning a core until the process exits.
+JavascriptRuntime newPluginJsRuntime() {
+  final runtime = QuickJsRuntime2(timeout: kJsSliceTimeoutMs);
+  // What `getJavascriptRuntime()` did besides constructing it. Without
+  // this, Promises are never settled and every async plugin method hangs.
+  runtime.enableHandlePromises();
+  return runtime;
+}
+
 /// JS runtime façade. Lifecycle:
 ///
 /// ```dart
@@ -68,7 +109,7 @@ typedef JsChannelHandler = FutureOr<void> Function(dynamic args);
 /// rt.dispose();
 /// ```
 class JsRuntime {
-  JsRuntime() : _runtime = getJavascriptRuntime();
+  JsRuntime() : _runtime = newPluginJsRuntime();
 
   final JavascriptRuntime _runtime;
   bool _disposed = false;
