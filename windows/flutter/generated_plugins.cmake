@@ -3,6 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  battery_plus
   flutter_inappwebview_windows
   flutter_qjs
   local_auth_windows
