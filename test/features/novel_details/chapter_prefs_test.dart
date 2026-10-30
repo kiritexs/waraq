@@ -103,4 +103,51 @@ void main() {
       );
     },
   );
+
+  test('marking a chapter unread forgets where you were in it', () async {
+    // The reader resumes from the saved paragraph before the fraction, so
+    // "start again from the top" has to clear both.
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final novelId = await db
+        .into(db.novels)
+        .insert(
+          NovelsCompanion.insert(
+            sourceId: 'src',
+            url: 'u',
+            title: 'T',
+            lastUpdateCheck: Value(DateTime(2024, 1, 1)),
+          ),
+        );
+    final chapterId = await db
+        .into(db.chapters)
+        .insert(
+          ChaptersCompanion.insert(
+            novelId: novelId,
+            url: 'c1',
+            name: 'Chapter 1',
+            scrollPosition: const Value(0.4),
+          ),
+        );
+    await db
+        .into(db.readingPositions)
+        .insert(
+          ReadingPositionsCompanion.insert(
+            chapterId: Value(chapterId),
+            item: 30,
+            itemOffset: 0.5,
+          ),
+        );
+    final c = ProviderContainer(
+      overrides: [databaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(c.dispose);
+    await c.read(novelDetailsProvider(novelId).future);
+
+    await c
+        .read(novelDetailsProvider(novelId).notifier)
+        .setChapterRead(chapterId, false);
+
+    expect(await db.select(db.readingPositions).get(), isEmpty);
+  });
 }

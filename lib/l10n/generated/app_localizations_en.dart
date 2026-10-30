@@ -1508,7 +1508,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readerSettingsKeepScreenOnSubtitle =>
-      'Stop the screen dimming while you read';
+      'Stays on while you read; sleeps after 10 minutes untouched';
 
   @override
   String get readerSettingsImmersive => 'Full screen';
@@ -1666,6 +1666,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsReaderShowImagesSubtitle =>
       'Novels sometimes include maps or illustrations';
+
+  @override
+  String get readerSettingsClockBattery => 'Clock and battery';
+
+  @override
+  String get readerSettingsClockBatterySubtitle =>
+      'In full screen, show the time and battery level';
 
   @override
   String get readerSettingsHideHarakat => 'Hide harakat';

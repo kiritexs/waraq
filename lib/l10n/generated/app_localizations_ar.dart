@@ -1513,7 +1513,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get readerSettingsKeepScreenOnSubtitle =>
-      'منع خفوت الشاشة أثناء القراءة';
+      'تبقى مضاءة أثناء القراءة، وتنطفئ بعد ١٠ دقائق دون لمس';
 
   @override
   String get readerSettingsImmersive => 'ملء الشاشة';
@@ -1670,6 +1670,13 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get settingsReaderShowImagesSubtitle =>
       'تحتوي الروايات أحيانًا على خرائط أو رسوم توضيحية';
+
+  @override
+  String get readerSettingsClockBattery => 'الساعة والبطارية';
+
+  @override
+  String get readerSettingsClockBatterySubtitle =>
+      'في وضع ملء الشاشة، اعرض الوقت ومستوى البطارية';
 
   @override
   String get readerSettingsHideHarakat => 'إخفاء الحركات';

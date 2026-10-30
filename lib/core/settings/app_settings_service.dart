@@ -435,9 +435,15 @@ class AppSettingKeys {
   /// challenges under concurrency.
   static const String parallelChapterLimit = 'download_parallel_chapter_limit';
 
-  /// Boolean — keep the screen awake while the reader is open. Default
-  /// OFF, because a wakelock the user didn't ask for is a battery
-  /// complaint waiting to happen.
+  /// Boolean — keep the screen awake while reading. Default ON: a screen
+  /// that dims and locks mid-page is the commoner complaint by far.
+  ///
+  /// It used to default OFF because a wakelock nobody asked for drains
+  /// the battery — true of one held for as long as the reader is open, a
+  /// phone face-up on a table with a chapter showing. So it is no longer
+  /// that: the reader holds the screen awake only while it is being read
+  /// and lets go after `kReaderAwakeIdle` without a touch, scroll or key,
+  /// from where the system's own timeout takes over.
   static const String readerKeepScreenOn = 'reader_keep_screen_on';
 
   /// Boolean — hide the SYSTEM status and navigation bars along with the
@@ -453,6 +459,11 @@ class AppSettingKeys {
   /// bar. Default ON: it's the cheapest possible answer to "how much of
   /// this chapter is left", and it costs no space we weren't using.
   static const String readerShowProgress = 'reader_show_progress';
+
+  /// Boolean — in full screen, show the time and battery level at the
+  /// foot of the page (the system bar that carries them is hidden then).
+  /// Default ON; it only ever appears in full screen.
+  static const String readerShowClockBattery = 'reader_show_clock_battery';
 
   /// Boolean — draw Arabic text without its harakat (the short-vowel
   /// marks: fatha, damma, kasra, tanween, shadda, sukun, dagger alif).
@@ -1037,13 +1048,22 @@ class AppSettingsService {
       _watchBool(AppSettingKeys.readerImmersive, orElse: true);
 
   Future<bool> getReaderKeepScreenOn() =>
-      _getBool(AppSettingKeys.readerKeepScreenOn, orElse: false);
+      _getBool(AppSettingKeys.readerKeepScreenOn, orElse: true);
 
   Future<void> setReaderKeepScreenOn(bool v) =>
       _setBool(AppSettingKeys.readerKeepScreenOn, v);
 
   Stream<bool> watchReaderKeepScreenOn() =>
-      _watchBool(AppSettingKeys.readerKeepScreenOn, orElse: false);
+      _watchBool(AppSettingKeys.readerKeepScreenOn, orElse: true);
+
+  Future<bool> getReaderShowClockBattery() =>
+      _getBool(AppSettingKeys.readerShowClockBattery, orElse: true);
+
+  Future<void> setReaderShowClockBattery(bool v) =>
+      _setBool(AppSettingKeys.readerShowClockBattery, v);
+
+  Stream<bool> watchReaderShowClockBattery() =>
+      _watchBool(AppSettingKeys.readerShowClockBattery, orElse: true);
 
   Future<bool> getReaderHideHarakat() =>
       _getBool(AppSettingKeys.readerHideHarakat, orElse: false);
@@ -1622,14 +1642,19 @@ final libraryBookmarkedFilterProvider = StreamProvider<TriState>((ref) {
   return ref.watch(appSettingsServiceProvider).watchLibraryBookmarkedFilter();
 });
 
-/// Keep the screen awake while the reader is open. Default OFF.
 /// Whether the reader hides the system bars with its own chrome.
 final readerImmersiveProvider = StreamProvider<bool>((ref) {
   return ref.watch(appSettingsServiceProvider).watchReaderImmersive();
 });
 
+/// Keep the screen awake while reading (released when idle). Default ON.
 final readerKeepScreenOnProvider = StreamProvider<bool>((ref) {
   return ref.watch(appSettingsServiceProvider).watchReaderKeepScreenOn();
+});
+
+/// Time + battery at the foot of the page in full screen. Default ON.
+final readerShowClockBatteryProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderShowClockBattery();
 });
 
 /// Draw Arabic text without harakat. Default OFF.

@@ -2747,7 +2747,7 @@ abstract class AppLocalizations {
   /// No description provided for @readerSettingsKeepScreenOnSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Stop the screen dimming while you read'**
+  /// **'Stays on while you read; sleeps after 10 minutes untouched'**
   String get readerSettingsKeepScreenOnSubtitle;
 
   /// Reader toggle — hide the system bars while reading
@@ -3025,6 +3025,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Novels sometimes include maps or illustrations'**
   String get settingsReaderShowImagesSubtitle;
+
+  /// Reader setting: show the time and battery level at the foot of the page in full screen
+  ///
+  /// In en, this message translates to:
+  /// **'Clock and battery'**
+  String get readerSettingsClockBattery;
+
+  /// Subtitle for the clock-and-battery reader setting
+  ///
+  /// In en, this message translates to:
+  /// **'In full screen, show the time and battery level'**
+  String get readerSettingsClockBatterySubtitle;
 
   /// Reader setting: draw Arabic text without its short-vowel marks (harakat / tashkeel)
   ///

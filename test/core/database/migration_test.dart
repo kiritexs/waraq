@@ -29,6 +29,7 @@ import 'package:novel/core/database/database.dart';
 /// What each schema version added, newest first. Rewinding to version
 /// N means undoing everything above it.
 const Map<int, List<String>> _addedByVersion = {
+  8: ['DROP TABLE reading_positions'],
   7: [
     'ALTER TABLE novels DROP COLUMN fetch_interval',
     'ALTER TABLE novels DROP COLUMN next_update',
@@ -85,7 +86,10 @@ void main() {
       row['name'] as String,
   };
 
-  for (final from in [1, 2, 3, 4, 5, 6]) {
+  /// The schema version the app is at now.
+  final current = AppDatabase.forTesting(NativeDatabase.memory()).schemaVersion;
+
+  for (final from in [1, 2, 3, 4, 5, 6, 7]) {
     test(
       'a v$from database upgrades to v${AppDatabase.forTesting(NativeDatabase.memory()).schemaVersion}',
       () async {
@@ -117,7 +121,20 @@ void main() {
           isTrue,
           reason: 'plugin_settings was never created',
         );
-        expect(handle.select('PRAGMA user_version').first['user_version'], 7);
+        expect(
+          handle
+              .select(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name='reading_positions'",
+              )
+              .isNotEmpty,
+          isTrue,
+          reason: 'reading_positions was never created',
+        );
+        expect(
+          handle.select('PRAGMA user_version').first['user_version'],
+          current,
+        );
       },
     );
   }
@@ -178,7 +195,7 @@ void main() {
     await first.close();
     final second = await reopen();
     addTearDown(second.close);
-    expect(handle.select('PRAGMA user_version').first['user_version'], 7);
+    expect(handle.select('PRAGMA user_version').first['user_version'], current);
   });
 
   test('foreign keys are on after an upgrade, not just after create', () async {

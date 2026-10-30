@@ -1888,7 +1888,7 @@
     "description": "Section header for reader behaviour toggles"
   },
   "readerSettingsKeepScreenOn": "Keep screen on",
-  "readerSettingsKeepScreenOnSubtitle": "Stop the screen dimming while you read",
+  "readerSettingsKeepScreenOnSubtitle": "Stays on while you read; sleeps after 10 minutes untouched",
   "readerSettingsImmersive": "Full screen",
   "@readerSettingsImmersive": {
     "description": "Reader toggle — hide the system bars while reading"
@@ -1973,6 +1973,14 @@
   "settingsReaderShowImagesSubtitle": "Novels sometimes include maps or illustrations",
   "@settingsReaderShowImagesSubtitle": {
     "description": "Subtitle for the show-images reader setting"
+  },
+  "readerSettingsClockBattery": "Clock and battery",
+  "@readerSettingsClockBattery": {
+    "description": "Reader setting: show the time and battery level at the foot of the page in full screen"
+  },
+  "readerSettingsClockBatterySubtitle": "In full screen, show the time and battery level",
+  "@readerSettingsClockBatterySubtitle": {
+    "description": "Subtitle for the clock-and-battery reader setting"
   },
   "readerSettingsHideHarakat": "Hide harakat",
   "@readerSettingsHideHarakat": {

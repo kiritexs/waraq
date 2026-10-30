@@ -4706,6 +4706,265 @@ class PluginSettingsCompanion extends UpdateCompanion<PluginSettingEntity> {
   }
 }
 
+class $ReadingPositionsTable extends ReadingPositions
+    with TableInfo<$ReadingPositionsTable, ReadingPositionEntity> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReadingPositionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _chapterIdMeta = const VerificationMeta(
+    'chapterId',
+  );
+  @override
+  late final GeneratedColumn<int> chapterId = GeneratedColumn<int>(
+    'chapter_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES chapters (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _itemMeta = const VerificationMeta('item');
+  @override
+  late final GeneratedColumn<int> item = GeneratedColumn<int>(
+    'item',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemOffsetMeta = const VerificationMeta(
+    'itemOffset',
+  );
+  @override
+  late final GeneratedColumn<double> itemOffset = GeneratedColumn<double>(
+    'item_offset',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [chapterId, item, itemOffset];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reading_positions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReadingPositionEntity> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('chapter_id')) {
+      context.handle(
+        _chapterIdMeta,
+        chapterId.isAcceptableOrUnknown(data['chapter_id']!, _chapterIdMeta),
+      );
+    }
+    if (data.containsKey('item')) {
+      context.handle(
+        _itemMeta,
+        item.isAcceptableOrUnknown(data['item']!, _itemMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemMeta);
+    }
+    if (data.containsKey('item_offset')) {
+      context.handle(
+        _itemOffsetMeta,
+        itemOffset.isAcceptableOrUnknown(data['item_offset']!, _itemOffsetMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemOffsetMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {chapterId};
+  @override
+  ReadingPositionEntity map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReadingPositionEntity(
+      chapterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chapter_id'],
+      )!,
+      item: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}item'],
+      )!,
+      itemOffset: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}item_offset'],
+      )!,
+    );
+  }
+
+  @override
+  $ReadingPositionsTable createAlias(String alias) {
+    return $ReadingPositionsTable(attachedDatabase, alias);
+  }
+}
+
+class ReadingPositionEntity extends DataClass
+    implements Insertable<ReadingPositionEntity> {
+  final int chapterId;
+  final int item;
+  final double itemOffset;
+  const ReadingPositionEntity({
+    required this.chapterId,
+    required this.item,
+    required this.itemOffset,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['chapter_id'] = Variable<int>(chapterId);
+    map['item'] = Variable<int>(item);
+    map['item_offset'] = Variable<double>(itemOffset);
+    return map;
+  }
+
+  ReadingPositionsCompanion toCompanion(bool nullToAbsent) {
+    return ReadingPositionsCompanion(
+      chapterId: Value(chapterId),
+      item: Value(item),
+      itemOffset: Value(itemOffset),
+    );
+  }
+
+  factory ReadingPositionEntity.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReadingPositionEntity(
+      chapterId: serializer.fromJson<int>(json['chapterId']),
+      item: serializer.fromJson<int>(json['item']),
+      itemOffset: serializer.fromJson<double>(json['itemOffset']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'chapterId': serializer.toJson<int>(chapterId),
+      'item': serializer.toJson<int>(item),
+      'itemOffset': serializer.toJson<double>(itemOffset),
+    };
+  }
+
+  ReadingPositionEntity copyWith({
+    int? chapterId,
+    int? item,
+    double? itemOffset,
+  }) => ReadingPositionEntity(
+    chapterId: chapterId ?? this.chapterId,
+    item: item ?? this.item,
+    itemOffset: itemOffset ?? this.itemOffset,
+  );
+  ReadingPositionEntity copyWithCompanion(ReadingPositionsCompanion data) {
+    return ReadingPositionEntity(
+      chapterId: data.chapterId.present ? data.chapterId.value : this.chapterId,
+      item: data.item.present ? data.item.value : this.item,
+      itemOffset: data.itemOffset.present
+          ? data.itemOffset.value
+          : this.itemOffset,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingPositionEntity(')
+          ..write('chapterId: $chapterId, ')
+          ..write('item: $item, ')
+          ..write('itemOffset: $itemOffset')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(chapterId, item, itemOffset);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReadingPositionEntity &&
+          other.chapterId == this.chapterId &&
+          other.item == this.item &&
+          other.itemOffset == this.itemOffset);
+}
+
+class ReadingPositionsCompanion extends UpdateCompanion<ReadingPositionEntity> {
+  final Value<int> chapterId;
+  final Value<int> item;
+  final Value<double> itemOffset;
+  const ReadingPositionsCompanion({
+    this.chapterId = const Value.absent(),
+    this.item = const Value.absent(),
+    this.itemOffset = const Value.absent(),
+  });
+  ReadingPositionsCompanion.insert({
+    this.chapterId = const Value.absent(),
+    required int item,
+    required double itemOffset,
+  }) : item = Value(item),
+       itemOffset = Value(itemOffset);
+  static Insertable<ReadingPositionEntity> custom({
+    Expression<int>? chapterId,
+    Expression<int>? item,
+    Expression<double>? itemOffset,
+  }) {
+    return RawValuesInsertable({
+      if (chapterId != null) 'chapter_id': chapterId,
+      if (item != null) 'item': item,
+      if (itemOffset != null) 'item_offset': itemOffset,
+    });
+  }
+
+  ReadingPositionsCompanion copyWith({
+    Value<int>? chapterId,
+    Value<int>? item,
+    Value<double>? itemOffset,
+  }) {
+    return ReadingPositionsCompanion(
+      chapterId: chapterId ?? this.chapterId,
+      item: item ?? this.item,
+      itemOffset: itemOffset ?? this.itemOffset,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (chapterId.present) {
+      map['chapter_id'] = Variable<int>(chapterId.value);
+    }
+    if (item.present) {
+      map['item'] = Variable<int>(item.value);
+    }
+    if (itemOffset.present) {
+      map['item_offset'] = Variable<double>(itemOffset.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingPositionsCompanion(')
+          ..write('chapterId: $chapterId, ')
+          ..write('item: $item, ')
+          ..write('itemOffset: $itemOffset')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4721,6 +4980,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DownloadsTable downloads = $DownloadsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final $PluginSettingsTable pluginSettings = $PluginSettingsTable(this);
+  late final $ReadingPositionsTable readingPositions = $ReadingPositionsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4736,6 +4998,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     downloads,
     appSettings,
     pluginSettings,
+    readingPositions,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4780,6 +5043,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('plugin_settings', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'chapters',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('reading_positions', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -5585,6 +5855,32 @@ final class $$ChaptersTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $ReadingPositionsTable,
+    List<ReadingPositionEntity>
+  >
+  _readingPositionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.readingPositions,
+    aliasName: $_aliasNameGenerator(
+      db.chapters.id,
+      db.readingPositions.chapterId,
+    ),
+  );
+
+  $$ReadingPositionsTableProcessedTableManager get readingPositionsRefs {
+    final manager = $$ReadingPositionsTableTableManager(
+      $_db,
+      $_db.readingPositions,
+    ).filter((f) => f.chapterId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _readingPositionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ChaptersTableFilterComposer
@@ -5715,6 +6011,31 @@ class $$ChaptersTableFilterComposer
           }) => $$DownloadsTableFilterComposer(
             $db: $db,
             $table: $db.downloads,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> readingPositionsRefs(
+    Expression<bool> Function($$ReadingPositionsTableFilterComposer f) f,
+  ) {
+    final $$ReadingPositionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.readingPositions,
+      getReferencedColumn: (t) => t.chapterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReadingPositionsTableFilterComposer(
+            $db: $db,
+            $table: $db.readingPositions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5939,6 +6260,31 @@ class $$ChaptersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> readingPositionsRefs<T extends Object>(
+    Expression<T> Function($$ReadingPositionsTableAnnotationComposer a) f,
+  ) {
+    final $$ReadingPositionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.readingPositions,
+      getReferencedColumn: (t) => t.chapterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReadingPositionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.readingPositions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ChaptersTableTableManager
@@ -5958,6 +6304,7 @@ class $$ChaptersTableTableManager
             bool novelId,
             bool historyEntriesRefs,
             bool downloadsRefs,
+            bool readingPositionsRefs,
           })
         > {
   $$ChaptersTableTableManager(_$AppDatabase db, $ChaptersTable table)
@@ -6040,12 +6387,14 @@ class $$ChaptersTableTableManager
                 novelId = false,
                 historyEntriesRefs = false,
                 downloadsRefs = false,
+                readingPositionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (historyEntriesRefs) db.historyEntries,
                     if (downloadsRefs) db.downloads,
+                    if (readingPositionsRefs) db.readingPositions,
                   ],
                   addJoins:
                       <
@@ -6123,6 +6472,27 @@ class $$ChaptersTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (readingPositionsRefs)
+                        await $_getPrefetchedData<
+                          ChapterEntity,
+                          $ChaptersTable,
+                          ReadingPositionEntity
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ChaptersTableReferences
+                              ._readingPositionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ChaptersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).readingPositionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.chapterId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6147,6 +6517,7 @@ typedef $$ChaptersTableProcessedTableManager =
         bool novelId,
         bool historyEntriesRefs,
         bool downloadsRefs,
+        bool readingPositionsRefs,
       })
     >;
 typedef $$PluginsTableCreateCompanionBuilder =
@@ -8476,6 +8847,296 @@ typedef $$PluginSettingsTableProcessedTableManager =
       PluginSettingEntity,
       PrefetchHooks Function({bool pluginId})
     >;
+typedef $$ReadingPositionsTableCreateCompanionBuilder =
+    ReadingPositionsCompanion Function({
+      Value<int> chapterId,
+      required int item,
+      required double itemOffset,
+    });
+typedef $$ReadingPositionsTableUpdateCompanionBuilder =
+    ReadingPositionsCompanion Function({
+      Value<int> chapterId,
+      Value<int> item,
+      Value<double> itemOffset,
+    });
+
+final class $$ReadingPositionsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ReadingPositionsTable,
+          ReadingPositionEntity
+        > {
+  $$ReadingPositionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ChaptersTable _chapterIdTable(_$AppDatabase db) =>
+      db.chapters.createAlias(
+        $_aliasNameGenerator(db.readingPositions.chapterId, db.chapters.id),
+      );
+
+  $$ChaptersTableProcessedTableManager get chapterId {
+    final $_column = $_itemColumn<int>('chapter_id')!;
+
+    final manager = $$ChaptersTableTableManager(
+      $_db,
+      $_db.chapters,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_chapterIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ReadingPositionsTableFilterComposer
+    extends Composer<_$AppDatabase, $ReadingPositionsTable> {
+  $$ReadingPositionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get item => $composableBuilder(
+    column: $table.item,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get itemOffset => $composableBuilder(
+    column: $table.itemOffset,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ChaptersTableFilterComposer get chapterId {
+    final $$ChaptersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.chapterId,
+      referencedTable: $db.chapters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChaptersTableFilterComposer(
+            $db: $db,
+            $table: $db.chapters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ReadingPositionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReadingPositionsTable> {
+  $$ReadingPositionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get item => $composableBuilder(
+    column: $table.item,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get itemOffset => $composableBuilder(
+    column: $table.itemOffset,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ChaptersTableOrderingComposer get chapterId {
+    final $$ChaptersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.chapterId,
+      referencedTable: $db.chapters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChaptersTableOrderingComposer(
+            $db: $db,
+            $table: $db.chapters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ReadingPositionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReadingPositionsTable> {
+  $$ReadingPositionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get item =>
+      $composableBuilder(column: $table.item, builder: (column) => column);
+
+  GeneratedColumn<double> get itemOffset => $composableBuilder(
+    column: $table.itemOffset,
+    builder: (column) => column,
+  );
+
+  $$ChaptersTableAnnotationComposer get chapterId {
+    final $$ChaptersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.chapterId,
+      referencedTable: $db.chapters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChaptersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.chapters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ReadingPositionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReadingPositionsTable,
+          ReadingPositionEntity,
+          $$ReadingPositionsTableFilterComposer,
+          $$ReadingPositionsTableOrderingComposer,
+          $$ReadingPositionsTableAnnotationComposer,
+          $$ReadingPositionsTableCreateCompanionBuilder,
+          $$ReadingPositionsTableUpdateCompanionBuilder,
+          (ReadingPositionEntity, $$ReadingPositionsTableReferences),
+          ReadingPositionEntity,
+          PrefetchHooks Function({bool chapterId})
+        > {
+  $$ReadingPositionsTableTableManager(
+    _$AppDatabase db,
+    $ReadingPositionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReadingPositionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReadingPositionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReadingPositionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> chapterId = const Value.absent(),
+                Value<int> item = const Value.absent(),
+                Value<double> itemOffset = const Value.absent(),
+              }) => ReadingPositionsCompanion(
+                chapterId: chapterId,
+                item: item,
+                itemOffset: itemOffset,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> chapterId = const Value.absent(),
+                required int item,
+                required double itemOffset,
+              }) => ReadingPositionsCompanion.insert(
+                chapterId: chapterId,
+                item: item,
+                itemOffset: itemOffset,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$ReadingPositionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({chapterId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (chapterId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.chapterId,
+                                referencedTable:
+                                    $$ReadingPositionsTableReferences
+                                        ._chapterIdTable(db),
+                                referencedColumn:
+                                    $$ReadingPositionsTableReferences
+                                        ._chapterIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ReadingPositionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReadingPositionsTable,
+      ReadingPositionEntity,
+      $$ReadingPositionsTableFilterComposer,
+      $$ReadingPositionsTableOrderingComposer,
+      $$ReadingPositionsTableAnnotationComposer,
+      $$ReadingPositionsTableCreateCompanionBuilder,
+      $$ReadingPositionsTableUpdateCompanionBuilder,
+      (ReadingPositionEntity, $$ReadingPositionsTableReferences),
+      ReadingPositionEntity,
+      PrefetchHooks Function({bool chapterId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8500,4 +9161,6 @@ class $AppDatabaseManager {
       $$AppSettingsTableTableManager(_db, _db.appSettings);
   $$PluginSettingsTableTableManager get pluginSettings =>
       $$PluginSettingsTableTableManager(_db, _db.pluginSettings);
+  $$ReadingPositionsTableTableManager get readingPositions =>
+      $$ReadingPositionsTableTableManager(_db, _db.readingPositions);
 }

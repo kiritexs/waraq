@@ -21,6 +21,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
@@ -34,6 +35,7 @@ import 'package:novel/features/downloads/data/local_chapter_store.dart';
 import 'package:novel/features/downloads/data/storage_location_service.dart';
 import 'package:novel/features/reader/data/reader_notifier.dart';
 import 'package:novel/features/reader/ui/reader_screen.dart';
+import 'package:novel/features/reader/ui/reader_status_line.dart';
 import 'package:novel/features/reader/ui/chapter_image_cache.dart';
 import '../../support/fake_chapter_store.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
@@ -548,7 +550,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final controller = tester
-        .widget<ListView>(find.byType(ListView))
+        .widget<SuperListView>(find.byType(SuperListView))
         .controller!;
     controller.jumpTo(controller.position.maxScrollExtent * 0.4);
     await tester.pump(const Duration(seconds: 3));
@@ -662,7 +664,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final width = tester.getSize(find.byType(ListView)).width;
+      final width = tester.getSize(find.byType(SuperListView)).width;
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       return width;
@@ -1033,6 +1035,267 @@ void main() {
     expect(credited, 60000, reason: 'the session is counted once, not twice');
   });
 
+  group('keep screen on', () {
+    late List<bool> wakelock;
+    setUp(() {
+      wakelock = [];
+      readerWakelock = (on) async => wakelock.add(on);
+    });
+    tearDown(() => readerWakelock = (on) async {});
+
+    testWidgets('on by default, and let go after 10 untouched minutes', (
+      tester,
+    ) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: const {
+              'paragraphs': ['Text.'],
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(wakelock, [true]);
+
+      // A touch at 9 minutes restarts the clock...
+      await tester.pump(const Duration(minutes: 9));
+      await tester.tapAt(const Offset(400, 300));
+      await tester.pump(const Duration(minutes: 9));
+      expect(wakelock, [true], reason: 'released while still being read');
+
+      // ...and 10 minutes after the last one, the system takes over.
+      await tester.pump(const Duration(minutes: 2));
+      expect(wakelock, [true, false]);
+
+      // The next touch takes it again.
+      await tester.tapAt(const Offset(400, 300));
+      await tester.pump();
+      expect(wakelock, [true, false, true]);
+    });
+
+    testWidgets('off means the screen is never held', (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await AppSettingsService(seeded.db).setReaderKeepScreenOn(false);
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: const {
+              'paragraphs': ['Text.'],
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(400, 300));
+      await tester.pump();
+
+      expect(wakelock, isNot(contains(true)));
+    });
+  });
+
+  group('resume to the paragraph', () {
+    Map<String, dynamic> numbered(int count) => {
+      'paragraphs': [
+        for (var i = 0; i < count; i++)
+          'P$i — a paragraph long enough to wrap onto a second line or so.',
+      ],
+    };
+
+    Finder para(int i) => find.textContaining('P$i —', findRichText: true);
+
+    /// The paragraph at the top of the screen: the first one, among those
+    /// laid out, whose bottom is below the top of the list's viewport.
+    int topParagraph(WidgetTester tester) {
+      final listTop = tester.getTopLeft(find.byType(SuperListView)).dy;
+      for (var i = 0; i < 400; i++) {
+        final f = para(i);
+        if (f.evaluate().isEmpty) continue;
+        if (tester.getBottomLeft(f).dy > listTop) return i;
+      }
+      fail('no paragraph on screen');
+    }
+
+    Future<void> open(
+      WidgetTester tester,
+      AppDatabase db,
+      int chapterId,
+      Map<String, dynamic> body,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          db: db,
+          service: _FakePluginService(chapterResult: body),
+          chapterId: chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Scrolls a good way into the chapter and returns the paragraph that
+    /// ends up at the top.
+    Future<int> scrollIn(WidgetTester tester) async {
+      final controller = tester
+          .widget<SuperListView>(find.byType(SuperListView))
+          .controller!;
+      controller.jumpTo(4000);
+      await tester.pumpAndSettle();
+      final top = topParagraph(tester);
+      expect(top, greaterThan(20), reason: 'setup: not far enough in');
+      return top;
+    }
+
+    testWidgets('a chapter that grew still reopens on the same paragraph', (
+      tester,
+    ) async {
+      // A fraction of the chapter's length lands twice as far in once the
+      // chapter has doubled; the paragraph does not move.
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded.db, seeded.chapterId, numbered(200));
+      final top = await scrollIn(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+
+      await open(tester, seeded.db, seeded.chapterId, numbered(400));
+
+      expect(topParagraph(tester), inInclusiveRange(top - 1, top + 1));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('scrolling leaves the chapter row alone until you leave', (
+      tester,
+    ) async {
+      // Every write to `chapters` wakes everything watching it. The
+      // paragraph is saved as you pause; the fraction when you go.
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded.db, seeded.chapterId, numbered(200));
+      final top = await scrollIn(tester);
+      await tester.pump(const Duration(seconds: 3));
+
+      final whileReading = await (seeded.db.select(
+        seeded.db.chapters,
+      )..where((t) => t.id.equals(seeded.chapterId))).getSingle();
+      expect(whileReading.scrollPosition, 0.0);
+      final place = await seeded.db
+          .select(seeded.db.readingPositions)
+          .getSingle();
+      // Item 0 is the title block, so paragraph N is item N + 1.
+      expect(place.item, top + 1);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      final after = await (seeded.db.select(
+        seeded.db.chapters,
+      )..where((t) => t.id.equals(seeded.chapterId))).getSingle();
+      expect(after.scrollPosition, greaterThan(0.0));
+    });
+
+    testWidgets('a bigger font keeps the same paragraph at the top', (
+      tester,
+    ) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded.db, seeded.chapterId, numbered(200));
+      final top = await scrollIn(tester);
+
+      // Scrolling down hid the dock; a tap on the page brings it back.
+      await tester.tapAt(const Offset(200, 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.tune_outlined));
+      await tester.pumpAndSettle();
+      // The font-size slider is the first one in the sheet.
+      await tester.drag(find.byType(Slider).first, const Offset(300, 0));
+      await tester.pumpAndSettle();
+
+      expect(topParagraph(tester), inInclusiveRange(top - 1, top + 1));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('clock and battery', () {
+    late Future<int?> Function() original;
+    setUp(() {
+      original = readerBatteryLevel;
+      readerBatteryLevel = () async => 76;
+    });
+    tearDown(() => readerBatteryLevel = original);
+
+    Future<void> openAndHideChrome(
+      WidgetTester tester, {
+      bool immersive = true,
+      bool setting = true,
+    }) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      final svc = AppSettingsService(seeded.db);
+      await svc.setReaderImmersive(immersive);
+      await svc.setReaderShowClockBattery(setting);
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: const {
+              'paragraphs': ['Text.'],
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ReaderStatusLine), findsNothing, reason: 'chrome up');
+      await tester.tapAt(const Offset(400, 300)); // hide the chrome
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('full screen shows the time and the battery', (tester) async {
+      await openAndHideChrome(tester);
+
+      expect(find.byType(ReaderStatusLine), findsOneWidget);
+      expect(find.textContaining('76%'), findsOneWidget);
+
+      await tester.tapAt(const Offset(400, 300)); // chrome back
+      await tester.pumpAndSettle();
+      expect(find.byType(ReaderStatusLine), findsNothing);
+    });
+
+    testWidgets('not while the system bar still shows a clock', (tester) async {
+      await openAndHideChrome(tester, immersive: false);
+      expect(find.byType(ReaderStatusLine), findsNothing);
+    });
+
+    testWidgets('not when switched off', (tester) async {
+      await openAndHideChrome(tester, setting: false);
+      expect(find.byType(ReaderStatusLine), findsNothing);
+    });
+
+    testWidgets('a PC with no battery shows just the time', (tester) async {
+      readerBatteryLevel = () async => null;
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ReaderStatusLine(textColor: null, backgroundColor: null),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.textContaining(':'), findsOneWidget);
+    });
+  });
+
   group('reader fixes (R1)', () {
     Map<String, dynamic> longChapter() => {
       'paragraphs': [
@@ -1226,7 +1489,7 @@ void main() {
       addTearDown(seeded.db.close);
       await open(tester, seeded, longChapter());
       final controller = tester
-          .widget<ListView>(find.byType(ListView))
+          .widget<SuperListView>(find.byType(SuperListView))
           .controller!;
 
       await tester.sendKeyEvent(LogicalKeyboardKey.space);

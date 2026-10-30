@@ -70,13 +70,15 @@ class SettingsReaderScreen extends ConsumerWidget {
                   ReaderTextWidth.normal,
               immersive: ref.watch(readerImmersiveProvider).valueOrNull ?? true,
               keepScreenOn:
-                  ref.watch(readerKeepScreenOnProvider).valueOrNull ?? false,
+                  ref.watch(readerKeepScreenOnProvider).valueOrNull ?? true,
               showProgress:
                   ref.watch(readerShowProgressProvider).valueOrNull ?? true,
               showImages:
                   ref.watch(readerShowImagesProvider).valueOrNull ?? true,
               hideHarakat:
                   ref.watch(readerHideHarakatProvider).valueOrNull ?? false,
+              showClockBattery:
+                  ref.watch(readerShowClockBatteryProvider).valueOrNull ?? true,
               onPresetChanged: svc.setReaderThemePreset,
               onFontSizeChanged: svc.setReaderFontSize,
               onLineHeightChanged: svc.setReaderLineHeight,
@@ -89,6 +91,7 @@ class SettingsReaderScreen extends ConsumerWidget {
               onShowProgressChanged: svc.setReaderShowProgress,
               onShowImagesChanged: svc.setReaderShowImages,
               onHideHarakatChanged: svc.setReaderHideHarakat,
+              onShowClockBatteryChanged: svc.setReaderShowClockBattery,
             ),
           );
         },

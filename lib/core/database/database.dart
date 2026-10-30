@@ -182,6 +182,32 @@ class HistoryEntries extends Table {
   IntColumn get readingDurationMs => integer().nullable()();
 }
 
+/// Where the reader stopped inside a chapter, to the paragraph: the item
+/// at the top of the screen (0 is the title block, then the chapter's
+/// blocks in order) and how far into it, 0..1.
+///
+/// `chapters.scrollPosition` (a fraction of the whole chapter's length)
+/// could not do this: change the font size, the margins or the text
+/// width, or re-fetch a chapter that grew, and the same fraction lands on
+/// a different paragraph. A paragraph index survives all of those.
+///
+/// Its own table rather than columns on `chapters`, because the reader
+/// saves this every couple of seconds while scrolling and every write to
+/// `chapters` wakes every query watching it — Novel Details, the
+/// library, Updates — for nothing. `chapters.scrollPosition` stays the
+/// fraction the rest of the app reads as "partly read", written when the
+/// reader is left instead of on every pause.
+@DataClassName('ReadingPositionEntity')
+class ReadingPositions extends Table {
+  IntColumn get chapterId =>
+      integer().references(Chapters, #id, onDelete: KeyAction.cascade)();
+  IntColumn get item => integer()();
+  RealColumn get itemOffset => real()();
+
+  @override
+  Set<Column> get primaryKey => {chapterId};
+}
+
 /// Chapter download queue + status tracking.
 @DataClassName('DownloadEntity')
 class Downloads extends Table {
@@ -245,6 +271,7 @@ class PluginSettings extends Table {
     Downloads,
     AppSettings,
     PluginSettings,
+    ReadingPositions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -279,10 +306,12 @@ class AppDatabase extends _$AppDatabase {
   /// `novels.chapterPrefs` (persisted per-novel chapter filter/sort/display).
   /// `schemaVersion = 7` added `novels.fetchInterval` + `novels.nextUpdate`
   /// (release-cadence estimation — see `fetch_interval.dart`).
+  /// `schemaVersion = 8` added `reading_positions` (resume to the
+  /// paragraph — see [ReadingPositions]).
   /// When changing the schema, bump this number AND add an `onUpgrade` step
   /// — real users' on-disk DBs need the migration path.
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -322,6 +351,11 @@ class AppDatabase extends _$AppDatabase {
         // novel refreshes normally until its first refresh computes a
         // real estimate. Guessing one here would silently suppress
         // updates for novels we know nothing about yet.
+      }
+      if (from < 8) {
+        // Empty to start with: until a chapter is read again, the reader
+        // falls back to `chapters.scrollPosition`, as it always did.
+        await m.createTable(readingPositions);
       }
     },
     beforeOpen: (details) async {
