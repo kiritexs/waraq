@@ -713,7 +713,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsReader => 'القارئ';
 
   @override
-  String get settingsReaderSubtitle => 'سمة القارئ، حجم الخط، ارتفاع السطر';
+  String get settingsReaderSubtitle =>
+      'المظهر وحجم النص والتباعد والتخطيط وغيرها';
 
   @override
   String get readerSettingsLayoutSection => 'التخطيط';
@@ -765,12 +766,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get readerNextChapter => 'الفصل التالي';
-
-  @override
-  String get readerChaptersOne => 'فصل';
-
-  @override
-  String get readerChaptersMany => 'فصول';
 
   @override
   String get localeSystem => 'افتراضي النظام';
@@ -1675,6 +1670,12 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get settingsReaderShowImagesSubtitle =>
       'تحتوي الروايات أحيانًا على خرائط أو رسوم توضيحية';
+
+  @override
+  String get readerSettingsHideHarakat => 'إخفاء الحركات';
+
+  @override
+  String get readerSettingsHideHarakatSubtitle => 'عرض النص العربي بلا تشكيل';
 
   @override
   String get errorCloudflareBlocked =>

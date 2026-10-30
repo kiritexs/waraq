@@ -21,6 +21,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/responsive_sheet.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../data/immersive_mode.dart' show immersiveModeSupported;
 
 /// Bundle of current reader-settings values + setters. Keeps the
 /// public-facing `showReaderSettingsSheet` signature short — one
@@ -38,6 +39,7 @@ class ReaderSettingsBundle {
     required this.keepScreenOn,
     required this.showProgress,
     required this.showImages,
+    required this.hideHarakat,
     required this.onPresetChanged,
     required this.onFontSizeChanged,
     required this.onLineHeightChanged,
@@ -49,6 +51,7 @@ class ReaderSettingsBundle {
     required this.onKeepScreenOnChanged,
     required this.onShowProgressChanged,
     required this.onShowImagesChanged,
+    required this.onHideHarakatChanged,
   });
 
   final ReaderThemePreset preset;
@@ -72,6 +75,9 @@ class ReaderSettingsBundle {
   /// most often while looking at the chapter that prompted it.
   final bool showImages;
 
+  /// Draw Arabic text without its harakat.
+  final bool hideHarakat;
+
   final ValueChanged<ReaderThemePreset> onPresetChanged;
   final ValueChanged<int> onFontSizeChanged;
   final ValueChanged<double> onLineHeightChanged;
@@ -83,6 +89,7 @@ class ReaderSettingsBundle {
   final ValueChanged<bool> onKeepScreenOnChanged;
   final ValueChanged<bool> onShowProgressChanged;
   final ValueChanged<bool> onShowImagesChanged;
+  final ValueChanged<bool> onHideHarakatChanged;
 }
 
 /// The window width from which the reader lays out for desktop / tablet:
@@ -152,6 +159,7 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
   late bool _keepScreenOn = widget.bundle.keepScreenOn;
   late bool _showProgress = widget.bundle.showProgress;
   late bool _showImages = widget.bundle.showImages;
+  late bool _hideHarakat = widget.bundle.hideHarakat;
 
   /// Re-syncs the mirrors when the HOST changes a value.
   ///
@@ -187,6 +195,7 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
     if (b.keepScreenOn != o.keepScreenOn) _keepScreenOn = b.keepScreenOn;
     if (b.showProgress != o.showProgress) _showProgress = b.showProgress;
     if (b.showImages != o.showImages) _showImages = b.showImages;
+    if (b.hideHarakat != o.hideHarakat) _hideHarakat = b.hideHarakat;
   }
 
   @override
@@ -335,18 +344,23 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
           AppSectionHeader(t.readerSettingsReadingSection),
           AppPanel(
             children: [
-              AppListRow(
-                title: t.readerSettingsImmersive,
-                subtitle: t.readerSettingsImmersiveSubtitle,
-                leadingIcon: Icons.fullscreen_outlined,
-                trailing: AdaptiveSwitch(
-                  value: _immersive,
-                  onChanged: (v) {
-                    setState(() => _immersive = v);
-                    widget.bundle.onImmersiveChanged(v);
-                  },
+              // Only where it does something: it hides Android's system
+              // bars, and anywhere else the switch moved and nothing
+              // happened. Desktop full screen is F11 / the reader's
+              // top-bar button.
+              if (immersiveModeSupported)
+                AppListRow(
+                  title: t.readerSettingsImmersive,
+                  subtitle: t.readerSettingsImmersiveSubtitle,
+                  leadingIcon: Icons.fullscreen_outlined,
+                  trailing: AdaptiveSwitch(
+                    value: _immersive,
+                    onChanged: (v) {
+                      setState(() => _immersive = v);
+                      widget.bundle.onImmersiveChanged(v);
+                    },
+                  ),
                 ),
-              ),
               AppListRow(
                 title: t.readerSettingsKeepScreenOn,
                 subtitle: t.readerSettingsKeepScreenOnSubtitle,
@@ -380,6 +394,18 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
                   onChanged: (v) {
                     setState(() => _showImages = v);
                     widget.bundle.onShowImagesChanged(v);
+                  },
+                ),
+              ),
+              AppListRow(
+                title: t.readerSettingsHideHarakat,
+                subtitle: t.readerSettingsHideHarakatSubtitle,
+                leadingIcon: Icons.text_fields_outlined,
+                trailing: AdaptiveSwitch(
+                  value: _hideHarakat,
+                  onChanged: (v) {
+                    setState(() => _hideHarakat = v);
+                    widget.bundle.onHideHarakatChanged(v);
                   },
                 ),
               ),

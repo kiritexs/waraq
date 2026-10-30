@@ -75,6 +75,8 @@ class SettingsReaderScreen extends ConsumerWidget {
                   ref.watch(readerShowProgressProvider).valueOrNull ?? true,
               showImages:
                   ref.watch(readerShowImagesProvider).valueOrNull ?? true,
+              hideHarakat:
+                  ref.watch(readerHideHarakatProvider).valueOrNull ?? false,
               onPresetChanged: svc.setReaderThemePreset,
               onFontSizeChanged: svc.setReaderFontSize,
               onLineHeightChanged: svc.setReaderLineHeight,
@@ -86,6 +88,7 @@ class SettingsReaderScreen extends ConsumerWidget {
               onKeepScreenOnChanged: svc.setReaderKeepScreenOn,
               onShowProgressChanged: svc.setReaderShowProgress,
               onShowImagesChanged: svc.setReaderShowImages,
+              onHideHarakatChanged: svc.setReaderHideHarakat,
             ),
           );
         },

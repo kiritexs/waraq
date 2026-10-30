@@ -84,9 +84,12 @@ class _ChaptersSheetState extends State<_ChaptersSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            // An ICU plural, not "one / many": Arabic has six forms and
+            // the noun and number agree differently in each (فصلان, ٣ فصول,
+            // ١١ فصلًا) — the two fixed words got most counts wrong.
             child: Text(
-              '${widget.novelTitle} · ${widget.siblings.length} '
-              '${widget.siblings.length == 1 ? t.readerChaptersOne : t.readerChaptersMany}',
+              '${widget.novelTitle} · '
+              '${t.downloadsChapterCount(widget.siblings.length)}',
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),

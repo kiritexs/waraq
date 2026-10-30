@@ -454,6 +454,14 @@ class AppSettingKeys {
   /// this chapter is left", and it costs no space we weren't using.
   static const String readerShowProgress = 'reader_show_progress';
 
+  /// Boolean — draw Arabic text without its harakat (the short-vowel
+  /// marks: fatha, damma, kasra, tanween, shadda, sukun, dagger alif).
+  /// Default OFF: they are the author's text. Some readers find fully
+  /// vocalised prose slow going, and some translations scatter them
+  /// unevenly. Stripped at render time only: the saved chapter keeps
+  /// them, and turning this off brings them straight back.
+  static const String readerHideHarakat = 'reader_hide_harakat';
+
   /// Whether a picture inside a chapter is drawn while reading.
   ///
   /// Deliberately about DISPLAY only. Saving images alongside a
@@ -1037,6 +1045,15 @@ class AppSettingsService {
   Stream<bool> watchReaderKeepScreenOn() =>
       _watchBool(AppSettingKeys.readerKeepScreenOn, orElse: false);
 
+  Future<bool> getReaderHideHarakat() =>
+      _getBool(AppSettingKeys.readerHideHarakat, orElse: false);
+
+  Future<void> setReaderHideHarakat(bool v) =>
+      _setBool(AppSettingKeys.readerHideHarakat, v);
+
+  Stream<bool> watchReaderHideHarakat() =>
+      _watchBool(AppSettingKeys.readerHideHarakat, orElse: false);
+
   Future<bool> getReaderShowProgress() =>
       _getBool(AppSettingKeys.readerShowProgress, orElse: true);
 
@@ -1613,6 +1630,11 @@ final readerImmersiveProvider = StreamProvider<bool>((ref) {
 
 final readerKeepScreenOnProvider = StreamProvider<bool>((ref) {
   return ref.watch(appSettingsServiceProvider).watchReaderKeepScreenOn();
+});
+
+/// Draw Arabic text without harakat. Default OFF.
+final readerHideHarakatProvider = StreamProvider<bool>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchReaderHideHarakat();
 });
 
 /// Show the percentage-read readout in the reader. Default ON.

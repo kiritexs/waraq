@@ -712,7 +712,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsReader => 'Reader';
 
   @override
-  String get settingsReaderSubtitle => 'Reader theme, font size, line height';
+  String get settingsReaderSubtitle =>
+      'Theme, text size, spacing, layout and more';
 
   @override
   String get readerSettingsLayoutSection => 'Layout';
@@ -764,12 +765,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readerNextChapter => 'Next chapter';
-
-  @override
-  String get readerChaptersOne => 'chapter';
-
-  @override
-  String get readerChaptersMany => 'chapters';
 
   @override
   String get localeSystem => 'System default';
@@ -1671,6 +1666,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsReaderShowImagesSubtitle =>
       'Novels sometimes include maps or illustrations';
+
+  @override
+  String get readerSettingsHideHarakat => 'Hide harakat';
+
+  @override
+  String get readerSettingsHideHarakatSubtitle =>
+      'Show Arabic text without diacritics';
 
   @override
   String get errorCloudflareBlocked =>

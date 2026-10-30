@@ -25,10 +25,9 @@
 //     `lastReadAt`. Triggered when the screen scrolls past 95 %
 //     (ARCHITECTURE.md §19.2). Doesn't touch `history_entries` —
 //     `recordOpen` already handled that.
-//   - `saveScrollFraction(double)` persists `chapters.scrollPosition`
-//     as a 0.0..1.0 fraction so reopening the chapter restores the
-//     scroll position. (Pixel-based v1; paragraph-index+offset
-//     refinement specced in §19.2 deferred to a Reader polish pass.)
+//   - `reloadSiblings()` re-reads the novel's chapter list, so prev /
+//     next and "N / M" follow chapters that arrived after the open.
+//   - `toggleBookmark()` flips `chapters.isBookmarked`.
 //   - `refresh()` ALWAYS fetches from the source, bypassing the
 //     downloaded file. The Reader only OFFERS it when the chapter is
 //     not downloaded, because the result is not written back to the
@@ -366,19 +365,69 @@ class ReaderNotifier extends AutoDisposeFamilyAsyncNotifier<ReaderState, int> {
     ));
   }
 
-  /// Persists the current scroll position as a 0..1 fraction of the
-  /// chapter's full extent. Called on debounce / screen-pop. Safe to
-  /// call with values outside [0, 1] — we clamp. No-op in incognito:
-  /// resuming where you left off is exactly the trace incognito is
-  /// meant not to leave.
-  Future<void> saveScrollFraction(double fraction) async {
+  /// Re-reads the novel's chapter list into the state.
+  ///
+  /// The list is read once, when the chapter loads, and the loaded state
+  /// is kept for a while (see [kReaderChaptersKept]). Chapters that
+  /// arrive afterwards — a library update, a refresh on Novel Details —
+  /// were invisible to the reader: Next stayed disabled on what had been
+  /// the last chapter, and "N / M" kept the old M. The screen calls this
+  /// when it opens, when the app comes back to the foreground and before
+  /// the chapter list is shown, rather than watching the table: a live
+  /// stream here keeps the reader from ever settling in widget tests (see
+  /// `ReaderState.fromDownload`).
+  Future<void> reloadSiblings() async {
     final current = state.valueOrNull;
     if (current == null) return;
-    if (await _incognito()) return;
-    final clamped = fraction.isFinite ? fraction.clamp(0.0, 1.0) : 0.0;
-    await (_db.update(_db.chapters)
-          ..where((t) => t.id.equals(current.chapter.id)))
-        .write(ChaptersCompanion(scrollPosition: Value(clamped)));
+    final generation = _generation;
+    final siblings = await _readSiblings(current.novel.id);
+    if (generation != _generation) return;
+    final now = state.valueOrNull;
+    if (now == null || _sameChapters(now.siblings, siblings)) return;
+    state = AsyncData<ReaderState>((
+      novel: now.novel,
+      chapter: now.chapter,
+      rawBody: now.rawBody,
+      paragraphs: now.paragraphs,
+      blocks: now.blocks,
+      siblings: siblings,
+      fromDownload: now.fromDownload,
+    ));
+  }
+
+  /// Flips the chapter's bookmark. Allowed in incognito: a bookmark is
+  /// something the user asked for, not a trace the app leaves behind.
+  Future<void> toggleBookmark() async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final generation = _generation;
+    await (_db.update(
+      _db.chapters,
+    )..where((t) => t.id.equals(current.chapter.id))).write(
+      ChaptersCompanion(isBookmarked: Value(!current.chapter.isBookmarked)),
+    );
+    final refreshed = await _readChapter(current.chapter.id);
+    if (generation != _generation) return;
+    final now = state.valueOrNull ?? current;
+    state = AsyncData<ReaderState>((
+      novel: now.novel,
+      chapter: refreshed,
+      rawBody: now.rawBody,
+      paragraphs: now.paragraphs,
+      blocks: now.blocks,
+      siblings: now.siblings,
+      fromDownload: now.fromDownload,
+    ));
+  }
+
+  /// Same chapters, same order, same read flags — what the bottom bar and
+  /// the chapter list draw from.
+  static bool _sameChapters(List<ChapterEntity> a, List<ChapterEntity> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id || a[i].isRead != b[i].isRead) return false;
+    }
+    return true;
   }
 
   // ─── Internal helpers ───────────────────────────────────────────────
@@ -509,8 +558,13 @@ final readerProvider = AsyncNotifierProvider.autoDispose
 
 /// Pure helper — resolves [TextDirection] from a BCP-47 language tag.
 /// Public so tests and other features can reuse the same mapping.
+///
+/// Reads the PRIMARY subtag: `ar-SA`, `ar_EG` and `fa-IR` are as
+/// right-to-left as `ar` and `fa`, and matching the whole tag rendered
+/// them left-to-right.
 TextDirection textDirectionForLanguage(String? language) {
-  switch (language?.toLowerCase()) {
+  final primary = (language ?? '').toLowerCase().split(RegExp('[-_]')).first;
+  switch (primary) {
     case 'ar':
     case 'fa':
     case 'he':
@@ -519,4 +573,38 @@ TextDirection textDirectionForLanguage(String? language) {
     default:
       return TextDirection.ltr;
   }
+}
+
+// LETTERS only, on both sides: the Arabic blocks also hold digits
+// (٠-٩), punctuation (، ؟) and harakat, none of which says anything
+// about which way a line runs.
+final RegExp _rtlLetter = RegExp(r'(?=[֐-ࣿיִ-﷿ﹰ-﻿])\p{L}', unicode: true);
+final RegExp _otherLetter = RegExp(r'(?![֐-ࣿיִ-﷿ﹰ-﻿])\p{L}', unicode: true);
+
+/// Arabic harakat: tanween, fatha, damma, kasra, shadda, sukun and the
+/// rarer marks after them (U+064B–U+065F), plus the dagger alif (U+0670).
+final RegExp _harakat = RegExp('[ً-ٰٟ]');
+
+/// [text] without its Arabic harakat — the reader's "hide harakat"
+/// setting. Letters, digits and punctuation are untouched, so nothing
+/// but the marks changes.
+String stripHarakat(String text) => text.replaceAll(_harakat, '');
+
+/// The direction one paragraph should run in, inside a novel that runs
+/// in [novel].
+///
+/// A paragraph takes the novel's direction unless it has NO letters of
+/// that direction at all. So an Arabic novel's "[Level Up!]" or an
+/// all-English line runs left-to-right, and an all-Arabic line in an
+/// English novel runs right-to-left — while an Arabic sentence that
+/// merely STARTS with a Latin name keeps the novel's direction. The
+/// browser's `dir=auto` (first strong character) gets that last case
+/// wrong, and in machine-translated Arabic novels it is the common one.
+TextDirection paragraphDirection(String text, TextDirection novel) {
+  final hasRtl = _rtlLetter.hasMatch(text);
+  final hasLtr = _otherLetter.hasMatch(text);
+  if (novel == TextDirection.rtl) {
+    return !hasRtl && hasLtr ? TextDirection.ltr : TextDirection.rtl;
+  }
+  return !hasLtr && hasRtl ? TextDirection.rtl : TextDirection.ltr;
 }

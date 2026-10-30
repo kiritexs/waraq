@@ -920,7 +920,7 @@
   "@settingsReader": {
     "description": "Title of the Settings → Reader category (theme preset + font size + line height)"
   },
-  "settingsReaderSubtitle": "Reader theme, font size, line height",
+  "settingsReaderSubtitle": "Theme, text size, spacing, layout and more",
   "@settingsReaderSubtitle": {
     "description": "Subtitle of the Settings → Reader row, summarising what it controls"
   },
@@ -991,14 +991,6 @@
   "readerNextChapter": "Next chapter",
   "@readerNextChapter": {
     "description": "Tooltip and screen-reader label of the reader bottom bar's next-chapter button"
-  },
-  "readerChaptersOne": "chapter",
-  "@readerChaptersOne": {
-    "description": "Singular noun used after the chapter count in the chapters sheet header"
-  },
-  "readerChaptersMany": "chapters",
-  "@readerChaptersMany": {
-    "description": "Plural noun used after the chapter count in the chapters sheet header"
   },
   "localeSystem": "System default",
   "@localeSystem": {
@@ -1981,6 +1973,14 @@
   "settingsReaderShowImagesSubtitle": "Novels sometimes include maps or illustrations",
   "@settingsReaderShowImagesSubtitle": {
     "description": "Subtitle for the show-images reader setting"
+  },
+  "readerSettingsHideHarakat": "Hide harakat",
+  "@readerSettingsHideHarakat": {
+    "description": "Reader setting: draw Arabic text without its short-vowel marks (harakat / tashkeel)"
+  },
+  "readerSettingsHideHarakatSubtitle": "Show Arabic text without diacritics",
+  "@readerSettingsHideHarakatSubtitle": {
+    "description": "Subtitle for the hide-harakat reader setting"
   },
   "errorCloudflareBlocked": "This source has temporarily blocked you — too many requests. Wait a while before trying again; there is no captcha to solve for this one.",
   "@errorCloudflareBlocked": {

@@ -1373,7 +1373,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Settings → Reader row, summarising what it controls
   ///
   /// In en, this message translates to:
-  /// **'Reader theme, font size, line height'**
+  /// **'Theme, text size, spacing, layout and more'**
   String get settingsReaderSubtitle;
 
   /// Section header for text alignment + margin controls in the Reader settings sheet
@@ -1477,18 +1477,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next chapter'**
   String get readerNextChapter;
-
-  /// Singular noun used after the chapter count in the chapters sheet header
-  ///
-  /// In en, this message translates to:
-  /// **'chapter'**
-  String get readerChaptersOne;
-
-  /// Plural noun used after the chapter count in the chapters sheet header
-  ///
-  /// In en, this message translates to:
-  /// **'chapters'**
-  String get readerChaptersMany;
 
   /// Locale picker option that follows the OS language
   ///
@@ -3037,6 +3025,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Novels sometimes include maps or illustrations'**
   String get settingsReaderShowImagesSubtitle;
+
+  /// Reader setting: draw Arabic text without its short-vowel marks (harakat / tashkeel)
+  ///
+  /// In en, this message translates to:
+  /// **'Hide harakat'**
+  String get readerSettingsHideHarakat;
+
+  /// Subtitle for the hide-harakat reader setting
+  ///
+  /// In en, this message translates to:
+  /// **'Show Arabic text without diacritics'**
+  String get readerSettingsHideHarakatSubtitle;
 
   /// Shown when Cloudflare REFUSES the request (rate limit / ban) rather than challenging it. Says explicitly that there is nothing to solve, because the challenge path offers a WebView and users try to find one.
   ///

@@ -15,9 +15,12 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
@@ -181,6 +184,72 @@ void main() {
     expect(textDirectionForLanguage('en'), TextDirection.ltr);
     expect(textDirectionForLanguage(null), TextDirection.ltr);
     expect(textDirectionForLanguage(''), TextDirection.ltr);
+  });
+
+  test('a regional tag is as right-to-left as its language', () {
+    // `ar-SA` and friends used to fall through to LTR.
+    expect(textDirectionForLanguage('ar-SA'), TextDirection.rtl);
+    expect(textDirectionForLanguage('ar_EG'), TextDirection.rtl);
+    expect(textDirectionForLanguage('fa-IR'), TextDirection.rtl);
+    expect(textDirectionForLanguage('en-US'), TextDirection.ltr);
+  });
+
+  group('paragraph direction', () {
+    const rtl = TextDirection.rtl;
+    const ltr = TextDirection.ltr;
+
+    test('an all-Latin line in an Arabic novel runs left to right', () {
+      expect(paragraphDirection('[Level Up!]', rtl), ltr);
+      expect(paragraphDirection('Status: STR 12 / AGI 20', rtl), ltr);
+    });
+
+    test('an Arabic sentence that starts with a Latin name stays RTL', () {
+      // Where "first strong character" (dir=auto) gets it wrong.
+      expect(paragraphDirection('John قال إنه سيأتي غدًا', rtl), rtl);
+    });
+
+    test('an all-Arabic line in an English novel runs right to left', () {
+      expect(paragraphDirection('مرحبا بك', ltr), rtl);
+      expect(paragraphDirection('He said: مرحبا', ltr), ltr);
+    });
+
+    test('digits and punctuation alone do not flip a line', () {
+      expect(paragraphDirection('١٢٣، ...', rtl), rtl);
+      expect(paragraphDirection('* * *', rtl), rtl);
+      expect(paragraphDirection('١٢٣', ltr), ltr);
+    });
+  });
+
+  test('stripHarakat removes the marks and nothing else', () {
+    expect(stripHarakat('مَرْحَبًا بِكَ'), 'مرحبا بك');
+    expect(stripHarakat('شَدَّة'), 'شدة');
+    expect(stripHarakat('الرَّحْمٰن'), 'الرحمن');
+    expect(stripHarakat('Level ١٢، Up!'), 'Level ١٢، Up!');
+  });
+
+  group('links in chapter text', () {
+    const chapter = 'https://example.test/novel/abc/ch1';
+
+    test('a relative link resolves against the chapter', () {
+      expect(
+        resolveChapterLink('/glossary', chapter).toString(),
+        'https://example.test/glossary',
+      );
+      expect(
+        resolveChapterLink('ch2', chapter).toString(),
+        'https://example.test/novel/abc/ch2',
+      );
+    });
+
+    test('only web links are opened', () {
+      expect(resolveChapterLink('javascript:alert(1)', chapter), isNull);
+      expect(resolveChapterLink('intent://x#Intent;end', chapter), isNull);
+      expect(resolveChapterLink('mailto:a@b.test', chapter), isNull);
+      expect(
+        resolveChapterLink('https://other.test/x', chapter).toString(),
+        'https://other.test/x',
+      );
+    });
   });
 
   testWidgets('renders chapter title and paragraphs from plugin response', (
@@ -962,5 +1031,277 @@ void main() {
         .map((r) => r.readingDurationMs ?? 0)
         .fold<int>(0, (a, b) => a + b);
     expect(credited, 60000, reason: 'the session is counted once, not twice');
+  });
+
+  group('reader fixes (R1)', () {
+    Map<String, dynamic> longChapter() => {
+      'paragraphs': [
+        for (var i = 0; i < 120; i++)
+          'Paragraph $i, long enough that the chapter has to scroll. ' * 3,
+      ],
+    };
+
+    Future<ChapterEntity> chapterRow(AppDatabase db, int id) =>
+        (db.select(db.chapters)..where((t) => t.id.equals(id))).getSingle();
+
+    Future<void> open(
+      WidgetTester tester,
+      ({AppDatabase db, int chapterId, int novelId}) seeded,
+      Map<String, dynamic> body,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(chapterResult: body),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    RichText richTextFor(WidgetTester tester, String plain) =>
+        tester.widget<RichText>(
+          find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText() == plain,
+          ),
+        );
+
+    testWidgets('a chapter shorter than the screen is counted as read', (
+      tester,
+    ) async {
+      // It never scrolls, so the 95 % rule never ran and it stayed unread
+      // however many times it was opened.
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded, const {
+        'paragraphs': ['A short chapter.'],
+      });
+
+      await tester.pump(const Duration(seconds: 3));
+
+      expect((await chapterRow(seeded.db, seeded.chapterId)).isRead, isTrue);
+    });
+
+    testWidgets('a chapter that scrolls is NOT read just for being opened', (
+      tester,
+    ) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded, longChapter());
+
+      await tester.pump(const Duration(seconds: 3));
+
+      expect((await chapterRow(seeded.db, seeded.chapterId)).isRead, isFalse);
+    });
+
+    testWidgets('progress shows on open, before any scrolling', (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded, longChapter());
+
+      expect(find.textContaining('· 0%'), findsWidgets);
+    });
+
+    testWidgets('the bookmark button bookmarks the chapter', (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded, const {
+        'paragraphs': ['Text.'],
+      });
+
+      await tester.tap(find.byTooltip('Add bookmark'));
+      await tester.pumpAndSettle();
+
+      expect(
+        (await chapterRow(seeded.db, seeded.chapterId)).isBookmarked,
+        isTrue,
+      );
+      expect(find.byTooltip('Remove bookmark'), findsOneWidget);
+    });
+
+    testWidgets('chapters that arrive while reading reach Next', (
+      tester,
+    ) async {
+      // The chapter list was read once, at load, so Next stayed disabled
+      // on what had been the last chapter.
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded, const {
+        'paragraphs': ['Text.'],
+      });
+      IconButton next() => tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.skip_next_outlined),
+      );
+      expect(next().onPressed, isNull);
+
+      await seeded.db
+          .into(seeded.db.chapters)
+          .insert(
+            ChaptersCompanion.insert(
+              novelId: seeded.novelId,
+              url: 'https://example.test/novel/abc/ch2',
+              name: 'Chapter 2',
+              chapterNumber: const Value(2),
+              sourceOrder: const Value(1),
+            ),
+          );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(next().onPressed, isNotNull);
+    });
+
+    testWidgets('an all-Latin line in an Arabic novel runs left to right', (
+      tester,
+    ) async {
+      final seeded = await _makeSeeded(language: 'ar');
+      addTearDown(seeded.db.close);
+      await open(tester, seeded, const {
+        'paragraphs': ['هذا نص عربي', '[Level Up!]'],
+      });
+
+      expect(
+        richTextFor(tester, '[Level Up!]').textDirection,
+        TextDirection.ltr,
+      );
+      expect(
+        richTextFor(tester, 'هذا نص عربي').textDirection,
+        TextDirection.rtl,
+      );
+    });
+
+    testWidgets('harakat can be hidden', (tester) async {
+      final seeded = await _makeSeeded(language: 'ar');
+      addTearDown(seeded.db.close);
+      await AppSettingsService(seeded.db).setReaderHideHarakat(true);
+      await open(tester, seeded, const {
+        'paragraphs': ['مَرْحَبًا بِكَ'],
+      });
+
+      expect(find.text('مرحبا بك', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('a link in the text can be tapped', (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded, const {
+        'html': '<p>Read <a href="/glossary">the glossary</a> first.</p>',
+      });
+
+      final spans = <TextSpan>[];
+      richTextFor(tester, 'Read the glossary first.').text.visitChildren((s) {
+        if (s is TextSpan) spans.add(s);
+        return true;
+      });
+      final link = spans.singleWhere((s) => s.text == 'the glossary');
+      expect(link.recognizer, isA<TapGestureRecognizer>());
+      expect(
+        spans.where((s) => s.text != 'the glossary').map((s) => s.recognizer),
+        everyElement(isNull),
+      );
+    });
+
+    testWidgets('the chapter title follows the text size', (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await AppSettingsService(seeded.db).setReaderFontSize(24);
+      await open(tester, seeded, const {
+        'paragraphs': ['Text.'],
+      });
+
+      final title = tester.widget<Text>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.data == 'Chapter 1: The Forge' &&
+              w.textAlign == TextAlign.center,
+        ),
+      );
+      expect(title.style?.fontSize, 30);
+    });
+
+    testWidgets('Space and End move through the chapter', (tester) async {
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await open(tester, seeded, longChapter());
+      final controller = tester
+          .widget<ListView>(find.byType(ListView))
+          .controller!;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(controller.offset, greaterThan(0));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expect(controller.offset, controller.position.maxScrollExtent);
+    });
+
+    for (final (language, key) in [
+      ('en', LogicalKeyboardKey.arrowRight),
+      ('ar', LogicalKeyboardKey.arrowLeft),
+    ]) {
+      testWidgets('$key opens the next chapter in a "$language" novel', (
+        tester,
+      ) async {
+        // In a right-to-left novel the next chapter lies to the left, as
+        // the next page of an Arabic book does.
+        final seeded = await _makeSeeded(language: language);
+        addTearDown(seeded.db.close);
+        final second = await seeded.db
+            .into(seeded.db.chapters)
+            .insert(
+              ChaptersCompanion.insert(
+                novelId: seeded.novelId,
+                url: 'https://example.test/novel/abc/ch2',
+                name: 'Chapter 2: The Road',
+                chapterNumber: const Value(2),
+                sourceOrder: const Value(1),
+              ),
+            );
+        final router = GoRouter(
+          initialLocation: '/reader/${seeded.chapterId}',
+          routes: [
+            GoRoute(
+              path: '/reader/:id',
+              builder: (_, s) {
+                final id = int.parse(s.pathParameters['id']!);
+                return ReaderScreen(key: ValueKey(id), chapterId: id);
+              },
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(seeded.db),
+              pluginServiceProvider.overrideWith(
+                (ref) async => _FakePluginService(
+                  chapterResult: const {
+                    'paragraphs': ['Text.'],
+                  },
+                ),
+              ),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+
+        expect(
+          router.routerDelegate.currentConfiguration.uri.path,
+          '/reader/$second',
+        );
+      });
+    }
   });
 }

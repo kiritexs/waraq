@@ -6,6 +6,8 @@
 // AppSettingsService.
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -257,5 +259,55 @@ void _storedValuesReachTheScreen() {
     );
 
     await _settle(tester);
+  });
+
+  testWidgets('Hide harakat is offered and persists', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.text('Hide harakat'),
+      find.byType(Scrollable).first,
+      const Offset(0, -220),
+    );
+    final toggle = find.descendant(
+      of: find
+          .ancestor(of: find.text('Hide harakat'), matching: find.byType(Row))
+          .first,
+      matching: find.byType(Switch),
+    );
+    // The switch can still sit below the fold when its label is in view.
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(await AppSettingsService(db).getReaderHideHarakat(), isTrue);
+    await _settle(tester);
+  });
+
+  testWidgets('Full screen is only offered where it works (Android)', (
+    tester,
+  ) async {
+    // It hides Android's system bars; on desktop the switch moved and
+    // nothing happened. Desktop full screen is F11 in the reader.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.text('Hide harakat'),
+      find.byType(Scrollable).first,
+      const Offset(0, -220),
+    );
+
+    expect(find.text('Full screen'), findsNothing);
+    await _settle(tester);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

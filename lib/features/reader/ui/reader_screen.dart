@@ -33,10 +33,14 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
@@ -67,6 +71,23 @@ import 'chapter_image_cache.dart';
 import 'reader_bottom_bar.dart';
 import 'reader_chapters_sheet.dart';
 import 'reader_settings_sheet.dart';
+
+/// Where a link in a chapter's text points, or null when it should not be
+/// opened.
+///
+/// Resolved against the chapter's own URL, since sources write relative
+/// links. Web links only: a chapter is third-party content, and a
+/// `javascript:` or `intent:` link in it is not something to hand to the
+/// operating system.
+Uri? resolveChapterLink(String href, String chapterUrl) {
+  final Uri target;
+  try {
+    target = Uri.parse(chapterUrl).resolve(href.trim());
+  } on FormatException {
+    return null;
+  }
+  return target.isScheme('http') || target.isScheme('https') ? target : null;
+}
 
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen({super.key, required this.chapterId});
@@ -145,9 +166,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   /// `readerThemePresetProvider` Stream — subscribing keeps the
   /// Drift stream alive across the whole reader lifecycle, which
   /// makes `pumpAndSettle` hang in widget tests (no stable point).
-  /// UX trade-off: changing the preset while a chapter is open
-  /// doesn't repaint live; users re-enter the Reader to see it
-  /// applied. Acceptable since the preset is set in Settings.
+  /// Changes made in the in-reader sheet still repaint live: its
+  /// callbacks write the setting AND this field.
   ReaderThemePreset _readerPreset = ReaderThemePreset.followApp;
 
   /// Snapshots of every reader setting — read once on mount, live-
@@ -160,6 +180,23 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   ReaderMargin _readerMargin = ReaderMargin.normal;
   ReaderTextWidth _readerTextWidth = ReaderTextWidth.normal;
   bool _keepScreenOn = false;
+  bool _hideHarakat = false;
+
+  /// Whether the reader has put the desktop window into full screen
+  /// (F11 or the top-bar button). Separate from [_immersive], which is
+  /// Android's system bars following the reader's chrome: on desktop,
+  /// going full screen every time the chrome hid on a scroll would
+  /// resize the whole window under the reader.
+  bool _desktopFullScreen = false;
+
+  /// One-shot per load: the first-layout check that a chapter shorter
+  /// than the screen gets counted as read and a long one shows its
+  /// progress straight away. Reset with [_initialScrollRestored].
+  bool _layoutChecked = false;
+  Timer? _shortChapterTimer;
+
+  /// Keys reach the reader through this; see [_keyBindings].
+  final FocusNode _keyFocus = FocusNode(debugLabel: 'reader');
 
   /// Hide the SYSTEM bars along with the reader's own chrome.
   ///
@@ -192,10 +229,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final textWidth = await svc.getReaderTextWidth();
       final keepScreenOn = await svc.getReaderKeepScreenOn();
       final immersive = await svc.getReaderImmersive();
+      final hideHarakat = await svc.getReaderHideHarakat();
       if (!mounted) return;
       applyKeepScreenOn(keepScreenOn);
       setState(() {
         _immersive = immersive;
+        _hideHarakat = hideHarakat;
         _readerPreset = preset;
         _readerFontSize = fontSize;
         _readerLineHeight = lineHeight;
@@ -225,6 +264,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     // statements below, while individually guarded, are not worth
     // betting the app's chrome on.
     _restoreSystemBars();
+    // Same reasoning on desktop: the reader must never leave the window
+    // in full screen for the screens that come after it.
+    if (_desktopFullScreen) unawaited(_setDesktopFullScreen(false));
+    _shortChapterTimer?.cancel();
+    _keyFocus.dispose();
     if (!_markedAsRead && _sawScroll) _persistFraction(_lastFraction);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
@@ -325,13 +369,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
 
     if (!_markedAsRead && fraction >= 0.95) {
-      _markedAsRead = true;
-      // Cancel any pending scroll-position save — a fully-read chapter
-      // doesn't need a resume fraction, and this avoids a late write
-      // racing the mark-as-read.
-      _saveDebounce?.cancel();
-      ref.read(readerProvider(widget.chapterId).notifier).markAsRead();
-      unawaited(_pruneReadDownloads());
+      _markReadOnce();
     } else {
       _saveDebounce?.cancel();
       _saveDebounce = Timer(const Duration(seconds: 2), () {
@@ -363,6 +401,53 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       }
     }
     _lastScrollOffset = pos.pixels;
+  }
+
+  /// Counts the chapter as read: the 95 % mark on a long chapter, or a
+  /// short one that has sat whole on the screen (see [_checkLayoutOnce]).
+  void _markReadOnce() {
+    if (_markedAsRead) return;
+    _markedAsRead = true;
+    // Cancel any pending scroll-position save — a fully-read chapter
+    // doesn't need a resume fraction, and this avoids a late write
+    // racing the mark-as-read.
+    _saveDebounce?.cancel();
+    ref.read(readerProvider(widget.chapterId).notifier).markAsRead();
+    unawaited(_pruneReadDownloads());
+  }
+
+  /// After the first layout of a loaded chapter.
+  ///
+  /// A chapter shorter than the screen never scrolls, so [_onScroll] —
+  /// where the 95 % rule lives — never ran for it and it stayed unread
+  /// forever, however many times it was opened. It is read the way a
+  /// long one is: the whole of it has been on screen. Counted after a
+  /// moment rather than on the first frame, so pictures still loading can
+  /// make it scrollable first, in which case the scroll rule takes over.
+  ///
+  /// A long chapter gets its progress readout now instead of on the
+  /// first scroll event, which left the bar without a percentage until
+  /// the reader moved.
+  void _checkLayoutOnce() {
+    if (_layoutChecked) return;
+    _layoutChecked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final pos = _scrollController.position;
+      if (pos.maxScrollExtent > 0) {
+        if (_progressPercent == null) {
+          final fraction = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+          setState(() => _progressPercent = (fraction * 100).round());
+        }
+        return;
+      }
+      _shortChapterTimer?.cancel();
+      _shortChapterTimer = Timer(const Duration(seconds: 2), () {
+        if (!mounted || !_scrollController.hasClients) return;
+        if (_scrollController.position.maxScrollExtent > 0) return;
+        _markReadOnce();
+      });
+    });
   }
 
   /// Writes the scroll fraction straight to the `chapters` row via the
@@ -456,7 +541,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         .id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(readerProvider(widget.chapterId).notifier).recordOpen();
+      final notifier = ref.read(readerProvider(widget.chapterId).notifier);
+      notifier.recordOpen();
+      // A chapter reopened from the in-memory cache carries the chapter
+      // list from when it was first loaded; pick up any since.
+      unawaited(notifier.reloadSiblings());
       unawaited(_queueAhead());
     });
   }
@@ -509,6 +598,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       // foreground, so the mode has to be re-asserted or the reader
       // quietly loses full screen after any trip to another app.
       _applySystemBars();
+      // The background update may have found new chapters meanwhile.
+      unawaited(
+        ref.read(readerProvider(widget.chapterId).notifier).reloadSiblings(),
+      );
     } else {
       _readingTime.stop();
     }
@@ -598,6 +691,133 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
+  /// Opens a link from the chapter text in the system browser — see
+  /// [resolveChapterLink] for which links qualify.
+  Future<void> _openLink(String href, String chapterUrl) async {
+    final target = resolveChapterLink(href, chapterUrl);
+    if (target == null) return;
+    try {
+      await launchUrl(target, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[reader] could not open $target: $e');
+    }
+  }
+
+  Future<void> _setDesktopFullScreen(bool on) async {
+    if (!isDesktopPlatform || !desktopWindowReady) return;
+    try {
+      await windowManager.setFullScreen(on);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[reader] full screen unavailable: $e');
+    }
+  }
+
+  void _toggleDesktopFullScreen() {
+    if (!isDesktopPlatform) return;
+    final next = !_desktopFullScreen;
+    setState(() => _desktopFullScreen = next);
+    unawaited(_setDesktopFullScreen(next));
+  }
+
+  /// Esc leaves full screen first, the reader second — what every
+  /// desktop reader and video player does.
+  void _escape() {
+    if (_desktopFullScreen) {
+      _toggleDesktopFullScreen();
+      return;
+    }
+    unawaited(Navigator.maybePop(context));
+  }
+
+  /// Scrolls by [viewports] screens (negative is up), animated so the eye
+  /// can follow where the text went.
+  void _scrollBy(double viewports) {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    final target = (pos.pixels + viewports * pos.viewportDimension).clamp(
+      pos.minScrollExtent,
+      pos.maxScrollExtent,
+    );
+    unawaited(
+      _scrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  void _scrollToEdge({required bool end}) {
+    if (!_scrollController.hasClients) return;
+    if (!end) {
+      _scrollController.jumpTo(_scrollController.position.minScrollExtent);
+      return;
+    }
+    // A lazy list only learns its real length as the last paragraphs lay
+    // out, so a jump to "the end" lands where the ESTIMATE ended — short
+    // of it. Jump again after each layout until the end stops moving.
+    var jumps = 0;
+    void toEnd() {
+      if (!mounted || !_scrollController.hasClients) return;
+      final pos = _scrollController.position;
+      if (jumps > 0 && pos.pixels >= pos.maxScrollExtent) return;
+      if (jumps++ >= 8) return;
+      _scrollController.jumpTo(pos.maxScrollExtent);
+      WidgetsBinding.instance.addPostFrameCallback((_) => toEnd());
+    }
+
+    toEnd();
+  }
+
+  /// The reader's keyboard: Space / Page keys a screen at a time, arrows a
+  /// few lines, Home / End to the ends, Left / Right for the previous and
+  /// next chapter — swapped in a right-to-left novel, where the next
+  /// chapter lies to the LEFT, as the next page of an Arabic book does —
+  /// F11 full screen (desktop) and Esc to leave it or the reader.
+  Map<ShortcutActivator, VoidCallback> _keyBindings({
+    required TextDirection direction,
+    required VoidCallback? onPrev,
+    required VoidCallback? onNext,
+  }) {
+    final rtl = direction == TextDirection.rtl;
+    final left = rtl ? onNext : onPrev;
+    final right = rtl ? onPrev : onNext;
+    return {
+      const SingleActivator(LogicalKeyboardKey.space): () => _scrollBy(0.9),
+      const SingleActivator(LogicalKeyboardKey.space, shift: true): () =>
+          _scrollBy(-0.9),
+      const SingleActivator(LogicalKeyboardKey.pageDown): () => _scrollBy(0.9),
+      const SingleActivator(LogicalKeyboardKey.pageUp): () => _scrollBy(-0.9),
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+          _scrollBy(0.15),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () => _scrollBy(-0.15),
+      const SingleActivator(LogicalKeyboardKey.home): () =>
+          _scrollToEdge(end: false),
+      const SingleActivator(LogicalKeyboardKey.end): () =>
+          _scrollToEdge(end: true),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): ?left,
+      const SingleActivator(LogicalKeyboardKey.arrowRight): ?right,
+      if (isDesktopPlatform)
+        const SingleActivator(LogicalKeyboardKey.f11): _toggleDesktopFullScreen,
+      const SingleActivator(LogicalKeyboardKey.escape): _escape,
+    };
+  }
+
+  /// The chapter list, from a FRESH read of the novel's chapters — see
+  /// `ReaderNotifier.reloadSiblings`.
+  Future<void> _openChaptersList() async {
+    await ref.read(readerProvider(widget.chapterId).notifier).reloadSiblings();
+    if (!mounted) return;
+    final state = ref.read(readerProvider(widget.chapterId)).valueOrNull;
+    if (state == null) return;
+    await showChaptersListSheet(
+      context,
+      novelTitle: state.novel.title,
+      siblings: state.siblings,
+      currentChapterId: state.chapter.id,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Capture the keepAlive DB singleton for scroll-save writes that may
@@ -653,6 +873,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           prev.valueOrNull == null &&
           next.valueOrNull != null) {
         _initialScrollRestored = false;
+        _layoutChecked = false;
       }
     });
 
@@ -692,6 +913,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
     _restoreScrollIfNeeded();
     _recordHistoryIfNeeded();
+    _checkLayoutOnce();
 
     final direction = textDirectionForLanguage(cached.novel.language);
     // Read-once snapshot set in initState — see field doc-comment.
@@ -710,6 +932,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final nextId = currentIndex >= 0 && currentIndex < siblings.length - 1
         ? siblings[currentIndex + 1].id
         : null;
+    // pushReplacement (not `go`) so Novel Details stays underneath as a
+    // back target — `go` wipes the whole nav stack. Shared by the dock and
+    // the keyboard.
+    final VoidCallback? onPrev = prevId == null
+        ? null
+        : () => context.pushReplacement('/reader/$prevId');
+    final VoidCallback? onNext = nextId == null
+        ? null
+        : () => context.pushReplacement('/reader/$nextId');
 
     // Rendered from the downloaded file rather than the source? Then
     // there is nothing to refresh: `build()` prefers the saved file on
@@ -735,278 +966,310 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
     return Directionality(
       textDirection: direction,
-      child: Scaffold(
-        backgroundColor: bg,
-        // Auto-hiding top bar via a Column + `AnimatedSize`: when the chrome
-        // hides, the bar collapses to ZERO height and the reading area below
-        // reflows UP to fill it — instead of leaving the old fixed AppBar
-        // slot blank. The outer SafeArea keeps the bar (and the reflowed
-        // text) clear of the status bar under edge-to-edge.
-        body: SafeArea(
-          top: true,
-          bottom: false,
-          child: Column(
-            children: [
-              AnimatedSize(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: _chromeVisible
-                    ? _ReaderTopBar(
-                        bg: bg,
-                        fg: fg,
-                        chapterName: cached.chapter.name,
-                        novelId: cached.novel.id,
-                        onRefresh: isOffline ? null : _refresh,
-                        onOpenInWebView: () =>
-                            _openInWebView(cached.chapter.url),
-                      )
-                    : const SizedBox(width: double.infinity, height: 0),
-              ),
-              Expanded(
-                child: Stack(
-                  children: [
-                    // Pad bottom so list content scrolls past the floating
-                    // dock. Mobile pads more because the dock spans full
-                    // width; desktop only needs a small buffer since the
-                    // corner dock only covers the BR area.
-                    //
-                    // GestureDetector wraps the body so a single tap on the
-                    // reading surface toggles the auto-hide chrome — gives
-                    // the user a way back when bars hide on scroll-down.
-                    Positioned.fill(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onTap: () => _toggleChrome(),
-                        child: Padding(
-                          // Dock clearance is applied on the ListView's own
-                          // padding below, so text scrolls BEHIND the floating
-                          // dock instead of reserving a blank strip here.
-                          padding: EdgeInsets.zero,
-                          child: cached.paragraphs.isEmpty
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(
-                                      AppSpacing.xl,
-                                    ),
-                                    child: Text(
-                                      t.readerNoContent,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            color:
-                                                fg?.withValues(alpha: 0.7) ??
-                                                Theme.of(
-                                                  context,
-                                                ).colorScheme.onSurfaceVariant,
-                                          ),
-                                    ),
-                                  ),
-                                )
-                              : RefreshIndicator.adaptive(
-                                  onRefresh: _refresh,
-                                  // Same gate as the top-bar action: a
-                                  // downloaded chapter renders from disk,
-                                  // so the pull must not fire either.
-                                  // Rejecting the notification disables
-                                  // the gesture outright rather than
-                                  // spinning on a no-op.
-                                  notificationPredicate: (notification) =>
-                                      !isOffline &&
-                                      defaultScrollNotificationPredicate(
-                                        notification,
-                                      ),
-                                  // Cap the reader column to a sensible book-
-                                  // page width on desktop / tablets — line
-                                  // lengths above ~75 chars hurt readability,
-                                  // and without the cap the margin slider has
-                                  // no visible effect on wide windows.
-                                  // Scrollbar wraps the FULL-WIDTH area (forced LTR so
-                                  // it sits on the RIGHT even for Arabic) → the thumb
-                                  // sits at the WINDOW's right edge, not beside the
-                                  // centered text column. The text is centered + width-
-                                  // capped INSIDE, and each item is re-wrapped in the
-                                  // reading `direction` so the Arabic still flows RTL.
-                                  // (Scrollbar is interactive chrome, not content, so
-                                  // per RTL design guidance we don't mirror it.)
-                                  child: Directionality(
-                                    textDirection: TextDirection.ltr,
-                                    child: ScrollConfiguration(
-                                      // Suppress the always-on desktop scrollbar; we
-                                      // render our own tied to the reader chrome so it
-                                      // shows while the bars are up and hides when the
-                                      // user taps into distraction-free reading (or
-                                      // scrolls down). Mobile keeps its transient one.
-                                      behavior: ScrollConfiguration.of(
-                                        context,
-                                      ).copyWith(scrollbars: false),
-                                      child: Scrollbar(
-                                        controller: _scrollController,
-                                        thumbVisibility:
-                                            isDesktopPlatform && _chromeVisible,
-                                        // Cap the reader column on wide windows to the
-                                        // chosen line length (`ReaderTextWidth`, in
-                                        // characters — a fixed 720 px used to strand the
-                                        // text in the middle of a desktop window with no
-                                        // way to widen it). The scrollbar above stays at
-                                        // the window edge regardless.
-                                        child: Center(
-                                          child: ConstrainedBox(
-                                            constraints: BoxConstraints(
-                                              maxWidth: columnMaxWidth,
-                                            ),
-                                            child: ListView.builder(
-                                              controller: _scrollController,
-                                              padding: EdgeInsets.only(
-                                                left: marginPx,
-                                                right: marginPx,
-                                                top: AppSpacing.lg,
-                                                // Clear the floating dock (its
-                                                // footprint + system inset) so
-                                                // the last paragraph and the
-                                                // 95 %-read region aren't stuck
-                                                // behind it.
-                                                //
-                                                // In full screen the system
-                                                // inset collapses to zero, and
-                                                // the text then runs into the
-                                                // strip a swipe-up owns — the
-                                                // gesture bar normally, and in
-                                                // immersive mode the gesture
-                                                // that brings the bars back.
-                                                // Android's edge-to-edge
-                                                // guidance is explicit that
-                                                // swipeable regions want
-                                                // `systemGestures()` insets and
-                                                // that READABLE content gets
-                                                // protected while decorative
-                                                // content may bleed; a novel is
-                                                // the readable case. So take
-                                                // whichever inset is larger.
-                                                bottom:
-                                                    AppSpacing.lg +
-                                                    (isWide ? 24 : 88) +
-                                                    _bottomSafeStrip(context),
+      child: CallbackShortcuts(
+        bindings: _keyBindings(
+          direction: direction,
+          onPrev: onPrev,
+          onNext: onNext,
+        ),
+        child: Focus(
+          focusNode: _keyFocus,
+          autofocus: true,
+          child: Scaffold(
+            backgroundColor: bg,
+            // Auto-hiding top bar via a Column + `AnimatedSize`: when the chrome
+            // hides, the bar collapses to ZERO height and the reading area below
+            // reflows UP to fill it — instead of leaving the old fixed AppBar
+            // slot blank. The outer SafeArea keeps the bar (and the reflowed
+            // text) clear of the status bar under edge-to-edge.
+            body: SafeArea(
+              top: true,
+              bottom: false,
+              child: Column(
+                children: [
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: _chromeVisible
+                        ? _ReaderTopBar(
+                            bg: bg,
+                            fg: fg,
+                            chapterName: cached.chapter.name,
+                            novelId: cached.novel.id,
+                            onRefresh: isOffline ? null : _refresh,
+                            onOpenInWebView: () =>
+                                _openInWebView(cached.chapter.url),
+                            bookmarked: cached.chapter.isBookmarked,
+                            onToggleBookmark: () => ref
+                                .read(readerProvider(widget.chapterId).notifier)
+                                .toggleBookmark(),
+                            fullScreen: isDesktopPlatform
+                                ? _desktopFullScreen
+                                : null,
+                            onToggleFullScreen: _toggleDesktopFullScreen,
+                          )
+                        : const SizedBox(width: double.infinity, height: 0),
+                  ),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        // Pad bottom so list content scrolls past the floating
+                        // dock. Mobile pads more because the dock spans full
+                        // width; desktop only needs a small buffer since the
+                        // corner dock only covers the BR area.
+                        //
+                        // GestureDetector wraps the body so a single tap on the
+                        // reading surface toggles the auto-hide chrome — gives
+                        // the user a way back when bars hide on scroll-down.
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: () => _toggleChrome(),
+                            child: Padding(
+                              // Dock clearance is applied on the ListView's own
+                              // padding below, so text scrolls BEHIND the floating
+                              // dock instead of reserving a blank strip here.
+                              padding: EdgeInsets.zero,
+                              child: cached.paragraphs.isEmpty
+                                  ? Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(
+                                          AppSpacing.xl,
+                                        ),
+                                        child: Text(
+                                          t.readerNoContent,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                color:
+                                                    fg?.withValues(
+                                                      alpha: 0.7,
+                                                    ) ??
+                                                    Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
                                               ),
-                                              itemCount:
-                                                  cached.blocks.length + 1,
-                                              itemBuilder: (ctx, i) {
-                                                final Widget item = i == 0
-                                                    ? _ChapterTitleBlock(
-                                                        novelTitle:
-                                                            cached.novel.title,
-                                                        chapterName:
-                                                            cached.chapter.name,
-                                                        overrideTextColor: fg,
-                                                      )
-                                                    : _blockWidget(
-                                                        cached.blocks[i - 1],
-                                                        overrideTextColor: fg,
-                                                        fontSize:
-                                                            _readerFontSize
-                                                                .toDouble(),
-                                                        lineHeight:
-                                                            _readerLineHeight,
-                                                        textAlign:
-                                                            _readerTextAlign,
-                                                        paragraphSpacingEm:
-                                                            _readerParagraphSpacing,
-                                                        imageBaseUrl:
-                                                            cached.chapter.url,
-                                                        sourceId: cached
-                                                            .novel
-                                                            .sourceId,
-                                                        novelUrl:
-                                                            cached.novel.url,
-                                                        novelTitle:
-                                                            cached.novel.title,
-                                                      );
-                                                // Reading direction restored per item so
-                                                // the scrollbar (LTR) stays right while
-                                                // the text flows RTL.
-                                                return Directionality(
-                                                  textDirection: direction,
-                                                  child: item,
-                                                );
-                                              },
+                                        ),
+                                      ),
+                                    )
+                                  : RefreshIndicator.adaptive(
+                                      onRefresh: _refresh,
+                                      // Same gate as the top-bar action: a
+                                      // downloaded chapter renders from disk,
+                                      // so the pull must not fire either.
+                                      // Rejecting the notification disables
+                                      // the gesture outright rather than
+                                      // spinning on a no-op.
+                                      notificationPredicate: (notification) =>
+                                          !isOffline &&
+                                          defaultScrollNotificationPredicate(
+                                            notification,
+                                          ),
+                                      // Cap the reader column to a sensible book-
+                                      // page width on desktop / tablets — line
+                                      // lengths above ~75 chars hurt readability,
+                                      // and without the cap the margin slider has
+                                      // no visible effect on wide windows.
+                                      // Scrollbar wraps the FULL-WIDTH area (forced LTR so
+                                      // it sits on the RIGHT even for Arabic) → the thumb
+                                      // sits at the WINDOW's right edge, not beside the
+                                      // centered text column. The text is centered + width-
+                                      // capped INSIDE, and each item is re-wrapped in the
+                                      // reading `direction` so the Arabic still flows RTL.
+                                      // (Scrollbar is interactive chrome, not content, so
+                                      // per RTL design guidance we don't mirror it.)
+                                      child: Directionality(
+                                        textDirection: TextDirection.ltr,
+                                        child: ScrollConfiguration(
+                                          // Suppress the always-on desktop scrollbar; we
+                                          // render our own tied to the reader chrome so it
+                                          // shows while the bars are up and hides when the
+                                          // user taps into distraction-free reading (or
+                                          // scrolls down). Mobile keeps its transient one.
+                                          behavior: ScrollConfiguration.of(
+                                            context,
+                                          ).copyWith(scrollbars: false),
+                                          child: Scrollbar(
+                                            controller: _scrollController,
+                                            thumbVisibility:
+                                                isDesktopPlatform &&
+                                                _chromeVisible,
+                                            // Cap the reader column on wide windows to the
+                                            // chosen line length (`ReaderTextWidth`, in
+                                            // characters — a fixed 720 px used to strand the
+                                            // text in the middle of a desktop window with no
+                                            // way to widen it). The scrollbar above stays at
+                                            // the window edge regardless.
+                                            child: Center(
+                                              child: ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  maxWidth: columnMaxWidth,
+                                                ),
+                                                child: ListView.builder(
+                                                  controller: _scrollController,
+                                                  padding: EdgeInsets.only(
+                                                    left: marginPx,
+                                                    right: marginPx,
+                                                    top: AppSpacing.lg,
+                                                    // Clear the floating dock (its
+                                                    // footprint + system inset) so
+                                                    // the last paragraph and the
+                                                    // 95 %-read region aren't stuck
+                                                    // behind it.
+                                                    //
+                                                    // In full screen the system
+                                                    // inset collapses to zero, and
+                                                    // the text then runs into the
+                                                    // strip a swipe-up owns — the
+                                                    // gesture bar normally, and in
+                                                    // immersive mode the gesture
+                                                    // that brings the bars back.
+                                                    // Android's edge-to-edge
+                                                    // guidance is explicit that
+                                                    // swipeable regions want
+                                                    // `systemGestures()` insets and
+                                                    // that READABLE content gets
+                                                    // protected while decorative
+                                                    // content may bleed; a novel is
+                                                    // the readable case. So take
+                                                    // whichever inset is larger.
+                                                    bottom:
+                                                        AppSpacing.lg +
+                                                        (isWide ? 24 : 88) +
+                                                        _bottomSafeStrip(
+                                                          context,
+                                                        ),
+                                                  ),
+                                                  itemCount:
+                                                      cached.blocks.length + 1,
+                                                  itemBuilder: (ctx, i) {
+                                                    final Widget item = i == 0
+                                                        ? _ChapterTitleBlock(
+                                                            novelTitle: cached
+                                                                .novel
+                                                                .title,
+                                                            chapterName: cached
+                                                                .chapter
+                                                                .name,
+                                                            overrideTextColor:
+                                                                fg,
+                                                            bodyFontSize:
+                                                                _readerFontSize
+                                                                    .toDouble(),
+                                                          )
+                                                        : _blockWidget(
+                                                            cached.blocks[i -
+                                                                1],
+                                                            overrideTextColor:
+                                                                fg,
+                                                            fontSize:
+                                                                _readerFontSize
+                                                                    .toDouble(),
+                                                            lineHeight:
+                                                                _readerLineHeight,
+                                                            textAlign:
+                                                                _readerTextAlign,
+                                                            paragraphSpacingEm:
+                                                                _readerParagraphSpacing,
+                                                            imageBaseUrl: cached
+                                                                .chapter
+                                                                .url,
+                                                            sourceId: cached
+                                                                .novel
+                                                                .sourceId,
+                                                            novelUrl: cached
+                                                                .novel
+                                                                .url,
+                                                            novelTitle: cached
+                                                                .novel
+                                                                .title,
+                                                            hideHarakat:
+                                                                _hideHarakat,
+                                                            onLinkTap: (href) =>
+                                                                _openLink(
+                                                                  href,
+                                                                  cached
+                                                                      .chapter
+                                                                      .url,
+                                                                ),
+                                                          );
+                                                    // Reading direction restored per item so
+                                                    // the scrollbar (LTR) stays right while
+                                                    // the text flows RTL.
+                                                    return Directionality(
+                                                      textDirection: direction,
+                                                      child: item,
+                                                    );
+                                                  },
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                    // Desktop / tablet → compact corner-anchored dock
-                    // (BR in LTR, BL in RTL via Positioned.directional).
-                    // Mobile → full-width centred bottom bar.
-                    Positioned.directional(
-                      textDirection: direction,
-                      start: isWide ? null : 0,
-                      end: isWide ? AppSpacing.lg : 0,
-                      bottom: 0,
-                      child: SafeArea(
-                        top: false,
-                        child: AnimatedSlide(
-                          offset: _chromeVisible
-                              ? Offset.zero
-                              : const Offset(0, 1.5),
-                          duration: const Duration(milliseconds: 240),
-                          curve: Curves.easeOutCubic,
-                          child: Padding(
-                            padding: isWide
-                                ? const EdgeInsets.only(bottom: AppSpacing.lg)
-                                : const EdgeInsets.fromLTRB(
-                                    AppSpacing.lg,
-                                    0,
-                                    AppSpacing.lg,
-                                    AppSpacing.md,
-                                  ),
-                            child: ReaderBottomBar(
-                              compact: isWide,
-                              currentIndex: currentIndex < 0 ? 0 : currentIndex,
-                              total: siblings.length,
-                              onPrev: prevId == null
-                                  ? null
-                                  // pushReplacement (not `go`) so Novel Details
-                                  // stays underneath as a back target — `go`
-                                  // wipes the whole nav stack.
-                                  : () => context.pushReplacement(
-                                      '/reader/$prevId',
-                                    ),
-                              onNext: nextId == null
-                                  ? null
-                                  : () => context.pushReplacement(
-                                      '/reader/$nextId',
-                                    ),
-                              onChaptersList: () => showChaptersListSheet(
-                                context,
-                                novelTitle: cached.novel.title,
-                                siblings: siblings,
-                                currentChapterId: cached.chapter.id,
-                              ),
-                              onSettings: _openSettingsSheet,
-                              progressPercent: showProgress
-                                  ? _progressPercent
-                                  : null,
-                              foregroundColor: fg,
-                              // Fill and border come from the SAME
-                              // palette as the text. Passing only the
-                              // foreground left these on the app theme.
-                              surfaceColor: dockColors.surface,
-                              borderColor: dockColors.border,
                             ),
                           ),
                         ),
-                      ),
+                        // Desktop / tablet → compact corner-anchored dock
+                        // (BR in LTR, BL in RTL via Positioned.directional).
+                        // Mobile → full-width centred bottom bar.
+                        Positioned.directional(
+                          textDirection: direction,
+                          start: isWide ? null : 0,
+                          end: isWide ? AppSpacing.lg : 0,
+                          bottom: 0,
+                          child: SafeArea(
+                            top: false,
+                            child: AnimatedSlide(
+                              offset: _chromeVisible
+                                  ? Offset.zero
+                                  : const Offset(0, 1.5),
+                              duration: const Duration(milliseconds: 240),
+                              curve: Curves.easeOutCubic,
+                              child: Padding(
+                                padding: isWide
+                                    ? const EdgeInsets.only(
+                                        bottom: AppSpacing.lg,
+                                      )
+                                    : const EdgeInsets.fromLTRB(
+                                        AppSpacing.lg,
+                                        0,
+                                        AppSpacing.lg,
+                                        AppSpacing.md,
+                                      ),
+                                child: ReaderBottomBar(
+                                  compact: isWide,
+                                  currentIndex: currentIndex < 0
+                                      ? 0
+                                      : currentIndex,
+                                  total: siblings.length,
+                                  onPrev: onPrev,
+                                  onNext: onNext,
+                                  onChaptersList: _openChaptersList,
+                                  onSettings: _openSettingsSheet,
+                                  progressPercent: showProgress
+                                      ? _progressPercent
+                                      : null,
+                                  foregroundColor: fg,
+                                  // Fill and border come from the SAME
+                                  // palette as the text. Passing only the
+                                  // foreground left these on the app theme.
+                                  surfaceColor: dockColors.surface,
+                                  borderColor: dockColors.border,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1027,6 +1290,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         textWidth: _readerTextWidth,
         immersive: _immersive,
         keepScreenOn: _keepScreenOn,
+        hideHarakat: _hideHarakat,
         // Read live rather than from a mirrored field: this one is also
         // reachable from the app's own Settings screen, so a snapshot
         // taken at mount could be stale by the time the sheet opens.
@@ -1068,6 +1332,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         },
         onShowProgressChanged: svc.setReaderShowProgress,
         onShowImagesChanged: svc.setReaderShowImages,
+        onHideHarakatChanged: (v) {
+          svc.setReaderHideHarakat(v);
+          setState(() => _hideHarakat = v);
+        },
         onMarginChanged: (v) {
           svc.setReaderMargin(v);
           setState(() => _readerMargin = v);
@@ -1094,6 +1362,10 @@ class _ReaderTopBar extends StatelessWidget {
     required this.novelId,
     required this.onRefresh,
     required this.onOpenInWebView,
+    required this.bookmarked,
+    required this.onToggleBookmark,
+    required this.fullScreen,
+    required this.onToggleFullScreen,
   });
 
   final Color? bg;
@@ -1105,6 +1377,15 @@ class _ReaderTopBar extends StatelessWidget {
   /// disables the action — see the `isOffline` note at the call site.
   final VoidCallback? onRefresh;
   final VoidCallback onOpenInWebView;
+
+  /// The chapter's bookmark, toggled from the page it marks.
+  final bool bookmarked;
+  final VoidCallback onToggleBookmark;
+
+  /// Desktop window full screen; null hides the button (mobile has the
+  /// system-bars setting instead).
+  final bool? fullScreen;
+  final VoidCallback onToggleFullScreen;
 
   @override
   Widget build(BuildContext context) {
@@ -1128,6 +1409,25 @@ class _ReaderTopBar extends StatelessWidget {
                 ).textTheme.titleLarge?.copyWith(color: fg),
               ),
             ),
+            IconButton(
+              icon: Icon(
+                bookmarked ? Icons.bookmark : Icons.bookmark_border_outlined,
+              ),
+              color: fg,
+              tooltip: bookmarked
+                  ? t.chapterActionUnbookmark
+                  : t.chapterActionBookmark,
+              onPressed: onToggleBookmark,
+            ),
+            if (fullScreen != null)
+              IconButton(
+                icon: Icon(
+                  fullScreen! ? Icons.fullscreen_exit : Icons.fullscreen,
+                ),
+                color: fg,
+                tooltip: '${t.readerSettingsImmersive} (F11)',
+                onPressed: onToggleFullScreen,
+              ),
             // Refetch this chapter from its source. Disabled — not
             // hidden — while the chapter is downloaded, so the action
             // stays where the user expects it and the tooltip can say
@@ -1173,11 +1473,16 @@ class _ChapterTitleBlock extends StatelessWidget {
   const _ChapterTitleBlock({
     required this.novelTitle,
     required this.chapterName,
+    required this.bodyFontSize,
     this.overrideTextColor,
   });
 
   final String novelTitle;
   final String chapterName;
+
+  /// The reader's text size. The title follows it: at the theme's fixed
+  /// title size it sat smaller than the body for anyone reading large.
+  final double bodyFontSize;
 
   /// When non-null, applied to all three text rows so reader presets
   /// (Sepia / AMOLED / etc) read on top of the preset bg.
@@ -1198,17 +1503,21 @@ class _ChapterTitleBlock extends StatelessWidget {
           Text(
             novelTitle,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(color: mutedColor),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: mutedColor,
+              fontSize: bodyFontSize * 0.7,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             chapterName,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(color: overrideTextColor),
+            // 1.25 × the body: 22.5 sp at the default 18, about where the
+            // fixed title sat, and it stays the larger of the two.
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: overrideTextColor,
+              fontSize: bodyFontSize * 1.25,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           Center(
@@ -1247,6 +1556,8 @@ Widget _blockWidget(
   required String sourceId,
   required String novelUrl,
   required String novelTitle,
+  required bool hideHarakat,
+  required ValueChanged<String> onLinkTap,
 }) => switch (block) {
   TextBlock(:final tokens) => _ReaderParagraph(
     tokens: tokens,
@@ -1255,6 +1566,8 @@ Widget _blockWidget(
     lineHeight: lineHeight,
     textAlign: textAlign,
     paragraphSpacingEm: paragraphSpacingEm,
+    hideHarakat: hideHarakat,
+    onLinkTap: onLinkTap,
   ),
   ImageBlock() => Padding(
     padding: EdgeInsets.only(bottom: paragraphSpacingEm * fontSize),
@@ -1635,7 +1948,7 @@ class _Placeholder extends StatelessWidget {
   }
 }
 
-class _ReaderParagraph extends StatelessWidget {
+class _ReaderParagraph extends StatefulWidget {
   const _ReaderParagraph({
     required this.tokens,
     this.overrideTextColor,
@@ -1643,6 +1956,8 @@ class _ReaderParagraph extends StatelessWidget {
     this.lineHeight = 1.7,
     this.textAlign = ReaderTextAlign.start,
     this.paragraphSpacingEm = 0.7,
+    this.hideHarakat = false,
+    this.onLinkTap,
   });
 
   /// The paragraph as styled runs. A plugin that sends plain text
@@ -1662,6 +1977,53 @@ class _ReaderParagraph extends StatelessWidget {
 
   /// Vertical space between paragraphs in em (× current font size).
   final double paragraphSpacingEm;
+
+  /// Draw the text without Arabic harakat (see `stripHarakat`).
+  final bool hideHarakat;
+
+  /// Opens a link's target. Links were underlined and did nothing.
+  final ValueChanged<String>? onLinkTap;
+
+  @override
+  State<_ReaderParagraph> createState() => _ReaderParagraphState();
+}
+
+class _ReaderParagraphState extends State<_ReaderParagraph> {
+  /// One recognizer per link run, made once per paragraph and disposed
+  /// with it — a recognizer built in `build` would leak on every repaint
+  /// of the chapter (a slider drag rebuilds every paragraph).
+  late List<TapGestureRecognizer?> _recognizers = _makeRecognizers();
+
+  List<TapGestureRecognizer?> _makeRecognizers() => [
+    for (final t in widget.tokens)
+      t.href == null
+          ? null
+          : (TapGestureRecognizer()
+              // `widget` read at tap time, so a rebuilt paragraph uses the
+              // current callback rather than the first one.
+              ..onTap = () => widget.onLinkTap?.call(t.href!)),
+  ];
+
+  void _disposeRecognizers() {
+    for (final r in _recognizers) {
+      r?.dispose();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ReaderParagraph old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.tokens, widget.tokens)) {
+      _disposeRecognizers();
+      _recognizers = _makeRecognizers();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
 
   /// Styling for one run, layered on top of the paragraph's base style.
   ///
@@ -1685,28 +2047,39 @@ class _ReaderParagraph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final w = widget;
+    final tokens = w.tokens;
     final base = Theme.of(context).textTheme.bodyLarge?.copyWith(
-      fontSize: fontSize,
-      height: lineHeight,
+      fontSize: w.fontSize,
+      height: w.lineHeight,
       letterSpacing: 0,
-      color: overrideTextColor,
+      color: w.overrideTextColor,
     );
     return Padding(
-      padding: EdgeInsets.only(bottom: paragraphSpacingEm * fontSize),
+      padding: EdgeInsets.only(bottom: w.paragraphSpacingEm * w.fontSize),
       child: Text.rich(
         TextSpan(
           children: [
-            for (final t in tokens)
+            for (var i = 0; i < tokens.length; i++)
               TextSpan(
-                text: t.text,
+                text: w.hideHarakat
+                    ? stripHarakat(tokens[i].text)
+                    : tokens[i].text,
                 // A plain run gets NO style override at all, so the
                 // inherited body style applies untouched — the styled
                 // path can't change how ordinary prose renders.
-                style: t.isPlain ? null : _styleFor(t, base),
+                style: tokens[i].isPlain ? null : _styleFor(tokens[i], base),
+                recognizer: _recognizers[i],
               ),
           ],
         ),
-        textAlign: textAlign == ReaderTextAlign.justify
+        // Per paragraph, not per novel: an all-Latin "[Level Up!]" line in
+        // an Arabic novel runs left-to-right, and the reverse.
+        textDirection: paragraphDirection(
+          tokens.map((t) => t.text).join(),
+          Directionality.of(context),
+        ),
+        textAlign: w.textAlign == ReaderTextAlign.justify
             ? TextAlign.justify
             : TextAlign.start,
         style: base,
