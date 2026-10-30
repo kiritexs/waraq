@@ -190,18 +190,26 @@ enum ReaderTextWidth {
     ReaderTextWidth.full => null,
   };
 
-  /// The widest the reading column may be, margins included.
+  /// The widest the reading column may be. The chosen [ReaderMargin] is
+  /// padding INSIDE it.
   ///
   /// [fontSize] is the size the text is actually drawn at — after the
   /// system text scale — so "70 characters" means 70 of the glyphs on
   /// screen. A glyph averages about half an em across, the usual
-  /// typographic estimate for body text in Latin and Arabic alike. At
-  /// 18 sp with normal margins, `normal` comes to 686 px — where the old
-  /// fixed 720 px cap sat.
-  double maxColumnWidth({required double fontSize, required double marginPx}) {
+  /// typographic estimate for body text in Latin and Arabic alike.
+  ///
+  /// The column allows for the NORMAL margin, whatever margin is chosen,
+  /// so the line holds about [charsPerLine] characters at the default
+  /// margin and the margin setting then visibly narrows or widens it.
+  /// Sizing it with the chosen margin instead cancelled the margin out:
+  /// on any window wider than the column, a bigger margin just made the
+  /// centred column bigger and the text stayed exactly where it was.
+  /// At 18 sp `normal` comes to 686 px — where the old fixed 720 px cap
+  /// sat.
+  double maxColumnWidth({required double fontSize}) {
     final chars = charsPerLine;
     if (chars == null) return double.infinity;
-    return chars * fontSize * kReaderGlyphEm + 2 * marginPx;
+    return chars * fontSize * kReaderGlyphEm + 2 * ReaderMargin.normal.marginPx;
   }
 }
 
@@ -350,7 +358,7 @@ class AppSettingKeys {
 
   /// Reader horizontal margin — `ReaderMargin.key` (`narrow` / `normal`
   /// / `wide`). Default `normal`. The screen converts this to a
-  /// concrete pixel padding (16 / 24 / 40 dp).
+  /// concrete pixel padding (`ReaderMargin.marginPx`: 8 / 28 / 64).
   static const String readerMargin = 'reader_margin';
 
   /// Reader column width on wide windows — `ReaderTextWidth.key`

@@ -604,7 +604,7 @@ void main() {
     ) async {
       expect(
         await columnWidth(tester),
-        ReaderTextWidth.normal.maxColumnWidth(fontSize: 18, marginPx: 28),
+        ReaderTextWidth.normal.maxColumnWidth(fontSize: 18),
       );
     });
 
@@ -617,7 +617,48 @@ void main() {
     ) async {
       expect(
         await columnWidth(tester, fontSize: 24),
-        ReaderTextWidth.normal.maxColumnWidth(fontSize: 24, marginPx: 28),
+        ReaderTextWidth.normal.maxColumnWidth(fontSize: 24),
+      );
+    });
+
+    // The width of the TEXT, not the column: the margin is padding inside
+    // the column, and measuring the column is how a margin that changed
+    // nothing on screen went unnoticed.
+    Future<double> lineWidth(WidgetTester tester, ReaderMargin margin) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      await AppSettingsService(seeded.db).setReaderMargin(margin);
+      // Long enough to wrap, so the paragraph takes the full line width.
+      final paragraph = List.filled(80, 'word').join(' ');
+      await tester.pumpWidget(
+        _wrap(
+          db: seeded.db,
+          service: _FakePluginService(
+            chapterResult: {
+              'paragraphs': [paragraph],
+            },
+          ),
+          chapterId: seeded.chapterId,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final width = tester
+          .getSize(find.textContaining('word word', findRichText: true))
+          .width;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      return width;
+    }
+
+    testWidgets('the margin setting changes the line length', (tester) async {
+      final narrow = await lineWidth(tester, ReaderMargin.narrow);
+      final wide = await lineWidth(tester, ReaderMargin.wide);
+      expect(
+        narrow - wide,
+        2 * (ReaderMargin.wide.marginPx - ReaderMargin.narrow.marginPx),
       );
     });
   });

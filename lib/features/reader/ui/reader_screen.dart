@@ -720,12 +720,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
     final marginPx = _readerMargin.marginPx;
     // The column cap in characters, measured at the size the text is
-    // actually drawn — the system text scale included.
+    // actually drawn — the system text scale included. The margin is
+    // padding inside it, so it narrows the text on every window size.
     final columnMaxWidth = _readerTextWidth.maxColumnWidth(
       fontSize: MediaQuery.textScalerOf(
         context,
       ).scale(_readerFontSize.toDouble()),
-      marginPx: marginPx,
     );
     // ≥ 600 dp → desktop / tablet: floating dock anchored to the
     // bottom-trailing corner (BR in LTR, BL in RTL). Compact pill,
