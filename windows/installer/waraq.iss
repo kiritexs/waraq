@@ -65,7 +65,11 @@ Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; kernel_blob.bin is a DEBUG build's Dart code (~100 MB). A debug build
+; leaves it in build\flutter_assets and the release build copies that whole
+; folder without clearing it; release runs from data\app.so and never reads
+; it, so it is kept out rather than shipped.
+Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Excludes: "kernel_blob.bin"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
