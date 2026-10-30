@@ -383,8 +383,13 @@ class _HistorySlivers extends StatelessWidget {
   Map<_Bucket, List<HistoryRow>> _groupByBucket(List<HistoryRow> rows) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final weekAgo = today.subtract(const Duration(days: 7));
+    // Calendar days, not 24-hour steps: the day a clock changes is 23 or
+    // 25 hours long, and `today - 24h` then lands at 01:00 or 23:00 —
+    // the first hour of yesterday went to "this week", or the last hour
+    // of the day before into "yesterday". Seen on the day after Egypt
+    // left daylight saving.
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    final weekAgo = DateTime(now.year, now.month, now.day - 7);
 
     final groups = <_Bucket, List<HistoryRow>>{};
     for (final row in rows) {

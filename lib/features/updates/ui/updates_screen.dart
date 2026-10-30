@@ -157,8 +157,11 @@ class _UpdatesSlivers extends StatelessWidget {
   Map<_Bucket, List<UpdatesRow>> _groupByBucket(List<UpdatesRow> rows) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final weekAgo = today.subtract(const Duration(days: 7));
+    // Calendar days, not 24-hour steps — see the same buckets in
+    // history_screen.dart: on a day the clock changes, `today - 24h` is
+    // not yesterday's midnight.
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    final weekAgo = DateTime(now.year, now.month, now.day - 7);
 
     final groups = <_Bucket, List<UpdatesRow>>{};
     for (final row in rows) {
