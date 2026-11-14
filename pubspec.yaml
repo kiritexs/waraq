@@ -85,15 +85,19 @@ dependencies:
   # which conflicts with modern Flutter (`path_provider_windows` needs
   # `ffi ^2.0.0`).
   #
-  # Using tachibana-shin/flutter_qjs — active fork (last commit
-  # 2025-07-12), ffi bumped to ^2.1.2, AND it has the QuickJS C source
-  # VENDORED in cxx/quickjs/ (not a submodule). Other forks with ffi 2.x
-  # (okcaptain, wgh136, NicolaVerbeeck) all use git submodules, which
-  # pub.get does NOT fetch — leading to a missing VERSION file at build.
+  # The tachibana-shin/flutter_qjs fork: ffi bumped to ^2.1.2, AND the
+  # QuickJS C source vendored in cxx/quickjs/ (not a submodule — the other
+  # ffi-2 forks, and upstream's own 0.4.0, use submodules, which pub get
+  # does NOT fetch).
+  #
+  # That fork's GitHub account disappeared in November 2026. The exact
+  # commit this app always pinned survives in the ekibun/flutter_qjs fork
+  # network and now lives on the `waraq` branch of our own fork, so it
+  # cannot vanish again. Pinned by commit, not branch.
   flutter_qjs:
     git:
-      url: https://github.com/tachibana-shin/flutter_qjs.git
-      ref: master
+      url: https://github.com/kiritexs/flutter_qjs.git
+      ref: 16866407dca338032496505221e791ea37e1259f
 
   # ─── Phase 6 — Cloudflare bypass via WebView ─────────────────────
   # Used ONLY on mobile (Android/iOS) — the auto-solve WebView screen is
@@ -110,7 +114,6 @@ dependencies:
   flutter_local_notifications: ^22.3.0
   workmanager: ^0.10.9
   battery_plus: ^7.1.2
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
