@@ -32,6 +32,15 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
 
+# MSVC 14.51 (Visual Studio 2026) turned the long-deprecated
+# <experimental/coroutine> header into a hard error (STL1011), and two plugins
+# still include it through C++/WinRT's /await mode: flutter_inappwebview_windows
+# 0.6.0 (the latest) and local_auth_windows 2.0.x. Set here, before the plugins
+# are added below, so every plugin target inherits it. Remove once both have
+# moved to C++20 <coroutine> — this only works until Microsoft deletes the
+# header outright.
+add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+
 # Compilation settings that should be applied to most targets.
 #
 # Be cautious about adding new options here, as plugins use this function by
