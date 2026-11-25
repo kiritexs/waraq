@@ -10,7 +10,7 @@
 //   - First-load failure → inline ErrorState with Retry (no cached data).
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,6 +20,7 @@ import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/plugins/plugin_providers.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
 import 'package:novel/features/browse/ui/source_detail_screen.dart';
+import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 import 'package:novel/widgets/novel_card.dart';
 
@@ -122,7 +123,7 @@ Widget _wrap({
       pluginServiceProvider.overrideWith((ref) async => service),
     ],
     child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: kAppLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: SourceDetailScreen(pluginId: pluginId),
     ),

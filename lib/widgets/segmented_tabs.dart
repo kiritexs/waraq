@@ -13,7 +13,7 @@
 // Only for 2–4 destinations. Beyond that the segments get too narrow to
 // label, and a scrollable tab bar is the honest control.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/spacing.dart';
 

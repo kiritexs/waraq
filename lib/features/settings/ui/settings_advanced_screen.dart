@@ -7,7 +7,7 @@
 // built-in default. A Cloudflare per-host solved UA still overrides this
 // for that host (the cf_clearance cookie is bound to it).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_provider.dart';

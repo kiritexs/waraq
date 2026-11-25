@@ -5,7 +5,7 @@
 // modes tells someone who has never used the app nothing, and a swatch
 // that drifts from the actual theme is worse than none.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/settings/app_settings_service.dart';

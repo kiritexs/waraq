@@ -7,7 +7,7 @@
 // Screens detect the case via `cloudflareUrlFromError(error)` and render
 // this instead of `ErrorState` when the result is non-null.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';

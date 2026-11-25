@@ -10,7 +10,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,6 +18,7 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/features/downloads/data/reindex_status.dart';
+import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 import 'package:novel/widgets/app_state_banners.dart';
 
@@ -30,7 +31,7 @@ void main() {
   Widget wrap() => ProviderScope(
     overrides: [databaseProvider.overrideWithValue(db)],
     child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: kAppLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: const AppStateBanners(child: Scaffold(body: Text('PAGE CONTENT'))),
     ),
@@ -162,7 +163,7 @@ void main() {
         ProviderScope(
           overrides: [databaseProvider.overrideWithValue(db)],
           child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: kAppLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             // INSIDE MaterialApp: it builds its own MediaQuery from the
             // window, so one wrapped around it would simply be replaced.

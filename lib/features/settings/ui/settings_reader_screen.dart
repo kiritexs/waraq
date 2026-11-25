@@ -18,7 +18,7 @@
 // straight through. Both persist to the same `AppSettingsService` keys,
 // so adding a control to the shared widget adds it to both.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/app_settings_service.dart';

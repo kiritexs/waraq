@@ -4,7 +4,7 @@
 // Novel-Details chapter rows (swipe to mark-read / bookmark) and the
 // History feed (swipe to remove an entry).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/spacing.dart';
 

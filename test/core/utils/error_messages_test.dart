@@ -2,10 +2,11 @@
 // detection, the Cloudflare URL extraction (including the wrapped
 // PluginException string form), and the localized message resolution.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel/core/network/cloudflare/cloudflare_exception.dart';
 import 'package:novel/core/utils/error_messages.dart';
+import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -142,7 +143,7 @@ void main() {
       late BuildContext ctx;
       await tester.pumpWidget(
         MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: kAppLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (c) {

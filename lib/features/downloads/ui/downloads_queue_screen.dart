@@ -11,7 +11,7 @@
 // batch. No bulk multi-select / sort menu / filter chips yet — the
 // list is short for most users and a full inspector can land later.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 

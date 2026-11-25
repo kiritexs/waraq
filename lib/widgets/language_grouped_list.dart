@@ -16,7 +16,7 @@
 // depends on the caller having sorted first — an unsorted list produced
 // the same header several times instead of one section.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/spacing.dart';
 import 'language_label.dart';

@@ -6,7 +6,7 @@
 // for the system picker, comes back, and the button is already enabled
 // without the flow having to know that happened.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';

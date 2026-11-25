@@ -8,7 +8,7 @@
 // an `AlignmentDirectional` would run the whole indicator backwards and
 // nothing else in the app would notice.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/theme/app_theme.dart';

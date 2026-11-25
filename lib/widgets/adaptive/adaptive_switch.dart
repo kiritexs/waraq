@@ -1,8 +1,8 @@
 // CupertinoSwitch on iOS, Material Switch elsewhere.
 // See ARCHITECTURE.md §17.9 — targeted iOS adaptation.
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AdaptiveSwitch extends StatelessWidget {
   const AdaptiveSwitch({

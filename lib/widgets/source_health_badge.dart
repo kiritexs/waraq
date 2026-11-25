@@ -11,7 +11,7 @@
 // people scroll past every day is alarm fatigue. Warning-toned, quiet,
 // and it disappears by itself the moment the source answers again.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/spacing.dart';
 import '../l10n/generated/app_localizations.dart';

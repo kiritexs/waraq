@@ -8,7 +8,7 @@
 
 import 'dart:async';
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,6 +16,7 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/features/history/data/history_providers.dart';
 import 'package:novel/features/history/ui/history_screen.dart';
+import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
 Future<({AppDatabase db, int novelId})> _seedNovel(
@@ -62,7 +63,7 @@ Widget _wrap({
   return ProviderScope(
     overrides: [databaseProvider.overrideWithValue(db), ...overrides],
     child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: kAppLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: locale,
       home: const HistoryScreen(),
@@ -486,11 +487,9 @@ void main() {
       await tester.pumpAndSettle();
 
       final left = await readHistoryFeed(db);
-      expect(
-        left.map((r) => r.novel.title),
-        ['Spared'],
-        reason: "the novel's other entry survived the novel-scope remove",
-      );
+      expect(left.map((r) => r.novel.title), [
+        'Spared',
+      ], reason: "the novel's other entry survived the novel-scope remove");
 
       await _settle(tester);
     });

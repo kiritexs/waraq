@@ -9,7 +9,7 @@
 // It sits INSIDE the lock gate — nothing renders above the lock cover —
 // and outside everything else, so setup gets the whole window.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/onboarding_service.dart';

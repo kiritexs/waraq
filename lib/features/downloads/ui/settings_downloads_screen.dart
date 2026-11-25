@@ -13,7 +13,7 @@
 // app's Documents folder, browsable in the Files app), so the picker is
 // hidden there.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/app_settings_service.dart';
@@ -177,17 +177,19 @@ class _SettingsDownloadsScreenState
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final f in DownloadCheckFrequency.values)
-              RadioListTile<DownloadCheckFrequency>(
-                value: f,
-                groupValue: current,
-                title: Text(_autoCheckLabel(t, f)),
-                onChanged: (v) => Navigator.of(ctx).pop(v),
-              ),
-          ],
+        child: RadioGroup<DownloadCheckFrequency>(
+          groupValue: current,
+          onChanged: (v) => Navigator.of(ctx).pop(v),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final f in DownloadCheckFrequency.values)
+                RadioListTile<DownloadCheckFrequency>(
+                  value: f,
+                  title: Text(_autoCheckLabel(t, f)),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -214,17 +216,16 @@ class _SettingsDownloadsScreenState
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final v in options)
-              RadioListTile<int>(
-                value: v,
-                groupValue: current,
-                title: Text(_keepReadLabel(t, v)),
-                onChanged: (picked) => Navigator.of(ctx).pop(picked),
-              ),
-          ],
+        child: RadioGroup<int>(
+          groupValue: current,
+          onChanged: (picked) => Navigator.of(ctx).pop(picked),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final v in options)
+                RadioListTile<int>(value: v, title: Text(_keepReadLabel(t, v))),
+            ],
+          ),
         ),
       ),
     );

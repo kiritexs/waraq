@@ -14,7 +14,7 @@
 // Everything returns `IconData`, so call sites (`AppIcons.X`) are
 // unchanged from the Phosphor era.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppIcons {
   AppIcons._();

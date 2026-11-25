@@ -11,7 +11,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -33,6 +33,7 @@ import 'features/backup/data/auto_backup_service.dart';
 import 'core/settings/app_settings_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/window/desktop_window.dart';
+import 'l10n/app_localizations_delegates.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'widgets/window_title_bar.dart';
 
@@ -213,7 +214,7 @@ class _NovelAppState extends ConsumerState<NovelApp>
       darkTheme: resolved.useAmoledDark ? buildAmoledTheme() : buildDarkTheme(),
       themeMode: resolved.materialMode,
       locale: locale,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: kAppLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       // Mouse-drag scrolling + pull-to-refresh on desktop. Without
       // this override, click-and-drag does nothing on Windows /

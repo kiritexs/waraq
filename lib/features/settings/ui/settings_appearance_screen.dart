@@ -5,7 +5,7 @@
 // AppPanels with each option as an AppListRow showing a checkmark on
 // the right when selected — same UX, looks like Linear / Notion.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/app_settings_service.dart';

@@ -13,7 +13,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/material.dart' show Color, Locale, ThemeMode;
+import 'package:material_ui/material_ui.dart' show Color, Locale, ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/generated/app_localizations.dart';

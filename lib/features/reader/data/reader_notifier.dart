@@ -39,7 +39,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show compute;
-import 'package:flutter/material.dart' show TextDirection;
+import 'package:material_ui/material_ui.dart' show TextDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database.dart';

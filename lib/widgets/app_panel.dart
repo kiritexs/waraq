@@ -12,7 +12,7 @@
 // with a hair border and rows separated by 0.5px hairlines. That's
 // what these widgets produce.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/spacing.dart';
 import '../core/theme/theme_tokens.dart';

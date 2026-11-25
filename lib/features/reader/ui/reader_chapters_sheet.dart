@@ -3,7 +3,7 @@
 // active one highlighted + auto-scrolled-to on open. Tap → navigate
 // to that chapter's reader.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/database/database.dart';

@@ -2,8 +2,8 @@
 // See ARCHITECTURE.md §17.9. Used for reader settings (font size, line
 // height, etc.) where iOS users feel the gesture difference.
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AdaptiveSlider extends StatelessWidget {
   const AdaptiveSlider({

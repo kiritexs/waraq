@@ -10,7 +10,7 @@
 // satisfy would lock them out of their own library, and the only escape
 // would be reinstalling the app.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/security/app_lock_gate.dart';

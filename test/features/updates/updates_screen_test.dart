@@ -9,7 +9,7 @@
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,6 +17,7 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/features/updates/data/updates_providers.dart';
 import 'package:novel/features/updates/ui/updates_screen.dart';
+import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
 Future<int> _seedNovel(
@@ -68,7 +69,7 @@ Widget _wrap({required AppDatabase db}) {
   return ProviderScope(
     overrides: [databaseProvider.overrideWithValue(db)],
     child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: kAppLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: const UpdatesScreen(),
     ),

@@ -12,7 +12,7 @@
 // schedule without saying it's a guess is how a nice feature turns into
 // "the app lied to me".
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 

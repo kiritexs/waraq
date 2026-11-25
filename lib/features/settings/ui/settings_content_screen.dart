@@ -9,7 +9,7 @@
 // Custom switch styling lives in app_theme.dart's switchTheme so the
 // stock Switch widget already matches the new palette.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/app_settings_service.dart';

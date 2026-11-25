@@ -10,7 +10,7 @@
 // So the assertion is contrast, not appearance: whatever the dock is
 // filled with, the icons drawn on it have to be legible.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/settings/app_settings_service.dart';

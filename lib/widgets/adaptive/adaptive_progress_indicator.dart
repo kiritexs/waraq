@@ -1,8 +1,8 @@
 // CupertinoActivityIndicator on iOS, Material CircularProgressIndicator
 // elsewhere. See ARCHITECTURE.md §17.9.
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AdaptiveProgressIndicator extends StatelessWidget {
   const AdaptiveProgressIndicator({super.key, this.value});

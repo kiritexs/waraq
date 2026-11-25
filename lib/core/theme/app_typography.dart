@@ -13,7 +13,7 @@
 // Sizes / weights / tracking picked from Tailwind's UI scale + Linear's
 // design-system docs — proven across thousands of premium products.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../platform/platform_style.dart';

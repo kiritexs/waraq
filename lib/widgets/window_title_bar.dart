@@ -7,9 +7,10 @@
 // Mounted by the MaterialApp `builder` only on desktop, and only once the
 // native frame was actually hidden (`desktopWindowReady`).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../core/window/desktop_window.dart';
 import '../l10n/generated/app_localizations.dart';
 
 /// Height of the custom title bar in logical pixels.
@@ -22,42 +23,44 @@ class WindowTitleBar extends StatefulWidget {
   State<WindowTitleBar> createState() => _WindowTitleBarState();
 }
 
-class _WindowTitleBarState extends State<WindowTitleBar> with WindowListener {
+class _WindowTitleBarState extends State<WindowTitleBar> {
+  final Window? _window = appWindow;
+  ListenerId? _listener;
   bool _maximized = false;
 
   @override
   void initState() {
     super.initState();
-    windowManager.addListener(this);
-    _syncMaximized();
+    final window = _window;
+    if (window == null) return;
+    _maximized = window.isMaximized;
+    // Maximize state can change from outside this bar too (OS snapping,
+    // a double-click on the edge, Win+Up), so follow the window's events
+    // rather than only our own buttons.
+    _listener = window.addListener((event) {
+      if (event is WindowMaximizedEvent ||
+          event is WindowRestoredEvent ||
+          event is WindowResizedEvent) {
+        final m = window.isMaximized;
+        if (mounted && m != _maximized) setState(() => _maximized = m);
+      }
+    });
   }
 
   @override
   void dispose() {
-    windowManager.removeListener(this);
+    final listener = _listener;
+    if (listener != null) _window?.removeListener(listener);
     super.dispose();
   }
 
-  Future<void> _syncMaximized() async {
-    final m = await windowManager.isMaximized();
-    if (mounted) setState(() => _maximized = m);
-  }
-
-  @override
-  void onWindowMaximize() {
-    if (mounted) setState(() => _maximized = true);
-  }
-
-  @override
-  void onWindowUnmaximize() {
-    if (mounted) setState(() => _maximized = false);
-  }
-
-  Future<void> _toggleMaximize() async {
-    if (await windowManager.isMaximized()) {
-      await windowManager.unmaximize();
+  void _toggleMaximize() {
+    final window = _window;
+    if (window == null) return;
+    if (window.isMaximized) {
+      window.unmaximize();
     } else {
-      await windowManager.maximize();
+      window.maximize();
     }
   }
 
@@ -108,7 +111,7 @@ class _WindowTitleBarState extends State<WindowTitleBar> with WindowListener {
                 ),
                 _CaptionButton(
                   icon: Icons.horizontal_rule,
-                  onPressed: () => windowManager.minimize(),
+                  onPressed: () => _window?.minimize(),
                 ),
                 _CaptionButton(
                   icon: _maximized ? Icons.filter_none : Icons.crop_square,
@@ -118,7 +121,7 @@ class _WindowTitleBarState extends State<WindowTitleBar> with WindowListener {
                 _CaptionButton(
                   icon: Icons.close,
                   danger: true,
-                  onPressed: () => windowManager.close(),
+                  onPressed: () => _window?.close(),
                 ),
               ],
             ),

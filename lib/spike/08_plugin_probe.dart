@@ -28,7 +28,7 @@ import 'dart:io';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/network/app_dio.dart';

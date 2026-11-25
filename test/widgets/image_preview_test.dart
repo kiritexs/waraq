@@ -5,7 +5,7 @@
 // flaky. Asserts the viewer opens with an InteractiveViewer + close button
 // and dismisses via both the close button and a scrim tap.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

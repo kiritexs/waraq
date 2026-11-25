@@ -10,7 +10,7 @@
 import 'dart:async';
 
 import 'package:battery_plus/battery_plus.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
 /// The battery level, 0–100, or null where there is no battery to report

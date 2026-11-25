@@ -13,7 +13,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 // Hide Material's Table widget — it collides with Drift's Table base class.
-import 'package:flutter/material.dart' hide Table;
+import 'package:material_ui/material_ui.dart' hide Table;
 
 part '02_drift.g.dart';
 

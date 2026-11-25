@@ -17,7 +17,7 @@
 //     dark palette — keeps the indigo accent visible but maximises
 //     OLED power savings.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../platform/platform_style.dart';
 import 'app_palette.dart';

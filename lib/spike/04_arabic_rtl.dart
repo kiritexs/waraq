@@ -14,7 +14,7 @@
 // This file lives under lib/spike/ and will be deleted before v1 ships.
 
 import 'package:extended_text/extended_text.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 void main() => runApp(const SpikeApp());

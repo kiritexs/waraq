@@ -7,7 +7,7 @@
 // happened to look right because the one caller sorted; the Available
 // list, which does not, was never grouped at all.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/widgets/language_grouped_list.dart';

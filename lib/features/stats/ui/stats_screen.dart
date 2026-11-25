@@ -5,7 +5,7 @@
 // reads as a dump. Each row is label-left, value-right with tabular
 // figures so the column of numbers aligns.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/spacing.dart';

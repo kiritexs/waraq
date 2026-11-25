@@ -1,7 +1,7 @@
 // Settings index — Phase 5c, repainted 2026-05-18 with custom panels
 // + grouped layout so it stops reading as a Material ListView.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/spacing.dart';

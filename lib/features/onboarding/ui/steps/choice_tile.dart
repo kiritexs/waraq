@@ -7,7 +7,7 @@
 // gets a container so the row has a shape to aim at rather than a line
 // of text.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/theme_tokens.dart';

@@ -4,7 +4,7 @@
 // (everything selected by default). "Migrate to…" opens a picker of the
 // OTHER installed sources; picking one pushes the run screen.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 

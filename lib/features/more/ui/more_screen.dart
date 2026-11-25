@@ -18,7 +18,7 @@
 //      same two in the same place, for the same reason. They remain in
 //      Settings too; this is a shortcut, not a move.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 

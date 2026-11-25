@@ -13,7 +13,7 @@
 // tests. Trade-off: ReaderScreen threads several extra fields through
 // its state; the sheet stays a pure controlled View.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';

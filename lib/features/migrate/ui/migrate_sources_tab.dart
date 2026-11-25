@@ -3,7 +3,7 @@
 // shown greyed and disabled. Tapping a source opens its migrate list.
 // ARCHITECTURE.md §21.2 step 1.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 

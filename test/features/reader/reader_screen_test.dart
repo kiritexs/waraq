@@ -16,7 +16,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +38,7 @@ import 'package:novel/features/reader/ui/reader_screen.dart';
 import 'package:novel/features/reader/ui/reader_status_line.dart';
 import 'package:novel/features/reader/ui/chapter_image_cache.dart';
 import '../../support/fake_chapter_store.dart';
+import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
 class _FakePluginService implements PluginService {
@@ -169,7 +170,7 @@ Widget _wrap({
         ),
     ],
     child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: kAppLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: ReaderScreen(chapterId: chapterId),
     ),
@@ -1550,7 +1551,7 @@ void main() {
             ],
             child: MaterialApp.router(
               routerConfig: router,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: kAppLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
             ),
           ),

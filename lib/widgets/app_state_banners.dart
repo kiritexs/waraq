@@ -18,7 +18,7 @@
 // that would otherwise look like a freeze, and it explains a download
 // badge disappearing (which is a correction, not a fault).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/settings/app_settings_service.dart';

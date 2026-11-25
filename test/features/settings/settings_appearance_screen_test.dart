@@ -7,7 +7,7 @@
 // RadioListTile circles.
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,13 +15,14 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/features/settings/ui/settings_appearance_screen.dart';
+import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
 Widget _wrap(AppDatabase db) {
   return ProviderScope(
     overrides: [databaseProvider.overrideWithValue(db)],
     child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: kAppLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: const SettingsAppearanceScreen(),
     ),

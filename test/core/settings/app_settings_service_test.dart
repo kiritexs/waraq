@@ -7,7 +7,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart' show Locale, ThemeMode;
+import 'package:material_ui/material_ui.dart' show Locale, ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';

@@ -12,7 +12,7 @@
 // This file lives under lib/spike/ and will be deleted before v1 ships.
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:html/parser.dart' show parse;
 
 void main() => runApp(const SpikeApp());

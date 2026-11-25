@@ -23,7 +23,7 @@
 // The last step cannot be required at all: adding a source needs a URL
 // the user may not have yet.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

@@ -22,7 +22,7 @@
 // rapid dev-install confirmations only show the last. Splitting fixes
 // both regressions.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 extension AppSnackBar on ScaffoldMessengerState {
   /// Use for ERROR toasts that should REPLACE any in-flight / queued

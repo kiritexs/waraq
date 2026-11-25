@@ -5,7 +5,7 @@
 // AppBar uses the same list to render its TabBar (always with an
 // "All" tab prepended).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database.dart';
@@ -47,8 +47,8 @@ class SettingsCategoriesScreen extends ConsumerWidget {
               vertical: AppSpacing.sm,
             ),
             itemCount: list.length,
-            onReorder: (oldIndex, newIndex) async {
-              if (newIndex > oldIndex) newIndex -= 1;
+            // `newIndex` already counts as if the dragged item were gone.
+            onReorderItem: (oldIndex, newIndex) async {
               final ids = list.map((c) => c.id).toList();
               final moved = ids.removeAt(oldIndex);
               ids.insert(newIndex, moved);

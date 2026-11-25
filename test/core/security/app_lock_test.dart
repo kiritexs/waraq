@@ -14,7 +14,7 @@
 
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +24,7 @@ import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/security/app_lock_gate.dart';
 import 'package:novel/core/security/app_lock_service.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
+import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -139,7 +140,7 @@ void main() {
         appLockServiceProvider.overrideWithValue(lock),
       ],
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: kAppLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: const AppLockGate(
           child: Scaffold(body: Text('MY SECRET LIBRARY')),

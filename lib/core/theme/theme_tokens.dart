@@ -16,7 +16,7 @@
 // Reader font names (§17.6) live in `AppFonts` — bundled in
 // `assets/fonts/` when the Reader font picker lands.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reader-only background + text colors (ARCHITECTURE.md §17.5).
 /// Independent of the app theme: a user can read in Sepia while the

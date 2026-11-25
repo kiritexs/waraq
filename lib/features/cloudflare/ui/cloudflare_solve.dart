@@ -13,7 +13,7 @@
 // web-safe — `Platform` throws on web.
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'cloudflare_solve_screen.dart';
 import 'cloudflare_webview_screen.dart';

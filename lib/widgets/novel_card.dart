@@ -6,7 +6,7 @@
 // In selection mode the card draws a primary-tinted overlay + check
 // mark — invoked by long-press in Library's multi-select.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/spacing.dart';
 import 'novel_cover.dart';

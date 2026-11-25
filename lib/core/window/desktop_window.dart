@@ -21,26 +21,32 @@ bool get isDesktopPlatform =>
         defaultTargetPlatform == TargetPlatform.linux ||
         defaultTargetPlatform == TargetPlatform.macOS);
 
+/// The app's window, once [initDesktopWindow] has set it up; null off
+/// desktop, in tests, and if the window could not be found.
+Window? get appWindow =>
+    desktopWindowReady ? WindowManager.instance.getCurrent() : null;
+
 /// Hides the OS caption, sizes + centers the window, then shows it.
 /// Called from `main` before `runApp`. Safe on any platform — returns
 /// immediately off desktop.
+///
+/// window_manager 0.7 talks to the window directly (through nativeapi):
+/// properties are set synchronously, so there is no `ensureInitialized`
+/// or `waitUntilReadyToShow` any more — set what is wanted, then show.
 Future<void> initDesktopWindow() async {
   if (!isDesktopPlatform) return;
-  await windowManager.ensureInitialized();
-  const options = WindowOptions(
-    size: Size(1120, 760),
-    minimumSize: Size(480, 600),
-    center: true,
-    title: 'Waraq',
-    // Hide the OS caption but keep the resize border (NOT fully frameless):
-    // the custom bar owns move/min/max/close, the border still handles
-    // edge-resize + OS window snapping.
-    titleBarStyle: TitleBarStyle.hidden,
-    windowButtonVisibility: false,
-  );
-  await windowManager.waitUntilReadyToShow(options, () async {
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  final window = WindowManager.instance.getCurrent();
+  if (window == null) return;
+  window.title = 'Waraq';
+  window.setSize(const Size(1120, 760).toNative(), false);
+  window.minimumSize = const Size(480, 600).toNative();
+  window.center();
+  // Hide the OS caption but keep the resize border (NOT fully frameless):
+  // the custom bar owns move/min/max/close, the border still handles
+  // edge-resize + OS window snapping.
+  window.titleBarStyle = TitleBarStyle.hidden;
+  window.isWindowControlButtonsVisible = false;
+  window.show();
+  window.focus();
   desktopWindowReady = true;
 }

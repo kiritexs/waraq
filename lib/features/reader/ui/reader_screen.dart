@@ -34,14 +34,13 @@ import 'dart:async';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
@@ -311,7 +310,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     _restoreSystemBars();
     // Same reasoning on desktop: the reader must never leave the window
     // in full screen for the screens that come after it.
-    if (_desktopFullScreen) unawaited(_setDesktopFullScreen(false));
+    if (_desktopFullScreen) _setDesktopFullScreen(false);
     _shortChapterTimer?.cancel();
     _keyFocus.dispose();
     _persistPlace();
@@ -926,10 +925,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
-  Future<void> _setDesktopFullScreen(bool on) async {
-    if (!isDesktopPlatform || !desktopWindowReady) return;
+  void _setDesktopFullScreen(bool on) {
+    final window = appWindow;
+    if (window == null) return;
     try {
-      await windowManager.setFullScreen(on);
+      window.isFullScreen = on;
     } catch (e) {
       if (kDebugMode) debugPrint('[reader] full screen unavailable: $e');
     }
@@ -939,7 +939,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     if (!isDesktopPlatform) return;
     final next = !_desktopFullScreen;
     setState(() => _desktopFullScreen = next);
-    unawaited(_setDesktopFullScreen(next));
+    _setDesktopFullScreen(next);
   }
 
   /// Esc leaves full screen first, the reader second — what every

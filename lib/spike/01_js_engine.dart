@@ -14,7 +14,7 @@
 // This file lives under lib/spike/ and will be deleted before v1 ships.
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_qjs/flutter_qjs.dart';
 
 void main() => runApp(const SpikeApp());

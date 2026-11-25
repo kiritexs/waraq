@@ -12,7 +12,7 @@
 // (the Dio retry interceptor), so wrapping it in a provider would be
 // dead weight. The widget rebuilds only when the count changes.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/network/retry_status.dart';
 import '../core/theme/spacing.dart';

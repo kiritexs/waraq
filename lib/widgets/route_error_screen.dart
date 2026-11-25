@@ -6,7 +6,7 @@
 // We route those to this graceful page instead, and wire it as the
 // router's top-level `errorBuilder` for genuinely-unmatched paths.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../l10n/generated/app_localizations.dart';

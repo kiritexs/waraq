@@ -16,7 +16,7 @@
 // it to is indistinguishable from missing data, and it is the first
 // thing they would report as a bug.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_provider.dart';

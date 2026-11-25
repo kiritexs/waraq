@@ -19,7 +19,7 @@
 // predictable but unmistakably-M3 lavender wash where chrome and
 // accent visibly share hue.  Hand-picking lets us decouple them.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppPalette {
   AppPalette._();

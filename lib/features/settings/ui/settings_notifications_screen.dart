@@ -16,7 +16,7 @@
 // because its entire visible output is a notification: someone looking
 // for "why did my phone tell me about a new chapter" looks here.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/notifications/notification_service.dart';
