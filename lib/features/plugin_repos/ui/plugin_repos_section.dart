@@ -18,6 +18,7 @@ import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../data/plugin_repo_providers.dart';
 import '../data/plugin_repo_service.dart';
+import '../data/repo_names.dart';
 import '../../../widgets/error_state.dart';
 
 class PluginReposSection extends ConsumerWidget {
@@ -159,12 +160,14 @@ class _PluginRepoRowState extends ConsumerState<_PluginRepoRow> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    // In the app's language when the repository named itself in it.
+    final name = widget.repo.displayNameIn(
+      Localizations.localeOf(context).languageCode,
+    );
     return ListTile(
       leading: Icon(Icons.cloud_outlined, color: scheme.primary),
       title: Text(
-        widget.repo.name?.isNotEmpty == true
-            ? widget.repo.name!
-            : widget.repo.url,
+        name ?? widget.repo.url,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

@@ -2641,8 +2641,26 @@ class $PluginReposTable extends PluginRepos
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _localizedNamesMeta = const VerificationMeta(
+    'localizedNames',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, name, url, lastSyncedAt, enabled];
+  late final GeneratedColumn<String> localizedNames = GeneratedColumn<String>(
+    'localized_names',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    url,
+    lastSyncedAt,
+    enabled,
+    localizedNames,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2687,6 +2705,15 @@ class $PluginReposTable extends PluginRepos
         enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
       );
     }
+    if (data.containsKey('localized_names')) {
+      context.handle(
+        _localizedNamesMeta,
+        localizedNames.isAcceptableOrUnknown(
+          data['localized_names']!,
+          _localizedNamesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2716,6 +2743,10 @@ class $PluginReposTable extends PluginRepos
         DriftSqlType.bool,
         data['${effectivePrefix}enabled'],
       )!,
+      localizedNames: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}localized_names'],
+      ),
     );
   }
 
@@ -2732,12 +2763,18 @@ class PluginRepoEntity extends DataClass
   final String url;
   final DateTime? lastSyncedAt;
   final bool enabled;
+
+  /// The repository's per-language names, from the manifest's optional
+  /// `repo.names`, as a JSON object (language code → name); null when it
+  /// gave none. See `plugin_repos/data/repo_names.dart`.
+  final String? localizedNames;
   const PluginRepoEntity({
     required this.id,
     this.name,
     required this.url,
     this.lastSyncedAt,
     required this.enabled,
+    this.localizedNames,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2751,6 +2788,9 @@ class PluginRepoEntity extends DataClass
       map['last_synced_at'] = Variable<DateTime>(lastSyncedAt);
     }
     map['enabled'] = Variable<bool>(enabled);
+    if (!nullToAbsent || localizedNames != null) {
+      map['localized_names'] = Variable<String>(localizedNames);
+    }
     return map;
   }
 
@@ -2763,6 +2803,9 @@ class PluginRepoEntity extends DataClass
           ? const Value.absent()
           : Value(lastSyncedAt),
       enabled: Value(enabled),
+      localizedNames: localizedNames == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localizedNames),
     );
   }
 
@@ -2777,6 +2820,7 @@ class PluginRepoEntity extends DataClass
       url: serializer.fromJson<String>(json['url']),
       lastSyncedAt: serializer.fromJson<DateTime?>(json['lastSyncedAt']),
       enabled: serializer.fromJson<bool>(json['enabled']),
+      localizedNames: serializer.fromJson<String?>(json['localizedNames']),
     );
   }
   @override
@@ -2788,6 +2832,7 @@ class PluginRepoEntity extends DataClass
       'url': serializer.toJson<String>(url),
       'lastSyncedAt': serializer.toJson<DateTime?>(lastSyncedAt),
       'enabled': serializer.toJson<bool>(enabled),
+      'localizedNames': serializer.toJson<String?>(localizedNames),
     };
   }
 
@@ -2797,12 +2842,16 @@ class PluginRepoEntity extends DataClass
     String? url,
     Value<DateTime?> lastSyncedAt = const Value.absent(),
     bool? enabled,
+    Value<String?> localizedNames = const Value.absent(),
   }) => PluginRepoEntity(
     id: id ?? this.id,
     name: name.present ? name.value : this.name,
     url: url ?? this.url,
     lastSyncedAt: lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
     enabled: enabled ?? this.enabled,
+    localizedNames: localizedNames.present
+        ? localizedNames.value
+        : this.localizedNames,
   );
   PluginRepoEntity copyWithCompanion(PluginReposCompanion data) {
     return PluginRepoEntity(
@@ -2813,6 +2862,9 @@ class PluginRepoEntity extends DataClass
           ? data.lastSyncedAt.value
           : this.lastSyncedAt,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      localizedNames: data.localizedNames.present
+          ? data.localizedNames.value
+          : this.localizedNames,
     );
   }
 
@@ -2823,13 +2875,15 @@ class PluginRepoEntity extends DataClass
           ..write('name: $name, ')
           ..write('url: $url, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
-          ..write('enabled: $enabled')
+          ..write('enabled: $enabled, ')
+          ..write('localizedNames: $localizedNames')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, url, lastSyncedAt, enabled);
+  int get hashCode =>
+      Object.hash(id, name, url, lastSyncedAt, enabled, localizedNames);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2838,7 +2892,8 @@ class PluginRepoEntity extends DataClass
           other.name == this.name &&
           other.url == this.url &&
           other.lastSyncedAt == this.lastSyncedAt &&
-          other.enabled == this.enabled);
+          other.enabled == this.enabled &&
+          other.localizedNames == this.localizedNames);
 }
 
 class PluginReposCompanion extends UpdateCompanion<PluginRepoEntity> {
@@ -2847,12 +2902,14 @@ class PluginReposCompanion extends UpdateCompanion<PluginRepoEntity> {
   final Value<String> url;
   final Value<DateTime?> lastSyncedAt;
   final Value<bool> enabled;
+  final Value<String?> localizedNames;
   const PluginReposCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.url = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
     this.enabled = const Value.absent(),
+    this.localizedNames = const Value.absent(),
   });
   PluginReposCompanion.insert({
     this.id = const Value.absent(),
@@ -2860,6 +2917,7 @@ class PluginReposCompanion extends UpdateCompanion<PluginRepoEntity> {
     required String url,
     this.lastSyncedAt = const Value.absent(),
     this.enabled = const Value.absent(),
+    this.localizedNames = const Value.absent(),
   }) : url = Value(url);
   static Insertable<PluginRepoEntity> custom({
     Expression<int>? id,
@@ -2867,6 +2925,7 @@ class PluginReposCompanion extends UpdateCompanion<PluginRepoEntity> {
     Expression<String>? url,
     Expression<DateTime>? lastSyncedAt,
     Expression<bool>? enabled,
+    Expression<String>? localizedNames,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2874,6 +2933,7 @@ class PluginReposCompanion extends UpdateCompanion<PluginRepoEntity> {
       if (url != null) 'url': url,
       if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
       if (enabled != null) 'enabled': enabled,
+      if (localizedNames != null) 'localized_names': localizedNames,
     });
   }
 
@@ -2883,6 +2943,7 @@ class PluginReposCompanion extends UpdateCompanion<PluginRepoEntity> {
     Value<String>? url,
     Value<DateTime?>? lastSyncedAt,
     Value<bool>? enabled,
+    Value<String?>? localizedNames,
   }) {
     return PluginReposCompanion(
       id: id ?? this.id,
@@ -2890,6 +2951,7 @@ class PluginReposCompanion extends UpdateCompanion<PluginRepoEntity> {
       url: url ?? this.url,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       enabled: enabled ?? this.enabled,
+      localizedNames: localizedNames ?? this.localizedNames,
     );
   }
 
@@ -2911,6 +2973,9 @@ class PluginReposCompanion extends UpdateCompanion<PluginRepoEntity> {
     if (enabled.present) {
       map['enabled'] = Variable<bool>(enabled.value);
     }
+    if (localizedNames.present) {
+      map['localized_names'] = Variable<String>(localizedNames.value);
+    }
     return map;
   }
 
@@ -2921,7 +2986,8 @@ class PluginReposCompanion extends UpdateCompanion<PluginRepoEntity> {
           ..write('name: $name, ')
           ..write('url: $url, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
-          ..write('enabled: $enabled')
+          ..write('enabled: $enabled, ')
+          ..write('localizedNames: $localizedNames')
           ..write(')'))
         .toString();
   }
@@ -6926,6 +6992,7 @@ typedef $$PluginReposTableCreateCompanionBuilder =
       required String url,
       Value<DateTime?> lastSyncedAt,
       Value<bool> enabled,
+      Value<String?> localizedNames,
     });
 typedef $$PluginReposTableUpdateCompanionBuilder =
     PluginReposCompanion Function({
@@ -6934,6 +7001,7 @@ typedef $$PluginReposTableUpdateCompanionBuilder =
       Value<String> url,
       Value<DateTime?> lastSyncedAt,
       Value<bool> enabled,
+      Value<String?> localizedNames,
     });
 
 class $$PluginReposTableFilterComposer
@@ -6967,6 +7035,11 @@ class $$PluginReposTableFilterComposer
 
   ColumnFilters<bool> get enabled => $composableBuilder(
     column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localizedNames => $composableBuilder(
+    column: $table.localizedNames,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -7004,6 +7077,11 @@ class $$PluginReposTableOrderingComposer
     column: $table.enabled,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get localizedNames => $composableBuilder(
+    column: $table.localizedNames,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PluginReposTableAnnotationComposer
@@ -7031,6 +7109,11 @@ class $$PluginReposTableAnnotationComposer
 
   GeneratedColumn<bool> get enabled =>
       $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<String> get localizedNames => $composableBuilder(
+    column: $table.localizedNames,
+    builder: (column) => column,
+  );
 }
 
 class $$PluginReposTableTableManager
@@ -7069,12 +7152,14 @@ class $$PluginReposTableTableManager
                 Value<String> url = const Value.absent(),
                 Value<DateTime?> lastSyncedAt = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
+                Value<String?> localizedNames = const Value.absent(),
               }) => PluginReposCompanion(
                 id: id,
                 name: name,
                 url: url,
                 lastSyncedAt: lastSyncedAt,
                 enabled: enabled,
+                localizedNames: localizedNames,
               ),
           createCompanionCallback:
               ({
@@ -7083,12 +7168,14 @@ class $$PluginReposTableTableManager
                 required String url,
                 Value<DateTime?> lastSyncedAt = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
+                Value<String?> localizedNames = const Value.absent(),
               }) => PluginReposCompanion.insert(
                 id: id,
                 name: name,
                 url: url,
                 lastSyncedAt: lastSyncedAt,
                 enabled: enabled,
+                localizedNames: localizedNames,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

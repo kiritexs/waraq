@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/features/backup/data/backup_service.dart';
+import 'package:novel/features/plugin_repos/data/repo_names.dart';
 
 void main() {
   late AppDatabase source;
@@ -275,6 +276,50 @@ void main() {
     expect(await target.select(target.novels).get(), hasLength(1));
     expect(await target.select(target.chapters).get(), hasLength(2));
     expect(await target.select(target.historyEntries).get(), hasLength(1));
+  });
+
+  test("a repository's per-language names survive a backup", () async {
+    const hibrAr = 'حبر'; // حبر
+    await source
+        .into(source.pluginRepos)
+        .insert(
+          PluginReposCompanion.insert(
+            url: 'https://example.test/hibr/index.min.json',
+            name: const Value('Hibr'),
+            localizedNames: Value(encodeRepoNames({'ar': hibrAr})),
+          ),
+        );
+    await source
+        .into(source.pluginRepos)
+        .insert(
+          PluginReposCompanion.insert(
+            url: 'https://example.test/plain/index.min.json',
+            name: const Value('Plain'),
+          ),
+        );
+
+    // Written only where there are names, so a backup of repositories
+    // without them looks exactly as it did before.
+    final json = await sourceService.buildBackupJson();
+    final repos = (json['repos'] as List).cast<Map<String, dynamic>>();
+    expect(repos.firstWhere((r) => r['name'] == 'Hibr')['names'], {
+      'ar': hibrAr,
+    });
+    expect(
+      repos.firstWhere((r) => r['name'] == 'Plain'),
+      isNot(contains('names')),
+    );
+
+    final target = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(target.close);
+    await BackupService(
+      target,
+    ).restoreFromBytes(await sourceService.exportToBytes());
+    final restored = {
+      for (final r in await target.select(target.pluginRepos).get()) r.name: r,
+    };
+    expect(restored['Hibr']!.displayNameIn('ar'), hibrAr);
+    expect(restored['Plain']!.localizedNames, isNull);
   });
 
   test('never writes plugin jsCode or cookies into the backup', () async {

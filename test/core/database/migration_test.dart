@@ -29,6 +29,7 @@ import 'package:novel/core/database/database.dart';
 /// What each schema version added, newest first. Rewinding to version
 /// N means undoing everything above it.
 const Map<int, List<String>> _addedByVersion = {
+  9: ['ALTER TABLE plugin_repos DROP COLUMN localized_names'],
   8: ['DROP TABLE reading_positions'],
   7: [
     'ALTER TABLE novels DROP COLUMN fetch_interval',
@@ -89,7 +90,7 @@ void main() {
   /// The schema version the app is at now.
   final current = AppDatabase.forTesting(NativeDatabase.memory()).schemaVersion;
 
-  for (final from in [1, 2, 3, 4, 5, 6, 7]) {
+  for (final from in [1, 2, 3, 4, 5, 6, 7, 8]) {
     test(
       'a v$from database upgrades to v${AppDatabase.forTesting(NativeDatabase.memory()).schemaVersion}',
       () async {
@@ -111,6 +112,11 @@ void main() {
           reason: 'v$from -> current left novels incomplete',
         );
         expect(columnsOf('chapters'), contains('date_fetch'));
+        expect(
+          columnsOf('plugin_repos'),
+          contains('localized_names'),
+          reason: 'v$from -> current left plugin_repos without names',
+        );
         expect(
           handle
               .select(
@@ -166,6 +172,25 @@ void main() {
       isTrue,
       reason: 'reading progress was lost in the upgrade',
     );
+  });
+
+  test('v8 -> v9 keeps every repository the user added', () async {
+    // The step touches plugin_repos: what is there must come through
+    // whole, with no names yet — the next sync fills them.
+    await buildAndRewindTo(8);
+    handle.execute(
+      "INSERT INTO plugin_repos (name, url, enabled) "
+      "VALUES ('Novel', 'http://192.168.1.10:8080/index.min.json', 1)",
+    );
+
+    final db = await reopen();
+    addTearDown(db.close);
+
+    final repo = await db.select(db.pluginRepos).getSingle();
+    expect(repo.name, 'Novel');
+    expect(repo.url, 'http://192.168.1.10:8080/index.min.json');
+    expect(repo.enabled, isTrue);
+    expect(repo.localizedNames, isNull);
   });
 
   test('the v4 backfill gives existing library novels a start date', () async {

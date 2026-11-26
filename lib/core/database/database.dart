@@ -147,6 +147,11 @@ class PluginRepos extends Table {
   TextColumn get url => text().unique()();
   DateTimeColumn get lastSyncedAt => dateTime().nullable()();
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+
+  /// The repository's per-language names, from the manifest's optional
+  /// `repo.names`, as a JSON object (language code → name); null when it
+  /// gave none. See `plugin_repos/data/repo_names.dart`.
+  TextColumn get localizedNames => text().nullable()();
 }
 
 /// User-defined library categories ("Reading", "Plan to Read", …).
@@ -308,10 +313,12 @@ class AppDatabase extends _$AppDatabase {
   /// (release-cadence estimation — see `fetch_interval.dart`).
   /// `schemaVersion = 8` added `reading_positions` (resume to the
   /// paragraph — see [ReadingPositions]).
+  /// `schemaVersion = 9` added `plugin_repos.localizedNames` (a repository's
+  /// name per app language).
   /// When changing the schema, bump this number AND add an `onUpgrade` step
   /// — real users' on-disk DBs need the migration path.
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -356,6 +363,11 @@ class AppDatabase extends _$AppDatabase {
         // Empty to start with: until a chapter is read again, the reader
         // falls back to `chapters.scrollPosition`, as it always did.
         await m.createTable(readingPositions);
+      }
+      if (from < 9) {
+        // Empty until the repository is next synced (or added): the
+        // default `name` keeps showing meanwhile, as it always did.
+        await m.addColumn(pluginRepos, pluginRepos.localizedNames);
       }
     },
     beforeOpen: (details) async {

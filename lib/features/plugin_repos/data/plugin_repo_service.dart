@@ -30,6 +30,7 @@ import '../../../core/network/guarded_fetch.dart';
 import '../../../core/network/url_guard.dart';
 import '../../../core/plugins/plugin_installer.dart';
 import '../../../core/utils/logger.dart';
+import 'repo_names.dart';
 
 /// One plugin entry as advertised by an `index.min.json` manifest.
 /// Mirrors `ARCHITECTURE.md §20.6`.
@@ -104,6 +105,7 @@ class RepoManifest {
     required this.name,
     required this.maintainer,
     required this.plugins,
+    this.localizedNames = const {},
   });
 
   factory RepoManifest.fromJson(
@@ -115,6 +117,8 @@ class RepoManifest {
         (json['plugins'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     return RepoManifest(
       name: (repo['name'] as String?) ?? fallbackName,
+      // Optional per-language names — see repo_names.dart.
+      localizedNames: parseRepoNames(repo['names']),
       maintainer: repo['maintainer'] as String?,
       // Skip what we cannot read instead of rejecting everything. A
       // repo is a list of independent plugins; one bad row says
@@ -133,6 +137,10 @@ class RepoManifest {
   }
 
   final String name;
+
+  /// The repository's name per app language (language code → name); empty
+  /// when it gave only [name].
+  final Map<String, String> localizedNames;
   final String? maintainer;
   final List<RepoManifestEntry> plugins;
 }
@@ -146,6 +154,7 @@ class AvailablePlugin {
     required this.repoId,
     required this.repoUrl,
     required this.repoName,
+    this.repoNames = const {},
   });
 
   final RepoManifestEntry entry;
@@ -155,6 +164,16 @@ class AvailablePlugin {
   /// resolving the entry's relative `codeUrl` / `iconUrl`.
   final String repoUrl;
   final String repoName;
+
+  /// The repository's name per app language; see [repoNameIn].
+  final Map<String, String> repoNames;
+
+  /// The repository's name for [languageCode], else its default name.
+  String repoNameIn(String languageCode) => repoDisplayName(
+    name: repoName,
+    names: repoNames,
+    languageCode: languageCode,
+  );
 
   /// The entry's icon resolved to an absolute URL against [repoUrl], or
   /// null when the entry declares no icon. Mirrors how the install flow
@@ -274,6 +293,7 @@ class PluginRepoService {
         .insertOnConflictUpdate(
           PluginReposCompanion.insert(
             name: Value(manifest.name),
+            localizedNames: Value(encodeRepoNames(manifest.localizedNames)),
             url: url,
             lastSyncedAt: Value(DateTime.now()),
           ),
@@ -295,6 +315,7 @@ class PluginRepoService {
     )..where((t) => t.id.equals(repoId))).write(
       PluginReposCompanion(
         name: Value(manifest.name),
+        localizedNames: Value(encodeRepoNames(manifest.localizedNames)),
         lastSyncedAt: Value(DateTime.now()),
       ),
     );
@@ -338,6 +359,7 @@ class PluginRepoService {
       PluginReposCompanion(
         url: Value(trimmed),
         name: Value(manifest.name),
+        localizedNames: Value(encodeRepoNames(manifest.localizedNames)),
         lastSyncedAt: Value(DateTime.now()),
       ),
     );
@@ -382,6 +404,7 @@ class PluginRepoService {
                 repoId: repo.id,
                 repoUrl: repo.url,
                 repoName: manifest.name,
+                repoNames: manifest.localizedNames,
               ),
           ];
         } catch (_) {

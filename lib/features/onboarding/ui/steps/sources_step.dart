@@ -19,6 +19,7 @@ import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/theme_tokens.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../plugin_repos/data/plugin_repo_providers.dart';
+import '../../../plugin_repos/data/repo_names.dart';
 import '../../../plugin_repos/ui/plugin_repos_section.dart';
 import 'onboarding_step.dart';
 
@@ -83,7 +84,10 @@ class _SourcesBody extends ConsumerWidget {
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
-                            repo.name ?? repo.url,
+                            repo.displayNameIn(
+                                  Localizations.localeOf(context).languageCode,
+                                ) ??
+                                repo.url,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodyMedium

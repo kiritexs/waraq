@@ -21,6 +21,7 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/network/app_dio.dart';
 import 'package:novel/core/plugins/plugin_installer.dart';
 import 'package:novel/features/plugin_repos/data/plugin_repo_service.dart';
+import 'package:novel/features/plugin_repos/data/repo_names.dart';
 
 class _StubResponseInterceptor extends Interceptor {
   _StubResponseInterceptor(this.responses);
@@ -121,6 +122,57 @@ void main() {
     final refreshed = (await s.db.select(s.db.pluginRepos).get()).first;
     expect(refreshed.lastSyncedAt, isNotNull);
     await s.db.close();
+  });
+
+  group('per-language repository names', () {
+    const url = 'https://example.test/index.min.json';
+    const hibrAr = 'حبر'; // حبر
+    String manifest({Map<String, String>? names}) => jsonEncode({
+      'repo': {'name': 'Hibr', 'names': ?names},
+      'plugins': [
+        {
+          'id': 'src',
+          'name': 'Source',
+          'version': '1.0.0',
+          'language': 'ar',
+          'codeUrl': 'plugins/src.js',
+        },
+      ],
+    });
+
+    test('adding stores them; a later sync replaces or clears them', () async {
+      final stubbed = {
+        url: manifest(names: {'ar': hibrAr}),
+      };
+      final s = _makeService(stubbed);
+      addTearDown(s.db.close);
+
+      await s.service.addRepo(url);
+      var row = (await s.db.select(s.db.pluginRepos).get()).single;
+      expect(row.name, 'Hibr');
+      expect(row.displayNameIn('ar'), hibrAr);
+      expect(row.displayNameIn('en'), 'Hibr');
+
+      // The repository dropped its translation: a sync must not keep a
+      // stale one.
+      stubbed[url] = manifest();
+      await s.service.syncRepo(row.id);
+      row = (await s.db.select(s.db.pluginRepos).get()).single;
+      expect(row.localizedNames, isNull);
+      expect(row.displayNameIn('ar'), 'Hibr');
+    });
+
+    test('the available list carries them to each plugin', () async {
+      final s = _makeService({
+        url: manifest(names: {'ar': hibrAr}),
+      });
+      addTearDown(s.db.close);
+      await s.service.addRepo(url);
+
+      final available = (await s.service.listAvailable()).single;
+      expect(available.repoNameIn('ar'), hibrAr);
+      expect(available.repoNameIn('en'), 'Hibr');
+    });
   });
 
   test('listAvailable aggregates plugins across enabled repos', () async {

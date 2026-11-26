@@ -416,7 +416,10 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
     subtitle
       ..write(' · ${widget.plugin.entry.language}')
       ..write(widget.plugin.entry.nsfw ? ' · 18+' : '')
-      ..write(' · ${widget.plugin.repoName}');
+      // In the app's language when the repository named itself in it.
+      ..write(
+        ' · ${widget.plugin.repoNameIn(Localizations.localeOf(context).languageCode)}',
+      );
 
     return ListTile(
       leading: PluginIcon(url: widget.plugin.resolvedIconUrl),

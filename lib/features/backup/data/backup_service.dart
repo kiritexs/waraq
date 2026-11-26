@@ -47,6 +47,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
+import '../../plugin_repos/data/repo_names.dart';
 
 /// Bumped only on a BREAKING change to the JSON shape. Restore refuses a
 /// backup newer than it understands rather than silently dropping fields.
@@ -275,7 +276,15 @@ class BackupService {
       ],
       'repos': [
         for (final r in repos)
-          {'name': r.name, 'url': r.url, 'enabled': r.enabled},
+          {
+            'name': r.name,
+            'url': r.url,
+            'enabled': r.enabled,
+            // Per-language names, only when the repository gave some.
+            if (decodeRepoNames(r.localizedNames) case final names
+                when names.isNotEmpty)
+              'names': names,
+          },
       ],
       // Manifest coordinates only — never `jsCode`. See the header.
       'plugins': [
@@ -657,6 +666,11 @@ class BackupService {
               PluginReposCompanion.insert(
                 url: url,
                 name: Value(m['name'] as String?),
+                // Optional: absent from older backups, and refilled by the
+                // next sync either way.
+                localizedNames: Value(
+                  encodeRepoNames(parseRepoNames(m['names'])),
+                ),
                 enabled: Value(m['enabled'] as bool? ?? true),
               ),
             );
