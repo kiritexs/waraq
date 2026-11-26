@@ -25,6 +25,7 @@ import 'retry_status.dart';
 import 'test_fixture_interceptor.dart';
 import 'url_guard.dart';
 import 'user_agent.dart';
+import 'vetted_connection.dart';
 
 // `defaultUserAgent` + the live `UserAgentStore` / `UserAgentInterceptor`
 // now live in `user_agent.dart` (the UA is user-configurable via
@@ -83,8 +84,14 @@ Dio buildAppDio({required CookieJar cookieJar}) {
   // download.
   //
   // Six is what browsers have settled on for the same trade-off.
+  //
+  // The connection factory makes a guarded (plugin) fetch connect to the
+  // address its SSRF check approved, closing DNS rebinding; every other
+  // request connects exactly as dart:io would. See vetted_connection.dart.
   dio.httpClientAdapter = IOHttpClientAdapter(
-    createHttpClient: () => HttpClient()..maxConnectionsPerHost = 6,
+    createHttpClient: () => HttpClient()
+      ..maxConnectionsPerHost = 6
+      ..connectionFactory = vettedConnectionFactory(),
   );
 
   // Order matters: cookies first so logging sees cookie-bearing

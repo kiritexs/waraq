@@ -8,12 +8,12 @@
 //     LAN, or cloud metadata (169.254.169.254)
 // and we strip dangerous request headers + cap response size.
 //
-// Host analysis is best-effort literal-IP / name matching (no DNS
-// resolution here); redirects must be re-validated by the caller.
+// The lexical check reads literal IPs and names; `resolvedHostRejectionReason`
+// adds DNS, `guarded_fetch.dart` re-runs both on every redirect hop, and
+// `vetted_connection.dart` makes the connection use the answer that was
+// checked.
 
 import 'dart:io';
-
-import 'package:flutter/foundation.dart' show visibleForTesting;
 
 /// Max bytes accepted for a single plugin HTTP response body. Bodies are
 /// buffered as String, so an unbounded/hostile endpoint could otherwise
@@ -73,9 +73,10 @@ Set<String> trustedHostsFor(String? userSuppliedUrl) {
 /// Convenience boolean form of [pluginUrlRejectionReason].
 bool isSafePluginUrl(String rawUrl) => pluginUrlRejectionReason(rawUrl) == null;
 
-/// Resolves a hostname. Swapped for a fake in tests so the suite never
-/// touches real DNS.
-@visibleForTesting
+/// Resolves a hostname for the guard — both its early check here and the
+/// connection `vetted_connection.dart` opens from the same answer. Swapped
+/// for a fake in tests so the suite never touches real DNS; production
+/// code must not reassign it.
 Future<List<InternetAddress>> Function(String host) hostLookup =
     InternetAddress.lookup;
 
@@ -98,13 +99,12 @@ Future<List<InternetAddress>> Function(String host) hostLookup =
 /// the request then fails with an honest network error instead of a
 /// misleading "blocked host".
 ///
-/// RESIDUAL RISK, stated so nobody assumes it is covered: DNS rebinding.
-/// A name an attacker controls can answer this lookup with a public
-/// address and `HttpClient`'s own lookup a moment later with a private
-/// one. Closing that means connecting to the exact address checked here
-/// — a `connectionFactory` on the shared `HttpClient` — which is
-/// recorded in WORK.md as the follow-up. It needs attacker-run DNS with
-/// near-zero TTLs, a far higher bar than the wildcard names above.
+/// This check is the early, readable refusal. It cannot by itself stop
+/// DNS rebinding — a name answering this lookup with a public address and
+/// the connection's own lookup a moment later with a private one. That is
+/// closed where the socket is opened: `vetted_connection.dart` looks the
+/// host up once more, refuses a blocked answer, and connects to exactly
+/// the addresses it checked.
 Future<String?> resolvedHostRejectionReason(
   String rawUrl, {
   Set<String> trustedHosts = const {},
@@ -132,6 +132,12 @@ Future<String?> resolvedHostRejectionReason(
   }
   return null;
 }
+
+/// Whether a resolved [address] is one plugin traffic may not reach:
+/// loopback, private, link-local or unspecified — the same rule
+/// [pluginUrlRejectionReason] applies to a literal IP in a URL.
+bool isBlockedAddress(InternetAddress address) =>
+    _isBlockedHost(address.address);
 
 bool _isBlockedHost(String host) {
   if (host == 'localhost' || host.endsWith('.localhost')) return true;

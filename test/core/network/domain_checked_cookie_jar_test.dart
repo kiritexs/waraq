@@ -1,4 +1,5 @@
-// A response may only set cookies for its OWN site.
+// A response may only set cookies for its OWN site — never for a public
+// suffix like co.uk or com.sa that every site under it would share.
 //
 // `cookie_jar` stores a cookie under whatever `Domain=` attribute it
 // carries, with no check against the host that sent it. RFC 6265 §5.3
@@ -62,13 +63,54 @@ void main() {
   });
 
   test('DROPS a single-label "supercookie" domain like `test`', () async {
-    // Domain=com from evil.com would reach EVERY .com site. Without a
-    // public-suffix list we cannot catch every public suffix, but a
-    // single-label domain is always one.
+    // Domain=com from evil.com would reach EVERY .com site. A single
+    // label is always a public suffix (the list's implicit `*` rule).
     await jar.saveFromResponse(Uri.parse('https://evil.test/'), [
       _cookie('super', domain: 'test'),
     ]);
     expect(await _namesFor(jar, 'https://other.test/'), isEmpty);
+  });
+
+  group('multi-label public suffixes', () {
+    // The gap a single-label check left open: co.uk, com.sa and com.eg are
+    // as public as com — anyone registers under them — and many of the
+    // Arabic sources this app reads live there.
+    for (final (suffix, evil, victim) in [
+      ('co.uk', 'evil.co.uk', 'victim.co.uk'),
+      ('com.sa', 'evil.com.sa', 'victim.com.sa'),
+      ('com.eg', 'evil.com.eg', 'victim.com.eg'),
+      // PRIVATE section: browsers treat it as public too.
+      ('github.io', 'evil.github.io', 'victim.github.io'),
+    ]) {
+      test('DROPS Domain=$suffix from $evil', () async {
+        await jar.saveFromResponse(Uri.parse('https://$evil/'), [
+          _cookie('super', domain: suffix),
+        ]);
+        expect(
+          await _namesFor(jar, 'https://$victim/'),
+          isEmpty,
+          reason: '$evil set a cookie every $suffix site would receive',
+        );
+      });
+    }
+
+    test('a site under one still scopes cookies to its own domain', () async {
+      await jar.saveFromResponse(Uri.parse('https://www.kolnovel.com.sa/'), [
+        _cookie('a', domain: '.kolnovel.com.sa'),
+      ]);
+      expect(await _namesFor(jar, 'https://kolnovel.com.sa/'), ['a']);
+      expect(await _namesFor(jar, 'https://other.com.sa/'), isEmpty);
+    });
+
+    test('a host that IS a suffix keeps the cookie, host-only', () async {
+      // RFC 6265 §5.3 step 5: a site served at github.io itself may set
+      // Domain=github.io, but only for itself — never for the sites under it.
+      await jar.saveFromResponse(Uri.parse('https://github.io/'), [
+        _cookie('own', domain: 'github.io'),
+      ]);
+      expect(await _namesFor(jar, 'https://github.io/'), ['own']);
+      expect(await _namesFor(jar, 'https://someone.github.io/'), isEmpty);
+    });
   });
 
   test('an IP host may not suffix-match a Domain attribute', () async {

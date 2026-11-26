@@ -17,6 +17,8 @@ import 'dart:io';
 
 import 'package:cookie_jar/cookie_jar.dart';
 
+import 'public_suffix.dart';
+
 class DomainCheckedCookieJar implements CookieJar {
   DomainCheckedCookieJar(this._inner);
 
@@ -28,10 +30,19 @@ class DomainCheckedCookieJar implements CookieJar {
   @override
   Future<void> saveFromResponse(Uri uri, List<Cookie> cookies) {
     final host = uri.host.toLowerCase();
-    final accepted = [
-      for (final cookie in cookies)
-        if (acceptsCookieDomain(host: host, domain: cookie.domain)) cookie,
-    ];
+    final accepted = <Cookie>[];
+    for (final cookie in cookies) {
+      final domain = cookie.domain;
+      if (!acceptsCookieDomain(host: host, domain: domain)) continue;
+      // Accepted with a public-suffix Domain means the host IS that suffix
+      // (a site served at `github.io` itself). RFC 6265 §5.3 step 5: keep
+      // it, but host-only — scoped as a domain cookie it would reach every
+      // site under the suffix.
+      if (domain != null && PublicSuffixList.bundled.isPublicSuffix(domain)) {
+        cookie.domain = null;
+      }
+      accepted.add(cookie);
+    }
     if (accepted.isEmpty) return Future.value();
     return _inner.saveFromResponse(uri, accepted);
   }
@@ -52,20 +63,19 @@ class DomainCheckedCookieJar implements CookieJar {
 /// - No Domain attribute: a host-only cookie, already scoped to [host].
 ///   Always fine — and it is how the Cloudflare solve stores
 ///   `cf_clearance`, which must keep working.
-/// - A SINGLE-LABEL domain (`com`, `net`) is always a public suffix: a
-///   cookie scoped to it would reach every site under it. Refused.
+/// - A PUBLIC SUFFIX (`com`, `co.uk`, `com.sa`, `github.io` — Mozilla's
+///   Public Suffix List, see `public_suffix.dart`): a cookie scoped to it
+///   would reach every site under it. Refused, unless it is exactly
+///   [host] — then the jar keeps it host-only (RFC 6265 §5.3 step 5).
 /// - Otherwise RFC 6265 domain-match: [host] equals the domain, or is a
 ///   subdomain of it — and that suffix form only for host NAMES, never
 ///   for an IP address, which must match exactly.
-///
-/// Known gap, stated so nobody assumes it is closed: multi-label public
-/// suffixes (`co.uk`, `com.sa`, `com.eg`) are not caught without a
-/// public-suffix list, which is a dependency this has not justified yet.
 bool acceptsCookieDomain({required String host, required String? domain}) {
   if (domain == null) return true;
   var d = domain.toLowerCase().trim();
   if (d.startsWith('.')) d = d.substring(1);
-  if (d.isEmpty || !d.contains('.')) return false;
+  if (d.isEmpty) return false;
+  if (PublicSuffixList.bundled.isPublicSuffix(d)) return host == d;
   if (host == d) return true;
   if (InternetAddress.tryParse(host) != null) return false;
   return host.endsWith('.$d');

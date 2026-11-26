@@ -26,6 +26,7 @@
 import 'package:dio/dio.dart';
 
 import 'url_guard.dart';
+import 'vetted_connection.dart';
 
 /// Thrown when a hop is refused by the guard, or the chain is too long.
 class BlockedRedirectException implements Exception {
@@ -70,19 +71,33 @@ Future<Response<T>> guardedFetch<T>(
       throw BlockedRedirectException(rejection, current);
     }
 
+    // While this hop is in flight, its connection must go to an address
+    // that passes the same check — not whatever the host resolves to a
+    // moment later (`vetted_connection.dart`, DNS rebinding). A host the
+    // user named keeps its exemption here too.
+    final host = Uri.parse(current.trim()).host.toLowerCase();
+    final release = trustedHosts.contains(host)
+        ? null
+        : ConnectionVetting.require(host);
+
     final base = options ?? Options();
-    final response = await dio.request<T>(
-      current,
-      data: data,
-      cancelToken: cancelToken,
-      options: base.copyWith(
-        // The whole point — never let HttpClient walk the chain for us.
-        followRedirects: false,
-        // Accept 3xx (and anything else) here so we can inspect it; the
-        // caller's own rule is re-applied to the final response below.
-        validateStatus: (s) => s != null && s < 600,
-      ),
-    );
+    final Response<T> response;
+    try {
+      response = await dio.request<T>(
+        current,
+        data: data,
+        cancelToken: cancelToken,
+        options: base.copyWith(
+          // The whole point — never let HttpClient walk the chain for us.
+          followRedirects: false,
+          // Accept 3xx (and anything else) here so we can inspect it; the
+          // caller's own rule is re-applied to the final response below.
+          validateStatus: (s) => s != null && s < 600,
+        ),
+      );
+    } finally {
+      release?.call();
+    }
 
     final code = response.statusCode ?? 0;
     final isRedirect = code >= 300 && code < 400;

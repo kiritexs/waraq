@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/network/guarded_fetch.dart';
 import 'package:novel/core/network/url_guard.dart';
+import 'package:novel/core/network/vetted_connection.dart';
 
 /// Dio whose responses come from [routes] (url -> response builder).
 /// Anything unrouted returns 200 with 'BODY'.
@@ -47,6 +48,7 @@ Response<dynamic> _redirect(RequestOptions o, String to) => Response(
 
 void main() {
   group('DNS', _dnsGuardTests);
+  group('connection vetting', _vettingClaimTests);
   test('follows an ordinary redirect and returns the final body', () async {
     final dio = _fakeDio({
       'https://example.test/a': (o) => _redirect(o, 'https://example.test/b'),
@@ -253,4 +255,101 @@ void _dnsGuardTests() {
       expect(res.data, 'BODY');
     },
   );
+}
+
+// While a hop is in flight its host is CLAIMED for connection vetting
+// (`vetted_connection.dart`), so the socket goes to an address that passed
+// the guard rather than to a fresh DNS answer — the DNS-rebinding fix.
+// These pin the claim's lifetime; the socket side is in
+// `vetted_connection_test.dart`.
+void _vettingClaimTests() {
+  late Future<List<InternetAddress>> Function(String) realLookup;
+
+  setUp(() {
+    realLookup = hostLookup;
+    hostLookup = (host) async => [InternetAddress('93.184.216.34')];
+  });
+  tearDown(() => hostLookup = realLookup);
+
+  /// A Dio that records, per request, whether its host was claimed at the
+  /// moment it would have connected.
+  Dio recordingDio(
+    Map<String, bool> claimed, {
+    Map<String, Response<dynamic> Function(RequestOptions)> routes = const {},
+    bool fail = false,
+  }) {
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final host = options.uri.host;
+          claimed[host] = ConnectionVetting.isRequired(host);
+          if (fail) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.connectionError,
+              ),
+            );
+            return;
+          }
+          final build = routes[options.uri.toString()];
+          handler.resolve(
+            build?.call(options) ??
+                Response(requestOptions: options, statusCode: 200, data: 'OK'),
+          );
+        },
+      ),
+    );
+    return dio;
+  }
+
+  test('a plugin fetch claims its host only while it is in flight', () async {
+    final claimed = <String, bool>{};
+    await guardedFetch<String>(
+      recordingDio(claimed),
+      'https://site.example.com/page',
+    );
+    expect(claimed['site.example.com'], isTrue);
+    expect(ConnectionVetting.isRequired('site.example.com'), isFalse);
+  });
+
+  test('every redirect hop claims its own host', () async {
+    final claimed = <String, bool>{};
+    final dio = recordingDio(
+      claimed,
+      routes: {
+        'https://a.example.com/start': (o) =>
+            _redirect(o, 'https://b.example.com/end'),
+      },
+    );
+    await guardedFetch<String>(dio, 'https://a.example.com/start');
+    expect(claimed, {'a.example.com': true, 'b.example.com': true});
+    expect(ConnectionVetting.isRequired('a.example.com'), isFalse);
+    expect(ConnectionVetting.isRequired('b.example.com'), isFalse);
+  });
+
+  test(
+    'a host the user named is not claimed — it may be on their LAN',
+    () async {
+      final claimed = <String, bool>{};
+      await guardedFetch<String>(
+        recordingDio(claimed),
+        'http://repo.example.com/plugin.js',
+        trustedHosts: {'repo.example.com'},
+      );
+      expect(claimed['repo.example.com'], isFalse);
+    },
+  );
+
+  test('the claim is released when the request fails', () async {
+    await expectLater(
+      guardedFetch<String>(
+        recordingDio(<String, bool>{}, fail: true),
+        'https://down.example.com/',
+      ),
+      throwsA(isA<DioException>()),
+    );
+    expect(ConnectionVetting.isRequired('down.example.com'), isFalse);
+  });
 }
