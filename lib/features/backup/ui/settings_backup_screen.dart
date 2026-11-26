@@ -16,7 +16,6 @@ import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -73,34 +72,20 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
     try {
       final bytes = await ref.read(backupServiceProvider).exportToBytes();
       final name = buildBackupFileName(DateTime.now());
-      // `bytes:` is honoured on Android/iOS ONLY — there the picker
-      // writes the file itself through the document provider, so the app
-      // never needs write access to the chosen location.
-      //
-      // On Windows and Linux (file_picker 8.3.7) the argument is
-      // accepted and SILENTLY DROPPED: `saveFile` shows the dialog,
-      // returns the chosen path, and writes nothing. This screen then
-      // reported "Backup saved" over a file that did not exist, and the
-      // user found out after a reinstall. macOS was honest only by
-      // accident — it throws on `bytes`, which the catch below turned
-      // into the failure snackbar.
-      //
-      // So: let the picker write on mobile, and write it ourselves
-      // everywhere else. The write stays INSIDE this try, so a failure
-      // reaches the same catch rather than being reported as success.
-      final usePickerWrite =
-          !kIsWeb &&
-          (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS);
-
-      final path = await FilePicker.platform.saveFile(
+      // The picker writes the file itself, on every platform: through the
+      // document provider on Android and iOS (so the app never needs
+      // write access to the chosen location), straight to the chosen
+      // path on desktop.
+      final saved = await FilePicker.saveFile(
         dialogTitle: t.backupExportTitle,
         fileName: name,
-        bytes: usePickerWrite ? Uint8List.fromList(bytes) : null,
+        bytes: Uint8List.fromList(bytes),
       );
-      if (path == null) return; // user cancelled
-      if (!usePickerWrite) {
-        await File(path).writeAsBytes(bytes, flush: true);
+      if (saved == null) return; // user cancelled
+      // A content:// result (Android) can't be read back without a round
+      // trip through SAF; there the document provider's own write stands.
+      if (saved.scheme == 'file') {
+        await _confirmOnDisk(saved.toFilePath(), bytes.length);
       }
       if (!mounted) return;
       messenger?.showSnackBar(SnackBar(content: Text(t.backupExportDone)));
@@ -114,29 +99,52 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
     }
   }
 
+  /// Throws unless [path] holds exactly [expected] bytes, then makes sure
+  /// they are on disk — "Backup saved" has to mean the file is there.
+  ///
+  /// file_picker 8.3.7 accepted the bytes on Windows and Linux and
+  /// silently DROPPED them: this screen reported success over a file that
+  /// did not exist, and the user found out after a reinstall. Every
+  /// platform writes them now, but a local file is cheap to check, so the
+  /// claim is checked rather than trusted.
+  Future<void> _confirmOnDisk(String path, int expected) async {
+    // Throws when the file is missing. Checked BEFORE opening it for
+    // writing below, which would create an empty file at the user's
+    // chosen location.
+    final written = await File(path).length();
+    if (written != expected) {
+      throw FileSystemException('backup is $written of $expected bytes', path);
+    }
+    // The picker writes without flushing. The app's own desktop write
+    // used to flush, and a backup is the one file that has to survive a
+    // crash or power cut right after "Backup saved". Append mode never
+    // truncates, and a flush needs a writable handle on Windows.
+    final handle = await File(path).open(mode: FileMode.append);
+    try {
+      await handle.flush();
+    } finally {
+      await handle.close();
+    }
+  }
+
   Future<void> _importFromFile() async {
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     // Busy while the file is CHOSEN and READ, not just while it is
-    // restored. `withData: true` pulls the whole backup into memory
-    // inside `pickFiles`, and the native dialog is slow to appear on
-    // Windows — both used to happen with the row still looking idle.
-    final List<int>? bytes;
+    // restored. Reading pulls the whole backup into memory, and the
+    // native dialog is slow to appear on Windows — both used to happen
+    // with the row still looking idle.
+    final List<int> bytes;
     setState(() => _busy = true);
     try {
-      final picked = await FilePicker.platform.pickFiles(
-        dialogTitle: t.backupRestoreTitle,
-        withData: true,
-      );
-      if (!mounted || picked == null || picked.files.isEmpty) return;
-
-      final file = picked.files.first;
-      bytes =
-          file.bytes ??
-          (file.path != null ? await File(file.path!).readAsBytes() : null);
+      final file = await FilePicker.pickFile(dialogTitle: t.backupRestoreTitle);
+      if (!mounted || file == null) return; // null: the user cancelled
+      // Works for a local path and an Android content:// URI alike, and
+      // throws rather than answering null when the file can't be read.
+      bytes = await file.readAsBytes();
     } catch (e) {
-      // The picker itself can fail — a missing dialog helper on Linux, a
-      // COM failure on Windows, an unreadable file. Without this the
+      // The picker itself can fail — no desktop portal on Linux, a COM
+      // failure on Windows, an unreadable file. Without this the
       // exception went only to the global logger and the user was told
       // nothing at all. The onboarding copy of this flow already
       // reported it; this one did not.
@@ -151,12 +159,6 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
       // Dropped BEFORE the confirm dialog: a modal over a spinning row
       // is noise, and `_runRestore` raises it again for the real work.
       if (mounted) setState(() => _busy = false);
-    }
-    if (bytes == null) {
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.backupRestoreFailed)),
-      );
-      return;
     }
     if (!mounted) return;
 

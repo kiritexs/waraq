@@ -18,7 +18,6 @@
 // fails here rather than on a user's first launch.
 
 import 'package:drift/native.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,79 +25,60 @@ import 'package:novel/core/database/database.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/features/downloads/data/storage_location_service.dart';
 
-/// Stands in for the native directory dialog.
-///
-/// `extends`, not `implements`: `FilePicker` is a `PlatformInterface` and
-/// asserts on its private token, so an `implements` fake is rejected at
-/// assignment. Extending also means new upstream methods keep their
-/// default bodies instead of breaking this file.
-class _FakeFilePicker extends FilePicker {
-  _FakeFilePicker(this.answer);
-
-  /// What the "dialog" returns; null models the user cancelling.
-  final String? answer;
-  int calls = 0;
-  String? lastTitle;
-
-  @override
-  Future<String?> getDirectoryPath({
-    String? dialogTitle,
-    bool lockParentWindow = false,
-    String? initialDirectory,
-  }) async {
-    calls++;
-    lastTitle = dialogTitle;
-    return answer;
-  }
-}
+import '../../support/fake_file_picker.dart';
 
 void main() {
   late AppDatabase db;
   late StorageLocationService service;
+  late FakeFilePicker picker;
 
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     service = StorageLocationService(AppSettingsService(db));
+    picker = installFakeFilePicker();
     // Widget tests report android; this is about the DESKTOP branch.
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
   });
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
-    // Deliberately NOT restoring the previous instance: reading
-    // `FilePicker.platform` throws until the plugin registers, which it
-    // never does in a unit test. Each test installs its own fake, and
-    // test files run in their own isolate, so nothing leaks out.
     return db.close();
   });
 
   test('a fresh service opens the real dialog — no screen wiring', () async {
     // The regression in one line: this service has had nothing injected,
     // exactly as during first-run setup.
-    final picker = _FakeFilePicker(r'D:\Books\Waraq');
-    FilePicker.platform = picker;
+    picker.directory = r'D:\Books\Waraq';
 
     final chosen = await service.pick(dialogTitle: 'Choose where files go');
 
-    expect(
-      picker.calls,
-      1,
-      reason: 'pick() never reached a dialog — the button does nothing',
-    );
+    expect(picker.opened, [
+      'getDirectoryPath',
+    ], reason: 'pick() never reached a dialog — the button does nothing');
+    // file_picker answers a directory URI, which ends in a separator;
+    // the stored root must stay the plain path it has always been, or
+    // re-picking the same folder would store a different string.
     expect(chosen, r'D:\Books\Waraq');
     expect(
       await service.savedRoot(),
       r'D:\Books\Waraq',
-      reason: 'the choice was not persisted',
+      reason: 'the choice was not persisted as a plain path',
     );
   });
 
+  test('a Linux folder keeps its path style too', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    picker.directory = '/home/reader/Waraq';
+
+    expect(await service.pick(), '/home/reader/Waraq');
+    expect(await service.savedRoot(), '/home/reader/Waraq');
+  });
+
   test('and the caller\'s dialog title reaches it', () async {
-    final picker = _FakeFilePicker(r'C:\Waraq');
-    FilePicker.platform = picker;
+    picker.directory = r'C:\Waraq';
 
     await service.pick(dialogTitle: 'Choose where files go');
 
-    expect(picker.lastTitle, 'Choose where files go');
+    expect(picker.lastDialogTitle, 'Choose where files go');
   });
 
   test('cancelling leaves the saved root alone', () async {
@@ -106,7 +86,7 @@ void main() {
     // confused with the old "no picker was wired up" null, and must not
     // clear a folder that was already chosen.
     await service.setRoot(r'D:\Existing');
-    FilePicker.platform = _FakeFilePicker(null);
+    picker.directory = null;
 
     expect(await service.pick(), isNull);
     expect(
@@ -117,14 +97,13 @@ void main() {
   });
 
   test('an injected picker still wins, for tests that need one', () async {
-    final picker = _FakeFilePicker(r'D:\FromDialog');
-    FilePicker.platform = picker;
+    picker.directory = r'D:\FromDialog';
     service.localDirectoryPicker = () async => r'D:\Injected';
 
     expect(await service.pick(), r'D:\Injected');
     expect(
-      picker.calls,
-      0,
+      picker.opened,
+      isEmpty,
       reason: 'the seam must short-circuit the real dialog',
     );
   });

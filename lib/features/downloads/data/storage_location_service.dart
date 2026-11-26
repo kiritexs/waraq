@@ -109,9 +109,9 @@ class StorageLocationService {
   /// This used to swallow everything into null, which made a broken
   /// picker indistinguishable from a deliberate back-out — the same
   /// silent-nothing this method was just fixed for. It is not
-  /// hypothetical: on Linux `file_picker` shells out to zenity/kdialog/
-  /// qarma and throws when none is installed, and on Windows the COM
-  /// dialog can fail to instantiate. Both callers already have a catch
+  /// hypothetical: on Linux `file_picker` goes through the XDG desktop
+  /// portal and throws when there is none, and on Windows the COM dialog
+  /// can fail to instantiate. Both callers already have a catch
   /// with a localized error snackbar; those branches were unreachable.
   Future<String?> pick({String? dialogTitle}) async {
     // Belt and braces: iOS hides the button, but reaching here by API
@@ -160,7 +160,17 @@ class StorageLocationService {
   Future<String?> _pickLocalDirectory({String? dialogTitle}) async {
     final injected = localDirectoryPicker;
     if (injected != null) return injected();
-    return FilePicker.platform.getDirectoryPath(dialogTitle: dialogTitle);
+    final dir = await FilePicker.pickDirectory(dialogTitle: dialogTitle);
+    if (dir == null) return null;
+    // Desktop answers with a directory `file:` URI, which ends in a
+    // separator. A saved root has always been a plain path without one
+    // (`D:\Books\Waraq`, not `D:\Books\Waraq\`), and picking the same
+    // folder again must store the same string. The path style follows
+    // the platform the URI was built for, as file_picker does.
+    final windows = defaultTargetPlatform == TargetPlatform.windows;
+    return (windows ? p.windows : p.posix).normalize(
+      dir.toFilePath(windows: windows),
+    );
   }
 
   /// Human-readable description of the current location for the UI.

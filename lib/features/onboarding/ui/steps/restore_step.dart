@@ -12,8 +12,6 @@
 // nothing. So a restored user still walks the storage step, and that
 // is the one step where their old answer cannot help them.
 
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,32 +57,18 @@ class _RestoreBodyState extends ConsumerState<_RestoreBody> {
     //
     // Everything before the restore takes real time and used to show
     // nothing: the native dialog can take a moment to appear on Windows,
-    // and `withData: true` loads the whole backup into memory before
-    // `pickFiles` even returns — seconds for a large library. The screen
-    // sat inert through all of it, so the tap read as "the button is
-    // broken" and people tapped again.
+    // and reading loads the whole backup into memory — seconds for a
+    // large library. The screen sat inert through all of it, so the tap
+    // read as "the button is broken" and people tapped again.
     setState(() => _busy = true);
     try {
-      final picked = await FilePicker.platform.pickFiles(
-        dialogTitle: t.backupRestoreTitle,
-        withData: true,
-      );
-      if (!mounted || picked == null || picked.files.isEmpty) return;
+      final file = await FilePicker.pickFile(dialogTitle: t.backupRestoreTitle);
+      if (!mounted || file == null) return; // null: the user cancelled
 
-      final file = picked.files.first;
-      // `bytes` is null on desktop unless the picker was asked to load
-      // them, and null on Android for a large file — read the path as the
-      // fallback rather than reporting a failure the user cannot act on.
-      final bytes =
-          file.bytes ??
-          (file.path != null ? await File(file.path!).readAsBytes() : null);
+      // Works for a local path and an Android content:// URI alike, and
+      // throws into the catch below when the file can't be read.
+      final bytes = await file.readAsBytes();
       if (!mounted) return;
-      if (bytes == null) {
-        messenger?.showErrorSnackBar(
-          SnackBar(content: Text(t.backupRestoreFailed)),
-        );
-        return;
-      }
 
       // No confirm dialog here, unlike Settings: this database is empty
       // and the user just asked for exactly this. A destructive-style
