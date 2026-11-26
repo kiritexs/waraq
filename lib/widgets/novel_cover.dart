@@ -14,12 +14,12 @@
 
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../core/covers/cover_storage_service.dart';
+import 'guarded_network_image.dart';
 
 class NovelCover extends ConsumerWidget {
   const NovelCover({
@@ -87,8 +87,8 @@ class NovelCover extends ConsumerWidget {
     if (coverUrl == null || coverUrl!.isEmpty) {
       return _Placeholder(title: title);
     }
-    return CachedNetworkImage(
-      imageUrl: coverUrl!,
+    return GuardedNetworkImage(
+      url: coverUrl!,
       fit: BoxFit.cover,
       placeholder: (_, _) => const _LoadingShimmer(),
       errorWidget: (_, _, _) => _Placeholder(title: title),

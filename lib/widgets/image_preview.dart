@@ -9,11 +9,11 @@
 
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/covers/cover_storage_service.dart';
+import 'guarded_network_image.dart';
 
 /// Pushes a full-screen zoomable preview of a novel cover. Resolution
 /// mirrors [NovelCover]: [novelId]'s saved local file if present, else
@@ -141,8 +141,8 @@ class _CoverPreviewScreen extends ConsumerWidget {
 
   Widget _networkImage() {
     if (coverUrl == null || coverUrl!.isEmpty) return const _PreviewFallback();
-    return CachedNetworkImage(
-      imageUrl: coverUrl!,
+    return GuardedNetworkImage(
+      url: coverUrl!,
       fit: BoxFit.contain,
       // Bounded decode — see [_kPreviewDecodeWidth].
       memCacheWidth: _kPreviewDecodeWidth,

@@ -44,7 +44,7 @@ void main() {
     final disk = _FakeImageCache();
     final maintenance = CacheMaintenance(
       cookieJar: CookieJar(),
-      imageCache: disk,
+      imageCaches: [disk],
     );
 
     final outcome = await maintenance.clearRegenerableCaches();
@@ -62,7 +62,7 @@ void main() {
 
     await CacheMaintenance(
       cookieJar: CookieJar(),
-      imageCache: _FakeImageCache(),
+      imageCaches: [_FakeImageCache()],
     ).clearRegenerableCaches();
 
     expect(cache.pendingImageCount, 0);
@@ -77,11 +77,28 @@ void main() {
 
     await CacheMaintenance(
       cookieJar: jar,
-      imageCache: _FakeImageCache(),
+      imageCaches: [_FakeImageCache()],
     ).clearRegenerableCaches();
 
     final survived = await jar.loadForRequest(uri);
     expect(survived.map((c) => c.name), contains('session'));
+  });
+
+  test('empties every cache it is given, even after one fails', () async {
+    // Covers, chapter images and plugin icons now live in separate caches;
+    // one that cannot be emptied must not keep the others full.
+    final first = _FakeImageCache(throws: true);
+    final second = _FakeImageCache();
+    final third = _FakeImageCache();
+
+    final outcome = await CacheMaintenance(
+      cookieJar: CookieJar(),
+      imageCaches: [first, second, third],
+    ).clearRegenerableCaches();
+
+    expect(second.emptied, 1);
+    expect(third.emptied, 1);
+    expect(outcome.ok, isFalse, reason: 'one cache failed, so it says so');
   });
 
   test('a failing disk cache still frees memory, and says it failed', () async {
@@ -90,7 +107,7 @@ void main() {
 
     final outcome = await CacheMaintenance(
       cookieJar: CookieJar(),
-      imageCache: _FakeImageCache(throws: true),
+      imageCaches: [_FakeImageCache(throws: true)],
     ).clearRegenerableCaches();
 
     expect(outcome.ok, isFalse);

@@ -31,12 +31,17 @@ typedef ClearOutcome = ({bool ok, String? error});
 const ClearOutcome _success = (ok: true, error: null);
 
 class CacheMaintenance {
-  CacheMaintenance({required CookieJar cookieJar, BaseCacheManager? imageCache})
-    : _cookieJar = cookieJar,
-      _imageCache = imageCache ?? DefaultCacheManager();
+  /// [imageCaches] is every network image cache to empty — named by the
+  /// caller rather than defaulted, so a new cache cannot be left out of
+  /// "Clear image cache" without someone choosing to.
+  CacheMaintenance({
+    required CookieJar cookieJar,
+    required List<BaseCacheManager> imageCaches,
+  }) : _cookieJar = cookieJar,
+       _imageCaches = imageCaches;
 
   final CookieJar _cookieJar;
-  final BaseCacheManager _imageCache;
+  final List<BaseCacheManager> _imageCaches;
 
   /// Forgets every cookie held for source traffic.
   ///
@@ -73,7 +78,8 @@ class CacheMaintenance {
     }
   }
 
-  /// Empties the network image cache (covers and source icons).
+  /// Empties the network image caches (covers, chapter images, plugin
+  /// icons).
   ///
   /// Only the CACHE — covers deliberately saved for library novels are
   /// separate files and are left alone, because losing them would make
@@ -84,18 +90,23 @@ class CacheMaintenance {
   /// clear is invisible until the app restarts — the very images the
   /// user wanted rid of keep painting from memory. Dropping the
   /// in-memory cache costs only a re-decode.
+  ///
+  /// Each cache is emptied on its own: one that fails does not keep the
+  /// others full, and the outcome still says it failed.
   Future<ClearOutcome> clearImageCache() async {
-    try {
-      await _imageCache.emptyCache();
-      _evictDecodedImages();
-      return _success;
-    } catch (e) {
-      log.w('[cache] image cache clear failed: $e');
-      // The in-memory half is independent of the disk half, so a disk
-      // failure must not leave stale bitmaps painting.
-      _evictDecodedImages();
-      return (ok: false, error: '$e');
+    final errors = <String>[];
+    for (final cache in _imageCaches) {
+      try {
+        await cache.emptyCache();
+      } catch (e) {
+        log.w('[cache] image cache clear failed: $e');
+        errors.add('$e');
+      }
     }
+    // The in-memory half is independent of the disk half, so a disk
+    // failure must not leave stale bitmaps painting.
+    _evictDecodedImages();
+    return errors.isEmpty ? _success : (ok: false, error: errors.join('; '));
   }
 
   /// Everything the app can drop and simply rebuild, in one action.

@@ -29,6 +29,10 @@ dependencies:
   dio: ^5.7.0
   dio_cookie_manager: ^3.1.1
   cookie_jar: ^4.0.8
+  # Not a second HTTP client: only its response type, so the guarded image
+  # file service can hand flutter_cache_manager the package's own
+  # `HttpGetResponse` (cache lifetime, ETag, file extension unchanged).
+  http: ^1.6.0
   # Opens the failing URL in the user's system browser for the desktop
   # (+ universal v1) Cloudflare cookie-paste solve flow.
   url_launcher: ^6.3.0

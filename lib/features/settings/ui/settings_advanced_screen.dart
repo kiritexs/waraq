@@ -7,10 +7,13 @@
 // built-in default. A Cloudflare per-host solved UA still overrides this
 // for that host (the cf_clearance cookie is bound to it).
 
+import 'package:flutter_cache_manager/flutter_cache_manager.dart'
+    show DefaultCacheManager;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_provider.dart';
+import '../../../core/network/guarded_image_cache.dart';
 import '../../../core/network/network_providers.dart';
 import '../../../core/network/user_agent.dart';
 import '../../../core/storage/cache_maintenance.dart';
@@ -20,6 +23,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/storage/database_cleanup.dart';
 import '../../onboarding/data/onboarding_service.dart';
+import '../../plugin_repos/data/plugin_icon_image_cache.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/app_snack_bar.dart';
@@ -209,9 +213,20 @@ class _SettingsAdvancedScreenState
   ) async {
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    // Read before the first await: `ref` is gone once the screen is.
+    final imageCaches = [
+      ref.read(contentImageCacheProvider),
+      ref.read(pluginIconImageCacheProvider),
+      // Where images were cached before they went through the guarded
+      // caches; emptying it frees that space. Can go once no install
+      // predates the change.
+      DefaultCacheManager(),
+    ];
     try {
       final jar = await ref.read(cookieJarProvider.future);
-      final outcome = await action(CacheMaintenance(cookieJar: jar));
+      final outcome = await action(
+        CacheMaintenance(cookieJar: jar, imageCaches: imageCaches),
+      );
       if (!mounted) return;
       if (outcome.ok) {
         messenger.showSnackBar(SnackBar(content: Text(t.settingsCleared)));

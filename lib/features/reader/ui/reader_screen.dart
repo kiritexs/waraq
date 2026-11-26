@@ -52,12 +52,11 @@ import '../../../core/window/desktop_window.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/error_state.dart';
+import '../../../widgets/guarded_network_image.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/plugin_error_banner.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
 import 'dart:typed_data';
-
-import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../../core/theme/theme_tokens.dart';
 import '../../../core/network/url_guard.dart';
@@ -1961,8 +1960,8 @@ class _ChapterImageState extends ConsumerState<_ChapterImage> {
           textColor: textColor,
           fontSize: fontSize,
         ),
-        fallback: (context) => CachedNetworkImage(
-          imageUrl: resolved,
+        fallback: (context) => GuardedNetworkImage(
+          url: resolved,
           // Full width, natural height: an illustration in prose is a
           // figure, not a thumbnail.
           width: double.infinity,

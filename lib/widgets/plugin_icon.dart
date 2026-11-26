@@ -14,12 +14,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/plugins/plugin_icon_storage_service.dart';
 import 'app_icon.dart';
+import 'guarded_network_image.dart';
 
 class PluginIcon extends ConsumerStatefulWidget {
   const PluginIcon({
@@ -160,8 +160,10 @@ class _PluginIconState extends ConsumerState<PluginIcon> {
         // Plain `Image.network` only fills the in-memory cache, so it dropped
         // to the glyph on every cold start / offline session. The permanent
         // `Image.file` tier above still wins first for installed plugins.
-        child: CachedNetworkImage(
-          imageUrl: u,
+        // The icon cache: it trusts the hosts of the user's repositories,
+        // so one served from their own PC still shows its icons.
+        child: GuardedNetworkImage.pluginIcon(
+          url: u,
           width: widget.size,
           height: widget.size,
           fit: BoxFit.cover,
