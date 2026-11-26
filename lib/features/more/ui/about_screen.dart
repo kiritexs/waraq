@@ -14,6 +14,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/utils/debug_info.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_icon.dart';
+import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
 
 /// Source-of-truth for what About shows. Keep in lock-step with
@@ -125,6 +126,13 @@ class AboutScreen extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+          // Sources are third-party code the user chooses to run; say who
+          // stands behind them before anyone has to ask.
+          const SizedBox(height: AppSpacing.md),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: AppInfoNote(t.aboutPluginDisclaimer),
           ),
         ],
       ),

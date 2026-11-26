@@ -667,7 +667,7 @@
   "@onboardingRestoreFromBackup": {
     "description": "Choice that opens the file picker to restore a backup during setup"
   },
-  "onboardingRestoreFromBackupSubtitle": "Pick a .json backup file",
+  "onboardingRestoreFromBackupSubtitle": "Pick a .waraq backup file",
   "@onboardingRestoreFromBackupSubtitle": {
     "description": "Subtitle under the restore choice, before a restore has run"
   },
@@ -1934,6 +1934,10 @@
   "aboutDebugInfo": "Debug info",
   "aboutDebugInfoSubtitle": "Copy your versions and installed sources for a bug report",
   "aboutDebugInfoCopied": "Debug info copied",
+  "aboutPluginDisclaimer": "Sources are plugins written by other people. Waraq doesn't make, review or host them, and isn't affiliated with the sites they read from. Only install sources you trust — you're responsible for what you install.",
+  "@aboutPluginDisclaimer": {
+    "description": "Note on the About screen: sources are third-party plugins, and the user is responsible for what they install"
+  },
   "settingsKeepReadChapters": "Delete read chapters",
   "settingsKeepReadChaptersSubtitle": "Free space by removing downloads you have finished. Bookmarked chapters are always kept.",
   "settingsKeepReadChaptersOff": "Never",

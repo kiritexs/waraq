@@ -513,7 +513,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingRestoreFromBackup => 'Restore a backup';
 
   @override
-  String get onboardingRestoreFromBackupSubtitle => 'Pick a .json backup file';
+  String get onboardingRestoreFromBackupSubtitle => 'Pick a .waraq backup file';
 
   @override
   String get onboardingRestoreAlreadyDone =>
@@ -1622,6 +1622,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutDebugInfoCopied => 'Debug info copied';
+
+  @override
+  String get aboutPluginDisclaimer =>
+      'Sources are plugins written by other people. Waraq doesn\'t make, review or host them, and isn\'t affiliated with the sites they read from. Only install sources you trust — you\'re responsible for what you install.';
 
   @override
   String get settingsKeepReadChapters => 'Delete read chapters';

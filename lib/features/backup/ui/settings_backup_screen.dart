@@ -23,6 +23,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/utils/logger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../data/auto_backup_service.dart';
@@ -330,32 +331,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                   ),
                 ),
                 // The honest caveat, stated where it matters — not buried.
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          t.backupFolderNote,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                height: 1.5,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                AppInfoNote(t.backupFolderNote),
               ],
             ),
     );

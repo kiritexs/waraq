@@ -20,6 +20,7 @@ import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../data/download_service.dart';
@@ -401,32 +402,7 @@ class _SettingsDownloadsScreenState
                 ),
 
                 const SizedBox(height: AppSpacing.md),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          t.downloadsLocationNote,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                height: 1.5,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                AppInfoNote(t.downloadsLocationNote),
               ],
             ),
     );

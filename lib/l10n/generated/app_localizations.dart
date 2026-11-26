@@ -1001,7 +1001,7 @@ abstract class AppLocalizations {
   /// Subtitle under the restore choice, before a restore has run
   ///
   /// In en, this message translates to:
-  /// **'Pick a .json backup file'**
+  /// **'Pick a .waraq backup file'**
   String get onboardingRestoreFromBackupSubtitle;
 
   /// Snackbar when the user taps start-fresh after a restore has already merged; a restore cannot be undone from here
@@ -2947,6 +2947,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Debug info copied'**
   String get aboutDebugInfoCopied;
+
+  /// Note on the About screen: sources are third-party plugins, and the user is responsible for what they install
+  ///
+  /// In en, this message translates to:
+  /// **'Sources are plugins written by other people. Waraq doesn\'t make, review or host them, and isn\'t affiliated with the sites they read from. Only install sources you trust — you\'re responsible for what you install.'**
+  String get aboutPluginDisclaimer;
 
   /// No description provided for @settingsKeepReadChapters.
   ///

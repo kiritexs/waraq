@@ -517,7 +517,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get onboardingRestoreFromBackupSubtitle =>
-      'اختر ملف نسخة احتياطية بصيغة ‎.json';
+      'اختر ملف نسخة احتياطية بصيغة ‎.waraq';
 
   @override
   String get onboardingRestoreAlreadyDone =>
@@ -1626,6 +1626,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get aboutDebugInfoCopied => 'تم نسخ معلومات التشخيص';
+
+  @override
+  String get aboutPluginDisclaimer =>
+      'المصادر إضافات يكتبها أشخاص آخرون. لا يصنعها ورق ولا يراجعها ولا يستضيفها، ولا صلة له بالمواقع التي تقرأ منها. لا تثبّت إلا مصادر تثق بها، فأنت المسؤول عمّا تثبّته.';
 
   @override
   String get settingsKeepReadChapters => 'حذف الفصول المقروءة';
