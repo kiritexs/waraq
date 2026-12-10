@@ -52,6 +52,13 @@ void main() {
         'hides everything not downloaded, so a restore that reported 412 '
         'novels opens on an empty library',
     'downloaded_only_mode': 'the same, app-wide',
+    'library_update_categories':
+        'autoincrement category ids — would scope updates to whichever '
+        'categories get those numbers here',
+    'download_new_categories': 'the same, for downloading new chapters',
+    'library_update_lease':
+        "another device's running update — blocks updates here until stale",
+    'library_update_errors': "another device's failures, shown as this one's",
   };
 
   test('the device-local set covers all of them', () {

@@ -562,6 +562,27 @@ class AppSettingKeys {
   static const String autoUpdateWifiOnly = 'auto_update_wifi_only';
   static const String autoUpdateChargingOnly = 'auto_update_charging_only';
 
+  /// `SmartUpdateRule.encode` — which novels a library update skips.
+  static const String librarySmartUpdate = 'library_update_smart_rules';
+
+  /// `CategoryScope.encode` — which categories a library update covers.
+  /// Device-local (holds category row ids; see backup_service).
+  static const String libraryUpdateCategories = 'library_update_categories';
+
+  /// Boolean — queue new chapters for download after an update.
+  static const String downloadNewChapters = 'download_new_chapters';
+
+  /// `CategoryScope.encode` — which categories [downloadNewChapters]
+  /// applies to. Device-local, like [libraryUpdateCategories].
+  static const String downloadNewCategories = 'download_new_categories';
+
+  /// The running update's lease (see `update_lease.dart`). Runtime
+  /// state, never a preference.
+  static const String libraryUpdateLease = 'library_update_lease';
+
+  /// The last update's failures (see `update_error_log.dart`).
+  static const String libraryUpdateErrors = 'library_update_errors';
+
   /// Per-category notification opt-outs, independent of the OS grant.
   static const String notifyNewChapters = 'notify_new_chapters';
   static const String notifyDownloads = 'notify_downloads';
@@ -1219,6 +1240,44 @@ class AppSettingsService {
   Stream<bool> watchUpdateChargingOnly() =>
       _watchBool(AppSettingKeys.autoUpdateChargingOnly, orElse: false);
 
+  Future<Set<SmartUpdateRule>> getSmartUpdateRules() async =>
+      SmartUpdateRule.decode(await get(AppSettingKeys.librarySmartUpdate));
+
+  Future<void> setSmartUpdateRules(Set<SmartUpdateRule> rules) =>
+      set(AppSettingKeys.librarySmartUpdate, SmartUpdateRule.encode(rules));
+
+  Stream<Set<SmartUpdateRule>> watchSmartUpdateRules() =>
+      watch(AppSettingKeys.librarySmartUpdate).map(SmartUpdateRule.decode);
+
+  Future<CategoryScope> getLibraryUpdateCategories() async =>
+      CategoryScope.decode(await get(AppSettingKeys.libraryUpdateCategories));
+
+  Future<void> setLibraryUpdateCategories(CategoryScope scope) =>
+      set(AppSettingKeys.libraryUpdateCategories, scope.encode());
+
+  Stream<CategoryScope> watchLibraryUpdateCategories() =>
+      watch(AppSettingKeys.libraryUpdateCategories).map(CategoryScope.decode);
+
+  /// Default OFF, as in Mihon: downloading is storage and data the user
+  /// should opt into, not discover.
+  Future<bool> getDownloadNewChapters() =>
+      _getBool(AppSettingKeys.downloadNewChapters, orElse: false);
+
+  Future<void> setDownloadNewChapters(bool v) =>
+      _setBool(AppSettingKeys.downloadNewChapters, v);
+
+  Stream<bool> watchDownloadNewChapters() =>
+      _watchBool(AppSettingKeys.downloadNewChapters, orElse: false);
+
+  Future<CategoryScope> getDownloadNewCategories() async =>
+      CategoryScope.decode(await get(AppSettingKeys.downloadNewCategories));
+
+  Future<void> setDownloadNewCategories(CategoryScope scope) =>
+      set(AppSettingKeys.downloadNewCategories, scope.encode());
+
+  Stream<CategoryScope> watchDownloadNewCategories() =>
+      watch(AppSettingKeys.downloadNewCategories).map(CategoryScope.decode);
+
   Future<bool> getNotifyNewChapters() =>
       _getBool(AppSettingKeys.notifyNewChapters, orElse: true);
 
@@ -1429,6 +1488,22 @@ final notifyNewChaptersProvider = StreamProvider<bool>(
 
 final notifyDownloadsProvider = StreamProvider<bool>(
   (ref) => ref.watch(appSettingsServiceProvider).watchNotifyDownloads(),
+);
+
+final smartUpdateRulesProvider = StreamProvider<Set<SmartUpdateRule>>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchSmartUpdateRules(),
+);
+
+final libraryUpdateCategoriesProvider = StreamProvider<CategoryScope>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchLibraryUpdateCategories(),
+);
+
+final downloadNewChaptersProvider = StreamProvider<bool>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchDownloadNewChapters(),
+);
+
+final downloadNewCategoriesProvider = StreamProvider<CategoryScope>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchDownloadNewCategories(),
 );
 
 /// Restrictions as one value, so the scheduler reads a single thing.

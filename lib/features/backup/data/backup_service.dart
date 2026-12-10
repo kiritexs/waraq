@@ -121,6 +121,16 @@ const Set<String> kDeviceLocalSettingKeys = {
   // a DIFFERENT category the moment this device's autoincrement reaches
   // that number.
   'library_category_id',
+  // The same autoincrement ids, as include/exclude sets: restored
+  // elsewhere they would quietly scope updates and downloads to whichever
+  // categories happen to get those numbers on this device.
+  'library_update_categories',
+  'download_new_categories',
+  // Runtime state of THIS device's library update: who is running one
+  // (a restored lease would block updates until it went stale), and what
+  // failed on its last run here.
+  'library_update_lease',
+  'library_update_errors',
   // Both mean "hide anything I have not downloaded". Restored onto a
   // device with no downloads yet, a restore that just reported "412
   // novels" opens on an empty library — the same "it looks like the
