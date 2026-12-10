@@ -35,6 +35,8 @@ import '../../../widgets/auto_direction_input.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_card.dart';
 import '../../../widgets/novel_cover.dart';
+import '../../updates/data/library_update_rules.dart';
+import '../../updates/ui/start_library_update.dart';
 import '../data/category_service.dart';
 import '../data/library_providers.dart';
 import 'library_filter_sheet.dart';
@@ -326,13 +328,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       categoryFilter: categoryFilter,
       novelCategories: novelCategories,
     );
-    if (filtered.isEmpty) {
-      // No RefreshIndicator — the underlying libraryNovelsProvider is
-      // a Drift stream that already auto-updates whenever in_library
-      // flips elsewhere in the app. No "pull to refresh" needed.
-      return _LibraryNoResults(query: _query);
-    }
-    return viewMode == LibraryViewMode.grid
+    if (filtered.isEmpty) return _LibraryNoResults(query: _query);
+    final list = viewMode == LibraryViewMode.grid
         ? _LibraryGrid(
             novels: filtered,
             unreadCounts: unreadCounts,
@@ -349,6 +346,22 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             onTap: _handleTap,
             onLongPress: _enterSelection,
           );
+    // Pull to check for new chapters, as in Mihon: on a category tab just
+    // that category (its include/exclude setting does not apply — the
+    // user picked it), on All the whole library within that setting.
+    return RefreshIndicator.adaptive(
+      onRefresh: () => startLibraryUpdate(
+        context,
+        ref,
+        categoryFilter == null
+            ? const LibraryUpdateRequest.library()
+            : LibraryUpdateRequest.category(categoryFilter),
+      ),
+      // Not while selecting: a pull there is a stray gesture, not a
+      // request.
+      notificationPredicate: (n) => _selectedNovelIds.isEmpty && n.depth == 0,
+      child: list,
+    );
   }
 
   void _handleTap(int novelId) {

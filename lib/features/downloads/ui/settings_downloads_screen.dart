@@ -16,7 +16,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database.dart';
 import '../../../core/settings/app_settings_service.dart';
+import '../../../core/settings/update_preferences.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
@@ -25,6 +27,8 @@ import '../../../widgets/app_panel.dart';
 import '../../../widgets/app_snack_bar.dart';
 import '../data/download_service.dart';
 import '../data/reindex_status.dart';
+import '../../library/data/category_service.dart';
+import '../../library/ui/category_scope_sheet.dart';
 import '../../local_source/data/local_library_service.dart';
 import '../data/storage_location_service.dart';
 
@@ -248,6 +252,13 @@ class _SettingsDownloadsScreenState
     final autoCheck =
         ref.watch(downloadCheckFrequencyProvider).valueOrNull ??
         DownloadCheckFrequency.hourly;
+    final downloadNew =
+        ref.watch(downloadNewChaptersProvider).valueOrNull ?? false;
+    final downloadScope =
+        ref.watch(downloadNewCategoriesProvider).valueOrNull ??
+        const CategoryScope();
+    final categories =
+        ref.watch(categoriesProvider).valueOrNull ?? const <CategoryEntity>[];
 
     return Scaffold(
       appBar: AppBar(title: Text(t.settingsDownloads)),
@@ -346,6 +357,46 @@ class _SettingsDownloadsScreenState
                             .setParallelChapterLimit(v),
                       ),
                     ),
+                  ],
+                ),
+
+                // Mihon's "Download new chapters": what a library update
+                // finds is queued as it finishes.
+                const SizedBox(height: AppSpacing.lg),
+                AppPanel(
+                  children: [
+                    AppListRow(
+                      title: t.settingsDownloadNewChapters,
+                      subtitle: t.settingsDownloadNewChaptersSubtitle,
+                      leadingIcon: Icons.new_releases_outlined,
+                      trailing: AdaptiveSwitch(
+                        value: downloadNew,
+                        onChanged: (v) => ref
+                            .read(appSettingsServiceProvider)
+                            .setDownloadNewChapters(v),
+                      ),
+                    ),
+                    // Only while it is on: a scope for a feature that is
+                    // off is a control with nothing behind it.
+                    if (downloadNew)
+                      AppListRow(
+                        title: t.settingsUpdateCategories,
+                        subtitle: describeCategoryScope(
+                          t,
+                          downloadScope,
+                          categories,
+                        ),
+                        leadingIcon: Icons.label_outline,
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => showCategoryScopeSheet(
+                          context,
+                          title: t.categoryScopeDownloadTitle,
+                          scope: downloadNewCategoriesProvider,
+                          onChanged: ref
+                              .read(appSettingsServiceProvider)
+                              .setDownloadNewCategories,
+                        ),
+                      ),
                   ],
                 ),
 

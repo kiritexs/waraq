@@ -1,0 +1,51 @@
+// One tri-state choice as a single tappable row: ignored / included /
+// excluded. Shared by the library filter sheet and the category pickers
+// for library updates and new-chapter downloads.
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/settings/app_settings_service.dart';
+import 'app_panel.dart';
+
+/// A checkbox can only express two of the three states, so the state is
+/// carried by the ICON: blank / check / cross. That keeps each choice to
+/// one tap target and one line, which is what makes it affordable to offer
+/// several of them.
+class TriStateRow extends StatelessWidget {
+  const TriStateRow({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final TriState value;
+  final ValueChanged<TriState> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, color) = switch (value) {
+      // Not `outline`: a control needs 3:1 against its background, and the
+      // hairline border colour is 1.22:1.
+      TriState.ignored => (
+        Icons.check_box_outline_blank,
+        scheme.onSurfaceVariant,
+      ),
+      TriState.included => (Icons.check_box_outlined, scheme.primary),
+      // Distinct GLYPH, not just a distinct colour — "exclude" has to be
+      // legible without relying on colour vision.
+      TriState.excluded => (Icons.disabled_by_default_outlined, scheme.error),
+    };
+    return AppPanel(
+      children: [
+        AppListRow(
+          title: label,
+          leading: Icon(icon, size: 22, color: color),
+          onTap: () => onChanged(value.next),
+        ),
+      ],
+    );
+  }
+}

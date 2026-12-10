@@ -19,6 +19,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database.dart';
 import '../../../core/notifications/notification_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/settings/update_preferences.dart';
@@ -26,6 +27,8 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
+import '../../library/data/category_service.dart';
+import '../../library/ui/category_scope_sheet.dart';
 import '../../updates/data/update_scheduler.dart';
 
 /// Live OS permission state. A FutureProvider rather than a stream
@@ -52,6 +55,14 @@ class SettingsNotificationsScreen extends ConsumerWidget {
         ref.watch(autoUpdateIntervalProvider).valueOrNull ??
         AutoUpdateInterval.never;
     final restrictions = ref.watch(updateRestrictionsProvider);
+    final rules =
+        ref.watch(smartUpdateRulesProvider).valueOrNull ??
+        SmartUpdateRule.defaults;
+    final updateScope =
+        ref.watch(libraryUpdateCategoriesProvider).valueOrNull ??
+        const CategoryScope();
+    final categories =
+        ref.watch(categoriesProvider).valueOrNull ?? const <CategoryEntity>[];
 
     Future<void> reschedule({
       AutoUpdateInterval? nextInterval,
@@ -113,7 +124,7 @@ class SettingsNotificationsScreen extends ConsumerWidget {
               ),
             ),
 
-          AppSectionHeader(t.settingsNotifications),
+          AppSectionHeader(t.settingsNotificationsSection),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             child: AppPanel(
@@ -203,27 +214,90 @@ class SettingsNotificationsScreen extends ConsumerWidget {
               ),
             ],
 
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg + AppSpacing.xs,
-                AppSpacing.md,
-                AppSpacing.lg,
-                0,
-              ),
-              child: Text(
-                // Said plainly rather than implied: WorkManager batches,
-                // and a user who picks "daily" and gets it at a
-                // different hour each day should know that is the
-                // platform, not a bug.
-                t.settingsAutoUpdateNote,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.45,
-                ),
-              ),
-            ),
+            // Said plainly rather than implied: WorkManager batches, and a
+            // user who picks "daily" and gets it at a different hour each
+            // day should know that is the platform, not a bug.
+            _SectionNote(t.settingsAutoUpdateNote),
           ],
+
+          // What ANY update checks — manual ones too, so not under the
+          // schedule (and shown where there is no schedule at all).
+          AppSectionHeader(t.settingsLibraryUpdate),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: AppPanel(
+              children: [
+                for (final (rule, title, subtitle) in [
+                  (SmartUpdateRule.skipUnread, t.settingsSmartSkipUnread, null),
+                  (
+                    SmartUpdateRule.skipNotStarted,
+                    t.settingsSmartSkipNotStarted,
+                    null,
+                  ),
+                  (
+                    SmartUpdateRule.skipCompleted,
+                    t.settingsSmartSkipCompleted,
+                    null,
+                  ),
+                  (
+                    SmartUpdateRule.skipNotDue,
+                    t.settingsSmartSkipNotDue,
+                    t.settingsSmartSkipNotDueSubtitle,
+                  ),
+                ])
+                  AppListRow(
+                    title: title,
+                    subtitle: subtitle,
+                    trailing: AdaptiveSwitch(
+                      value: rules.contains(rule),
+                      onChanged: (on) => settings.setSmartUpdateRules(
+                        on ? {...rules, rule} : ({...rules}..remove(rule)),
+                      ),
+                    ),
+                  ),
+                AppListRow(
+                  title: t.settingsUpdateCategories,
+                  subtitle: describeCategoryScope(t, updateScope, categories),
+                  leadingIcon: Icons.label_outline,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showCategoryScopeSheet(
+                    context,
+                    title: t.categoryScopeUpdateTitle,
+                    scope: libraryUpdateCategoriesProvider,
+                    onChanged: settings.setLibraryUpdateCategories,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _SectionNote(t.settingsSmartUpdateNote),
         ],
+      ),
+    );
+  }
+}
+
+/// The small explanatory line under a section.
+class _SectionNote extends StatelessWidget {
+  const _SectionNote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.lg + AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.lg,
+        0,
+      ),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          height: 1.45,
+        ),
       ),
     );
   }

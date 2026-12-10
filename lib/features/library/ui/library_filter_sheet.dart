@@ -19,6 +19,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/responsive_sheet.dart';
+import '../../../widgets/tri_state_row.dart';
 import '../data/library_providers.dart';
 
 Future<void> showLibraryFilterSheet(BuildContext context) async {
@@ -104,17 +105,17 @@ class _LibraryFilterSheet extends ConsumerWidget {
           ],
         ),
         AppSectionHeader(t.libraryFilterTitle),
-        _TriStateRow(
+        TriStateRow(
           label: t.libraryFilterDownloaded,
           value: downloadedFilter,
           onChanged: svc.setLibraryDownloadedFilter,
         ),
-        _TriStateRow(
+        TriStateRow(
           label: t.libraryFilterStarted,
           value: startedFilter,
           onChanged: svc.setLibraryStartedFilter,
         ),
-        _TriStateRow(
+        TriStateRow(
           label: t.libraryFilterBookmarked,
           value: bookmarkedFilter,
           onChanged: svc.setLibraryBookmarkedFilter,
@@ -267,48 +268,4 @@ String _statusLabel(BuildContext context, String raw) {
     'publishingfinished' => t.novelStatusPublishingFinished,
     _ => t.novelStatusUnknown,
   };
-}
-
-/// One tri-state filter as a single tappable row.
-///
-/// A checkbox can only express two of the three states, so the state is
-/// carried by the ICON: blank / check / cross. That keeps the whole
-/// filter to one tap target and one line, which is what makes it
-/// affordable to offer several of them.
-class _TriStateRow extends StatelessWidget {
-  const _TriStateRow({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final TriState value;
-  final ValueChanged<TriState> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (icon, color) = switch (value) {
-      // Not `outline`: a control needs 3:1 against its background, and
-      // the hairline border colour is 1.22:1.
-      TriState.ignored => (
-        Icons.check_box_outline_blank,
-        scheme.onSurfaceVariant,
-      ),
-      TriState.included => (Icons.check_box_outlined, scheme.primary),
-      // Distinct GLYPH, not just a distinct colour — "exclude" has to be
-      // legible without relying on colour vision.
-      TriState.excluded => (Icons.disabled_by_default_outlined, scheme.error),
-    };
-    return AppPanel(
-      children: [
-        AppListRow(
-          title: label,
-          leading: Icon(icon, size: 22, color: color),
-          onTap: () => onChanged(value.next),
-        ),
-      ],
-    );
-  }
 }
