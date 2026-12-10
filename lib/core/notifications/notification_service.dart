@@ -218,6 +218,14 @@ class LocalNotificationService implements NotificationService {
       await _createChannels(lookupAppLocalizations(locale));
       _channelsLocale = locale;
       _ready = true;
+      // A tap that LAUNCHED the app never reaches the callback above — it
+      // happened before there was one. The plugin keeps it for us.
+      if (onTap != null) {
+        final launch = await _plugin.getNotificationAppLaunchDetails();
+        if (launch?.didNotificationLaunchApp ?? false) {
+          onTap(launch!.notificationResponse?.payload);
+        }
+      }
     } catch (e) {
       // A device that cannot do notifications must not take the app
       // down with it. Every post below is a no-op after this.
@@ -422,7 +430,8 @@ class LocalNotificationService implements NotificationService {
       title: t.notificationSweepFailedTitle,
       body: t.notificationSweepFailedBody(failedCount),
       channel: NotificationChannels.progress,
-      payload: jsonEncode({'type': 'updates'}),
+      // Straight to the list of what failed, as Mihon's opens its log.
+      payload: jsonEncode({'type': 'updateErrors'}),
     );
   }
 

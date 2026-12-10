@@ -56,6 +56,12 @@
             android:name=".DownloadForegroundService"
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
+        <!-- A library update the user started keeps running (and keeps its
+             progress notification + Cancel) after they leave the app. -->
+        <service
+            android:name=".LibraryUpdateService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

@@ -20,7 +20,15 @@ class FakeNotificationService implements NotificationService {
   bool initialised = false;
 
   @override
-  Future<void> init({NotificationTap? onTap}) async => initialised = true;
+  Future<void> init({NotificationTap? onTap}) async {
+    initialised = true;
+    // Kept so a test can "tap" a notification. The real service keeps
+    // the FIRST caller's handler; so does this.
+    this.onTap ??= onTap;
+  }
+
+  /// The tap handler the app wired, if any.
+  NotificationTap? onTap;
 
   @override
   Future<bool> isPermitted() async => permitted;

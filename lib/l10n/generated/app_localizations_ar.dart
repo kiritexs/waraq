@@ -2249,11 +2249,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get onboardingNotificationsSkip => 'لا، شكرًا';
 
   @override
-  String get settingsNotifications => 'الإشعارات';
+  String get settingsNotifications => 'التحديثات والإشعارات';
 
   @override
   String get settingsNotificationsSubtitle =>
-      'الفصول الجديدة والتنزيلات والفحص في الخلفية';
+      'تحديث المكتبة والفصول الجديدة والفحص في الخلفية';
 
   @override
   String get settingsNotificationsBlocked =>
@@ -2445,4 +2445,148 @@ class AppLocalizationsAr extends AppLocalizations {
   String notificationDownloadsPartialBody(int completed, int failed) {
     return 'نُزِّل $completed، وفشل $failed';
   }
+
+  @override
+  String libraryUpdateProgressTitle(int done, int total) {
+    return 'جارٍ التحقق من التحديثات ($done/$total)';
+  }
+
+  @override
+  String libraryUpdateProgress(int done, int total) {
+    return 'جارٍ التحقق: $done من $total';
+  }
+
+  @override
+  String get libraryUpdateStarting => 'جارٍ التحضير…';
+
+  @override
+  String get libraryUpdateStarted => 'جارٍ البحث عن فصول جديدة في مكتبتك';
+
+  @override
+  String get libraryUpdateCategoryStarted =>
+      'جارٍ البحث عن فصول جديدة في هذه الفئة';
+
+  @override
+  String get libraryUpdateAlreadyRunning => 'هناك تحديث قيد التشغيل بالفعل';
+
+  @override
+  String get libraryUpdateDownloadedOnly =>
+      'وضع «المُنزَّل فقط» مفعّل، لذا لا يمكن التحقق من المكتبة.';
+
+  @override
+  String get libraryUpdateStartFailed => 'تعذّر بدء التحديث.';
+
+  @override
+  String get libraryUpdateCancel => 'إيقاف التحقق';
+
+  @override
+  String get libraryUpdateCancelling => 'جارٍ الإيقاف…';
+
+  @override
+  String get updatesUnread => 'غير مقروء';
+
+  @override
+  String get updatesViewErrors => 'عرض';
+
+  @override
+  String get updateErrorsTitle => 'أخطاء التحديث';
+
+  @override
+  String get updateErrorsCheckAgain => 'التحقق مجددًا';
+
+  @override
+  String get updateErrorsEmptyTitle => 'لا توجد أخطاء';
+
+  @override
+  String get updateErrorsEmptyBody =>
+      'تحقّق آخر تحديث من كل الروايات التي حاولها.';
+
+  @override
+  String get updateErrorsLoadFailed => 'تعذّر تحميل الأخطاء.';
+
+  @override
+  String get updateErrorKindConnection => 'لا يوجد اتصال بالإنترنت';
+
+  @override
+  String get updateErrorKindCloudflareChallenge =>
+      'يطلب الموقع فحصًا أمنيًا — افتح الرواية لاجتيازه';
+
+  @override
+  String get updateErrorKindCloudflareBlocked => 'الموقع يحظر التطبيق';
+
+  @override
+  String get updateErrorKindSourceMissing => 'المصدر غير مثبّت';
+
+  @override
+  String get updateErrorKindSourceDisabled => 'المصدر معطّل';
+
+  @override
+  String get updateErrorKindSourceUntrusted => 'يجب إعادة تثبيت المصدر';
+
+  @override
+  String get updateErrorKindTimeout => 'استغرق المصدر وقتًا طويلًا للرد';
+
+  @override
+  String get updateErrorKindSource => 'أبلغ المصدر عن خطأ';
+
+  @override
+  String get updateErrorKindOther => 'حدث خطأ ما';
+
+  @override
+  String get settingsLibraryUpdate => 'تحديث المكتبة';
+
+  @override
+  String get settingsSmartUpdateNote =>
+      'تنطبق على كل تحديث، سواء بدأته بنفسك أو جرى تلقائيًا.';
+
+  @override
+  String get settingsSmartSkipUnread =>
+      'تخطّي الروايات ذات الفصول غير المقروءة';
+
+  @override
+  String get settingsSmartSkipNotStarted => 'تخطّي الروايات التي لم تبدأها';
+
+  @override
+  String get settingsSmartSkipCompleted => 'تخطّي الروايات المكتملة';
+
+  @override
+  String get settingsSmartSkipNotDue => 'توقّع موعد الفصل التالي';
+
+  @override
+  String get settingsSmartSkipNotDueSubtitle =>
+      'تخطّي الروايات التي لا يُتوقَّع لها فصل جديد بعد';
+
+  @override
+  String get settingsUpdateCategories => 'الفئات';
+
+  @override
+  String get categoryScopeAll => 'كل الفئات';
+
+  @override
+  String categoryScopeSummary(int included, int excluded) {
+    return 'مضمّنة: $included · مستبعدة: $excluded';
+  }
+
+  @override
+  String get categoryScopeUpdateTitle => 'الفئات التي تُحدَّث';
+
+  @override
+  String get categoryScopeDownloadTitle => 'الفئات التي تُنزَّل';
+
+  @override
+  String get categoryScopeHint =>
+      'اضغط للتضمين، ثم مرة أخرى للاستبعاد. تُستثنى الرواية الموجودة في فئة مستبعدة حتى لو كانت أيضًا في فئة مضمّنة. لا تضمّن شيئًا لتشمل كل الفئات.';
+
+  @override
+  String get categoryUncategorized => 'بلا فئة';
+
+  @override
+  String get settingsDownloadNewChapters => 'تنزيل الفصول الجديدة';
+
+  @override
+  String get settingsDownloadNewChaptersSubtitle =>
+      'تُنزَّل أيضًا الفصول التي يعثر عليها تحديث المكتبة';
+
+  @override
+  String get settingsNotificationsSection => 'الإشعارات';
 }

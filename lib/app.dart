@@ -20,6 +20,7 @@ import 'core/database/database_provider.dart';
 import 'core/plugins/plugin_trust_service.dart';
 import 'core/security/app_lock_gate.dart';
 import 'features/onboarding/ui/onboarding_gate.dart';
+import 'core/notifications/notification_routes.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/utils/logger.dart';
 import 'features/updates/data/background_updates.dart';
@@ -127,8 +128,17 @@ class _NovelAppState extends ConsumerState<NovelApp>
       //
       // `init` is re-entrant and swallows platform failures, so this is
       // safe on every platform including the ones with no binding.
+      //
+      // It is also where taps get wired — this is the first init in this
+      // engine, and only the first caller's handler is kept. Without it a
+      // tap on "3 new chapters in X" opened the app and went nowhere.
       unawaited(
-        ref.read(notificationServiceProvider).init().catchError((Object _) {}),
+        ref
+            .read(notificationServiceProvider)
+            .init(onTap: _openNotification)
+            .catchError((Object e) {
+              log.w('[notifications] init failed: $e');
+            }),
       );
 
       // Re-apply the background schedule from what is stored. Setting it
@@ -153,6 +163,16 @@ class _NovelAppState extends ConsumerState<NovelApp>
         );
       }());
     });
+  }
+
+  /// Takes a tapped notification to what it is about.
+  void _openNotification(String? payload) {
+    final route = notificationRouteFor(payload);
+    if (route == null || !mounted) return;
+    final go = route.go;
+    final push = route.push;
+    if (go != null) _router.go(go);
+    if (push != null) unawaited(_router.push<void>(push));
   }
 
   @override

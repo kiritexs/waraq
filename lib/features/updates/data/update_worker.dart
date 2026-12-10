@@ -61,9 +61,17 @@ Future<bool> runBackgroundLibraryUpdate({ProviderContainer? container}) async {
 
     final service = await c.read(libraryRefreshServiceProvider.future);
     final result = await service.refreshAll(notify: true);
+    if (result.alreadyRunning) {
+      // The user started one in the app (or a previous run is still
+      // going). Mihon retries rather than skipping the whole interval: the
+      // backoff brings this run back in ten minutes, after theirs.
+      log.i('[updates] background sweep deferred: an update is running');
+      return false;
+    }
     log.i(
       '[updates] background sweep: ${result.succeeded} ok, '
-      '${result.failed} failed',
+      '${result.failed} failed, ${result.skipped} skipped'
+      '${result.cancelled ? ', cancelled' : ''}',
     );
     return true;
   } catch (e, st) {

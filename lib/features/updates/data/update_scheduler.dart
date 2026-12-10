@@ -30,9 +30,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../../../core/notifications/notification_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/settings/update_preferences.dart';
 import '../../../core/utils/logger.dart';
+import '../../../l10n/generated/app_localizations.dart';
 
 /// One unique name, so rescheduling REPLACES rather than stacking.
 const String kLibraryUpdateTask = 'waraq.libraryUpdate';
@@ -69,7 +71,10 @@ abstract class UpdateScheduler {
 }
 
 class WorkManagerUpdateScheduler implements UpdateScheduler {
-  const WorkManagerUpdateScheduler();
+  const WorkManagerUpdateScheduler({required this.notificationTitle});
+
+  /// The foreground notification's title, in the app's language.
+  final Future<String> Function() notificationTitle;
 
   @override
   Future<void> apply(
@@ -91,6 +96,18 @@ class WorkManagerUpdateScheduler implements UpdateScheduler {
         existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
         backoffPolicy: BackoffPolicy.linear,
         backoffPolicyDelay: const Duration(minutes: 10),
+        // A foreground service, as Mihon's worker is: WorkManager stops a
+        // plain worker after 10 minutes, and a big library takes longer.
+        // Same channel and id as the progress notification the update
+        // posts, so that notification takes this one's place at once.
+        // On Android 12+ the OS may refuse to promote a worker started in
+        // the background; the plugin then runs it as a plain worker.
+        foregroundServiceConfig: ForegroundServiceConfig(
+          notificationTitle: await notificationTitle(),
+          notificationChannelId: NotificationChannels.progress,
+          notificationChannelName: await notificationTitle(),
+          notificationId: NotificationIds.librarySweepProgress,
+        ),
       );
     } catch (e) {
       // Scheduling is unavailable on desktop and can fail on locked-down
@@ -126,7 +143,12 @@ final updateSchedulerProvider = Provider<UpdateScheduler>((ref) {
   // scheduler at all — offering the setting there would be a switch
   // that does nothing.
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    return const WorkManagerUpdateScheduler();
+    final settings = ref.watch(appSettingsServiceProvider);
+    return WorkManagerUpdateScheduler(
+      notificationTitle: () async => lookupAppLocalizations(
+        await resolveNotificationLocale(settings),
+      ).notificationChannelProgress,
+    );
   }
   return const NoopUpdateScheduler();
 });

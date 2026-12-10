@@ -3947,13 +3947,13 @@ abstract class AppLocalizations {
   /// Notifications and background-update setting.
   ///
   /// In en, this message translates to:
-  /// **'Notifications'**
+  /// **'Updates & notifications'**
   String get settingsNotifications;
 
   /// Notifications and background-update setting.
   ///
   /// In en, this message translates to:
-  /// **'New chapters, downloads, background checks'**
+  /// **'Library updates, new chapters, background checks'**
   String get settingsNotificationsSubtitle;
 
   /// Notifications and background-update setting.
@@ -4201,6 +4201,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{completed} downloaded, {failed} failed'**
   String notificationDownloadsPartialBody(int completed, int failed);
+
+  /// Title of the progress notification while a library update the user started runs. {done} novels finished of {total}.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for updates ({done}/{total})'**
+  String libraryUpdateProgressTitle(int done, int total);
+
+  /// In-app line under the Updates app bar while an update runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking {done} of {total}'**
+  String libraryUpdateProgress(int done, int total);
+
+  /// In-app line while an update is starting and does not know its size yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting ready…'**
+  String get libraryUpdateStarting;
+
+  /// Snackbar when the user starts a library update.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your library for new chapters'**
+  String get libraryUpdateStarted;
+
+  /// Snackbar when the user pulls to refresh one library category.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking this category for new chapters'**
+  String get libraryUpdateCategoryStarted;
+
+  /// Snackbar when the user starts an update while one is running (here or in the background).
+  ///
+  /// In en, this message translates to:
+  /// **'An update is already running'**
+  String get libraryUpdateAlreadyRunning;
+
+  /// Snackbar when the user starts an update with downloaded-only mode on.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded-only mode is on, so the library can\'t be checked.'**
+  String get libraryUpdateDownloadedOnly;
+
+  /// Snackbar when an update could not start at all.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the update.'**
+  String get libraryUpdateStartFailed;
+
+  /// Tooltip of the stop button shown while an update runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop checking'**
+  String get libraryUpdateCancel;
+
+  /// In-app line after the user asked a running update to stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping…'**
+  String get libraryUpdateCancelling;
+
+  /// Screen-reader label of the dot marking an unread chapter in Updates.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread'**
+  String get updatesUnread;
+
+  /// Action on the Updates banner that opens the update errors screen.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get updatesViewErrors;
+
+  /// Title of the screen listing novels the last library update could not check.
+  ///
+  /// In en, this message translates to:
+  /// **'Update errors'**
+  String get updateErrorsTitle;
+
+  /// Button on the update errors screen that re-checks just the failed novels.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get updateErrorsCheckAgain;
+
+  /// Empty state title of the update errors screen.
+  ///
+  /// In en, this message translates to:
+  /// **'No errors'**
+  String get updateErrorsEmptyTitle;
+
+  /// Empty state body of the update errors screen.
+  ///
+  /// In en, this message translates to:
+  /// **'The last update checked every novel it tried.'**
+  String get updateErrorsEmptyBody;
+
+  /// Error state of the update errors screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the errors.'**
+  String get updateErrorsLoadFailed;
+
+  /// Group heading: novels that failed for lack of a connection.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection'**
+  String get updateErrorKindConnection;
+
+  /// Group heading: novels whose site asked for a Cloudflare check.
+  ///
+  /// In en, this message translates to:
+  /// **'The site wants a security check — open the novel to pass it'**
+  String get updateErrorKindCloudflareChallenge;
+
+  /// Group heading: novels whose site refused outright.
+  ///
+  /// In en, this message translates to:
+  /// **'The site is blocking the app'**
+  String get updateErrorKindCloudflareBlocked;
+
+  /// Group heading: novels whose source is no longer installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Source not installed'**
+  String get updateErrorKindSourceMissing;
+
+  /// Group heading: novels whose source the user disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Source disabled'**
+  String get updateErrorKindSourceDisabled;
+
+  /// Group heading: the source's stored code no longer matches what was installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Source needs reinstalling'**
+  String get updateErrorKindSourceUntrusted;
+
+  /// Group heading: novels whose source timed out.
+  ///
+  /// In en, this message translates to:
+  /// **'The source took too long to answer'**
+  String get updateErrorKindTimeout;
+
+  /// Group heading: novels whose source returned its own error (its message is shown under each).
+  ///
+  /// In en, this message translates to:
+  /// **'The source reported an error'**
+  String get updateErrorKindSource;
+
+  /// Group heading: any other failure.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong'**
+  String get updateErrorKindOther;
+
+  /// Settings section for what any library update (manual or automatic) checks.
+  ///
+  /// In en, this message translates to:
+  /// **'Library update'**
+  String get settingsLibraryUpdate;
+
+  /// Note under the library-update settings.
+  ///
+  /// In en, this message translates to:
+  /// **'These apply to every update, whether you start it or it runs on schedule.'**
+  String get settingsSmartUpdateNote;
+
+  /// Smart update rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip novels with unread chapters'**
+  String get settingsSmartSkipUnread;
+
+  /// Smart update rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip novels you haven\'t started'**
+  String get settingsSmartSkipNotStarted;
+
+  /// Smart update rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip completed novels'**
+  String get settingsSmartSkipCompleted;
+
+  /// Smart update rule title.
+  ///
+  /// In en, this message translates to:
+  /// **'Predict the next release'**
+  String get settingsSmartSkipNotDue;
+
+  /// Smart update rule subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip novels not expected to have a new chapter yet'**
+  String get settingsSmartSkipNotDueSubtitle;
+
+  /// Settings row opening the include/exclude category picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get settingsUpdateCategories;
+
+  /// Subtitle of a categories row when nothing is included or excluded.
+  ///
+  /// In en, this message translates to:
+  /// **'All categories'**
+  String get categoryScopeAll;
+
+  /// Subtitle of a categories row; counts of included and excluded categories.
+  ///
+  /// In en, this message translates to:
+  /// **'Included: {included} · Excluded: {excluded}'**
+  String categoryScopeSummary(int included, int excluded);
+
+  /// Title of the include/exclude sheet for library updates.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories to update'**
+  String get categoryScopeUpdateTitle;
+
+  /// Title of the include/exclude sheet for downloading new chapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories to download'**
+  String get categoryScopeDownloadTitle;
+
+  /// Explanation at the top of the include/exclude category sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to include, again to exclude. A novel in an excluded category is left out even if it is also in an included one. Include nothing to cover every category.'**
+  String get categoryScopeHint;
+
+  /// The pseudo-category for library novels that are in no category.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncategorized'**
+  String get categoryUncategorized;
+
+  /// Downloads setting: queue chapters a library update finds.
+  ///
+  /// In en, this message translates to:
+  /// **'Download new chapters'**
+  String get settingsDownloadNewChapters;
+
+  /// Subtitle of the download-new-chapters switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters a library update finds are downloaded too'**
+  String get settingsDownloadNewChaptersSubtitle;
+
+  /// Section heading for the notification switches on the Updates & notifications screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotificationsSection;
 }
 
 class _AppLocalizationsDelegate

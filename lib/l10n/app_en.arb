@@ -2396,11 +2396,11 @@
   "@onboardingNotificationsSkip": {
     "description": "Notifications and background-update setting."
   },
-  "settingsNotifications": "Notifications",
+  "settingsNotifications": "Updates & notifications",
   "@settingsNotifications": {
     "description": "Notifications and background-update setting."
   },
-  "settingsNotificationsSubtitle": "New chapters, downloads, background checks",
+  "settingsNotificationsSubtitle": "Library updates, new chapters, background checks",
   "@settingsNotificationsSubtitle": {
     "description": "Notifications and background-update setting."
   },
@@ -2621,5 +2621,201 @@
         "type": "int"
       }
     }
+  },
+  "libraryUpdateProgressTitle": "Checking for updates ({done}/{total})",
+  "@libraryUpdateProgressTitle": {
+    "description": "Title of the progress notification while a library update the user started runs. {done} novels finished of {total}.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryUpdateProgress": "Checking {done} of {total}",
+  "@libraryUpdateProgress": {
+    "description": "In-app line under the Updates app bar while an update runs.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryUpdateStarting": "Getting ready…",
+  "@libraryUpdateStarting": {
+    "description": "In-app line while an update is starting and does not know its size yet."
+  },
+  "libraryUpdateStarted": "Checking your library for new chapters",
+  "@libraryUpdateStarted": {
+    "description": "Snackbar when the user starts a library update."
+  },
+  "libraryUpdateCategoryStarted": "Checking this category for new chapters",
+  "@libraryUpdateCategoryStarted": {
+    "description": "Snackbar when the user pulls to refresh one library category."
+  },
+  "libraryUpdateAlreadyRunning": "An update is already running",
+  "@libraryUpdateAlreadyRunning": {
+    "description": "Snackbar when the user starts an update while one is running (here or in the background)."
+  },
+  "libraryUpdateDownloadedOnly": "Downloaded-only mode is on, so the library can't be checked.",
+  "@libraryUpdateDownloadedOnly": {
+    "description": "Snackbar when the user starts an update with downloaded-only mode on."
+  },
+  "libraryUpdateStartFailed": "Couldn't start the update.",
+  "@libraryUpdateStartFailed": {
+    "description": "Snackbar when an update could not start at all."
+  },
+  "libraryUpdateCancel": "Stop checking",
+  "@libraryUpdateCancel": {
+    "description": "Tooltip of the stop button shown while an update runs."
+  },
+  "libraryUpdateCancelling": "Stopping…",
+  "@libraryUpdateCancelling": {
+    "description": "In-app line after the user asked a running update to stop."
+  },
+  "updatesUnread": "Unread",
+  "@updatesUnread": {
+    "description": "Screen-reader label of the dot marking an unread chapter in Updates."
+  },
+  "updatesViewErrors": "View",
+  "@updatesViewErrors": {
+    "description": "Action on the Updates banner that opens the update errors screen."
+  },
+  "updateErrorsTitle": "Update errors",
+  "@updateErrorsTitle": {
+    "description": "Title of the screen listing novels the last library update could not check."
+  },
+  "updateErrorsCheckAgain": "Check again",
+  "@updateErrorsCheckAgain": {
+    "description": "Button on the update errors screen that re-checks just the failed novels."
+  },
+  "updateErrorsEmptyTitle": "No errors",
+  "@updateErrorsEmptyTitle": {
+    "description": "Empty state title of the update errors screen."
+  },
+  "updateErrorsEmptyBody": "The last update checked every novel it tried.",
+  "@updateErrorsEmptyBody": {
+    "description": "Empty state body of the update errors screen."
+  },
+  "updateErrorsLoadFailed": "Couldn't load the errors.",
+  "@updateErrorsLoadFailed": {
+    "description": "Error state of the update errors screen."
+  },
+  "updateErrorKindConnection": "No internet connection",
+  "@updateErrorKindConnection": {
+    "description": "Group heading: novels that failed for lack of a connection."
+  },
+  "updateErrorKindCloudflareChallenge": "The site wants a security check — open the novel to pass it",
+  "@updateErrorKindCloudflareChallenge": {
+    "description": "Group heading: novels whose site asked for a Cloudflare check."
+  },
+  "updateErrorKindCloudflareBlocked": "The site is blocking the app",
+  "@updateErrorKindCloudflareBlocked": {
+    "description": "Group heading: novels whose site refused outright."
+  },
+  "updateErrorKindSourceMissing": "Source not installed",
+  "@updateErrorKindSourceMissing": {
+    "description": "Group heading: novels whose source is no longer installed."
+  },
+  "updateErrorKindSourceDisabled": "Source disabled",
+  "@updateErrorKindSourceDisabled": {
+    "description": "Group heading: novels whose source the user disabled."
+  },
+  "updateErrorKindSourceUntrusted": "Source needs reinstalling",
+  "@updateErrorKindSourceUntrusted": {
+    "description": "Group heading: the source's stored code no longer matches what was installed."
+  },
+  "updateErrorKindTimeout": "The source took too long to answer",
+  "@updateErrorKindTimeout": {
+    "description": "Group heading: novels whose source timed out."
+  },
+  "updateErrorKindSource": "The source reported an error",
+  "@updateErrorKindSource": {
+    "description": "Group heading: novels whose source returned its own error (its message is shown under each)."
+  },
+  "updateErrorKindOther": "Something went wrong",
+  "@updateErrorKindOther": {
+    "description": "Group heading: any other failure."
+  },
+  "settingsLibraryUpdate": "Library update",
+  "@settingsLibraryUpdate": {
+    "description": "Settings section for what any library update (manual or automatic) checks."
+  },
+  "settingsSmartUpdateNote": "These apply to every update, whether you start it or it runs on schedule.",
+  "@settingsSmartUpdateNote": {
+    "description": "Note under the library-update settings."
+  },
+  "settingsSmartSkipUnread": "Skip novels with unread chapters",
+  "@settingsSmartSkipUnread": {
+    "description": "Smart update rule."
+  },
+  "settingsSmartSkipNotStarted": "Skip novels you haven't started",
+  "@settingsSmartSkipNotStarted": {
+    "description": "Smart update rule."
+  },
+  "settingsSmartSkipCompleted": "Skip completed novels",
+  "@settingsSmartSkipCompleted": {
+    "description": "Smart update rule."
+  },
+  "settingsSmartSkipNotDue": "Predict the next release",
+  "@settingsSmartSkipNotDue": {
+    "description": "Smart update rule title."
+  },
+  "settingsSmartSkipNotDueSubtitle": "Skip novels not expected to have a new chapter yet",
+  "@settingsSmartSkipNotDueSubtitle": {
+    "description": "Smart update rule subtitle."
+  },
+  "settingsUpdateCategories": "Categories",
+  "@settingsUpdateCategories": {
+    "description": "Settings row opening the include/exclude category picker."
+  },
+  "categoryScopeAll": "All categories",
+  "@categoryScopeAll": {
+    "description": "Subtitle of a categories row when nothing is included or excluded."
+  },
+  "categoryScopeSummary": "Included: {included} · Excluded: {excluded}",
+  "@categoryScopeSummary": {
+    "description": "Subtitle of a categories row; counts of included and excluded categories.",
+    "placeholders": {
+      "included": {
+        "type": "int"
+      },
+      "excluded": {
+        "type": "int"
+      }
+    }
+  },
+  "categoryScopeUpdateTitle": "Categories to update",
+  "@categoryScopeUpdateTitle": {
+    "description": "Title of the include/exclude sheet for library updates."
+  },
+  "categoryScopeDownloadTitle": "Categories to download",
+  "@categoryScopeDownloadTitle": {
+    "description": "Title of the include/exclude sheet for downloading new chapters."
+  },
+  "categoryScopeHint": "Tap to include, again to exclude. A novel in an excluded category is left out even if it is also in an included one. Include nothing to cover every category.",
+  "@categoryScopeHint": {
+    "description": "Explanation at the top of the include/exclude category sheet."
+  },
+  "categoryUncategorized": "Uncategorized",
+  "@categoryUncategorized": {
+    "description": "The pseudo-category for library novels that are in no category."
+  },
+  "settingsDownloadNewChapters": "Download new chapters",
+  "@settingsDownloadNewChapters": {
+    "description": "Downloads setting: queue chapters a library update finds."
+  },
+  "settingsDownloadNewChaptersSubtitle": "Chapters a library update finds are downloaded too",
+  "@settingsDownloadNewChaptersSubtitle": {
+    "description": "Subtitle of the download-new-chapters switch."
+  },
+  "settingsNotificationsSection": "Notifications",
+  "@settingsNotificationsSection": {
+    "description": "Section heading for the notification switches on the Updates & notifications screen."
   }
 }

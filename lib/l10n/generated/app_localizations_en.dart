@@ -2230,11 +2230,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingNotificationsSkip => 'No thanks';
 
   @override
-  String get settingsNotifications => 'Notifications';
+  String get settingsNotifications => 'Updates & notifications';
 
   @override
   String get settingsNotificationsSubtitle =>
-      'New chapters, downloads, background checks';
+      'Library updates, new chapters, background checks';
 
   @override
   String get settingsNotificationsBlocked =>
@@ -2410,4 +2410,147 @@ class AppLocalizationsEn extends AppLocalizations {
   String notificationDownloadsPartialBody(int completed, int failed) {
     return '$completed downloaded, $failed failed';
   }
+
+  @override
+  String libraryUpdateProgressTitle(int done, int total) {
+    return 'Checking for updates ($done/$total)';
+  }
+
+  @override
+  String libraryUpdateProgress(int done, int total) {
+    return 'Checking $done of $total';
+  }
+
+  @override
+  String get libraryUpdateStarting => 'Getting ready…';
+
+  @override
+  String get libraryUpdateStarted => 'Checking your library for new chapters';
+
+  @override
+  String get libraryUpdateCategoryStarted =>
+      'Checking this category for new chapters';
+
+  @override
+  String get libraryUpdateAlreadyRunning => 'An update is already running';
+
+  @override
+  String get libraryUpdateDownloadedOnly =>
+      'Downloaded-only mode is on, so the library can\'t be checked.';
+
+  @override
+  String get libraryUpdateStartFailed => 'Couldn\'t start the update.';
+
+  @override
+  String get libraryUpdateCancel => 'Stop checking';
+
+  @override
+  String get libraryUpdateCancelling => 'Stopping…';
+
+  @override
+  String get updatesUnread => 'Unread';
+
+  @override
+  String get updatesViewErrors => 'View';
+
+  @override
+  String get updateErrorsTitle => 'Update errors';
+
+  @override
+  String get updateErrorsCheckAgain => 'Check again';
+
+  @override
+  String get updateErrorsEmptyTitle => 'No errors';
+
+  @override
+  String get updateErrorsEmptyBody =>
+      'The last update checked every novel it tried.';
+
+  @override
+  String get updateErrorsLoadFailed => 'Couldn\'t load the errors.';
+
+  @override
+  String get updateErrorKindConnection => 'No internet connection';
+
+  @override
+  String get updateErrorKindCloudflareChallenge =>
+      'The site wants a security check — open the novel to pass it';
+
+  @override
+  String get updateErrorKindCloudflareBlocked => 'The site is blocking the app';
+
+  @override
+  String get updateErrorKindSourceMissing => 'Source not installed';
+
+  @override
+  String get updateErrorKindSourceDisabled => 'Source disabled';
+
+  @override
+  String get updateErrorKindSourceUntrusted => 'Source needs reinstalling';
+
+  @override
+  String get updateErrorKindTimeout => 'The source took too long to answer';
+
+  @override
+  String get updateErrorKindSource => 'The source reported an error';
+
+  @override
+  String get updateErrorKindOther => 'Something went wrong';
+
+  @override
+  String get settingsLibraryUpdate => 'Library update';
+
+  @override
+  String get settingsSmartUpdateNote =>
+      'These apply to every update, whether you start it or it runs on schedule.';
+
+  @override
+  String get settingsSmartSkipUnread => 'Skip novels with unread chapters';
+
+  @override
+  String get settingsSmartSkipNotStarted => 'Skip novels you haven\'t started';
+
+  @override
+  String get settingsSmartSkipCompleted => 'Skip completed novels';
+
+  @override
+  String get settingsSmartSkipNotDue => 'Predict the next release';
+
+  @override
+  String get settingsSmartSkipNotDueSubtitle =>
+      'Skip novels not expected to have a new chapter yet';
+
+  @override
+  String get settingsUpdateCategories => 'Categories';
+
+  @override
+  String get categoryScopeAll => 'All categories';
+
+  @override
+  String categoryScopeSummary(int included, int excluded) {
+    return 'Included: $included · Excluded: $excluded';
+  }
+
+  @override
+  String get categoryScopeUpdateTitle => 'Categories to update';
+
+  @override
+  String get categoryScopeDownloadTitle => 'Categories to download';
+
+  @override
+  String get categoryScopeHint =>
+      'Tap to include, again to exclude. A novel in an excluded category is left out even if it is also in an included one. Include nothing to cover every category.';
+
+  @override
+  String get categoryUncategorized => 'Uncategorized';
+
+  @override
+  String get settingsDownloadNewChapters => 'Download new chapters';
+
+  @override
+  String get settingsDownloadNewChaptersSubtitle =>
+      'Chapters a library update finds are downloaded too';
+
+  @override
+  String get settingsNotificationsSection => 'Notifications';
 }

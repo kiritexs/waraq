@@ -22,6 +22,7 @@ import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/core/settings/update_preferences.dart';
 import 'package:novel/core/notifications/notification_service.dart';
 import 'package:novel/features/updates/data/update_scheduler.dart';
+import 'package:novel/features/updates/ui/updates_screen.dart';
 
 import 'support/fake_notification_service.dart';
 
@@ -127,6 +128,22 @@ void main() {
       isTrue,
       reason: 'notifications are inert — nothing called init()',
     );
+    await unmount(tester);
+  });
+
+  testWidgets('startup wires notification taps to the router', (tester) async {
+    // The regression this exists for: `init()` was called with no tap
+    // handler, so every payload the app attached went nowhere — a tap on
+    // "3 new chapters" opened the app on whatever tab it was last on.
+    await launch(tester);
+    final onTap = notifications.onTap;
+    expect(onTap, isNotNull, reason: 'init() got no tap handler');
+    onTap!('{"type":"updates"}');
+    // Not pumpAndSettle: Updates shows a spinner until its stream emits,
+    // and the question here is only whether the tap got there.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(UpdatesScreen), findsOneWidget);
     await unmount(tester);
   });
 }

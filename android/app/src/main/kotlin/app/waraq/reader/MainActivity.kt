@@ -71,6 +71,33 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
+        // A library update the user started: the service keeps the process
+        // alive and IS the progress notification; its Cancel action comes
+        // back to Dart over the same channel.
+        val libraryUpdate = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            LIBRARY_UPDATE_CHANNEL,
+        )
+        libraryUpdate.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val args = (call.arguments as? Map<String, Any?>).orEmpty()
+                    LibraryUpdateService.start(this, args)
+                    result.success(null)
+                }
+                "stop" -> {
+                    LibraryUpdateService.stop(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        LibraryUpdateService.onCancelRequested = {
+            // invokeMethod must run on the platform thread.
+            runOnUiThread { libraryUpdate.invokeMethod("cancelRequested", null) }
+        }
+
         // Full-screen reading.
         //
         // NOT `SystemChrome.setEnabledSystemUIMode(immersiveSticky)`.
@@ -173,9 +200,18 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        // The forwarder holds this engine's channel; drop it with the engine
+        // so a Cancel tapped after it is gone goes nowhere instead of into a
+        // detached messenger.
+        LibraryUpdateService.onCancelRequested = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     private companion object {
         const val SECURE_SCREEN_CHANNEL = "app.waraq.reader/secure_screen"
         const val DOWNLOAD_SERVICE_CHANNEL = "app.waraq.reader/download_service"
+        const val LIBRARY_UPDATE_CHANNEL = "app.waraq.reader/library_update"
         const val IMMERSIVE_CHANNEL = "app.waraq.reader/immersive"
     }
 }
