@@ -44,9 +44,13 @@ void main() {
   late AppDatabase db;
   late FakeNotificationService notifier;
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     notifier = FakeNotificationService();
+    // These tests are about what gets ANNOUNCED. Smart update (on by
+    // default, as in Mihon) would skip every seeded novel for its unread
+    // chapters; it has its own tests in library_refresh_service_test.
+    await AppSettingsService(db).setSmartUpdateRules(const {});
   });
   tearDown(() => db.close());
 

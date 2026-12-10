@@ -296,7 +296,7 @@ class DownloadService {
   /// completed chapter is done via `remove` then `enqueue`.
   Future<void> enqueue(int chapterId) async {
     final row = await _row(chapterId);
-    if (row != null && !_isRequeueable(row.status)) return;
+    if (row != null && !isRequeueableDownload(row.status)) return;
     await _upsertStatus(
       chapterId,
       DownloadStatus.queued,
@@ -312,48 +312,16 @@ class DownloadService {
   /// or `failed` / `cancelled` rows get (re)queued) so a bulk Download
   /// over a mixed selection never double-fetches in-flight items.
   Future<void> enqueueMany(Iterable<int> chapterIds) async {
-    if (chapterIds.isEmpty) return;
-    final ids = chapterIds.toList(growable: false);
-    final existing = await (_db.select(
-      _db.downloads,
-    )..where((t) => t.chapterId.isIn(ids))).get();
-    final statusById = {for (final r in existing) r.chapterId: r.status};
-    final toQueue = ids
-        .where((id) => _isRequeueable(statusById[id]))
-        .toList(growable: false);
-    if (toQueue.isEmpty) return;
-    final now = DateTime.now();
-    await _db.batch((b) {
-      for (final id in toQueue) {
-        b.insert(
-          _db.downloads,
-          DownloadsCompanion.insert(
-            chapterId: id,
-            status: DownloadStatus.queued.key,
-            queuedAt: Value(now),
-            error: const Value(null),
-          ),
-          onConflict: DoUpdate(
-            (_) => DownloadsCompanion(
-              status: const Value('queued'),
-              queuedAt: Value(now),
-              error: const Value(null),
-            ),
-            target: [_db.downloads.chapterId],
-          ),
-        );
-      }
-    });
+    if (await queueDownloads(_db, chapterIds) == 0) return;
     unawaited(_kick());
   }
 
-  /// A row is (re)queueable only if it's absent, `failed`, or
-  /// `cancelled`. `queued` / `downloading` / `done` are left alone.
-  static bool _isRequeueable(String? status) {
-    final s = DownloadStatus.fromKey(status);
-    if (status == null) return true; // no row yet
-    return s == DownloadStatus.failed || s == DownloadStatus.cancelled;
-  }
+  /// Starts the worker for rows queued while it was not watching — by the
+  /// background library update, which runs in another engine and can
+  /// only write the rows. Idempotent: a running worker is left alone.
+  /// Fire-and-forget, like every other kick: `_kick` completes only when
+  /// the whole queue has drained.
+  void resumeQueue() => unawaited(_kick());
 
   /// Flips the row to `cancelled` and deletes any partial file.
   ///
@@ -1820,6 +1788,60 @@ class DownloadService {
       _db.downloads,
     )..where((t) => t.chapterId.equals(chapterId))).go();
   }
+}
+
+/// A row is (re)queueable only if it's absent, `failed`, or `cancelled`.
+/// `queued` / `downloading` / `done` are left alone.
+bool isRequeueableDownload(String? status) {
+  if (status == null) return true; // no row yet
+  final s = DownloadStatus.fromKey(status);
+  return s == DownloadStatus.failed || s == DownloadStatus.cancelled;
+}
+
+/// Writes `queued` rows for [chapterIds] in one batch WITHOUT starting a
+/// worker, and returns how many were queued. Chapters already `queued` /
+/// `downloading` / `done` are skipped, so a bulk queue over a mixed set
+/// never double-fetches.
+///
+/// [DownloadService.enqueueMany] is this plus a kick. The background
+/// library update calls it on its own: it runs in WorkManager's engine,
+/// where starting a download worker would race the app's for the same
+/// rows — instead the app's service picks them up when it next starts or
+/// resumes ([DownloadService.resumeQueue]).
+Future<int> queueDownloads(AppDatabase db, Iterable<int> chapterIds) async {
+  if (chapterIds.isEmpty) return 0;
+  final ids = chapterIds.toSet().toList(growable: false);
+  final existing = await (db.select(
+    db.downloads,
+  )..where((t) => t.chapterId.isIn(ids))).get();
+  final statusById = {for (final r in existing) r.chapterId: r.status};
+  final toQueue = ids
+      .where((id) => isRequeueableDownload(statusById[id]))
+      .toList(growable: false);
+  if (toQueue.isEmpty) return 0;
+  final now = DateTime.now();
+  await db.batch((b) {
+    for (final id in toQueue) {
+      b.insert(
+        db.downloads,
+        DownloadsCompanion.insert(
+          chapterId: id,
+          status: DownloadStatus.queued.key,
+          queuedAt: Value(now),
+          error: const Value(null),
+        ),
+        onConflict: DoUpdate(
+          (_) => DownloadsCompanion(
+            status: Value(DownloadStatus.queued.key),
+            queuedAt: Value(now),
+            error: const Value(null),
+          ),
+          target: [db.downloads.chapterId],
+        ),
+      );
+    }
+  });
+  return toQueue.length;
 }
 
 final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {

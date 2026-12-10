@@ -176,6 +176,9 @@ class _NovelAppState extends ConsumerState<NovelApp>
   Future<void> _sweepDownloads() async {
     try {
       final service = await ref.read(downloadServiceProvider.future);
+      // Chapters the background library update queued while the app was
+      // away: that engine can only write the rows, so start them here.
+      service.resumeQueue();
       await ref.read(reindexStatusProvider.notifier).track(() async {
         // The user's own folder first: a novel imported from `local/`
         // needs its rows to exist before the download reconcile runs,
