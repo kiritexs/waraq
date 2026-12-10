@@ -14,6 +14,8 @@
 
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/plugins/plugin_service.dart';
 import '../../../core/plugins/plugin_trust_service.dart';
 import '../../../core/settings/app_settings_service.dart';
@@ -201,3 +203,9 @@ extension UpdateErrorLogStore on AppSettingsService {
   Stream<UpdateErrorLog> watchUpdateErrorLog() =>
       watch(AppSettingKeys.libraryUpdateErrors).map(UpdateErrorLog.decode);
 }
+
+/// The last update's failures, live — the Updates banner and the errors
+/// screen both watch it.
+final updateErrorLogProvider = StreamProvider<UpdateErrorLog>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchUpdateErrorLog(),
+);

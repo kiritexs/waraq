@@ -44,7 +44,7 @@ final unreadUpdatesCountProvider = StreamProvider<int>((ref) {
           innerJoin(db.novels, db.novels.id.equalsExp(db.chapters.novelId)),
         ])
         ..addColumns([count])
-        ..where(updatesFilter(db));
+        ..where(updatesFilter(db, ref.watch(updatesCutoffProvider)));
 
   return query.watch().map(
     (rows) => rows.isEmpty ? 0 : (rows.first.read(count) ?? 0),

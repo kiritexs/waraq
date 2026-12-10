@@ -1,35 +1,47 @@
-// Updates tab — delta feed of newly-fetched chapters.
+// Updates tab — new chapters of library novels, Mihon-style.
 //
-// Shows UNREAD chapters of library novels that were first fetched
-// (`chapters.dateFetch`) AFTER the novel was added to the library
-// (`novels.dateAddedToLibrary`) — i.e. genuinely-new chapters, not the
-// backlog that already existed when you added the novel. See
-// `updatesProvider`.
+// The feed (`updatesProvider`): chapters first fetched after their novel
+// was added to the library, read and unread — a read one is dimmed, not
+// removed, so marking something read never yanks a row from under the
+// user. Grouped like History, with one pinned header per date bucket of
+// when the chapter was fetched.
 //
-// Laid out like the History tab: a `CustomScrollView` with one pinned
-// `SliverPersistentHeader` per date bucket (Today / Yesterday / Earlier
-// this week / Earlier) grouped by when the chapter was fetched, so the
-// bucket label stays glued to the top as its rows scroll past.
-//
-// Pull-to-refresh / the AppBar refresh button kick off a library-wide
-// `LibraryRefreshService` sweep; new chapters land in the feed via the
-// Drift stream.
+// What Mihon's Updates screen does, this does:
+//   - long-press selects; then Select all / Invert, and the shared chapter
+//     actions (read, unread, bookmark, download / remove);
+//   - each row has the chapter's download control;
+//   - the library update runs app-wide (`library_update_controller.dart`):
+//     the refresh button becomes Stop while it runs, the subtitle counts
+//     it, and leaving the tab does not lose it;
+//   - Upcoming is one tap away;
+//   - and, beyond Mihon, the last update's failures are a banner here that
+//     opens the errors screen, instead of a text file in another app.
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/database/chapter_repository.dart';
+import '../../../core/database/database_provider.dart';
+import '../../../core/notifications/notification_routes.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/theme_tokens.dart';
-import '../../../core/utils/error_messages.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/chapter_selection_bars.dart';
+import '../../../widgets/date_bucket_header.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_cover.dart';
+import '../../downloads/data/download_service.dart';
+import '../../downloads/ui/chapter_download_button.dart';
+import '../../downloads/ui/remove_downloads.dart';
+import '../data/library_update_controller.dart';
+import '../data/library_update_rules.dart';
+import '../data/update_error_log.dart';
 import '../data/updates_providers.dart';
+import 'start_library_update.dart';
 
 class UpdatesScreen extends ConsumerStatefulWidget {
   const UpdatesScreen({super.key});
@@ -39,109 +51,293 @@ class UpdatesScreen extends ConsumerStatefulWidget {
 }
 
 class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
-  bool _refreshing = false;
+  final Set<int> _selected = <int>{};
 
-  Future<void> _refreshAll() async {
-    if (_refreshing) return;
-    setState(() => _refreshing = true);
-    final t = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      final service = await ref.read(libraryRefreshServiceProvider.future);
-      final result = await service.refreshAll();
-      if (!mounted) return;
-      if (result.hasFailures) {
-        // When EVERY per-novel failure looks like a connection error,
-        // surface the localized "no internet" line — that's clearly the
-        // single root cause and is more actionable than "some sources
-        // didn't respond." Mixed/non-network failures keep the original
-        // copy so a single flaky source still reads correctly.
-        final allConnection =
-            result.errors.values.isNotEmpty &&
-            result.errors.values.every(isConnectionError);
-        messenger?.showErrorSnackBar(
-          SnackBar(
-            content: Text(
-              allConnection ? t.errorNoConnection : t.updatesRefreshFailed,
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _refreshing = false);
-    }
+  bool get _selecting => _selected.isNotEmpty;
+
+  Future<void> _update() =>
+      startLibraryUpdate(context, ref, const LibraryUpdateRequest.library());
+
+  void _toggle(int chapterId) => setState(() {
+    if (!_selected.remove(chapterId)) _selected.add(chapterId);
+  });
+
+  void _exitSelection() {
+    if (_selected.isEmpty) return;
+    setState(_selected.clear);
+  }
+
+  Future<void> _markRead(bool isRead) async {
+    final ids = _selected.toList(growable: false);
+    _exitSelection();
+    await markChaptersRead(ref.read(databaseProvider), ids, isRead);
+  }
+
+  Future<void> _bookmark(bool isBookmarked) async {
+    final ids = _selected.toList(growable: false);
+    _exitSelection();
+    await markChaptersBookmarked(ref.read(databaseProvider), ids, isBookmarked);
+  }
+
+  Future<void> _download(Map<int, DownloadStatus> statuses) async {
+    final ids = _selected
+        .where((id) => statuses[id] != DownloadStatus.done)
+        .toList(growable: false);
+    _exitSelection();
+    if (ids.isEmpty) return;
+    final service = await ref.read(downloadServiceProvider.future);
+    await service.enqueueMany(ids);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final asyncRows = ref.watch(updatesProvider);
-    final lastRefreshed = ref.watch(lastRefreshedAtProvider).valueOrNull;
+    final rows = asyncRows.valueOrNull ?? const <UpdatesRow>[];
+    final update = ref.watch(libraryUpdateControllerProvider);
+    final statuses =
+        ref.watch(downloadStatusesProvider).valueOrNull ??
+        const <int, DownloadStatus>{};
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: NavigationToolbar.kMiddleSpacing,
-        title: _UpdatesAppBarTitle(lastRefreshed: lastRefreshed),
-        actions: [
-          IconButton(
-            icon: _refreshing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: AdaptiveProgressIndicator(),
-                  )
-                : const Icon(Icons.refresh),
-            tooltip: t.updatesRefreshing,
-            onPressed: _refreshing ? null : _refreshAll,
+    // A selected chapter that left the feed (its novel left the library)
+    // must not keep the bar up over nothing.
+    if (_selecting) {
+      final live = {for (final r in rows) r.chapter.id};
+      if (_selected.any((id) => !live.contains(id))) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          setState(() => _selected.removeWhere((id) => !live.contains(id)));
+        });
+      }
+    }
+
+    final selectedRows = [
+      for (final r in rows)
+        if (_selected.contains(r.chapter.id)) r,
+    ];
+
+    return PopScope(
+      // While selecting, Back ends the selection rather than leaving.
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _exitSelection();
+      },
+      child: Scaffold(
+        appBar: _selecting
+            ? ChapterSelectionAppBar(
+                count: _selected.length,
+                onExit: _exitSelection,
+                onSelectAll: () => setState(
+                  () => _selected.addAll(rows.map((r) => r.chapter.id)),
+                ),
+                onInvert: () => setState(() {
+                  final all = {for (final r in rows) r.chapter.id};
+                  final inverted = all.difference(_selected);
+                  _selected
+                    ..clear()
+                    ..addAll(inverted);
+                }),
+              )
+            : _UpdatesAppBar(update: update, onUpdate: _update),
+        bottomNavigationBar: _selecting
+            ? ChapterSelectionActionBar(
+                allBookmarked:
+                    selectedRows.isNotEmpty &&
+                    selectedRows.every((r) => r.chapter.isBookmarked),
+                allDownloaded:
+                    selectedRows.isNotEmpty &&
+                    selectedRows.every(
+                      (r) => statuses[r.chapter.id] == DownloadStatus.done,
+                    ),
+                onMarkRead: () => _markRead(true),
+                onMarkUnread: () => _markRead(false),
+                onBookmark: _bookmark,
+                onDownload: () => _download(statuses),
+                onRemoveDownloads: () => confirmAndRemoveDownloads(
+                  context,
+                  ref,
+                  _selected.toList(growable: false),
+                  onConfirmed: _exitSelection,
+                ),
+              )
+            : null,
+        body: asyncRows.when(
+          loading: () => const Center(child: AdaptiveProgressIndicator()),
+          error: (e, _) => ErrorState(
+            message: t.updatesLoadFailed,
+            details: e.toString(),
+            retryLabel: t.sourceDetailRetry,
+            onRetry: () => ref.invalidate(updatesProvider),
           ),
-        ],
-      ),
-      body: asyncRows.when(
-        loading: () => const Center(child: AdaptiveProgressIndicator()),
-        error: (e, _) => ErrorState(
-          message: t.updatesLoadFailed,
-          details: e.toString(),
-          retryLabel: t.sourceDetailRetry,
-          onRetry: () => ref.invalidate(updatesProvider),
+          data: (rows) => RefreshIndicator.adaptive(
+            onRefresh: _update,
+            // Pull-to-refresh while selecting would start an update the
+            // user did not mean to.
+            notificationPredicate: (n) => !_selecting && n.depth == 0,
+            child: _UpdatesList(
+              rows: rows,
+              statuses: statuses,
+              selected: _selected,
+              showErrors: !update.isRunning,
+              onTap: (row) => _selecting
+                  ? _toggle(row.chapter.id)
+                  : context.push('/reader/${row.chapter.id}'),
+              onLongPress: (row) => _toggle(row.chapter.id),
+            ),
+          ),
         ),
-        data: (rows) {
-          if (rows.isEmpty) {
-            return _UpdatesEmptyState(onRefresh: _refreshAll);
-          }
-          return RefreshIndicator.adaptive(
-            onRefresh: _refreshAll,
-            child: _UpdatesSlivers(rows: rows),
-          );
-        },
       ),
     );
   }
 }
 
-// ─── Slivers + date grouping (mirrors the History tab) ──────────────
+/// The normal-mode app bar: title, what the library update is doing, and
+/// Upcoming + update/stop.
+class _UpdatesAppBar extends ConsumerWidget implements PreferredSizeWidget {
+  const _UpdatesAppBar({required this.update, required this.onUpdate});
 
-class _UpdatesSlivers extends StatelessWidget {
-  const _UpdatesSlivers({required this.rows});
+  final LibraryUpdateState update;
+  final Future<void> Function() onUpdate;
 
-  final List<UpdatesRow> rows;
+  /// Height of the running update's progress line under the bar.
+  static const double _progressHeight = 3;
 
   @override
-  Widget build(BuildContext context) {
-    final groups = _groupByBucket(rows);
+  Size get preferredSize => Size.fromHeight(
+    kToolbarHeight + (update.isRunning ? _progressHeight : 0),
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final lastRefreshed = ref.watch(lastRefreshedAtProvider).valueOrNull;
+    final progress = update.progress;
+    return AppBar(
+      titleSpacing: NavigationToolbar.kMiddleSpacing,
+      title: _UpdatesAppBarTitle(
+        subtitle: switch (progress) {
+          null when lastRefreshed == null => t.updatesRefreshedNever,
+          null => t.updatesRefreshedAgo(_formatAgo(context, lastRefreshed!)),
+          _ when update.cancelling => t.libraryUpdateCancelling,
+          LibraryUpdateProgress(total: 0) => t.libraryUpdateStarting,
+          LibraryUpdateProgress(:final done, :final total) =>
+            t.libraryUpdateProgress(done, total),
+        },
+      ),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.calendar_month_outlined),
+          tooltip: t.moreUpcoming,
+          onPressed: () => context.push('/more/upcoming'),
+        ),
+        if (update.isRunning)
+          IconButton(
+            icon: const Icon(Icons.stop_circle_outlined),
+            tooltip: t.libraryUpdateCancel,
+            onPressed: update.cancelling
+                ? null
+                : () => ref
+                      .read(libraryUpdateControllerProvider.notifier)
+                      .cancel(),
+          )
+        else
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: t.updatesRefreshing,
+            onPressed: onUpdate,
+          ),
+      ],
+      bottom: progress == null
+          ? null
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(_progressHeight),
+              child: LinearProgressIndicator(
+                minHeight: _progressHeight,
+                // Indeterminate until the update knows its size.
+                value: progress.total == 0
+                    ? null
+                    : progress.done / progress.total,
+              ),
+            ),
+    );
+  }
+}
+
+class _UpdatesList extends ConsumerWidget {
+  const _UpdatesList({
+    required this.rows,
+    required this.statuses,
+    required this.selected,
+    required this.showErrors,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final List<UpdatesRow> rows;
+  final Map<int, DownloadStatus> statuses;
+  final Set<int> selected;
+
+  /// Hidden while an update runs — it is about to be replaced.
+  final bool showErrors;
+  final void Function(UpdatesRow row) onTap;
+  final void Function(UpdatesRow row) onLongPress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final failures = showErrors
+        ? (ref.watch(updateErrorLogProvider).valueOrNull?.failures.length ?? 0)
+        : 0;
+    final selecting = selected.isNotEmpty;
+    // A bare AlwaysScrollable would swap iOS's bouncing physics for
+    // Android's clamping; applying the platform's keeps both, and keeps
+    // pull-to-refresh reachable on a short or empty list.
+    final physics = const AlwaysScrollableScrollPhysics().applyTo(
+      ScrollConfiguration.of(context).getScrollPhysics(context),
+    );
     return CustomScrollView(
+      physics: physics,
       slivers: [
-        for (final entry in groups.entries) ...[
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _BucketHeaderDelegate(bucket: entry.key),
-          ),
-          SliverList.builder(
-            itemCount: entry.value.length,
-            itemBuilder: (ctx, i) => _UpdatesRowTile(row: entry.value[i]),
-          ),
-        ],
-        // Trailing spacer also clears the floating nav (its height is
-        // exposed as MediaQuery.padding.bottom by the shell's `extendBody`).
+        if (failures > 0)
+          SliverToBoxAdapter(child: _FailuresBanner(count: failures)),
+        if (rows.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: Icons.new_releases_outlined,
+              title: AppLocalizations.of(context).updatesEmptyTitle,
+              message: AppLocalizations.of(context).updatesEmptySubtitle,
+            ),
+          )
+        else
+          for (final entry in DateBucket.group(
+            rows,
+            // Non-null by the feed's filter; "now" defensively.
+            (r) => r.chapter.dateFetch ?? DateTime.now(),
+          ).entries) ...[
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: DateBucketHeaderDelegate(
+                bucket: entry.key,
+                textScaler: MediaQuery.textScalerOf(context),
+              ),
+            ),
+            SliverList.builder(
+              itemCount: entry.value.length,
+              itemBuilder: (context, i) {
+                final row = entry.value[i];
+                return _UpdatesRowTile(
+                  row: row,
+                  status: statuses[row.chapter.id],
+                  selected: selected.contains(row.chapter.id),
+                  selecting: selecting,
+                  onTap: () => onTap(row),
+                  onLongPress: () => onLongPress(row),
+                );
+              },
+            ),
+          ],
+        // Also clears the floating nav, whose height the shell exposes as
+        // MediaQuery.padding.bottom.
         SliverToBoxAdapter(
           child: SizedBox(
             height: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
@@ -150,143 +346,193 @@ class _UpdatesSlivers extends StatelessWidget {
       ],
     );
   }
-
-  /// Buckets rows by `chapter.dateFetch` (when the chapter first appeared
-  /// in the feed). Insertion order Today → Yesterday → ThisWeek → Earlier
-  /// matches the desc-by-dateFetch sort of the underlying query.
-  Map<_Bucket, List<UpdatesRow>> _groupByBucket(List<UpdatesRow> rows) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    // Calendar days, not 24-hour steps — see the same buckets in
-    // history_screen.dart: on a day the clock changes, `today - 24h` is
-    // not yesterday's midnight.
-    final yesterday = DateTime(now.year, now.month, now.day - 1);
-    final weekAgo = DateTime(now.year, now.month, now.day - 7);
-
-    final groups = <_Bucket, List<UpdatesRow>>{};
-    for (final row in rows) {
-      // `dateFetch` is guaranteed non-null by the query filter; fall back
-      // defensively just in case.
-      final when = row.chapter.dateFetch ?? now;
-      final date = DateTime(when.year, when.month, when.day);
-      final bucket = !date.isBefore(today)
-          ? _Bucket.today
-          : !date.isBefore(yesterday)
-          ? _Bucket.yesterday
-          : !date.isBefore(weekAgo)
-          ? _Bucket.thisWeek
-          : _Bucket.earlier;
-      groups.putIfAbsent(bucket, () => []).add(row);
-    }
-    return groups;
-  }
 }
 
-enum _Bucket { today, yesterday, thisWeek, earlier }
+/// "N novels could not be checked" with a way to see them.
+class _FailuresBanner extends StatelessWidget {
+  const _FailuresBanner({required this.count});
 
-/// Pinned sliver header with the bucket label. Fixed extent keeps layout
-/// cheap. Reuses the History group labels (identical text).
-class _BucketHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _BucketHeaderDelegate({required this.bucket});
-
-  final _Bucket bucket;
-  static const double _extent = 36;
-
-  @override
-  double get minExtent => _extent;
-  @override
-  double get maxExtent => _extent;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final label = switch (bucket) {
-      _Bucket.today => t.historyGroupToday,
-      _Bucket.yesterday => t.historyGroupYesterday,
-      _Bucket.thisWeek => t.historyGroupThisWeek,
-      _Bucket.earlier => t.historyGroupEarlier,
-    };
-    return Container(
-      width: double.infinity,
-      color: scheme.surfaceContainerHighest,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.sm,
-      ),
-      alignment: AlignmentDirectional.centerStart,
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
-          letterSpacing: 0.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant _BucketHeaderDelegate oldDelegate) =>
-      oldDelegate.bucket != bucket;
-}
-
-class _UpdatesRowTile extends StatelessWidget {
-  const _UpdatesRowTile({required this.row});
-
-  final UpdatesRow row;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final when = row.chapter.dateFetch;
-    return ListTile(
-      leading: SizedBox(
-        width: 44,
-        child: AspectRatio(
-          aspectRatio: 3 / 4,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.card / 2),
-            child: NovelCover(
-              coverUrl: row.novel.coverUrl,
-              title: row.novel.title,
-              novelId: row.novel.id,
-              memCacheWidth: 120,
-            ),
-          ),
-        ),
+    return MaterialBanner(
+      backgroundColor: scheme.errorContainer,
+      leading: Icon(
+        Icons.sync_problem_outlined,
+        color: scheme.onErrorContainer,
       ),
+      content: Text(
+        t.notificationSweepFailedBody(count),
+        style: TextStyle(color: scheme.onErrorContainer),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => context.push(kUpdateErrorsRoute),
+          child: Text(t.updatesViewErrors),
+        ),
+      ],
+    );
+  }
+}
+
+class _UpdatesRowTile extends StatelessWidget {
+  const _UpdatesRowTile({
+    required this.row,
+    required this.status,
+    required this.selected,
+    required this.selecting,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final UpdatesRow row;
+  final DownloadStatus? status;
+  final bool selected;
+  final bool selecting;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final chapter = row.chapter;
+    final read = chapter.isRead;
+    // `onSurfaceVariant` for read rows, as Novel Details does: 5.1:1 and
+    // 7.7:1, past WCAG AA, and still visibly dimmer than unread.
+    final dim = read ? scheme.onSurfaceVariant : null;
+    final when = chapter.dateFetch;
+
+    return ListTile(
+      selected: selected,
+      selectedTileColor: scheme.primaryContainer.withValues(alpha: 0.4),
+      leading: _CoverButton(row: row, enabled: !selecting),
       title: Text(
         row.novel.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.bodyLarge,
+        style: text.bodyLarge?.copyWith(color: dim),
       ),
-      subtitle: Text(
-        row.chapter.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      trailing: when == null
-          ? null
-          : Text(
-              _formatAgo(context, when),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      subtitle: Row(
+        children: [
+          if (!read) ...[
+            // The unread mark is a SHAPE, not only a colour, and is named
+            // for screen readers.
+            Semantics(
+              label: t.updatesUnread,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
             ),
-      onTap: () => context.push('/reader/${row.chapter.id}'),
+            const SizedBox(width: AppSpacing.xs + 2),
+          ],
+          Flexible(
+            child: Text(
+              chapter.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+          if (when != null)
+            Text(
+              ' · ${_formatAgo(context, when)}',
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+        ],
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (chapter.isBookmarked)
+            Icon(
+              Icons.bookmark,
+              color: scheme.primary,
+              size: 20,
+              semanticLabel: t.chapterFilterBookmarked,
+            ),
+          // The download control would fight the tap-to-select gesture.
+          if (!selecting)
+            _RowDownloadButton(chapterId: chapter.id, status: status),
+        ],
+      ),
+      onTap: onTap,
+      onLongPress: onLongPress,
+    );
+  }
+}
+
+/// The novel's cover; tapping it opens the novel — the row itself opens
+/// the chapter.
+class _CoverButton extends StatelessWidget {
+  const _CoverButton({required this.row, required this.enabled});
+
+  final UpdatesRow row;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = SizedBox(
+      width: 44,
+      child: AspectRatio(
+        aspectRatio: 3 / 4,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.card / 2),
+          child: NovelCover(
+            coverUrl: row.novel.coverUrl,
+            title: row.novel.title,
+            novelId: row.novel.id,
+            memCacheWidth: 120,
+          ),
+        ),
+      ),
+    );
+    if (!enabled) return cover;
+    return Semantics(
+      button: true,
+      label: row.novel.title,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card / 2),
+        onTap: () => context.push('/novel/${row.novel.id}'),
+        child: cover,
+      ),
+    );
+  }
+}
+
+class _RowDownloadButton extends ConsumerWidget {
+  const _RowDownloadButton({required this.chapterId, required this.status});
+
+  final int chapterId;
+  final DownloadStatus? status;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    Future<DownloadService> service() =>
+        ref.read(downloadServiceProvider.future);
+    return ChapterDownloadButton(
+      status: status,
+      onDownload: () async => (await service()).enqueue(chapterId),
+      onCancel: () async => (await service()).cancel(chapterId),
+      onRetry: () async => (await service()).retry(chapterId),
+      onRemove: () => confirmAndRemoveDownloads(context, ref, [chapterId]),
     );
   }
 }
 
 /// A chapter is "NEW" when it has a `dateUpload`, a previous refresh was
 /// recorded, and `dateUpload` is strictly after that baseline. Retained
-/// (and unit-tested) as a pure helper; the delta feed now shows only
-/// post-add chapters so a per-row pill is no longer rendered.
+/// (and unit-tested) as a pure helper; the feed shows only post-add
+/// chapters, so no per-row pill is rendered.
 bool isChapterNew(UpdatesRow row, DateTime? previousRefreshedAt) {
   final upload = row.chapter.dateUpload;
   if (upload == null || previousRefreshedAt == null) return false;
@@ -294,17 +540,14 @@ bool isChapterNew(UpdatesRow row, DateTime? previousRefreshedAt) {
 }
 
 class _UpdatesAppBarTitle extends StatelessWidget {
-  const _UpdatesAppBarTitle({required this.lastRefreshed});
+  const _UpdatesAppBarTitle({required this.subtitle});
 
-  final DateTime? lastRefreshed;
+  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final subtitle = lastRefreshed == null
-        ? t.updatesRefreshedNever
-        : t.updatesRefreshedAgo(_formatAgo(context, lastRefreshed!));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -324,8 +567,8 @@ class _UpdatesAppBarTitle extends StatelessWidget {
   }
 }
 
-/// Relative-time formatter shared by the AppBar subtitle and the row
-/// trailing. Localised "just now"; units stay numeric.
+/// Relative-time formatter shared by the AppBar subtitle and the rows.
+/// Localised "just now"; units stay numeric.
 String _formatAgo(BuildContext context, DateTime when) {
   final t = AppLocalizations.of(context);
   final diff = DateTime.now().difference(when);
@@ -338,62 +581,5 @@ String _formatAgo(BuildContext context, DateTime when) {
     return DateFormat.MMMd(locale).format(when);
   } catch (_) {
     return DateFormat.MMMd().format(when);
-  }
-}
-
-class _UpdatesEmptyState extends StatelessWidget {
-  const _UpdatesEmptyState({required this.onRefresh});
-
-  final Future<void> Function() onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return RefreshIndicator.adaptive(
-      onRefresh: onRefresh,
-      child: ListView(
-        // Keep pull-to-refresh reachable on a short list WITHOUT discarding
-        // the platform physics — a bare AlwaysScrollableScrollPhysics()
-        // replaced iOS's BouncingScrollPhysics, so this one list scrolled
-        // with Android clamping on iPhone while every other list bounced.
-        physics: const AlwaysScrollableScrollPhysics().applyTo(
-          ScrollConfiguration.of(context).getScrollPhysics(context),
-        ),
-        children: [
-          SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.6,
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.new_releases_outlined,
-                      size: 64,
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      t.updatesEmptyTitle,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      t.updatesEmptySubtitle,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

@@ -33,7 +33,12 @@ void main() {
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     container = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        // These dates are fixed; the feed's three-month window must not
+        // be measured from the real clock.
+        updatesCutoffProvider.overrideWithValue(DateTime(2025)),
+      ],
     );
   });
   tearDown(() {
@@ -81,8 +86,11 @@ void main() {
   // re-runs the query, which is the thing under test here.
   Future<int> badge() => container.refresh(unreadUpdatesCountProvider.future);
 
-  Future<int> feed() async =>
-      (await container.refresh(updatesProvider.future)).length;
+  /// The feed's UNREAD rows — read ones stay listed (dimmed), and the
+  /// badge is the part still waiting to be read.
+  Future<int> feed() async => (await container.refresh(
+    updatesProvider.future,
+  )).where((r) => !r.chapter.isRead).length;
 
   test('the badge counts exactly what the feed lists', () async {
     // The shape of a restored library: a long backlog the user never

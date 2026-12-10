@@ -200,26 +200,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
   Future<void> setChaptersRead(Iterable<int> chapterIds, bool isRead) async {
     final current = state.valueOrNull;
     if (current == null || chapterIds.isEmpty) return;
-    final ids = chapterIds.toList(growable: false);
-    await _db.transaction(() async {
-      await (_db.update(_db.chapters)..where((t) => t.id.isIn(ids))).write(
-        ChaptersCompanion(
-          isRead: Value(isRead),
-          lastReadAt: isRead ? Value(DateTime.now()) : const Value(null),
-          // Marking UNREAD also wipes reading progress — the partial
-          // progress bar clears and a re-read starts from the top.
-          // Marking read leaves scrollPosition untouched (absent).
-          scrollPosition: isRead ? const Value.absent() : const Value(0),
-        ),
-      );
-      // The reader resumes from the paragraph saved here before the
-      // fraction, so "from the top" has to clear it too.
-      if (!isRead) {
-        await (_db.delete(
-          _db.readingPositions,
-        )..where((t) => t.chapterId.isIn(ids))).go();
-      }
-    });
+    await markChaptersRead(_db, chapterIds, isRead);
     final chapters = await _readChapters(current.novel.id);
     if (_disposed) return;
     state = AsyncData<NovelDetailsState>((
@@ -240,10 +221,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
   ) async {
     final current = state.valueOrNull;
     if (current == null || chapterIds.isEmpty) return;
-    final ids = chapterIds.toList(growable: false);
-    await (_db.update(_db.chapters)..where((t) => t.id.isIn(ids))).write(
-      ChaptersCompanion(isBookmarked: Value(isBookmarked)),
-    );
+    await markChaptersBookmarked(_db, chapterIds, isBookmarked);
     final chapters = await _readChapters(current.novel.id);
     if (_disposed) return;
     state = AsyncData<NovelDetailsState>((

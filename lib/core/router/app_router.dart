@@ -6,6 +6,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../notifications/notification_routes.dart';
 import '../../features/browse/ui/browse_screen.dart';
 import '../../features/browse/ui/source_detail_screen.dart';
 import '../../features/downloads/ui/downloads_queue_screen.dart';
@@ -20,6 +21,7 @@ import '../../features/more/ui/more_screen.dart';
 import '../../features/local_source/ui/local_source_screen.dart';
 import '../../features/stats/ui/stats_screen.dart';
 import '../../features/upcoming/ui/upcoming_screen.dart';
+import '../../features/updates/ui/update_errors_screen.dart';
 import '../../features/novel_details/ui/novel_details_screen.dart';
 import '../../features/reader/ui/reader_screen.dart';
 import '../../features/search/ui/global_search_screen.dart';
@@ -137,6 +139,12 @@ GoRouter createAppRouter() {
       GoRoute(
         path: '/more/upcoming',
         builder: (_, _) => const UpcomingScreen(),
+      ),
+      // What the last library update could not check — from the Updates
+      // banner and the failure notification.
+      GoRoute(
+        path: kUpdateErrorsRoute,
+        builder: (_, _) => const UpdateErrorsScreen(),
       ),
       GoRoute(path: '/more/stats', builder: (_, _) => const StatsScreen()),
       GoRoute(path: '/more/about', builder: (_, _) => const AboutScreen()),

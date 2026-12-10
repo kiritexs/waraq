@@ -85,36 +85,48 @@ class ErrorState extends StatelessWidget {
 /// Empty state with the same layout as [ErrorState] but without the
 /// red-flag energy. Used when a fetch succeeded but the result list is
 /// empty (e.g., search with no matches).
+///
+/// With a [title] it is the two-line form a tab uses when it has nothing
+/// yet ("No new chapters" over what to do about it): a larger icon, the
+/// title, then [message] as the smaller line.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.message,
     this.icon = Icons.inbox_outlined,
+    this.title,
   });
 
   final String message;
   final IconData icon;
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final title = this.title;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
-              size: 56,
+              size: title == null ? 56 : 64,
               color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
             ),
             const SizedBox(height: AppSpacing.lg),
+            if (title != null) ...[
+              Text(title, style: text.titleMedium, textAlign: TextAlign.center),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             Text(
               message,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              style: (title == null ? text.bodyMedium : text.bodySmall)
+                  ?.copyWith(color: scheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
           ],

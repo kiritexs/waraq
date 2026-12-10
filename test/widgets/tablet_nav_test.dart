@@ -21,6 +21,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:novel/app.dart';
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import 'package:novel/features/updates/data/updates_providers.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/core/settings/nav_preferences.dart';
 import 'package:novel/widgets/nav_badges.dart';
@@ -46,7 +47,12 @@ void main() {
     await seedOnboarded(db);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          // Fixed 2026 dates: the Updates window must not be measured
+          // from the real clock.
+          updatesCutoffProvider.overrideWithValue(DateTime(2025)),
+        ],
         child: const NovelApp(),
       ),
     );

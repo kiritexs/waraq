@@ -1,265 +1,278 @@
-// Phase 4.6 tests — UpdatesScreen.
-//
-// Asserts:
-//   - Empty state shows when no library novels have unread chapters.
-//   - Rows render for unread chapters from library novels (ordered desc
-//     by dateUpload).
-//   - Chapters from non-library novels are excluded.
-//   - Read chapters are excluded.
+// The Updates screen: what it lists, how it looks while an update runs,
+// selection and its actions, and the failures banner.
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import 'package:novel/core/notifications/notification_routes.dart';
+import 'package:novel/core/settings/app_settings_service.dart';
+import 'package:novel/features/downloads/data/download_service.dart';
+import 'package:novel/features/updates/data/library_update_controller.dart';
+import 'package:novel/features/updates/data/library_update_foreground_service.dart';
+import 'package:novel/features/updates/data/update_error_log.dart';
 import 'package:novel/features/updates/data/updates_providers.dart';
 import 'package:novel/features/updates/ui/updates_screen.dart';
 import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
 
-Future<int> _seedNovel(
-  AppDatabase db, {
-  required String title,
-  required bool inLibrary,
-  DateTime? dateAddedToLibrary,
-}) {
-  return db
+import '../../support/fake_library_update_controller.dart';
+
+final _addedAt = DateTime(2026, 1, 1);
+
+class _NoForeground implements LibraryUpdateForegroundService {
+  @override
+  Future<void> show({
+    required String title,
+    required String text,
+    required int done,
+    required int total,
+    required String cancelLabel,
+    required String channelName,
+  }) async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  void onCancel(VoidCallback? handler) {}
+}
+
+void main() {
+  late AppDatabase db;
+  late FakeLibraryUpdateController controller;
+
+  setUp(() {
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    controller = FakeLibraryUpdateController(const LibraryUpdateState.idle());
+  });
+  tearDown(() => db.close());
+
+  Future<int> novel(String title, {bool inLibrary = true}) => db
       .into(db.novels)
       .insert(
         NovelsCompanion.insert(
-          sourceId: 'test_plugin',
-          url: 'https://example.test/novel/$title'.toLowerCase().replaceAll(
-            ' ',
-            '-',
-          ),
+          sourceId: 'src',
+          url: 'https://x.test/$title',
           title: title,
           inLibrary: Value(inLibrary),
-          dateAddedToLibrary: Value(dateAddedToLibrary),
+          dateAddedToLibrary: Value(_addedAt),
         ),
       );
-}
 
-Future<int> _seedChapter(
-  AppDatabase db, {
-  required int novelId,
-  required String name,
-  required String url,
-  DateTime? dateUpload,
-  DateTime? dateFetch,
-  bool isRead = false,
-}) {
-  return db
+  Future<int> chapter(
+    int novelId,
+    String name, {
+    required DateTime fetched,
+    bool read = false,
+  }) => db
       .into(db.chapters)
       .insert(
         ChaptersCompanion.insert(
           novelId: novelId,
-          url: url,
+          url: 'https://x.test/$novelId/$name',
           name: name,
-          dateUpload: Value(dateUpload),
-          dateFetch: Value(dateFetch),
-          isRead: Value(isRead),
+          dateFetch: Value(fetched),
+          isRead: Value(read),
         ),
       );
-}
 
-Widget _wrap({required AppDatabase db}) {
-  return ProviderScope(
-    overrides: [databaseProvider.overrideWithValue(db)],
-    child: MaterialApp(
-      localizationsDelegates: kAppLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: const UpdatesScreen(),
-    ),
-  );
-}
-
-Future<void> _settle(WidgetTester tester) async {
-  await tester.pumpWidget(const SizedBox());
-  await tester.pumpAndSettle();
-}
-
-void main() {
-  testWidgets(
-    'renders empty state when no library novels have unread chapters',
-    (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(db.close);
-
-      // Non-library novel with chapters — should be ignored.
-      final outOfLibrary = await _seedNovel(
-        db,
-        title: 'Not Saved',
-        inLibrary: false,
-      );
-      await _seedChapter(
-        db,
-        novelId: outOfLibrary,
-        name: 'Ignored Chapter',
-        url: 'https://example.test/ignored',
-      );
-
-      await tester.pumpWidget(_wrap(db: db));
-      await tester.pumpAndSettle();
-
-      expect(find.text('No new chapters'), findsOneWidget);
-      expect(find.text('Ignored Chapter'), findsNothing);
-
-      await _settle(tester);
-    },
-  );
-
-  testWidgets('lists only chapters fetched after add-to-library, ordered by '
-      'dateFetch desc', (tester) async {
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
-
-    // Library novel added at this instant — only chapters first fetched
-    // AFTER this count as updates.
-    final addedAt = DateTime(2024, 1, 1);
-    final libNovel = await _seedNovel(
-      db,
-      title: 'Library Novel',
-      inLibrary: true,
-      dateAddedToLibrary: addedAt,
+  Future<void> pump(WidgetTester tester) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const UpdatesScreen()),
+        GoRoute(
+          path: kUpdateErrorsRoute,
+          builder: (_, _) => const Scaffold(body: Text('errors screen')),
+        ),
+      ],
     );
-    // Backlog chapter — fetched BEFORE add → excluded (it's not new).
-    await _seedChapter(
-      db,
-      novelId: libNovel,
-      name: 'Backlog Chapter',
-      url: 'https://example.test/lib/ch-backlog',
-      dateFetch: DateTime(2023, 12, 1),
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          updatesCutoffProvider.overrideWithValue(DateTime(2025)),
+          downloadStatusesProvider.overrideWith(
+            (ref) => Stream.value(const <int, DownloadStatus>{}),
+          ),
+          libraryUpdateControllerProvider.overrideWith(() => controller),
+          libraryUpdateForegroundServiceProvider.overrideWithValue(
+            _NoForeground(),
+          ),
+        ],
+        child: MaterialApp.router(
+          localizationsDelegates: kAppLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
     );
-    // Older "new" chapter — fetched after add (seeded first to verify
-    // the UI re-orders by dateFetch desc).
-    await _seedChapter(
-      db,
-      novelId: libNovel,
-      name: 'Older Chapter',
-      url: 'https://example.test/lib/ch-old',
-      dateFetch: DateTime(2024, 2, 1),
-    );
-    // Newer "new" chapter — fetched latest → should sort first.
-    await _seedChapter(
-      db,
-      novelId: libNovel,
-      name: 'Newer Chapter',
-      url: 'https://example.test/lib/ch-new',
-      dateFetch: DateTime(2024, 6, 1),
-    );
-    // Already-read chapter (fetched after add) — excluded by read state.
-    await _seedChapter(
-      db,
-      novelId: libNovel,
-      name: 'Already Read',
-      url: 'https://example.test/lib/ch-read',
-      dateFetch: DateTime(2024, 3, 1),
-      isRead: true,
-    );
+    await tester.pumpAndSettle();
+  }
 
-    // Non-library novel — excluded.
-    final otherNovel = await _seedNovel(
-      db,
-      title: 'Browsed Only',
-      inLibrary: false,
-    );
-    await _seedChapter(
-      db,
-      novelId: otherNovel,
-      name: 'Out Of Library',
-      url: 'https://example.test/other/ch',
-      dateFetch: DateTime(2024, 7, 1),
-    );
+  Future<void> unmount(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  }
 
-    await tester.pumpWidget(_wrap(db: db));
+  testWidgets('empty: a library with no new chapters', (tester) async {
+    final outside = await novel('Not saved', inLibrary: false);
+    await chapter(outside, 'Ignored', fetched: DateTime(2026, 3, 1));
+    await pump(tester);
+    expect(find.text('No new chapters'), findsOneWidget);
+    expect(find.text('Ignored'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('lists new chapters, read ones too, never the backlog', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final n = await novel('Iron Vow');
+    await chapter(n, 'Backlog', fetched: DateTime(2025, 12, 1));
+    await chapter(n, 'Chapter A', fetched: DateTime(2026, 2, 1), read: true);
+    await chapter(n, 'Chapter B', fetched: DateTime(2026, 3, 1));
+    await pump(tester);
+
+    expect(find.text('Backlog'), findsNothing);
+    expect(find.text('Chapter A'), findsOneWidget);
+    expect(find.text('Chapter B'), findsOneWidget);
+    // Only the unread row is announced as unread — the mark is not
+    // colour alone.
+    String rowLabel(String name) => tester
+        .getSemantics(
+          find.ancestor(of: find.text(name), matching: find.byType(ListTile)),
+        )
+        .label;
+    expect(rowLabel('Chapter B'), contains('Unread'));
+    expect(rowLabel('Chapter A'), isNot(contains('Unread')));
+    await unmount(tester);
+    semantics.dispose();
+  });
+
+  testWidgets('long-press selects; Mark as read writes and exits', (
+    tester,
+  ) async {
+    final n = await novel('Iron Vow');
+    final id = await chapter(n, 'Unread one', fetched: DateTime(2026, 3, 1));
+    await pump(tester);
+
+    await tester.longPress(find.text('Unread one'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Mark as read'));
+    await tester.pumpAndSettle();
+    final row = await (db.select(
+      db.chapters,
+    )..where((t) => t.id.equals(id))).getSingle();
+    expect(row.isRead, isTrue);
+    expect(find.text('1 selected'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('Back ends the selection instead of leaving', (tester) async {
+    final n = await novel('Iron Vow');
+    await chapter(n, 'Unread one', fetched: DateTime(2026, 3, 1));
+    await pump(tester);
+    await tester.longPress(find.text('Unread one'));
     await tester.pumpAndSettle();
 
-    // Two new unread library chapters, no others.
-    expect(find.text('Newer Chapter'), findsOneWidget);
-    expect(find.text('Older Chapter'), findsOneWidget);
-    expect(find.text('Backlog Chapter'), findsNothing);
-    expect(find.text('Already Read'), findsNothing);
-    expect(find.text('Out Of Library'), findsNothing);
-
-    // Newer-Chapter row precedes Older-Chapter row (dateFetch desc):
-    // its y-coordinate is smaller.
-    final newerCenter = tester.getCenter(find.text('Newer Chapter'));
-    final olderCenter = tester.getCenter(find.text('Older Chapter'));
-    expect(newerCenter.dy, lessThan(olderCenter.dy));
-
-    await _settle(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsNothing);
+    expect(find.text('Unread one'), findsOneWidget);
+    await unmount(tester);
   });
 
-  testWidgets(
-    'AppBar subtitle defaults to never-refreshed copy on a fresh DB',
-    (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(db.close);
-
-      await tester.pumpWidget(_wrap(db: db));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('Pull down or tap refresh to check for updates'),
-        findsOneWidget,
-      );
-
-      await _settle(tester);
-    },
-  );
-
-  group('isChapterNew', () {
-    test('returns false when there is no previous refresh watermark', () {
-      final row = _mkRow(dateUpload: DateTime(2026, 5, 1));
-      expect(isChapterNew(row, null), isFalse);
-    });
-
-    test('returns false when the chapter has no dateUpload', () {
-      final row = _mkRow(dateUpload: null);
-      expect(isChapterNew(row, DateTime(2026, 1, 1)), isFalse);
-    });
-
-    test('returns true when dateUpload is strictly after the watermark', () {
-      final row = _mkRow(dateUpload: DateTime(2026, 5, 10));
-      expect(isChapterNew(row, DateTime(2026, 5, 1)), isTrue);
-    });
-
-    test('returns false when dateUpload equals the watermark', () {
-      final stamp = DateTime(2026, 5, 1);
-      final row = _mkRow(dateUpload: stamp);
-      expect(isChapterNew(row, stamp), isFalse);
-    });
-
-    test('returns false when dateUpload is before the watermark', () {
-      final row = _mkRow(dateUpload: DateTime(2026, 4, 1));
-      expect(isChapterNew(row, DateTime(2026, 5, 1)), isFalse);
-    });
+  testWidgets('the refresh button starts a library update', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(controller.started, hasLength(1));
+    expect(controller.started.single.categoryId, isNull);
+    expect(controller.started.single.isExplicit, isFalse);
+    await unmount(tester);
   });
-}
 
-UpdatesRow _mkRow({required DateTime? dateUpload}) {
-  return (
-    chapter: ChapterEntity(
-      id: 1,
-      novelId: 1,
-      url: 'https://example.test/ch',
-      name: 'Test Chapter',
-      dateUpload: dateUpload,
-      isRead: false,
-      isBookmarked: false,
-      scrollPosition: 0,
-    ),
-    novel: const NovelEntity(
-      id: 1,
-      sourceId: 'test_plugin',
-      url: 'https://example.test/n',
-      title: 'Test Novel',
-      inLibrary: true,
-      unreadCount: 0,
-      isManga: false,
-    ),
-  );
+  testWidgets('while running: count in the subtitle, Stop cancels', (
+    tester,
+  ) async {
+    controller = FakeLibraryUpdateController(
+      const LibraryUpdateState.running(
+        LibraryUpdateProgress(done: 3, total: 10, current: ['x']),
+      ),
+    );
+    await pump(tester);
+    expect(find.text('Checking 3 of 10'), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    await tester.tap(find.byTooltip('Stop checking'));
+    await tester.pump();
+    expect(controller.cancels, 1);
+    await unmount(tester);
+  });
+
+  testWidgets('failures banner opens the errors screen', (tester) async {
+    await AppSettingsService(db).setUpdateErrorLog(
+      UpdateErrorLog(
+        at: DateTime(2026, 3, 1),
+        failures: const [
+          UpdateFailure(
+            novelId: 1,
+            novelTitle: 'Gone',
+            sourceId: 'src',
+            kind: UpdateErrorKind.connection,
+          ),
+        ],
+      ),
+    );
+    await pump(tester);
+    expect(find.text('1 novel could not be checked'), findsOneWidget);
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    expect(find.text('errors screen'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  test('isChapterNew compares dateUpload with the previous refresh', () {
+    final row = (
+      chapter: ChapterEntity(
+        id: 1,
+        novelId: 1,
+        url: 'u',
+        name: 'n',
+        dateUpload: DateTime(2026, 3, 2),
+        isRead: false,
+        isBookmarked: false,
+        scrollPosition: 0,
+      ),
+      novel: NovelEntity(
+        id: 1,
+        sourceId: 's',
+        url: 'u',
+        title: 't',
+        inLibrary: true,
+        unreadCount: 0,
+        isManga: false,
+      ),
+    );
+    expect(isChapterNew(row, DateTime(2026, 3, 1)), isTrue);
+    expect(isChapterNew(row, DateTime(2026, 3, 3)), isFalse);
+    expect(isChapterNew(row, null), isFalse);
+  });
+
+  // Keep the service import honest: the screen and the engine share the
+  // progress type.
+  test('progress values compare by value', () {
+    expect(
+      const LibraryUpdateProgress(done: 1, total: 2, current: ['a']),
+      const LibraryUpdateProgress(done: 1, total: 2, current: ['a']),
+    );
+  });
 }

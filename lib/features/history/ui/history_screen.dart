@@ -39,6 +39,7 @@ import '../../../core/utils/logger.dart';
 import '../../../core/theme/theme_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/date_bucket_header.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_cover.dart';
 import '../../../widgets/swipe_reveal.dart';
@@ -347,13 +348,17 @@ class _HistorySlivers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final groups = _groupByBucket(entries);
+    // Newest read first, so the groups come out Today -> Earlier.
+    final groups = DateBucket.group(entries, (r) => r.history.readAt);
     return CustomScrollView(
       slivers: [
         for (final entry in groups.entries) ...[
           SliverPersistentHeader(
             pinned: true,
-            delegate: _BucketHeaderDelegate(bucket: entry.key),
+            delegate: DateBucketHeaderDelegate(
+              bucket: entry.key,
+              textScaler: MediaQuery.textScalerOf(context),
+            ),
           ),
           SliverList.builder(
             itemCount: entry.value.length,
@@ -374,105 +379,6 @@ class _HistorySlivers extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-
-  /// Bucket key by relative date. Insertion order is Today → Yesterday
-  /// → ThisWeek → Earlier — matches the desc-by-readAt sort of the
-  /// underlying query.
-  Map<_Bucket, List<HistoryRow>> _groupByBucket(List<HistoryRow> rows) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    // Calendar days, not 24-hour steps: the day a clock changes is 23 or
-    // 25 hours long, and `today - 24h` then lands at 01:00 or 23:00 —
-    // the first hour of yesterday went to "this week", or the last hour
-    // of the day before into "yesterday". Seen on the day after Egypt
-    // left daylight saving.
-    final yesterday = DateTime(now.year, now.month, now.day - 1);
-    final weekAgo = DateTime(now.year, now.month, now.day - 7);
-
-    final groups = <_Bucket, List<HistoryRow>>{};
-    for (final row in rows) {
-      final readAt = row.history.readAt;
-      final readDate = DateTime(readAt.year, readAt.month, readAt.day);
-      final bucket = !readDate.isBefore(today)
-          ? _Bucket.today
-          : !readDate.isBefore(yesterday)
-          ? _Bucket.yesterday
-          : !readDate.isBefore(weekAgo)
-          ? _Bucket.thisWeek
-          : _Bucket.earlier;
-      groups.putIfAbsent(bucket, () => []).add(row);
-    }
-    return groups;
-  }
-}
-
-enum _Bucket { today, yesterday, thisWeek, earlier }
-
-/// Pinned sliver header that displays the bucket label. Fixed extent
-/// keeps layout cheap — no measure pass per scroll tick.
-class _BucketHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _BucketHeaderDelegate({required this.bucket});
-
-  final _Bucket bucket;
-
-  static const double _extent = 36;
-
-  @override
-  double get minExtent => _extent;
-
-  @override
-  double get maxExtent => _extent;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return _HistorySectionHeader(bucket: bucket);
-  }
-
-  @override
-  bool shouldRebuild(covariant _BucketHeaderDelegate oldDelegate) {
-    return oldDelegate.bucket != bucket;
-  }
-}
-
-class _HistorySectionHeader extends StatelessWidget {
-  const _HistorySectionHeader({required this.bucket});
-
-  final _Bucket bucket;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final label = switch (bucket) {
-      _Bucket.today => t.historyGroupToday,
-      _Bucket.yesterday => t.historyGroupYesterday,
-      _Bucket.thisWeek => t.historyGroupThisWeek,
-      _Bucket.earlier => t.historyGroupEarlier,
-    };
-    return Container(
-      width: double.infinity,
-      // Opaque surface — rows scrolling underneath the pinned header
-      // need to be masked, not show through.
-      color: scheme.surfaceContainerHighest,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.sm,
-      ),
-      alignment: AlignmentDirectional.centerStart,
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
-          letterSpacing: 0.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
     );
   }
 }

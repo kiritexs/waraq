@@ -43,7 +43,10 @@ import '../../../widgets/plugin_error_banner.dart';
 import '../../../widgets/plugin_icon.dart';
 import '../../../widgets/swipe_reveal.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
+import '../../../widgets/chapter_selection_bars.dart';
 import '../../downloads/data/download_service.dart';
+import '../../downloads/ui/chapter_download_button.dart';
+import '../../downloads/ui/remove_downloads.dart';
 import '../../reader/data/reader_notifier.dart' show textDirectionForLanguage;
 import '../../webview/ui/site_webview_screen.dart';
 import '../data/novel_details_notifier.dart';
@@ -367,28 +370,12 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
   }
 
   Future<void> _applyDeleteFromSelection() async {
-    final t = AppLocalizations.of(context);
-    final ids = _selectedChapterIds.toList(growable: false);
-    final confirmed = await showAdaptiveDestructiveDialog(
-      context: context,
-      title: t.chapterDownloadRemoveConfirmTitle,
-      message: t.chapterDownloadRemoveConfirmBody,
-      destructiveLabel: t.chapterDownloadRemove,
+    await confirmAndRemoveDownloads(
+      context,
+      ref,
+      _selectedChapterIds.toList(growable: false),
+      onConfirmed: _exitSelection,
     );
-    if (confirmed != true) return;
-    if (!mounted) return; // dialog await — screen may have popped
-    _exitSelection();
-    final svc = await ref.read(downloadServiceProvider.future);
-    for (var i = 0; i < ids.length; i++) {
-      await svc.remove(ids[i]);
-      // Yield between removals so the UI can draw and stay touchable.
-      // Each one deletes a file, and on Android that is a content-provider
-      // round trip — a few hundred selected chapters ran the whole chain
-      // without ever returning to the event loop, which is
-      // indistinguishable from the app having hung. Same reason the
-      // library refresh yields between novels.
-      if (i < ids.length - 1) await Future<void>.delayed(Duration.zero);
-    }
   }
 
   Future<void> _downloadOne(int chapterId) async {
@@ -407,17 +394,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
   }
 
   Future<void> _removeDownload(int chapterId) async {
-    final t = AppLocalizations.of(context);
-    final confirmed = await showAdaptiveDestructiveDialog(
-      context: context,
-      title: t.chapterDownloadRemoveConfirmTitle,
-      message: t.chapterDownloadRemoveConfirmBody,
-      destructiveLabel: t.chapterDownloadRemove,
-    );
-    if (confirmed != true) return;
-    if (!mounted) return; // dialog await — screen may have popped
-    final svc = await ref.read(downloadServiceProvider.future);
-    await svc.remove(chapterId);
+    await confirmAndRemoveDownloads(context, ref, [chapterId]);
   }
 
   /// Bulk-download the next unread, not-yet-downloaded chapters in reading
@@ -940,41 +917,15 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
   /// Download) live in the `BottomAppBar` (see [_buildSelectionBottomBar])
   /// where they fit better on mobile + tablet + desktop without
   /// crowding the top bar.
-  AppBar _buildSelectionAppBar(
+  PreferredSizeWidget _buildSelectionAppBar(
     BuildContext context,
     List<ChapterEntity> chapters,
   ) {
-    final t = AppLocalizations.of(context);
-    return AppBar(
-      leading: IconButton(
-        icon: const Icon(Icons.close),
-        tooltip: t.chapterSelectionExit,
-        onPressed: _exitSelection,
-      ),
-      title: Text(t.chapterSelectionTitle(_selectedChapterIds.length)),
-      actions: [
-        PopupMenuButton<_SelectionOverflowAction>(
-          icon: const Icon(Icons.more_vert),
-          onSelected: (action) {
-            switch (action) {
-              case _SelectionOverflowAction.selectAll:
-                _selectAll(chapters);
-              case _SelectionOverflowAction.invertSelection:
-                _invertSelection(chapters);
-            }
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              value: _SelectionOverflowAction.selectAll,
-              child: Text(t.chapterSelectionSelectAll),
-            ),
-            PopupMenuItem(
-              value: _SelectionOverflowAction.invertSelection,
-              child: Text(t.chapterSelectionInvert),
-            ),
-          ],
-        ),
-      ],
+    return ChapterSelectionAppBar(
+      count: _selectedChapterIds.length,
+      onExit: _exitSelection,
+      onSelectAll: () => _selectAll(chapters),
+      onInvert: () => _invertSelection(chapters),
     );
   }
 
@@ -986,74 +937,31 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     BuildContext context,
     List<ChapterEntity> chapters,
   ) {
-    final t = AppLocalizations.of(context);
     final selectedChapters = chapters
         .where((c) => _selectedChapterIds.contains(c.id))
         .toList(growable: false);
-    final allBookmarked =
-        selectedChapters.isNotEmpty &&
-        selectedChapters.every((c) => c.isBookmarked);
-    final canMarkPrevious = _selectedChapterIds.length == 1;
-
     final statuses =
         ref.watch(downloadStatusesProvider).valueOrNull ??
         const <int, DownloadStatus>{};
-    final allDownloaded =
-        selectedChapters.isNotEmpty &&
-        selectedChapters.every((c) => statuses[c.id] == DownloadStatus.done);
-
-    return BottomAppBar(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          IconButton(
-            icon: const Icon(Icons.check_circle_outline),
-            tooltip: t.chapterActionMarkRead,
-            onPressed: () => _applyMarkRead(true),
-          ),
-          IconButton(
-            icon: const Icon(Icons.visibility_off_outlined),
-            tooltip: t.chapterActionMarkUnread,
-            onPressed: () => _applyMarkRead(false),
-          ),
-          IconButton(
-            icon: Icon(
-              allBookmarked
-                  ? Icons.bookmark_remove_outlined
-                  : Icons.bookmark_add_outlined,
-            ),
-            tooltip: allBookmarked
-                ? t.chapterActionUnbookmark
-                : t.chapterActionBookmark,
-            onPressed: () => _applyBookmark(!allBookmarked),
-          ),
-          IconButton(
-            icon: const Icon(Icons.checklist_outlined),
-            tooltip: t.chapterActionMarkPreviousRead,
-            onPressed: canMarkPrevious ? _applyMarkPreviousFromSelection : null,
-          ),
-          if (allDownloaded)
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: t.chapterDownloadRemove,
-              onPressed: _applyDeleteFromSelection,
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.download_outlined),
-              tooltip: t.chapterActionDownload,
-              onPressed: () => _applyDownloadFromSelection(statuses),
-            ),
-        ],
-      ),
+    return ChapterSelectionActionBar(
+      allBookmarked:
+          selectedChapters.isNotEmpty &&
+          selectedChapters.every((c) => c.isBookmarked),
+      allDownloaded:
+          selectedChapters.isNotEmpty &&
+          selectedChapters.every((c) => statuses[c.id] == DownloadStatus.done),
+      onMarkRead: () => _applyMarkRead(true),
+      onMarkUnread: () => _applyMarkRead(false),
+      onBookmark: _applyBookmark,
+      showMarkPrevious: true,
+      onMarkPrevious: _selectedChapterIds.length == 1
+          ? _applyMarkPreviousFromSelection
+          : null,
+      onDownload: () => _applyDownloadFromSelection(statuses),
+      onRemoveDownloads: _applyDeleteFromSelection,
     );
   }
 }
-
-/// Selection-mode overflow menu items. "Mark previous as read" used to
-/// live here in v2 but moved to the BottomAppBar in v3 — keeping the
-/// overflow short (Select all + Invert).
-enum _SelectionOverflowAction { selectAll, invertSelection }
 
 // ─── Header (cover + metadata + add-to-library) ──────────────────────
 
@@ -1709,84 +1617,13 @@ class _ChapterRow extends StatelessWidget {
 
   Widget? _buildDownloadIcon(BuildContext context, ColorScheme scheme) {
     if (onDownload == null) return null; // selection mode hides the icon
-    final t = AppLocalizations.of(context);
-    switch (downloadStatus) {
-      case null:
-        return IconButton(
-          icon: const Icon(Icons.download_outlined),
-          iconSize: 20,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          color: scheme.onSurfaceVariant,
-          tooltip: t.chapterActionDownload,
-          onPressed: onDownload,
-        );
-      case DownloadStatus.paused:
-        return IconButton(
-          icon: const Icon(Icons.pause_circle_outline),
-          iconSize: 20,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          color: scheme.onSurfaceVariant,
-          tooltip: t.chapterDownloadPaused,
-          // Tapping a paused row re-downloads it, which is what the
-          // download affordance means everywhere else on this screen.
-          onPressed: onDownload,
-        );
-      case DownloadStatus.queued:
-        return IconButton(
-          icon: const Icon(Icons.hourglass_top_outlined),
-          iconSize: 20,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          color: scheme.primary,
-          tooltip: t.chapterDownloadQueued,
-          onPressed: onCancelDownload,
-        );
-      case DownloadStatus.downloading:
-        return IconButton(
-          icon: const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          iconSize: 20,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          tooltip: t.chapterDownloadDownloading,
-          onPressed: onCancelDownload,
-        );
-      case DownloadStatus.done:
-        return IconButton(
-          icon: const Icon(Icons.download_done),
-          iconSize: 20,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          color: scheme.primary,
-          tooltip: t.chapterDownloadRemove,
-          onPressed: onRemoveDownload,
-        );
-      case DownloadStatus.failed:
-        return IconButton(
-          icon: const Icon(Icons.error_outline),
-          iconSize: 20,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          color: scheme.error,
-          tooltip: t.chapterDownloadRetry,
-          onPressed: onRetryDownload,
-        );
-      case DownloadStatus.cancelled:
-        return IconButton(
-          icon: const Icon(Icons.refresh),
-          iconSize: 20,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          color: scheme.onSurfaceVariant,
-          tooltip: t.chapterDownloadRetry,
-          onPressed: onRetryDownload,
-        );
-    }
+    return ChapterDownloadButton(
+      status: downloadStatus,
+      onDownload: onDownload,
+      onCancel: onCancelDownload,
+      onRetry: onRetryDownload,
+      onRemove: onRemoveDownload,
+    );
   }
 
   static String _formatDate(BuildContext context, DateTime date) {

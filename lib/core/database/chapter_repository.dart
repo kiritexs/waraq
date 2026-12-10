@@ -135,3 +135,47 @@ Future<void> upsertChapters(
 
   await (db.delete(db.chapters)..where((c) => c.id.isIn(finalPrune))).go();
 }
+
+/// Marks [chapterIds] read or unread — the one write behind every "Mark
+/// as read" in the app (Novel Details, Updates).
+///
+/// Read stamps `lastReadAt`; unread clears it AND the reading progress —
+/// the scroll fraction and the saved paragraph the reader resumes from —
+/// so a re-read starts from the top. No `history_entries` row: marking
+/// from a list is not the same signal as opening a chapter in the reader.
+Future<void> markChaptersRead(
+  AppDatabase db,
+  Iterable<int> chapterIds,
+  bool isRead,
+) async {
+  final ids = chapterIds.toList(growable: false);
+  if (ids.isEmpty) return;
+  await db.transaction(() async {
+    await (db.update(db.chapters)..where((t) => t.id.isIn(ids))).write(
+      ChaptersCompanion(
+        isRead: Value(isRead),
+        lastReadAt: isRead ? Value(DateTime.now()) : const Value(null),
+        // Marking read leaves the progress untouched (absent).
+        scrollPosition: isRead ? const Value.absent() : const Value(0),
+      ),
+    );
+    if (!isRead) {
+      await (db.delete(
+        db.readingPositions,
+      )..where((t) => t.chapterId.isIn(ids))).go();
+    }
+  });
+}
+
+/// Bookmarks or un-bookmarks [chapterIds].
+Future<void> markChaptersBookmarked(
+  AppDatabase db,
+  Iterable<int> chapterIds,
+  bool isBookmarked,
+) async {
+  final ids = chapterIds.toList(growable: false);
+  if (ids.isEmpty) return;
+  await (db.update(db.chapters)..where((t) => t.id.isIn(ids))).write(
+    ChaptersCompanion(isBookmarked: Value(isBookmarked)),
+  );
+}
