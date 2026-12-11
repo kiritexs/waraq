@@ -143,5 +143,51 @@ void main() {
       expect(partial.failures, hasLength(1));
       expect(partial.failures.single.kind, UpdateErrorKind.timeout);
     });
+
+    test('dismissing replaces the seen set, never adds to it', () async {
+      UpdateFailure f(int id) => UpdateFailure(
+        novelId: id,
+        novelTitle: '$id',
+        sourceId: 's',
+        kind: UpdateErrorKind.connection,
+      );
+      Future<Set<int>> seen() => settings.watchDismissedUpdateFailures().first;
+      expect(await seen(), isEmpty);
+      await settings.dismissUpdateFailures([f(1), f(2)]);
+      expect(await seen(), {1, 2});
+      // 1 recovered; the next dismissal is of 2 alone — so 1 failing
+      // again later is news again.
+      await settings.dismissUpdateFailures([f(2)]);
+      expect(await seen(), {2});
+    });
+
+    test('a corrupt seen set reads as nothing seen', () async {
+      await settings.set(AppSettingKeys.libraryUpdateErrorsDismissed, '{x');
+      expect(await settings.watchDismissedUpdateFailures().first, isEmpty);
+      await settings.set(
+        AppSettingKeys.libraryUpdateErrorsDismissed,
+        '[1,"2",null,3]',
+      );
+      expect(await settings.watchDismissedUpdateFailures().first, {1, 3});
+    });
+  });
+
+  test('only a failing novel not yet seen is news', () {
+    UpdateErrorLog log(List<int> ids) => UpdateErrorLog(
+      at: DateTime(2026),
+      failures: [
+        for (final id in ids)
+          UpdateFailure(
+            novelId: id,
+            novelTitle: '$id',
+            sourceId: 's',
+            kind: UpdateErrorKind.timeout,
+          ),
+      ],
+    );
+    expect(hasUnseenUpdateFailures(log([1]), const {}), isTrue);
+    expect(hasUnseenUpdateFailures(log([1]), const {1}), isFalse);
+    expect(hasUnseenUpdateFailures(log([1, 2]), const {1}), isTrue);
+    expect(hasUnseenUpdateFailures(log([]), const {}), isFalse);
   });
 }

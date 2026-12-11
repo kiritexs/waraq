@@ -2854,5 +2854,9 @@
         "type": "int"
       }
     }
+  },
+  "updatesDismissErrors": "Dismiss",
+  "@updatesDismissErrors": {
+    "description": "Button on the Updates failures banner: hides it until a different novel fails."
   }
 }

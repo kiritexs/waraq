@@ -61,6 +61,8 @@ void main() {
     'library_update_lease':
         "another device's running update — blocks updates here until stale",
     'library_update_errors': "another device's failures, shown as this one's",
+    'library_update_errors_dismissed':
+        'autoincrement novel ids — would silence failures of other novels',
   };
 
   test('the device-local set covers all of them', () {

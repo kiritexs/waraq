@@ -134,6 +134,8 @@ const Set<String> kDeviceLocalSettingKeys = {
   // failed on its last run here.
   'library_update_lease',
   'library_update_errors',
+  // Novel ids — autoincrement, so on another device they name other novels.
+  'library_update_errors_dismissed',
   // Both mean "hide anything I have not downloaded". Restored onto a
   // device with no downloads yet, a restore that just reported "412
   // novels" opens on an empty library — the same "it looks like the

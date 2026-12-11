@@ -279,6 +279,58 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('Dismiss puts the banner away until a DIFFERENT novel fails', (
+    tester,
+  ) async {
+    // The report from the phone: the banner over sources the user keeps
+    // knowingly (dead, Cloudflare-walled) never went away — every refresh
+    // failed them again.
+    UpdateFailure failure(int id) => UpdateFailure(
+      novelId: id,
+      novelTitle: 'Novel $id',
+      sourceId: 'dead',
+      kind: UpdateErrorKind.connection,
+    );
+    final settings = AppSettingsService(db);
+    Future<void> logged(DateTime at, List<UpdateFailure> failures) async {
+      await tester.runAsync(
+        () => settings.setUpdateErrorLog(
+          UpdateErrorLog(at: at, failures: failures),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await settings.setUpdateErrorLog(
+      UpdateErrorLog(at: DateTime(2026, 3, 1), failures: [failure(1)]),
+    );
+    await pump(tester);
+    expect(find.text('1 novel could not be checked'), findsOneWidget);
+    expect(find.byTooltip('Update errors'), findsNothing);
+
+    await tester.tap(find.text('Dismiss'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('1 novel could not be checked'), findsNothing);
+    // Still reachable, quietly.
+    expect(find.byTooltip('Update errors'), findsOneWidget);
+
+    // The next update fails the same novel again: nothing new to say.
+    await logged(DateTime(2026, 3, 2), [failure(1)]);
+    expect(find.text('1 novel could not be checked'), findsNothing);
+
+    // A novel that had been fine starts failing: that is news.
+    await logged(DateTime(2026, 3, 3), [failure(1), failure(2)]);
+    expect(find.text('2 novels could not be checked'), findsOneWidget);
+    expect(find.byTooltip('Update errors'), findsNothing);
+
+    // Everything recovers: no banner, and no shortcut to an empty list.
+    await logged(DateTime(2026, 3, 4), const []);
+    expect(find.byType(MaterialBanner), findsNothing);
+    expect(find.byTooltip('Update errors'), findsNothing);
+    await unmount(tester);
+  });
+
   test('isChapterNew compares dateUpload with the previous refresh', () {
     final row = (
       chapter: ChapterEntity(

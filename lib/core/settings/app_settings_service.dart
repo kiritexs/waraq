@@ -589,6 +589,11 @@ class AppSettingKeys {
   /// The last update's failures (see `update_error_log.dart`).
   static const String libraryUpdateErrors = 'library_update_errors';
 
+  /// The novels whose failures the user has already seen and dismissed,
+  /// so the same dead sources stop raising the Updates banner.
+  static const String libraryUpdateErrorsDismissed =
+      'library_update_errors_dismissed';
+
   /// Per-category notification opt-outs, independent of the OS grant.
   static const String notifyNewChapters = 'notify_new_chapters';
   static const String notifyDownloads = 'notify_downloads';
@@ -642,7 +647,11 @@ class AppSettingsService {
     final query = (_db.select(_db.appSettings)
       ..where((t) => t.key.equals(key))
       ..limit(1));
-    return query.watchSingleOrNull().map((row) => row?.value);
+    // Drift re-runs a query on ANY write to its table, so without
+    // `distinct` every setting re-emits whenever any other one is
+    // written — and a listener that writes a setting in response to
+    // another (the errors screen marking the log as seen) loops forever.
+    return query.watchSingleOrNull().map((row) => row?.value).distinct();
   }
 
   // ─── Typed accessors ───────────────────────────────────────────────

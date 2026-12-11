@@ -17,6 +17,8 @@
 //   - and, beyond Mihon, the last update's failures are a banner here that
 //     opens the errors screen, instead of a text file in another app.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -240,6 +242,7 @@ class _UpdatesAppBar extends ConsumerWidget implements PreferredSizeWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final lastRefreshed = ref.watch(lastRefreshedAtProvider).valueOrNull;
+    final failureSummary = ref.watch(updateFailuresSummaryProvider);
     final progress = update.progress;
     return AppBar(
       toolbarHeight: _toolbarHeight,
@@ -255,6 +258,16 @@ class _UpdatesAppBar extends ConsumerWidget implements PreferredSizeWidget {
         },
       ),
       actions: [
+        // The banner was dismissed but the list is still worth reaching:
+        // a quiet way back to it, never a second warning.
+        if (!update.isRunning &&
+            (failureSummary?.failures.isNotEmpty ?? false) &&
+            !failureSummary!.unseen)
+          IconButton(
+            icon: const Icon(Icons.sync_problem_outlined),
+            tooltip: t.updateErrorsTitle,
+            onPressed: () => context.push(kUpdateErrorsRoute),
+          ),
         IconButton(
           icon: const Icon(Icons.calendar_month_outlined),
           tooltip: t.moreUpcoming,
@@ -314,9 +327,12 @@ class _UpdatesList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final failures = showErrors
-        ? (ref.watch(updateErrorLogProvider).valueOrNull?.failures.length ?? 0)
-        : 0;
+    final summary = showErrors
+        ? ref.watch(updateFailuresSummaryProvider)
+        : null;
+    final failures = summary != null && summary.unseen
+        ? summary.failures
+        : const <UpdateFailure>[];
     final selecting = selected.isNotEmpty;
     // A bare AlwaysScrollable would swap iOS's bouncing physics for
     // Android's clamping; applying the platform's keeps both, and keeps
@@ -327,8 +343,8 @@ class _UpdatesList extends ConsumerWidget {
     return CustomScrollView(
       physics: physics,
       slivers: [
-        if (failures > 0)
-          SliverToBoxAdapter(child: _FailuresBanner(count: failures)),
+        if (failures.isNotEmpty)
+          SliverToBoxAdapter(child: _FailuresBanner(failures: failures)),
         if (rows.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -378,14 +394,15 @@ class _UpdatesList extends ConsumerWidget {
   }
 }
 
-/// "N novels could not be checked" with a way to see them.
-class _FailuresBanner extends StatelessWidget {
-  const _FailuresBanner({required this.count});
+/// "N novels could not be checked" with a way to see them, or to put
+/// the warning away until something else fails.
+class _FailuresBanner extends ConsumerWidget {
+  const _FailuresBanner({required this.failures});
 
-  final int count;
+  final List<UpdateFailure> failures;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return MaterialBanner(
@@ -395,10 +412,21 @@ class _FailuresBanner extends StatelessWidget {
         color: scheme.onErrorContainer,
       ),
       content: Text(
-        t.notificationSweepFailedBody(count),
+        t.notificationSweepFailedBody(failures.length),
         style: TextStyle(color: scheme.onErrorContainer),
       ),
       actions: [
+        TextButton(
+          onPressed: () => unawaited(
+            ref
+                .read(appSettingsServiceProvider)
+                .dismissUpdateFailures(failures)
+                .catchError(
+                  (Object e) => log.w('[updates] dismiss failed: $e'),
+                ),
+          ),
+          child: Text(t.updatesDismissErrors),
+        ),
         TextButton(
           onPressed: () => context.push(kUpdateErrorsRoute),
           child: Text(t.updatesViewErrors),
@@ -532,7 +560,10 @@ class _CoverButton extends StatelessWidget {
     // The 44 dp cover sits in a 48 dp slot either way, so the row does not
     // shift when selection mode switches the tap off — and the tap target
     // meets the 48 dp floor.
-    final slot = SizedBox(width: kMinInteractiveDimension, child: Center(child: cover));
+    final slot = SizedBox(
+      width: kMinInteractiveDimension,
+      child: Center(child: cover),
+    );
     if (!enabled) return slot;
     return Semantics(
       button: true,

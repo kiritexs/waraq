@@ -6,12 +6,16 @@
 // exception's text), each novel one tap from its page, and the lot one
 // tap from a re-check of just those novels.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/logger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_info_note.dart';
@@ -23,11 +27,34 @@ import '../data/library_update_rules.dart';
 import '../data/update_error_log.dart';
 import 'start_library_update.dart';
 
-class UpdateErrorsScreen extends ConsumerWidget {
+class UpdateErrorsScreen extends ConsumerStatefulWidget {
   const UpdateErrorsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<UpdateErrorsScreen> createState() => _UpdateErrorsScreenState();
+}
+
+class _UpdateErrorsScreenState extends ConsumerState<UpdateErrorsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Reading the list is seeing it: the Updates banner, which only said
+    // "go and look", goes down — however the user got here (banner,
+    // notification, snackbar).
+    ref.listenManual(updateErrorLogProvider, (_, next) {
+      final failures = next.valueOrNull?.failures;
+      if (failures == null || failures.isEmpty) return;
+      unawaited(
+        ref
+            .read(appSettingsServiceProvider)
+            .dismissUpdateFailures(failures)
+            .catchError((Object e) => log.w('[updates] mark seen failed: $e')),
+      );
+    }, fireImmediately: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final log = ref.watch(updateErrorLogProvider);
     final running = ref.watch(
@@ -43,9 +70,7 @@ class UpdateErrorsScreen extends ConsumerWidget {
             TextButton(
               // While an update runs this list is about to be replaced;
               // a second one would only be refused.
-              onPressed: running
-                  ? null
-                  : () => _checkAgain(context, ref, failures),
+              onPressed: running ? null : () => _checkAgain(failures),
               child: Text(t.updateErrorsCheckAgain),
             ),
         ],
@@ -71,11 +96,7 @@ class UpdateErrorsScreen extends ConsumerWidget {
 
   /// Re-checks exactly these novels, then goes back to Updates, where the
   /// update's progress shows.
-  Future<void> _checkAgain(
-    BuildContext context,
-    WidgetRef ref,
-    List<UpdateFailure> failures,
-  ) async {
+  Future<void> _checkAgain(List<UpdateFailure> failures) async {
     final router = GoRouter.of(context);
     await startLibraryUpdate(
       context,

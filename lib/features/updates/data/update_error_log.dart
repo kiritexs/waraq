@@ -210,6 +210,33 @@ extension UpdateErrorLogStore on AppSettingsService {
 
   Stream<UpdateErrorLog> watchUpdateErrorLog() =>
       watch(AppSettingKeys.libraryUpdateErrors).map(UpdateErrorLog.decode);
+
+  /// Marks [failures] as seen: the banner stays down until a novel that
+  /// is NOT among them fails. Replaces, never adds to, the seen set — a
+  /// novel that recovers and later fails again is news again.
+  Future<void> dismissUpdateFailures(Iterable<UpdateFailure> failures) => set(
+    AppSettingKeys.libraryUpdateErrorsDismissed,
+    jsonEncode(({for (final f in failures) f.novelId}.toList()..sort())),
+  );
+
+  Stream<Set<int>> watchDismissedUpdateFailures() =>
+      watch(AppSettingKeys.libraryUpdateErrorsDismissed).map(_decodeIds);
+}
+
+/// Unreadable means nothing dismissed: the banner showing once more is the
+/// safe way to be wrong.
+Set<int> _decodeIds(String? raw) {
+  if (raw == null || raw.isEmpty) return const {};
+  try {
+    final json = jsonDecode(raw);
+    return {
+      if (json is List)
+        for (final id in json)
+          if (id is int) id,
+    };
+  } on FormatException {
+    return const {};
+  }
 }
 
 /// The last update's failures, live — the Updates banner and the errors
@@ -217,3 +244,28 @@ extension UpdateErrorLogStore on AppSettingsService {
 final updateErrorLogProvider = StreamProvider<UpdateErrorLog>(
   (ref) => ref.watch(appSettingsServiceProvider).watchUpdateErrorLog(),
 );
+
+final dismissedUpdateFailuresProvider = StreamProvider<Set<int>>(
+  (ref) => ref.watch(appSettingsServiceProvider).watchDismissedUpdateFailures(),
+);
+
+/// Whether the last update's failures hold anything the user has not
+/// seen. Mihon re-notifies on every run; a banner that does that over
+/// sources the user knowingly keeps (dead, Cloudflare-walled) is a
+/// warning that stops being read — so only a NEW failing novel raises it.
+bool hasUnseenUpdateFailures(UpdateErrorLog log, Set<int> dismissed) =>
+    log.failures.any((f) => !dismissed.contains(f.novelId));
+
+/// The last update's failures as the Updates screen shows them; null
+/// until both halves have loaded, so the banner never flashes up and
+/// straight back down.
+final updateFailuresSummaryProvider =
+    Provider<({List<UpdateFailure> failures, bool unseen})?>((ref) {
+      final log = ref.watch(updateErrorLogProvider).valueOrNull;
+      final dismissed = ref.watch(dismissedUpdateFailuresProvider).valueOrNull;
+      if (log == null || dismissed == null) return null;
+      return (
+        failures: log.failures,
+        unseen: hasUnseenUpdateFailures(log, dismissed),
+      );
+    });

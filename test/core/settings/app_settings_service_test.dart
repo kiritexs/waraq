@@ -58,6 +58,25 @@ void main() {
         }
       },
     );
+
+    test('watch stays quiet while OTHER keys are written', () async {
+      // Drift re-runs the query on any write to the table. Re-emitting
+      // the same value made a listener that writes a setting in response
+      // to another loop forever (the errors screen marking its log seen).
+      final svc = _make();
+      await svc.set('locale', 'ar');
+      final seen = <String?>[];
+      final sub = svc.watch('locale').listen(seen.add);
+      await pumpEventQueue();
+      await svc.set('other', '1');
+      await svc.set('other', '2');
+      await pumpEventQueue();
+      expect(seen, ['ar']);
+      await svc.set('locale', 'en');
+      await pumpEventQueue();
+      expect(seen, ['ar', 'en']);
+      await sub.cancel();
+    });
   });
 
   group('AppSettingsService — failing sources', () {

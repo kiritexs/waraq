@@ -4507,6 +4507,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{Nothing to check: smart update skipped 1 novel} other{Nothing to check: smart update skipped {count} novels}}'**
   String libraryUpdateAllSkipped(int count);
+
+  /// Button on the Updates failures banner: hides it until a different novel fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get updatesDismissErrors;
 }
 
 class _AppLocalizationsDelegate

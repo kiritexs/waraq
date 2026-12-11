@@ -19,6 +19,8 @@ import 'package:novel/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_library_update_controller.dart';
 
+import '../../support/real_async.dart';
+
 void main() {
   late AppDatabase db;
   late FakeLibraryUpdateController controller;
@@ -109,6 +111,21 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('opening the list counts as seeing it', (tester) async {
+    // However the user got here — banner, notification, snackbar — the
+    // Updates banner has said all it had to.
+    await seedLog();
+    await pump(tester);
+    // The write starts on the test's fake clock: pump it through before
+    // reading, or the read queues behind it forever.
+    await settleWithRealWork(tester);
+    final dismissed = await tester.runAsync(
+      () => AppSettingsService(db).watchDismissedUpdateFailures().first,
+    );
+    expect(dismissed, {1, 2, 3});
+    await unmount(tester);
+  });
 
   testWidgets('no errors: says so', (tester) async {
     await pump(tester);
