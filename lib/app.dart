@@ -176,6 +176,24 @@ class _NovelAppState extends ConsumerState<NovelApp>
     final context = _messengerKey.currentContext;
     if (messenger == null || context == null) return;
     final t = AppLocalizations.of(context);
+    if (!outcome.crashed && outcome.allSkipped) {
+      // Not an error: the refresh worked and found every novel skipped.
+      // Say so, and where the rules are.
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(t.libraryUpdateAllSkipped(outcome.skipped)),
+            action: SnackBarAction(
+              label: t.settingsTitle,
+              onPressed: () => unawaited(
+                _router.push<void>('/more/settings/notifications'),
+              ),
+            ),
+          ),
+        );
+      return;
+    }
     messenger.showErrorSnackBar(
       SnackBar(
         content: Text(

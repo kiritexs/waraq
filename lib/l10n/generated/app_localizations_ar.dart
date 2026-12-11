@@ -2614,4 +2614,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get libraryUpdateCrashed => 'توقّف التحديث بسبب خطأ.';
+
+  @override
+  String libraryUpdateAllSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'لا شيء للتحقق منه: تخطّى التحديث الذكي $count رواية',
+      many: 'لا شيء للتحقق منه: تخطّى التحديث الذكي $count رواية',
+      few: 'لا شيء للتحقق منه: تخطّى التحديث الذكي $count روايات',
+      two: 'لا شيء للتحقق منه: تخطّى التحديث الذكي روايتين',
+      one: 'لا شيء للتحقق منه: تخطّى التحديث الذكي رواية واحدة',
+      zero: 'لا شيء للتحقق منه',
+    );
+    return '$_temp0';
+  }
 }

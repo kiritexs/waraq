@@ -40,6 +40,8 @@ void main() {
         're-attaches downloads',
     'updates_last_refreshed_at': 'a watermark from a sweep that never ran here',
     'updates_previous_refreshed_at': 'the same, for the NEW markers',
+    'updates_seen_at':
+        "another device's last look at Updates — hides this one's badge",
     'security_app_lock_mode':
         'locks a device that has no enrolled credential, permanently',
     'onboarding_done':

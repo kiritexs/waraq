@@ -409,6 +409,12 @@ class AppSettingKeys {
   static const String updatesPreviousRefreshedAt =
       'updates_previous_refreshed_at';
 
+  /// When the user last looked at the Updates tab (ISO-8601) — entering or
+  /// leaving it. The nav badge counts updates that arrived after this, as
+  /// Mihon's "unseen updates" count does. Device-local: it is about what
+  /// was seen on THIS device.
+  static const String updatesSeenAt = 'updates_seen_at';
+
   /// Custom HTTP User-Agent for all source/plugin traffic. Empty/absent →
   /// the built-in [defaultUserAgent]. Mihon-style "Advanced" knob: lets a
   /// user paste their real browser's UA when a source's anti-bot is picky.
@@ -1432,6 +1438,15 @@ class AppSettingsService {
   Stream<DateTime?> watchPreviousRefreshedAt() {
     return watch(AppSettingKeys.updatesPreviousRefreshedAt).map(_parseIso);
   }
+
+  Stream<DateTime?> watchUpdatesSeenAt() =>
+      watch(AppSettingKeys.updatesSeenAt).map(_parseIso);
+
+  /// Everything in Updates up to [now] counts as seen.
+  Future<void> markUpdatesSeen([DateTime? now]) => set(
+    AppSettingKeys.updatesSeenAt,
+    (now ?? DateTime.now()).toIso8601String(),
+  );
 
   /// Shifts the current "last refreshed" timestamp into the "previous"
   /// slot and writes [now] as the new current. Called by

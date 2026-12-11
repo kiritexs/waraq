@@ -48,6 +48,8 @@ class LibraryUpdateOutcome {
     required this.cancelled,
     required this.crashed,
     required this.announced,
+    this.checked = 0,
+    this.skipped = 0,
   });
 
   /// Novels that could not be checked.
@@ -61,8 +63,17 @@ class LibraryUpdateOutcome {
   /// It already told the user by notification (they were not looking).
   final bool announced;
 
+  /// Novels it set out to check, and novels smart update left alone.
+  final int checked;
+  final int skipped;
+
+  /// Smart update skipped every novel: the update did nothing at all,
+  /// and without a word the user sees a refresh that "doesn't work".
+  bool get allSkipped => checked == 0 && skipped > 0;
+
   /// Whether the app should say something on screen.
-  bool get worthTelling => !announced && !cancelled && (crashed || failed > 0);
+  bool get worthTelling =>
+      !announced && !cancelled && (crashed || failed > 0 || allSkipped);
 
   @override
   bool operator ==(Object other) =>
@@ -70,10 +81,13 @@ class LibraryUpdateOutcome {
       other.failed == failed &&
       other.cancelled == cancelled &&
       other.crashed == crashed &&
-      other.announced == announced;
+      other.announced == announced &&
+      other.checked == checked &&
+      other.skipped == skipped;
 
   @override
-  int get hashCode => Object.hash(failed, cancelled, crashed, announced);
+  int get hashCode =>
+      Object.hash(failed, cancelled, crashed, announced, checked, skipped);
 }
 
 /// The update this app is running, if any — or how the last one ended.
@@ -317,6 +331,8 @@ class LibraryUpdateController extends Notifier<LibraryUpdateState> {
           cancelled: result.cancelled,
           crashed: false,
           announced: announced,
+          checked: result.checked,
+          skipped: result.skipped,
         );
         if (!result.cancelled) await _startQueuedDownloads();
       }

@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
+import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/features/updates/data/updates_providers.dart';
 import 'package:novel/widgets/nav_badges.dart';
 
@@ -140,6 +141,27 @@ void main() {
 
     expect(await badge(), 1);
     expect(await badge(), await feed());
+  });
+
+  test('only updates after the last look at Updates count', () async {
+    final n = await novel('https://x.test/seen');
+    await chapter(n, 'https://x.test/seen/1', fetched: afterAdd);
+    await chapter(n, 'https://x.test/seen/2', fetched: afterAdd);
+    expect(await badge(), 2);
+
+    // The user opens Updates: what is there is now seen.
+    await AppSettingsService(db).markUpdatesSeen(afterAdd.add(
+      const Duration(hours: 1),
+    ));
+    expect(await badge(), 0);
+
+    // A chapter that arrives later is unseen again.
+    await chapter(
+      n,
+      'https://x.test/seen/3',
+      fetched: afterAdd.add(const Duration(days: 1)),
+    );
+    expect(await badge(), 1);
   });
 
   test('a novel outside the library never counts', () async {

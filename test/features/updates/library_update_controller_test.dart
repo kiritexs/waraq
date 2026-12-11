@@ -14,6 +14,7 @@ import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/notifications/notification_service.dart';
 import 'package:novel/core/plugins/plugin_service.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
+import 'package:novel/core/settings/update_preferences.dart';
 import 'package:novel/features/updates/data/library_update_controller.dart';
 import 'package:novel/features/updates/data/library_update_foreground_service.dart';
 import 'package:novel/features/updates/data/library_update_rules.dart';
@@ -269,6 +270,33 @@ void main() {
     expect(outcome.cancelled, isFalse);
     // Watched (in foreground) and clean: nothing worth a snackbar.
     expect(outcome.worthTelling, isFalse);
+  });
+
+  test('every novel skipped by smart update: the user is told', () async {
+    // The report from the phone: refresh did "nothing". Default rules,
+    // every novel has unread chapters — so nothing was checked at all.
+    await AppSettingsService(db).setSmartUpdateRules(SmartUpdateRule.defaults);
+    for (final n in await db.select(db.novels).get()) {
+      await db
+          .into(db.chapters)
+          .insert(
+            ChaptersCompanion.insert(
+              novelId: n.id,
+              url: '${n.url}/1',
+              name: 'unread',
+            ),
+          );
+    }
+    await controller().start(const LibraryUpdateRequest.library());
+    await settle();
+    final outcome = state().lastOutcome!;
+    expect(plugins.calls, isEmpty);
+    expect(outcome.checked, 0);
+    expect(outcome.skipped, 2);
+    expect(outcome.allSkipped, isTrue);
+    expect(outcome.worthTelling, isTrue);
+    // Nothing to check, so no notification flashed up either.
+    expect(foreground.shown, isEmpty);
   });
 
   test('worthTelling: failures the user was not told about', () {

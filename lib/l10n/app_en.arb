@@ -2845,5 +2845,14 @@
   "libraryUpdateCrashed": "The update stopped because of an error.",
   "@libraryUpdateCrashed": {
     "description": "Snackbar when a library update the user started stopped part-way because of an error (not one novel failing)."
+  },
+  "libraryUpdateAllSkipped": "{count, plural, one{Nothing to check: smart update skipped 1 novel} other{Nothing to check: smart update skipped {count} novels}}",
+  "@libraryUpdateAllSkipped": {
+    "description": "Snackbar when a library update had nothing to check because smart update skipped every novel (e.g. they all have unread chapters).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

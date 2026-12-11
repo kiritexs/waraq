@@ -24,6 +24,7 @@
 // touch target, the label cap, the RTL behaviour and the text-scaler
 // clamp are solved once.
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'dart:ui' show ImageFilter;
@@ -37,6 +38,7 @@ import '../core/settings/app_settings_service.dart';
 import '../core/settings/nav_preferences.dart';
 import '../core/theme/spacing.dart';
 import '../core/theme/theme_tokens.dart';
+import '../core/utils/logger.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_icon.dart';
 import 'nav_badges.dart';
@@ -63,11 +65,49 @@ class _AdaptiveShellScaffoldState extends ConsumerState<AdaptiveShellScaffold> {
 
   StatefulNavigationShell get _shell => widget.navigationShell;
 
+  /// The Updates branch (Library, Updates, History, Browse, More).
+  static const int _updatesBranch = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_shell.currentIndex == _updatesBranch) _markUpdatesSeen();
+  }
+
+  /// Entering OR leaving Updates marks what it shows as seen — Mihon
+  /// resets its badge both ways, so chapters that arrive while the user
+  /// is looking at the list do not come back as "unseen" afterwards.
+  /// Here rather than in the screen: a shell branch stays mounted when the
+  /// user switches tabs, so the screen never learns it was left.
+  @override
+  void didUpdateWidget(covariant AdaptiveShellScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final from = oldWidget.navigationShell.currentIndex;
+    final to = _shell.currentIndex;
+    if (from != to && (from == _updatesBranch || to == _updatesBranch)) {
+      _markUpdatesSeen();
+    }
+  }
+
+  void _markUpdatesSeen() {
+    unawaited(
+      ref.read(appSettingsServiceProvider).markUpdatesSeen().catchError((
+        Object e,
+      ) {
+        log.w('[updates] could not mark updates seen: $e');
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final prefs = ref.watch(navPreferencesProvider);
-    final destinations = _buildDestinations(context, prefs);
+    final destinations = _buildDestinations(
+      context,
+      prefs,
+      currentBranch: _shell.currentIndex,
+    );
 
     final Widget layout = width < 600
         ? _BottomNavLayout(
@@ -174,8 +214,9 @@ class _AdaptiveShellScaffoldState extends ConsumerState<AdaptiveShellScaffold> {
   /// list, position 2 is no longer branch 2.
   static List<_NavDest> _buildDestinations(
     BuildContext context,
-    NavPreferences prefs,
-  ) {
+    NavPreferences prefs, {
+    required int currentBranch,
+  }) {
     final t = AppLocalizations.of(context);
     return [
       _NavDest(
@@ -190,7 +231,11 @@ class _AdaptiveShellScaffoldState extends ConsumerState<AdaptiveShellScaffold> {
           label: t.tabUpdates,
           icon: AppIcons.updatesOutlined,
           selectedIcon: AppIcons.updatesSelected,
-          badge: NavBadge.updates,
+          // Not on the tab you are looking at: what is new there is on
+          // screen.
+          badge: currentBranch == _updatesBranch
+              ? null
+              : NavBadge.updates,
         ),
       if (prefs.showHistory)
         _NavDest(

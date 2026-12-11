@@ -2577,4 +2577,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryUpdateCrashed => 'The update stopped because of an error.';
+
+  @override
+  String libraryUpdateAllSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nothing to check: smart update skipped $count novels',
+      one: 'Nothing to check: smart update skipped 1 novel',
+    );
+    return '$_temp0';
+  }
 }

@@ -1147,5 +1147,6 @@
   "triStateIncluded": "مُضمَّن",
   "triStateExcluded": "مُستبعَد",
   "triStateIgnored": "غير محدَّد",
-  "libraryUpdateCrashed": "توقّف التحديث بسبب خطأ."
+  "libraryUpdateCrashed": "توقّف التحديث بسبب خطأ.",
+  "libraryUpdateAllSkipped": "{count, plural, zero{لا شيء للتحقق منه} one{لا شيء للتحقق منه: تخطّى التحديث الذكي رواية واحدة} two{لا شيء للتحقق منه: تخطّى التحديث الذكي روايتين} few{لا شيء للتحقق منه: تخطّى التحديث الذكي {count} روايات} many{لا شيء للتحقق منه: تخطّى التحديث الذكي {count} رواية} other{لا شيء للتحقق منه: تخطّى التحديث الذكي {count} رواية}}"
 }

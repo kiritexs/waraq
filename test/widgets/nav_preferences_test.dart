@@ -302,6 +302,43 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('opening Updates clears its badge (Mihon: unseen updates)', (
+      tester,
+    ) async {
+      // The report: the count stayed on the tab after the user opened it.
+      // It counts what arrived since the last look, so the look clears it.
+      await seedUnread(3);
+      await pumpApp(tester);
+      expect(find.byType(NavBadgeDot), findsOneWidget);
+
+      // Not pumpAndSettle: Updates shows a spinner until its stream
+      // emits. Wait for the badge itself instead.
+      Future<void> untilNoBadge() async {
+        for (var i = 0; i < 50 && find.byType(NavBadgeDot).evaluate().isNotEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+      }
+
+      await tester.tap(find.text('Updates').last);
+      await untilNoBadge();
+      // Not on the tab being looked at...
+      expect(find.byType(NavBadgeDot), findsNothing);
+
+      // ...and still gone after leaving it: the look was recorded.
+      await tester.tap(find.text('Library').last);
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(find.byType(NavBadgeDot), findsNothing);
+      await unmount(tester);
+    });
+
     testWidgets('hiding Updates takes its badge with it', (tester) async {
       await seedUnread(3);
       await settings.setShowUpdatesTab(false);

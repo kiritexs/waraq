@@ -92,6 +92,7 @@ class LibraryRefreshResult {
     required this.failed,
     required this.errors,
     this.skipped = 0,
+    this.checked = 0,
     this.cancelled = false,
     this.alreadyRunning = false,
   });
@@ -116,6 +117,9 @@ class LibraryRefreshResult {
 
   /// Novels smart update left alone.
   final int skipped;
+
+  /// Novels this update set out to check (after smart update).
+  final int checked;
 
   /// Stopped before every target was checked.
   final bool cancelled;
@@ -406,6 +410,7 @@ class LibraryRefreshService {
       failed: failures.length,
       errors: errors,
       skipped: skipped,
+      checked: targets.length,
       cancelled: cancelled,
     );
     // Another run took the lease (this one was frozen past its staleness):

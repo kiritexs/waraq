@@ -4501,6 +4501,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The update stopped because of an error.'**
   String get libraryUpdateCrashed;
+
+  /// Snackbar when a library update had nothing to check because smart update skipped every novel (e.g. they all have unread chapters).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Nothing to check: smart update skipped 1 novel} other{Nothing to check: smart update skipped {count} novels}}'**
+  String libraryUpdateAllSkipped(int count);
 }
 
 class _AppLocalizationsDelegate

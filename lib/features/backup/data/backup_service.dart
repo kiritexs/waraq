@@ -98,6 +98,9 @@ const Set<String> kDeviceLocalSettingKeys = {
   // here.
   'updates_last_refreshed_at',
   'updates_previous_refreshed_at',
+  // What was seen on THIS device's Updates tab — restored elsewhere it
+  // would hide (or resurrect) that device's badge.
+  'updates_seen_at',
   // Whether the app locks depends on whether THIS device can
   // authenticate. The settings screen only offers the toggle when it
   // can; a restore bypasses that check entirely, and the gate fails
