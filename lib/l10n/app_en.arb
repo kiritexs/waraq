@@ -1330,10 +1330,6 @@
   "@updatesRefreshing": {
     "description": "Snackbar shown when a library-wide updates refresh is in flight"
   },
-  "updatesRefreshFailed": "Some sources didn't respond.",
-  "@updatesRefreshFailed": {
-    "description": "Snackbar shown when at least one source's getNovelDetails call failed during a library-wide refresh"
-  },
   "updatesLoadFailed": "Couldn't load updates.",
   "@updatesLoadFailed": {
     "description": "Headline on the Updates inline ErrorState when the DB stream errors"
@@ -2678,10 +2674,6 @@
   "@libraryUpdateCancelling": {
     "description": "In-app line after the user asked a running update to stop."
   },
-  "updatesUnread": "Unread",
-  "@updatesUnread": {
-    "description": "Screen-reader label of the dot marking an unread chapter in Updates."
-  },
   "updatesViewErrors": "View",
   "@updatesViewErrors": {
     "description": "Action on the Updates banner that opens the update errors screen."
@@ -2710,13 +2702,13 @@
   "@updateErrorKindConnection": {
     "description": "Group heading: novels that failed for lack of a connection."
   },
-  "updateErrorKindCloudflareChallenge": "The site wants a security check — open the novel to pass it",
+  "updateErrorKindCloudflareChallenge": "Security check needed",
   "@updateErrorKindCloudflareChallenge": {
-    "description": "Group heading: novels whose site asked for a Cloudflare check."
+    "description": "Group heading: novels whose site asked for a Cloudflare check. Short: it is shown upper-cased as a section heading."
   },
-  "updateErrorKindCloudflareBlocked": "The site is blocking the app",
+  "updateErrorKindCloudflareBlocked": "Blocked by the site",
   "@updateErrorKindCloudflareBlocked": {
-    "description": "Group heading: novels whose site refused outright."
+    "description": "Group heading: novels whose site refused outright. Short: it is shown upper-cased as a section heading."
   },
   "updateErrorKindSourceMissing": "Source not installed",
   "@updateErrorKindSourceMissing": {
@@ -2730,17 +2722,17 @@
   "@updateErrorKindSourceUntrusted": {
     "description": "Group heading: the source's stored code no longer matches what was installed."
   },
-  "updateErrorKindTimeout": "The source took too long to answer",
+  "updateErrorKindTimeout": "Timed out",
   "@updateErrorKindTimeout": {
-    "description": "Group heading: novels whose source timed out."
+    "description": "Group heading: novels whose source timed out. Short: it is shown upper-cased as a section heading."
   },
-  "updateErrorKindSource": "The source reported an error",
+  "updateErrorKindSource": "Source error",
   "@updateErrorKindSource": {
-    "description": "Group heading: novels whose source returned its own error (its message is shown under each)."
+    "description": "Group heading: novels whose source returned its own error (its message is shown under each). Short: it is shown upper-cased as a section heading."
   },
-  "updateErrorKindOther": "Something went wrong",
+  "updateErrorKindOther": "Other errors",
   "@updateErrorKindOther": {
-    "description": "Group heading: any other failure."
+    "description": "Group heading: any other failure. Short: it is shown upper-cased as a section heading."
   },
   "settingsLibraryUpdate": "Library update",
   "@settingsLibraryUpdate": {
@@ -2769,10 +2761,6 @@
   "settingsSmartSkipNotDueSubtitle": "Skip novels not expected to have a new chapter yet",
   "@settingsSmartSkipNotDueSubtitle": {
     "description": "Smart update rule subtitle."
-  },
-  "settingsUpdateCategories": "Categories",
-  "@settingsUpdateCategories": {
-    "description": "Settings row opening the include/exclude category picker."
   },
   "categoryScopeAll": "All categories",
   "@categoryScopeAll": {
@@ -2817,5 +2805,45 @@
   "settingsNotificationsSection": "Notifications",
   "@settingsNotificationsSection": {
     "description": "Section heading for the notification switches on the Updates & notifications screen."
+  },
+  "updateErrorHintCloudflareChallenge": "Open the novel and pass the check in the app's browser, then check again.",
+  "@updateErrorHintCloudflareChallenge": {
+    "description": "Hint under the security-check group of the update errors screen."
+  },
+  "updateErrorHintSourceMissing": "Install it again from Browse › Extensions.",
+  "@updateErrorHintSourceMissing": {
+    "description": "Hint under the source-not-installed group."
+  },
+  "updateErrorHintSourceDisabled": "Turn it back on in Browse › Extensions.",
+  "@updateErrorHintSourceDisabled": {
+    "description": "Hint under the source-disabled group."
+  },
+  "updateErrorHintSourceUntrusted": "Reinstall it from Browse › Extensions.",
+  "@updateErrorHintSourceUntrusted": {
+    "description": "Hint under the source-needs-reinstalling group."
+  },
+  "updatesCheckNow": "Check for updates",
+  "@updatesCheckNow": {
+    "description": "Tooltip of the Updates refresh button when no update is running."
+  },
+  "updatesActionFailed": "Couldn't do that — try again.",
+  "@updatesActionFailed": {
+    "description": "Snackbar when a chapter action on Updates (mark read, bookmark, download) fails."
+  },
+  "triStateIncluded": "Included",
+  "@triStateIncluded": {
+    "description": "Screen-reader value of a tri-state row that is included."
+  },
+  "triStateExcluded": "Excluded",
+  "@triStateExcluded": {
+    "description": "Screen-reader value of a tri-state row that is excluded."
+  },
+  "triStateIgnored": "Not set",
+  "@triStateIgnored": {
+    "description": "Screen-reader value of a tri-state row that is neither included nor excluded."
+  },
+  "libraryUpdateCrashed": "The update stopped because of an error.",
+  "@libraryUpdateCrashed": {
+    "description": "Snackbar when a library update the user started stopped part-way because of an error (not one novel failing)."
   }
 }

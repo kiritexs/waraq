@@ -90,13 +90,17 @@ class UpdateLease {
     final claimed = await _db.customUpdate(
       'UPDATE app_settings SET value = ? '
       'WHERE key = ? AND (value = \'\' '
-      'OR COALESCE($_heartbeatExpr, 0) < ?)',
+      'OR COALESCE($_heartbeatExpr, 0) < ? '
+      // A heartbeat from the FUTURE means the clock went back; trusting it
+      // would block every update for as long as the jump.
+      'OR COALESCE($_heartbeatExpr, 0) > ?)',
       variables: [
         Variable<String>(
           jsonEncode({'owner': owner, 'hb': now, 'cancel': false}),
         ),
         Variable<String>(_key),
         Variable<int>(now - _staleAfter.inMilliseconds),
+        Variable<int>(now + _staleAfter.inMilliseconds),
       ],
       // Nothing watches the lease; telling every settings stream that
       // app_settings changed would re-run them all every heartbeat.
@@ -120,7 +124,10 @@ class UpdateLease {
     if (beat != 1) return LeaseStatus.lost;
     final row = await _db
         .customSelect(
-          "SELECT json_extract(value, '\$.cancel') AS cancel "
+          // Guarded like the rest: a release can land between the beat
+          // and this read and leave the value ''.
+          "SELECT CASE WHEN json_valid(value) "
+          "THEN json_extract(value, '\$.cancel') END AS cancel "
           'FROM app_settings WHERE key = ?',
           variables: [Variable<String>(_key)],
         )
@@ -147,11 +154,17 @@ class UpdateLease {
     DateTime Function() clock = DateTime.now,
     Duration staleAfter = kUpdateLeaseStaleAfter,
   }) async {
-    final cutoff = clock().millisecondsSinceEpoch - staleAfter.inMilliseconds;
+    final now = clock().millisecondsSinceEpoch;
+    final cutoff = now - staleAfter.inMilliseconds;
+    final ceiling = now + staleAfter.inMilliseconds;
     final n = await db.customUpdate(
       "UPDATE app_settings SET value = json_set(value, '\$.cancel', json('true')) "
-      'WHERE key = ? AND COALESCE($_heartbeatExpr, 0) >= ?',
-      variables: [Variable<String>(_key), Variable<int>(cutoff)],
+      'WHERE key = ? AND COALESCE($_heartbeatExpr, 0) BETWEEN ? AND ?',
+      variables: [
+        Variable<String>(_key),
+        Variable<int>(cutoff),
+        Variable<int>(ceiling),
+      ],
       updates: const {},
     );
     return n == 1;
@@ -163,12 +176,18 @@ class UpdateLease {
     DateTime Function() clock = DateTime.now,
     Duration staleAfter = kUpdateLeaseStaleAfter,
   }) async {
-    final cutoff = clock().millisecondsSinceEpoch - staleAfter.inMilliseconds;
+    final now = clock().millisecondsSinceEpoch;
+    final cutoff = now - staleAfter.inMilliseconds;
+    final ceiling = now + staleAfter.inMilliseconds;
     final row = await db
         .customSelect(
           'SELECT 1 FROM app_settings '
-          'WHERE key = ? AND COALESCE($_heartbeatExpr, 0) >= ?',
-          variables: [Variable<String>(_key), Variable<int>(cutoff)],
+          'WHERE key = ? AND COALESCE($_heartbeatExpr, 0) BETWEEN ? AND ?',
+          variables: [
+        Variable<String>(_key),
+        Variable<int>(cutoff),
+        Variable<int>(ceiling),
+      ],
         )
         .getSingleOrNull();
     return row != null;

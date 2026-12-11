@@ -1249,6 +1249,32 @@ class AppSettingsService {
   Stream<Set<SmartUpdateRule>> watchSmartUpdateRules() =>
       watch(AppSettingKeys.librarySmartUpdate).map(SmartUpdateRule.decode);
 
+  /// Read-modify-write in one transaction. A switch that computes the new
+  /// set from the value it last DISPLAYED loses the first of two quick
+  /// taps — both start from the same snapshot. Drift runs transactions one
+  /// after another, so each change here starts from the stored value.
+  Future<void> updateSmartUpdateRules(
+    Set<SmartUpdateRule> Function(Set<SmartUpdateRule> current) change,
+  ) => _db.transaction(
+    () async => setSmartUpdateRules(change(await getSmartUpdateRules())),
+  );
+
+  /// See [updateSmartUpdateRules].
+  Future<void> updateLibraryUpdateCategories(
+    CategoryScope Function(CategoryScope current) change,
+  ) => _db.transaction(
+    () async =>
+        setLibraryUpdateCategories(change(await getLibraryUpdateCategories())),
+  );
+
+  /// See [updateSmartUpdateRules].
+  Future<void> updateDownloadNewCategories(
+    CategoryScope Function(CategoryScope current) change,
+  ) => _db.transaction(
+    () async =>
+        setDownloadNewCategories(change(await getDownloadNewCategories())),
+  );
+
   Future<CategoryScope> getLibraryUpdateCategories() async =>
       CategoryScope.decode(await get(AppSettingKeys.libraryUpdateCategories));
 

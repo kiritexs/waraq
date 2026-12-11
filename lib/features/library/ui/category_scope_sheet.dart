@@ -14,24 +14,31 @@ import '../../../core/settings/update_preferences.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_info_note.dart';
+import '../../../widgets/app_panel.dart';
 import '../../../widgets/responsive_sheet.dart';
 import '../../../widgets/tri_state_row.dart';
 import '../data/category_service.dart';
 
+/// Turns the stored scope into the new one. The caller applies it to the
+/// STORED value (see `AppSettingsService.updateLibraryUpdateCategories`),
+/// not to what the sheet last showed, so quick taps are never lost.
+typedef CategoryScopeChange = CategoryScope Function(CategoryScope current);
+
 /// Opens the picker. [scope] is watched, so the rows follow every tap;
-/// [onChanged] saves.
+/// [update] saves.
 Future<void> showCategoryScopeSheet(
   BuildContext context, {
   required String title,
   required ProviderListenable<AsyncValue<CategoryScope>> scope,
-  required Future<void> Function(CategoryScope scope) onChanged,
+  required Future<void> Function(CategoryScopeChange change) update,
 }) => showResponsiveSheet<void>(
   context,
   title: title,
   body: (_, scrollController) => _CategoryScopeSheet(
     scrollController: scrollController,
+    title: title,
     scope: scope,
-    onChanged: onChanged,
+    update: update,
   ),
 );
 
@@ -51,13 +58,15 @@ String describeCategoryScope(
 class _CategoryScopeSheet extends ConsumerWidget {
   const _CategoryScopeSheet({
     required this.scrollController,
+    required this.title,
     required this.scope,
-    required this.onChanged,
+    required this.update,
   });
 
   final ScrollController scrollController;
+  final String title;
   final ProviderListenable<AsyncValue<CategoryScope>> scope;
-  final Future<void> Function(CategoryScope scope) onChanged;
+  final Future<void> Function(CategoryScopeChange change) update;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,8 +78,8 @@ class _CategoryScopeSheet extends ConsumerWidget {
     Widget row(int id, String label) => TriStateRow(
       label: label,
       value: _stateOf(current, id),
-      onChanged: (v) => onChanged(
-        current.withCategory(
+      onChanged: (v) => update(
+        (stored) => stored.withCategory(
           id,
           include: v == TriState.included,
           exclude: v == TriState.excluded,
@@ -82,6 +91,10 @@ class _CategoryScopeSheet extends ConsumerWidget {
       controller: scrollController,
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
+        // The phone sheet shows no title of its own (only the tablet side
+        // panel does), and the update and download pickers are otherwise
+        // identical — so say which one this is.
+        AppSectionHeader(title),
         AppInfoNote(t.categoryScopeHint),
         const SizedBox(height: AppSpacing.md),
         row(CategoryScope.uncategorized, t.categoryUncategorized),

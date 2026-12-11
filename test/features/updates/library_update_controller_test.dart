@@ -233,6 +233,74 @@ void main() {
     expect(notifications.sweepFailures, [1]);
   });
 
+  test('a double tap starts ONE update and keeps its state', () async {
+    // Both calls go through the same frame: before the first await of the
+    // first, the second must already see a running update.
+    final first = controller().start(const LibraryUpdateRequest.library());
+    final second = controller().start(const LibraryUpdateRequest.library());
+    expect(await second, LibraryUpdateStart.alreadyRunning);
+    expect(await first, LibraryUpdateStart.started);
+    await settle();
+    // The refused start must not have reset the running one's state.
+    expect(state().isRunning, isTrue);
+    plugins.release();
+    await settle();
+    expect(plugins.calls, hasLength(2));
+  });
+
+  test('cancel while still starting is honoured', () async {
+    final started = controller().start(const LibraryUpdateRequest.library());
+    // Starting: the running state is already up, the lease not yet taken.
+    expect(state().isRunning, isTrue);
+    await controller().cancel();
+    await started;
+    await settle();
+    expect(plugins.calls, isEmpty);
+    expect(state().isRunning, isFalse);
+  });
+
+  test('a finished update records how it went', () async {
+    plugins.release();
+    await controller().start(const LibraryUpdateRequest.library());
+    await settle();
+    final outcome = state().lastOutcome;
+    expect(outcome, isNotNull);
+    expect(outcome!.failed, 0);
+    expect(outcome.cancelled, isFalse);
+    // Watched (in foreground) and clean: nothing worth a snackbar.
+    expect(outcome.worthTelling, isFalse);
+  });
+
+  test('worthTelling: failures the user was not told about', () {
+    const watched = LibraryUpdateOutcome(
+      failed: 2,
+      cancelled: false,
+      crashed: false,
+      announced: false,
+    );
+    expect(watched.worthTelling, isTrue);
+    expect(
+      const LibraryUpdateOutcome(
+        failed: 2,
+        cancelled: false,
+        crashed: false,
+        announced: true,
+      ).worthTelling,
+      isFalse,
+      reason: 'already told by notification',
+    );
+    expect(
+      const LibraryUpdateOutcome(
+        failed: 2,
+        cancelled: true,
+        crashed: false,
+        announced: false,
+      ).worthTelling,
+      isFalse,
+      reason: 'the user stopped it',
+    );
+  });
+
   group('background job', () {
     test('defers (retry) while another update holds the lease', () async {
       final other = UpdateLease(db);

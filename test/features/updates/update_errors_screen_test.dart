@@ -124,7 +124,9 @@ void main() {
     await pump(tester);
     // Headings come from the KIND (upper-cased section labels).
     expect(find.text('NO INTERNET CONNECTION · 1'), findsOneWidget);
-    expect(find.text('THE SOURCE REPORTED AN ERROR · 1'), findsOneWidget);
+    expect(find.text('SOURCE ERROR · 1'), findsOneWidget);
+    // A kind the user can act on says how; one they cannot does not.
+    expect(find.textContaining('pass the check'), findsOneWidget);
     // The installed source shows by name; an unknown one by its id.
     expect(find.text('Kol Novel — chapter list moved'), findsOneWidget);
     expect(find.text('royalroad'), findsOneWidget);
@@ -132,9 +134,7 @@ void main() {
     final connection = tester.getTopLeft(
       find.text('NO INTERNET CONNECTION · 1'),
     );
-    final source = tester.getTopLeft(
-      find.text('THE SOURCE REPORTED AN ERROR · 1'),
-    );
+    final source = tester.getTopLeft(find.text('SOURCE ERROR · 1'));
     expect(connection.dy, lessThan(source.dy));
     await unmount(tester);
   });

@@ -1,5 +1,6 @@
 package app.waraq.reader
 
+import android.content.Intent
 import android.os.Build
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
@@ -205,6 +206,9 @@ class MainActivity : FlutterFragmentActivity() {
         // so a Cancel tapped after it is gone goes nowhere instead of into a
         // detached messenger.
         LibraryUpdateService.onCancelRequested = null
+        // The engine runs the update; without it the update is over. Take
+        // its notification down (stopService has no background limits).
+        stopService(Intent(this, LibraryUpdateService::class.java))
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

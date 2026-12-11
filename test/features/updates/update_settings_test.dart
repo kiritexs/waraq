@@ -155,6 +155,18 @@ void main() {
         await tester.runAsync(settings.getLibraryUpdateCategories),
         CategoryScope(included: {reading}),
       );
+      // The state is spoken, not only drawn.
+      expect(
+        tester
+            .getSemantics(
+              find.ancestor(
+                of: find.text('Reading'),
+                matching: find.byType(MergeSemantics),
+              ),
+            )
+            .value,
+        'Included',
+      );
       await tester.tap(find.text('Reading'));
       await settleWithRealWork(tester);
       expect(

@@ -380,7 +380,7 @@ class _SettingsDownloadsScreenState
                     // off is a control with nothing behind it.
                     if (downloadNew)
                       AppListRow(
-                        title: t.settingsUpdateCategories,
+                        title: t.categoriesTitle,
                         subtitle: describeCategoryScope(
                           t,
                           downloadScope,
@@ -392,9 +392,9 @@ class _SettingsDownloadsScreenState
                           context,
                           title: t.categoryScopeDownloadTitle,
                           scope: downloadNewCategoriesProvider,
-                          onChanged: ref
+                          update: ref
                               .read(appSettingsServiceProvider)
-                              .setDownloadNewCategories,
+                              .updateDownloadNewCategories,
                         ),
                       ),
                   ],

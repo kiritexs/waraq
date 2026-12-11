@@ -14,6 +14,7 @@ import '../../../core/database/database.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/error_state.dart';
 import '../../library/data/library_plugin_providers.dart';
@@ -51,9 +52,9 @@ class UpdateErrorsScreen extends ConsumerWidget {
       ),
       body: log.when(
         loading: () => const Center(child: AdaptiveProgressIndicator()),
+        // The message by type only; the exception goes to the log.
         error: (e, _) => ErrorState(
           message: t.updateErrorsLoadFailed,
-          details: e.toString(),
           retryLabel: t.sourceDetailRetry,
           onRetry: () => ref.invalidate(updateErrorLogProvider),
         ),
@@ -113,19 +114,34 @@ class _ErrorList extends ConsumerWidget {
       children: [
         for (final kind in kinds) ...[
           AppSectionHeader('${_kindTitle(t, kind)} · ${byKind[kind]!.length}'),
-          AppPanel(
-            children: [
-              for (final f in _bySourceThenTitle(byKind[kind]!, sources))
-                AppListRow(
-                  title: f.novelTitle,
-                  subtitle: [
-                    sources[f.sourceId] ?? f.sourceId,
-                    ?f.detail,
-                  ].join(' — '),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/novel/${f.novelId}'),
-                ),
-            ],
+          // What the user can do about it, where there is something.
+          if (_kindHint(t, kind) case final hint?)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.lg,
+                end: AppSpacing.lg,
+                bottom: AppSpacing.sm,
+              ),
+              child: AppInfoNote(hint),
+            ),
+          // Inset like every other panel screen: AppPanel has no margin
+          // of its own (the header brings its own inset).
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: AppPanel(
+              children: [
+                for (final f in _bySourceThenTitle(byKind[kind]!, sources))
+                  AppListRow(
+                    title: f.novelTitle,
+                    subtitle: [
+                      sources[f.sourceId] ?? f.sourceId,
+                      ?f.detail,
+                    ].join(' — '),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/novel/${f.novelId}'),
+                  ),
+              ],
+            ),
           ),
         ],
       ],
@@ -148,7 +164,16 @@ class _ErrorList extends ConsumerWidget {
   }
 }
 
-/// The heading — and the explanation — for one kind of failure.
+/// What to do about [kind], when the user can do something.
+String? _kindHint(AppLocalizations t, UpdateErrorKind kind) => switch (kind) {
+  UpdateErrorKind.cloudflareChallenge => t.updateErrorHintCloudflareChallenge,
+  UpdateErrorKind.sourceMissing => t.updateErrorHintSourceMissing,
+  UpdateErrorKind.sourceDisabled => t.updateErrorHintSourceDisabled,
+  UpdateErrorKind.sourceUntrusted => t.updateErrorHintSourceUntrusted,
+  _ => null,
+};
+
+/// The heading for one kind of failure.
 String _kindTitle(AppLocalizations t, UpdateErrorKind kind) => switch (kind) {
   UpdateErrorKind.connection => t.updateErrorKindConnection,
   UpdateErrorKind.cloudflareChallenge => t.updateErrorKindCloudflareChallenge,

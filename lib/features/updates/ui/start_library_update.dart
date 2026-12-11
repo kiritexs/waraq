@@ -1,6 +1,8 @@
 // Starting a library update from a screen — one place for the request and
 // for what the user is told, so Updates and Library say the same thing.
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,8 +45,16 @@ Future<void> startLibraryUpdate(
         ),
       );
     case LibraryUpdateStart.alreadyRunning:
+      // The running one may be the background job, which has no Cancel of
+      // its own in the shade — Stop here reaches it through the lease.
       messenger.showSnackBar(
-        SnackBar(content: Text(t.libraryUpdateAlreadyRunning)),
+        SnackBar(
+          content: Text(t.libraryUpdateAlreadyRunning),
+          action: SnackBarAction(
+            label: t.libraryUpdateCancel,
+            onPressed: () => unawaited(controller.cancel()),
+          ),
+        ),
       );
     case LibraryUpdateStart.downloadedOnly:
       messenger.showErrorSnackBar(

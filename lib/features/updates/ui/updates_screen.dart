@@ -28,8 +28,10 @@ import '../../../core/notifications/notification_routes.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/theme_tokens.dart';
+import '../../../core/utils/logger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_snack_bar.dart';
 import '../../../widgets/chapter_selection_bars.dart';
 import '../../../widgets/date_bucket_header.dart';
 import '../../../widgets/error_state.dart';
@@ -67,26 +69,31 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
     setState(_selected.clear);
   }
 
-  Future<void> _markRead(bool isRead) async {
+  Future<void> _markRead(bool isRead) {
     final ids = _selected.toList(growable: false);
+    final db = ref.read(databaseProvider);
     _exitSelection();
-    await markChaptersRead(ref.read(databaseProvider), ids, isRead);
+    return _guarded(context, () => markChaptersRead(db, ids, isRead));
   }
 
-  Future<void> _bookmark(bool isBookmarked) async {
+  Future<void> _bookmark(bool isBookmarked) {
     final ids = _selected.toList(growable: false);
+    final db = ref.read(databaseProvider);
     _exitSelection();
-    await markChaptersBookmarked(ref.read(databaseProvider), ids, isBookmarked);
+    return _guarded(
+      context,
+      () => markChaptersBookmarked(db, ids, isBookmarked),
+    );
   }
 
-  Future<void> _download(Map<int, DownloadStatus> statuses) async {
+  Future<void> _download(Map<int, DownloadStatus> statuses) {
     final ids = _selected
         .where((id) => statuses[id] != DownloadStatus.done)
         .toList(growable: false);
+    final service = ref.read(downloadServiceProvider.future);
     _exitSelection();
-    if (ids.isEmpty) return;
-    final service = await ref.read(downloadServiceProvider.future);
-    await service.enqueueMany(ids);
+    if (ids.isEmpty) return Future.value();
+    return _guarded(context, () async => (await service).enqueueMany(ids));
   }
 
   @override
@@ -138,7 +145,11 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
                     ..addAll(inverted);
                 }),
               )
-            : _UpdatesAppBar(update: update, onUpdate: _update),
+            : _UpdatesAppBar(
+                update: update,
+                onUpdate: _update,
+                textScaler: MediaQuery.textScalerOf(context),
+              ),
         bottomNavigationBar: _selecting
             ? ChapterSelectionActionBar(
                 allBookmarked:
@@ -153,19 +164,22 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
                 onMarkUnread: () => _markRead(false),
                 onBookmark: _bookmark,
                 onDownload: () => _download(statuses),
-                onRemoveDownloads: () => confirmAndRemoveDownloads(
+                onRemoveDownloads: () => _guarded(
                   context,
-                  ref,
-                  _selected.toList(growable: false),
-                  onConfirmed: _exitSelection,
+                  () => confirmAndRemoveDownloads(
+                    context,
+                    ref,
+                    _selected.toList(growable: false),
+                    onConfirmed: _exitSelection,
+                  ),
                 ),
               )
             : null,
         body: asyncRows.when(
           loading: () => const Center(child: AdaptiveProgressIndicator()),
+          // The message by type only; the exception goes to the log.
           error: (e, _) => ErrorState(
             message: t.updatesLoadFailed,
-            details: e.toString(),
             retryLabel: t.sourceDetailRetry,
             onRetry: () => ref.invalidate(updatesProvider),
           ),
@@ -194,17 +208,32 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
 /// The normal-mode app bar: title, what the library update is doing, and
 /// Upcoming + update/stop.
 class _UpdatesAppBar extends ConsumerWidget implements PreferredSizeWidget {
-  const _UpdatesAppBar({required this.update, required this.onUpdate});
+  const _UpdatesAppBar({
+    required this.update,
+    required this.onUpdate,
+    required this.textScaler,
+  });
 
   final LibraryUpdateState update;
   final Future<void> Function() onUpdate;
+  final TextScaler textScaler;
 
   /// Height of the running update's progress line under the bar.
   static const double _progressHeight = 3;
 
+  /// Two lines of text — the 22 sp title, the 12 sp subtitle — need more
+  /// than the standard bar once the user scales text up; at 2x the
+  /// subtitle ran into the progress line. Line heights are the font size
+  /// x ~1.3, plus the 2 dp gap and 12 dp of breathing room.
+  double get _toolbarHeight {
+    final needed =
+        textScaler.scale(22) * 1.3 + textScaler.scale(12) * 1.4 + 2 + 12;
+    return needed > kToolbarHeight ? needed : kToolbarHeight;
+  }
+
   @override
   Size get preferredSize => Size.fromHeight(
-    kToolbarHeight + (update.isRunning ? _progressHeight : 0),
+    _toolbarHeight + (update.isRunning ? _progressHeight : 0),
   );
 
   @override
@@ -213,6 +242,7 @@ class _UpdatesAppBar extends ConsumerWidget implements PreferredSizeWidget {
     final lastRefreshed = ref.watch(lastRefreshedAtProvider).valueOrNull;
     final progress = update.progress;
     return AppBar(
+      toolbarHeight: _toolbarHeight,
       titleSpacing: NavigationToolbar.kMiddleSpacing,
       title: _UpdatesAppBarTitle(
         subtitle: switch (progress) {
@@ -243,7 +273,7 @@ class _UpdatesAppBar extends ConsumerWidget implements PreferredSizeWidget {
         else
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: t.updatesRefreshing,
+            tooltip: t.updatesCheckNow,
             onPressed: onUpdate,
           ),
       ],
@@ -423,7 +453,7 @@ class _UpdatesRowTile extends StatelessWidget {
             // The unread mark is a SHAPE, not only a colour, and is named
             // for screen readers.
             Semantics(
-              label: t.updatesUnread,
+              label: t.chapterFilterUnread,
               child: Container(
                 width: 8,
                 height: 8,
@@ -460,8 +490,11 @@ class _UpdatesRowTile extends StatelessWidget {
               size: 20,
               semanticLabel: t.chapterFilterBookmarked,
             ),
-          // The download control would fight the tap-to-select gesture.
-          if (!selecting)
+          // While selecting, the download control's slot shows the
+          // selection mark instead (it would fight tap-to-select).
+          if (selecting)
+            SelectionMark(selected: selected)
+          else
             _RowDownloadButton(chapterId: chapter.id, status: status),
         ],
       ),
@@ -496,14 +529,18 @@ class _CoverButton extends StatelessWidget {
         ),
       ),
     );
-    if (!enabled) return cover;
+    // The 44 dp cover sits in a 48 dp slot either way, so the row does not
+    // shift when selection mode switches the tap off — and the tap target
+    // meets the 48 dp floor.
+    final slot = SizedBox(width: kMinInteractiveDimension, child: Center(child: cover));
+    if (!enabled) return slot;
     return Semantics(
       button: true,
       label: row.novel.title,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.card / 2),
         onTap: () => context.push('/novel/${row.novel.id}'),
-        child: cover,
+        child: slot,
       ),
     );
   }
@@ -521,10 +558,16 @@ class _RowDownloadButton extends ConsumerWidget {
         ref.read(downloadServiceProvider.future);
     return ChapterDownloadButton(
       status: status,
-      onDownload: () async => (await service()).enqueue(chapterId),
-      onCancel: () async => (await service()).cancel(chapterId),
-      onRetry: () async => (await service()).retry(chapterId),
-      onRemove: () => confirmAndRemoveDownloads(context, ref, [chapterId]),
+      onDownload: () =>
+          _guarded(context, () async => (await service()).enqueue(chapterId)),
+      onCancel: () =>
+          _guarded(context, () async => (await service()).cancel(chapterId)),
+      onRetry: () =>
+          _guarded(context, () async => (await service()).retry(chapterId)),
+      onRemove: () => _guarded(
+        context,
+        () => confirmAndRemoveDownloads(context, ref, [chapterId]),
+      ),
     );
   }
 }
@@ -553,10 +596,13 @@ class _UpdatesAppBarTitle extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(t.tabUpdates),
+        Text(t.tabUpdates, maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 2),
         Text(
           subtitle,
+          // One line: the bar's height is computed for one.
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
             fontWeight: FontWeight.w400,
@@ -581,5 +627,22 @@ String _formatAgo(BuildContext context, DateTime when) {
     return DateFormat.MMMd(locale).format(when);
   } catch (_) {
     return DateFormat.MMMd().format(when);
+  }
+}
+
+/// Runs a chapter action, telling the user if it failed instead of
+/// dropping the error. The messenger is taken up front: the action runs
+/// after selection mode has already closed.
+Future<void> _guarded(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final failed = AppLocalizations.of(context).updatesActionFailed;
+  try {
+    await action();
+  } catch (e, st) {
+    log.e('[updates] chapter action failed', error: e, stackTrace: st);
+    messenger?.showErrorSnackBar(SnackBar(content: Text(failed)));
   }
 }

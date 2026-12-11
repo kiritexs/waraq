@@ -177,6 +177,45 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('Select all and Invert', (tester) async {
+    final n = await novel('Iron Vow');
+    await chapter(n, 'Chapter A', fetched: DateTime(2026, 3, 1));
+    await chapter(n, 'Chapter B', fetched: DateTime(2026, 3, 2));
+    await chapter(n, 'Chapter C', fetched: DateTime(2026, 3, 3));
+    await pump(tester);
+    await tester.longPress(find.text('Chapter A'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select all'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 selected'), findsOneWidget);
+
+    await tester.tap(find.text('Chapter A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Invert selection'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('pulling while selecting does not start an update', (
+    tester,
+  ) async {
+    final n = await novel('Iron Vow');
+    await chapter(n, 'Chapter A', fetched: DateTime(2026, 3, 1));
+    await pump(tester);
+    await tester.longPress(find.text('Chapter A'));
+    await tester.pumpAndSettle();
+    await tester.fling(find.text('Chapter A'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(controller.started, isEmpty);
+    await unmount(tester);
+  });
+
   testWidgets('Back ends the selection instead of leaving', (tester) async {
     final n = await novel('Iron Vow');
     await chapter(n, 'Unread one', fetched: DateTime(2026, 3, 1));

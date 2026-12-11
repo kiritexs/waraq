@@ -1946,12 +1946,6 @@ abstract class AppLocalizations {
   /// **'Checking for updates…'**
   String get updatesRefreshing;
 
-  /// Snackbar shown when at least one source's getNovelDetails call failed during a library-wide refresh
-  ///
-  /// In en, this message translates to:
-  /// **'Some sources didn\'t respond.'**
-  String get updatesRefreshFailed;
-
   /// Headline on the Updates inline ErrorState when the DB stream errors
   ///
   /// In en, this message translates to:
@@ -4262,12 +4256,6 @@ abstract class AppLocalizations {
   /// **'Stopping…'**
   String get libraryUpdateCancelling;
 
-  /// Screen-reader label of the dot marking an unread chapter in Updates.
-  ///
-  /// In en, this message translates to:
-  /// **'Unread'**
-  String get updatesUnread;
-
   /// Action on the Updates banner that opens the update errors screen.
   ///
   /// In en, this message translates to:
@@ -4310,16 +4298,16 @@ abstract class AppLocalizations {
   /// **'No internet connection'**
   String get updateErrorKindConnection;
 
-  /// Group heading: novels whose site asked for a Cloudflare check.
+  /// Group heading: novels whose site asked for a Cloudflare check. Short: it is shown upper-cased as a section heading.
   ///
   /// In en, this message translates to:
-  /// **'The site wants a security check — open the novel to pass it'**
+  /// **'Security check needed'**
   String get updateErrorKindCloudflareChallenge;
 
-  /// Group heading: novels whose site refused outright.
+  /// Group heading: novels whose site refused outright. Short: it is shown upper-cased as a section heading.
   ///
   /// In en, this message translates to:
-  /// **'The site is blocking the app'**
+  /// **'Blocked by the site'**
   String get updateErrorKindCloudflareBlocked;
 
   /// Group heading: novels whose source is no longer installed.
@@ -4340,22 +4328,22 @@ abstract class AppLocalizations {
   /// **'Source needs reinstalling'**
   String get updateErrorKindSourceUntrusted;
 
-  /// Group heading: novels whose source timed out.
+  /// Group heading: novels whose source timed out. Short: it is shown upper-cased as a section heading.
   ///
   /// In en, this message translates to:
-  /// **'The source took too long to answer'**
+  /// **'Timed out'**
   String get updateErrorKindTimeout;
 
-  /// Group heading: novels whose source returned its own error (its message is shown under each).
+  /// Group heading: novels whose source returned its own error (its message is shown under each). Short: it is shown upper-cased as a section heading.
   ///
   /// In en, this message translates to:
-  /// **'The source reported an error'**
+  /// **'Source error'**
   String get updateErrorKindSource;
 
-  /// Group heading: any other failure.
+  /// Group heading: any other failure. Short: it is shown upper-cased as a section heading.
   ///
   /// In en, this message translates to:
-  /// **'Something went wrong'**
+  /// **'Other errors'**
   String get updateErrorKindOther;
 
   /// Settings section for what any library update (manual or automatic) checks.
@@ -4399,12 +4387,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skip novels not expected to have a new chapter yet'**
   String get settingsSmartSkipNotDueSubtitle;
-
-  /// Settings row opening the include/exclude category picker.
-  ///
-  /// In en, this message translates to:
-  /// **'Categories'**
-  String get settingsUpdateCategories;
 
   /// Subtitle of a categories row when nothing is included or excluded.
   ///
@@ -4459,6 +4441,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications'**
   String get settingsNotificationsSection;
+
+  /// Hint under the security-check group of the update errors screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the novel and pass the check in the app\'s browser, then check again.'**
+  String get updateErrorHintCloudflareChallenge;
+
+  /// Hint under the source-not-installed group.
+  ///
+  /// In en, this message translates to:
+  /// **'Install it again from Browse › Extensions.'**
+  String get updateErrorHintSourceMissing;
+
+  /// Hint under the source-disabled group.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it back on in Browse › Extensions.'**
+  String get updateErrorHintSourceDisabled;
+
+  /// Hint under the source-needs-reinstalling group.
+  ///
+  /// In en, this message translates to:
+  /// **'Reinstall it from Browse › Extensions.'**
+  String get updateErrorHintSourceUntrusted;
+
+  /// Tooltip of the Updates refresh button when no update is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get updatesCheckNow;
+
+  /// Snackbar when a chapter action on Updates (mark read, bookmark, download) fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t do that — try again.'**
+  String get updatesActionFailed;
+
+  /// Screen-reader value of a tri-state row that is included.
+  ///
+  /// In en, this message translates to:
+  /// **'Included'**
+  String get triStateIncluded;
+
+  /// Screen-reader value of a tri-state row that is excluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded'**
+  String get triStateExcluded;
+
+  /// Screen-reader value of a tri-state row that is neither included nor excluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get triStateIgnored;
+
+  /// Snackbar when a library update the user started stopped part-way because of an error (not one novel failing).
+  ///
+  /// In en, this message translates to:
+  /// **'The update stopped because of an error.'**
+  String get libraryUpdateCrashed;
 }
 
 class _AppLocalizationsDelegate

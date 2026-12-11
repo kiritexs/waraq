@@ -79,6 +79,15 @@ void main() {
       expect(await b.heartbeat(), LeaseStatus.held);
     });
 
+    test('a heartbeat from the future (clock went back) is stale', () async {
+      final a = UpdateLease(db, clock: clock);
+      expect(await a.acquire(), isTrue);
+      // The clock jumps back a day: a's heartbeat now lies in the future.
+      now = now.subtract(const Duration(days: 1));
+      expect(await UpdateLease.isHeld(db, clock: clock), isFalse);
+      expect(await UpdateLease(db, clock: clock).acquire(), isTrue);
+    });
+
     test('a corrupt row is treated as free, not as an error', () async {
       await db.customStatement(
         "INSERT INTO app_settings (key, value) VALUES "

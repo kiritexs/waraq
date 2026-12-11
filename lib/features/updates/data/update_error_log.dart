@@ -94,8 +94,16 @@ String? pluginErrorDetail(Object error) {
     s = s.substring('Exception: '.length);
   }
   s = s.trim();
+  // A JavaScript engine error is a bug in the plugin, not a message for a
+  // reader ("TypeError: cannot read property 'x' of undefined"): the
+  // heading's "The source reported an error" is all that helps.
+  if (_jsEngineError.hasMatch(s)) return null;
   return s.isEmpty ? null : s;
 }
+
+final RegExp _jsEngineError = RegExp(
+  r'^(TypeError|ReferenceError|SyntaxError|RangeError|InternalError|EvalError|URIError)\b',
+);
 
 /// One novel that failed.
 class UpdateFailure {

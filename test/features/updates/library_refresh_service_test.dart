@@ -221,6 +221,57 @@ void main() {
       expect(plugins.calls.length, lessThan(4));
     });
 
+    test('a cancel before the run starts is honoured, not reset', () async {
+      // The controller makes the token before the run acquires the lease;
+      // a Cancel tapped in between used to be wiped by the run's start.
+      await novel('a');
+      final token = UpdateCancelToken()..cancel();
+      final result = await build().run(
+        const LibraryUpdateRequest.library(),
+        cancelToken: token,
+      );
+      expect(result.cancelled, isTrue);
+      expect(plugins.calls, isEmpty);
+      expect(await UpdateLease.isHeld(db), isFalse);
+    });
+
+    test('a cancelled run announces nothing', () async {
+      await novel('a');
+      await novel('b');
+      release('a', 2, 1);
+      plugins.failFor['https://x.test/b'] = Exception('down');
+      final service = build();
+      plugins.onCall = (url) {
+        if (url.endsWith('/b')) service.cancel();
+      };
+      await service.refreshAll(notify: true);
+      expect(notifier.newChapters, isEmpty);
+      expect(notifier.sweepFailures, isEmpty);
+    });
+
+    test('a run that lost its lease leaves the log to the new owner', () async {
+      plugins.delay = const Duration(milliseconds: 40);
+      await novel('a');
+      await novel('b');
+      plugins.failFor['https://x.test/a'] = Exception('down');
+      plugins.onCall = (url) {
+        if (url.endsWith('/a')) {
+          // Another engine took the lease (this run looked stale to it).
+          unawaited(
+            db.customStatement(
+              "UPDATE app_settings SET value = "
+              "'{\"owner\":\"other\",\"hb\":${DateTime.now().millisecondsSinceEpoch},\"cancel\":false}' "
+              "WHERE key = 'library_update_lease'",
+            ),
+          );
+        }
+      };
+      await build(heartbeat: const Duration(milliseconds: 5)).refreshAll();
+      expect((await settings.getUpdateErrorLog()).at, isNull);
+      // ...and the new owner's lease is left alone.
+      expect(await UpdateLease.isHeld(db), isTrue);
+    });
+
     test('a novel removed from the library mid-update is skipped', () async {
       final a = await novel('a');
       final b = await novel('b');
@@ -412,6 +463,20 @@ void main() {
         release('a', 2, 1);
         await settings.setDownloadNewCategories(
           CategoryScope(excluded: {skip}),
+        );
+        await build(queue: (ids) => queueDownloads(db, ids)).refreshAll();
+        expect(await db.select(db.downloads).get(), isEmpty);
+      });
+
+      test('an include list of only deleted categories downloads nothing',
+          () async {
+        // Unlike the update scope this one fails closed: widening to "every
+        // category" would download the whole library.
+        await settings.setDownloadNewChapters(true);
+        await novel('a');
+        release('a', 2, 1);
+        await settings.setDownloadNewCategories(
+          const CategoryScope(included: {77}),
         );
         await build(queue: (ids) => queueDownloads(db, ids)).refreshAll();
         expect(await db.select(db.downloads).get(), isEmpty);

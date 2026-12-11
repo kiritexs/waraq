@@ -24,8 +24,10 @@ import 'core/notifications/notification_routes.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/utils/logger.dart';
 import 'features/updates/data/background_updates.dart';
+import 'features/updates/data/library_update_controller.dart';
 import 'features/updates/data/update_scheduler.dart';
 import 'features/downloads/data/download_service.dart';
+import 'widgets/app_snack_bar.dart';
 import 'widgets/app_state_banners.dart';
 import 'features/downloads/data/reindex_status.dart';
 import 'features/local_source/data/local_library_service.dart';
@@ -65,6 +67,10 @@ class NovelApp extends ConsumerStatefulWidget {
 class _NovelAppState extends ConsumerState<NovelApp>
     with WidgetsBindingObserver {
   late final GoRouter _router;
+
+  /// The app-wide messenger, for news that is not about any one screen —
+  /// the end of a library update the user started.
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
@@ -165,6 +171,29 @@ class _NovelAppState extends ConsumerState<NovelApp>
     });
   }
 
+  void _showUpdateOutcome(LibraryUpdateOutcome outcome) {
+    final messenger = _messengerKey.currentState;
+    final context = _messengerKey.currentContext;
+    if (messenger == null || context == null) return;
+    final t = AppLocalizations.of(context);
+    messenger.showErrorSnackBar(
+      SnackBar(
+        content: Text(
+          outcome.crashed
+              ? t.libraryUpdateCrashed
+              : t.notificationSweepFailedBody(outcome.failed),
+        ),
+        action: outcome.failed > 0
+            ? SnackBarAction(
+                label: t.updatesViewErrors,
+                onPressed: () =>
+                    unawaited(_router.push<void>(kUpdateErrorsRoute)),
+              )
+            : null,
+      ),
+    );
+  }
+
   /// Takes a tapped notification to what it is about.
   void _openNotification(String? payload) {
     final route = notificationRouteFor(payload);
@@ -198,7 +227,7 @@ class _NovelAppState extends ConsumerState<NovelApp>
       final service = await ref.read(downloadServiceProvider.future);
       // Chapters the background library update queued while the app was
       // away: that engine can only write the rows, so start them here.
-      service.resumeQueue();
+      await service.resumeQueue();
       await ref.read(reindexStatusProvider.notifier).track(() async {
         // The user's own folder first: a novel imported from `local/`
         // needs its rows to exist before the download reconcile runs,
@@ -230,7 +259,16 @@ class _NovelAppState extends ConsumerState<NovelApp>
     final resolved = resolveThemeMode(appThemeMode);
     // `null` ⇒ follow the system locale.
     final locale = ref.watch(appLocaleProvider).valueOrNull;
+    // An update the user started and watched ends without a notification
+    // (they were looking); if it failed, say so wherever they are now.
+    ref.listen(libraryUpdateControllerProvider, (previous, next) {
+      if (previous?.isRunning != true || next.isRunning) return;
+      final outcome = next.lastOutcome;
+      if (outcome == null || !outcome.worthTelling) return;
+      _showUpdateOutcome(outcome);
+    });
     return MaterialApp.router(
+      scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appName,
       theme: buildLightTheme(),

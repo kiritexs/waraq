@@ -71,10 +71,11 @@ abstract class UpdateScheduler {
 }
 
 class WorkManagerUpdateScheduler implements UpdateScheduler {
-  const WorkManagerUpdateScheduler({required this.notificationTitle});
+  const WorkManagerUpdateScheduler({required this.notificationStrings});
 
-  /// The foreground notification's title, in the app's language.
-  final Future<String> Function() notificationTitle;
+  /// The foreground notification's title and text, in the app's language.
+  /// Without the text WorkManager shows its own English default.
+  final Future<({String title, String text})> Function() notificationStrings;
 
   @override
   Future<void> apply(
@@ -84,6 +85,7 @@ class WorkManagerUpdateScheduler implements UpdateScheduler {
     final period = interval.period;
     if (period == null) return cancel();
     try {
+      final strings = await notificationStrings();
       await Workmanager().registerPeriodicTask(
         kLibraryUpdateTask,
         kLibraryUpdateTask,
@@ -103,9 +105,10 @@ class WorkManagerUpdateScheduler implements UpdateScheduler {
         // On Android 12+ the OS may refuse to promote a worker started in
         // the background; the plugin then runs it as a plain worker.
         foregroundServiceConfig: ForegroundServiceConfig(
-          notificationTitle: await notificationTitle(),
+          notificationTitle: strings.title,
+          notificationText: strings.text,
           notificationChannelId: NotificationChannels.progress,
-          notificationChannelName: await notificationTitle(),
+          notificationChannelName: strings.title,
           notificationId: NotificationIds.librarySweepProgress,
         ),
       );
@@ -145,9 +148,15 @@ final updateSchedulerProvider = Provider<UpdateScheduler>((ref) {
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     final settings = ref.watch(appSettingsServiceProvider);
     return WorkManagerUpdateScheduler(
-      notificationTitle: () async => lookupAppLocalizations(
-        await resolveNotificationLocale(settings),
-      ).notificationChannelProgress,
+      notificationStrings: () async {
+        final t = lookupAppLocalizations(
+          await resolveNotificationLocale(settings),
+        );
+        return (
+          title: t.notificationChannelProgress,
+          text: t.libraryUpdateStarted,
+        );
+      },
     );
   }
   return const NoopUpdateScheduler();

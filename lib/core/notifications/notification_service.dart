@@ -43,6 +43,11 @@ class NotificationIds {
   static const int librarySweepProgress = -101;
   static const int librarySweepError = -102;
 
+  /// The in-app update's foreground-service notification
+  /// (`LibraryUpdateService.kt`) — its own id, apart from the background
+  /// job's [librarySweepProgress], so neither can replace the other.
+  static const int libraryUpdateService = -104;
+
   /// Summary that groups the per-novel new-chapter notifications.
   static const int newChaptersSummary = -301;
 

@@ -16,9 +16,11 @@ import androidx.core.app.NotificationCompat
  * Every string comes from Dart, in the language the user picked in the
  * app, so this notification reads the same as the ones Dart posts.
  *
- * It runs on the library-progress channel and id the Dart side uses for
- * the background update's progress, so the user mutes one channel for
- * both and the two can never stack.
+ * It runs on the library-progress channel the Dart side uses for the
+ * background update's progress, so the user mutes one channel for both —
+ * but under its OWN id: the background job's WorkManager service posts
+ * under the progress id before Dart can check the lease, and sharing it
+ * would let that replace (then remove) this notification and its Cancel.
  */
 class LibraryUpdateService : KeepAliveService() {
 
@@ -29,7 +31,15 @@ class LibraryUpdateService : KeepAliveService() {
         if (intent?.action != ACTION_CANCEL) return false
         // The update runs in Dart; tell it. The notification stays until
         // the update has actually stopped and Dart stops the service.
-        onCancelRequested?.invoke()
+        val forward = onCancelRequested
+        if (forward != null) {
+            forward()
+        } else {
+            // No engine to tell: the update died with it. Take the
+            // notification down rather than leave a dead Cancel button.
+            stopForegroundCompat()
+            stopSelf()
+        }
         return true
     }
 
@@ -70,8 +80,8 @@ class LibraryUpdateService : KeepAliveService() {
         /** `NotificationChannels.progress` on the Dart side. */
         private const val CHANNEL_ID = "library_progress"
 
-        /** `NotificationIds.librarySweepProgress` on the Dart side. */
-        private const val NOTIFICATION_ID = -101
+        /** `NotificationIds.libraryUpdateService` on the Dart side. */
+        private const val NOTIFICATION_ID = -104
 
         private const val ACTION_STOP = "app.waraq.reader.STOP_LIBRARY_UPDATE"
         private const val ACTION_CANCEL = "app.waraq.reader.CANCEL_LIBRARY_UPDATE"

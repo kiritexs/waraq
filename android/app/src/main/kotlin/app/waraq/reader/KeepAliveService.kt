@@ -86,7 +86,28 @@ abstract class KeepAliveService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun stopForegroundCompat() {
+    /**
+     * Swiped away from recents. The Dart engine — and with it the work —
+     * goes with the activity, so a service left running would show a
+     * frozen notification for work that is not happening.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopForegroundCompat()
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    /**
+     * Android 15+: dataSync services share a daily time budget. When it
+     * runs out the service must stop within seconds or the app crashes.
+     * The Dart work carries on as best it can without the priority boost.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopForegroundCompat()
+        stopSelf()
+    }
+
+    protected fun stopForegroundCompat() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {

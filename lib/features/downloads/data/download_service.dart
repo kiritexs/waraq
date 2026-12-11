@@ -319,9 +319,15 @@ class DownloadService {
   /// Starts the worker for rows queued while it was not watching — by the
   /// background library update, which runs in another engine and can
   /// only write the rows. Idempotent: a running worker is left alone.
-  /// Fire-and-forget, like every other kick: `_kick` completes only when
-  /// the whole queue has drained.
-  void resumeQueue() => unawaited(_kick());
+  ///
+  /// Kicks only when something is queued: `_kick` raises the download
+  /// foreground service before it looks, so an unconditional kick on every
+  /// resume flashed the download notification for an empty queue. The
+  /// kick itself is not awaited — it completes when the queue drains.
+  Future<void> resumeQueue() async {
+    if (await _queuedCount() == 0) return;
+    unawaited(_kick());
+  }
 
   /// Flips the row to `cancelled` and deletes any partial file.
   ///
@@ -1830,13 +1836,20 @@ Future<int> queueDownloads(AppDatabase db, Iterable<int> chapterIds) async {
           queuedAt: Value(now),
           error: const Value(null),
         ),
-        onConflict: DoUpdate(
+        onConflict: DoUpdate<$DownloadsTable, DownloadEntity>(
           (_) => DownloadsCompanion(
             status: Value(DownloadStatus.queued.key),
             queuedAt: Value(now),
             error: const Value(null),
           ),
           target: [db.downloads.chapterId],
+          // Re-checked in the write itself: between the read above and
+          // here another engine may have claimed the row, and resetting a
+          // `downloading` row to `queued` would fetch it twice.
+          where: (old) => old.status.isIn([
+            DownloadStatus.failed.key,
+            DownloadStatus.cancelled.key,
+          ]),
         ),
       );
     }

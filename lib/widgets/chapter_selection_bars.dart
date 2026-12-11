@@ -64,6 +64,28 @@ class ChapterSelectionAppBar extends StatelessWidget
 
 enum _Overflow { selectAll, invert }
 
+/// A row's place in a selection, as a glyph: filled check when selected,
+/// an empty circle when not. The row's tint alone was about 1.03:1 against
+/// an unselected row in light mode — selection shown by colour only.
+/// Screen readers get the state from the row itself (`ListTile.selected`).
+class SelectionMark extends StatelessWidget {
+  const SelectionMark({super.key, required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Icon(
+        selected ? Icons.check_circle : Icons.radio_button_unchecked,
+        size: 22,
+        color: selected ? scheme.primary : scheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
 /// Selection-mode actions for chapters: read, unread, bookmark toggle,
 /// optionally "mark previous as read", and download — or remove, once
 /// every selected chapter is downloaded.

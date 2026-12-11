@@ -1035,9 +1035,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updatesRefreshing => 'Checking for updates…';
 
   @override
-  String get updatesRefreshFailed => 'Some sources didn\'t respond.';
-
-  @override
   String get updatesLoadFailed => 'Couldn\'t load updates.';
 
   @override
@@ -2448,9 +2445,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryUpdateCancelling => 'Stopping…';
 
   @override
-  String get updatesUnread => 'Unread';
-
-  @override
   String get updatesViewErrors => 'View';
 
   @override
@@ -2473,11 +2467,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateErrorKindConnection => 'No internet connection';
 
   @override
-  String get updateErrorKindCloudflareChallenge =>
-      'The site wants a security check — open the novel to pass it';
+  String get updateErrorKindCloudflareChallenge => 'Security check needed';
 
   @override
-  String get updateErrorKindCloudflareBlocked => 'The site is blocking the app';
+  String get updateErrorKindCloudflareBlocked => 'Blocked by the site';
 
   @override
   String get updateErrorKindSourceMissing => 'Source not installed';
@@ -2489,13 +2482,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateErrorKindSourceUntrusted => 'Source needs reinstalling';
 
   @override
-  String get updateErrorKindTimeout => 'The source took too long to answer';
+  String get updateErrorKindTimeout => 'Timed out';
 
   @override
-  String get updateErrorKindSource => 'The source reported an error';
+  String get updateErrorKindSource => 'Source error';
 
   @override
-  String get updateErrorKindOther => 'Something went wrong';
+  String get updateErrorKindOther => 'Other errors';
 
   @override
   String get settingsLibraryUpdate => 'Library update';
@@ -2519,9 +2512,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsSmartSkipNotDueSubtitle =>
       'Skip novels not expected to have a new chapter yet';
-
-  @override
-  String get settingsUpdateCategories => 'Categories';
 
   @override
   String get categoryScopeAll => 'All categories';
@@ -2553,4 +2543,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsNotificationsSection => 'Notifications';
+
+  @override
+  String get updateErrorHintCloudflareChallenge =>
+      'Open the novel and pass the check in the app\'s browser, then check again.';
+
+  @override
+  String get updateErrorHintSourceMissing =>
+      'Install it again from Browse › Extensions.';
+
+  @override
+  String get updateErrorHintSourceDisabled =>
+      'Turn it back on in Browse › Extensions.';
+
+  @override
+  String get updateErrorHintSourceUntrusted =>
+      'Reinstall it from Browse › Extensions.';
+
+  @override
+  String get updatesCheckNow => 'Check for updates';
+
+  @override
+  String get updatesActionFailed => 'Couldn\'t do that — try again.';
+
+  @override
+  String get triStateIncluded => 'Included';
+
+  @override
+  String get triStateExcluded => 'Excluded';
+
+  @override
+  String get triStateIgnored => 'Not set';
+
+  @override
+  String get libraryUpdateCrashed => 'The update stopped because of an error.';
 }

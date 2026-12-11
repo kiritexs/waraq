@@ -26,6 +26,7 @@ import '../../../core/settings/update_preferences.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
 import '../../library/data/category_service.dart';
 import '../../library/ui/category_scope_sheet.dart';
@@ -217,7 +218,7 @@ class SettingsNotificationsScreen extends ConsumerWidget {
             // Said plainly rather than implied: WorkManager batches, and a
             // user who picks "daily" and gets it at a different hour each
             // day should know that is the platform, not a bug.
-            _SectionNote(t.settingsAutoUpdateNote),
+            _Note(t.settingsAutoUpdateNote),
           ],
 
           // What ANY update checks — manual ones too, so not under the
@@ -227,36 +228,48 @@ class SettingsNotificationsScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             child: AppPanel(
               children: [
-                for (final (rule, title, subtitle) in [
-                  (SmartUpdateRule.skipUnread, t.settingsSmartSkipUnread, null),
+                for (final (rule, title, subtitle, icon) in [
+                  (
+                    SmartUpdateRule.skipUnread,
+                    t.settingsSmartSkipUnread,
+                    null,
+                    Icons.mark_email_unread_outlined,
+                  ),
                   (
                     SmartUpdateRule.skipNotStarted,
                     t.settingsSmartSkipNotStarted,
                     null,
+                    Icons.not_started_outlined,
                   ),
                   (
                     SmartUpdateRule.skipCompleted,
                     t.settingsSmartSkipCompleted,
                     null,
+                    Icons.done_all,
                   ),
                   (
                     SmartUpdateRule.skipNotDue,
                     t.settingsSmartSkipNotDue,
                     t.settingsSmartSkipNotDueSubtitle,
+                    Icons.event_repeat_outlined,
                   ),
                 ])
                   AppListRow(
                     title: title,
                     subtitle: subtitle,
+                    leadingIcon: icon,
                     trailing: AdaptiveSwitch(
                       value: rules.contains(rule),
-                      onChanged: (on) => settings.setSmartUpdateRules(
-                        on ? {...rules, rule} : ({...rules}..remove(rule)),
+                      // From the STORED set, not the one on screen: two
+                      // quick taps would otherwise undo each other.
+                      onChanged: (on) => settings.updateSmartUpdateRules(
+                        (stored) =>
+                            on ? {...stored, rule} : ({...stored}..remove(rule)),
                       ),
                     ),
                   ),
                 AppListRow(
-                  title: t.settingsUpdateCategories,
+                  title: t.categoriesTitle,
                   subtitle: describeCategoryScope(t, updateScope, categories),
                   leadingIcon: Icons.label_outline,
                   trailing: const Icon(Icons.chevron_right),
@@ -264,43 +277,36 @@ class SettingsNotificationsScreen extends ConsumerWidget {
                     context,
                     title: t.categoryScopeUpdateTitle,
                     scope: libraryUpdateCategoriesProvider,
-                    onChanged: settings.setLibraryUpdateCategories,
+                    update: settings.updateLibraryUpdateCategories,
                   ),
                 ),
               ],
             ),
           ),
-          _SectionNote(t.settingsSmartUpdateNote),
+          _Note(t.settingsSmartUpdateNote),
         ],
       ),
     );
   }
 }
 
-/// The small explanatory line under a section.
-class _SectionNote extends StatelessWidget {
-  const _SectionNote(this.text);
+/// The app's explanatory note ([AppInfoNote], as Downloads and Backup use
+/// it), inset to line up with this screen's panels.
+class _Note extends StatelessWidget {
+  const _Note(this.text);
 
   final String text;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.lg + AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.lg,
-        0,
-      ),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          height: 1.45,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(
+      AppSpacing.lg,
+      AppSpacing.md,
+      AppSpacing.lg,
+      0,
+    ),
+    child: AppInfoNote(text),
+  );
 }
 
 String _intervalLabel(AppLocalizations t, AutoUpdateInterval i) => switch (i) {

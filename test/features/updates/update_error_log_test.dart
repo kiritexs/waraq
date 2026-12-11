@@ -85,6 +85,15 @@ void main() {
       );
     });
 
+    test("a raw JavaScript error is the plugin's bug, not a message", () {
+      final e = PluginException(
+        pluginId: 'x',
+        message: "Exception: TypeError: cannot read property 'a' of undefined",
+      );
+      expect(classifyUpdateError(e), UpdateErrorKind.source);
+      expect(pluginErrorDetail(e), isNull);
+    });
+
     test('anything else is other', () {
       expect(classifyUpdateError(StateError('boom')), UpdateErrorKind.other);
     });

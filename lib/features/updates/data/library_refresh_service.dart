@@ -134,6 +134,20 @@ typedef AnnouncePredicate = bool Function();
 
 bool _always() => true;
 
+/// One run's stop signal. Per run, not per service: the service is shared,
+/// and a flag on it was reset by the next run's start — a Cancel tapped
+/// while an update was still starting was wiped before it was ever read.
+class UpdateCancelToken {
+  bool _cancelled = false;
+
+  /// The lease went to another run; stop, and write nothing.
+  bool _leaseLost = false;
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() => _cancelled = true;
+}
+
 class LibraryRefreshService {
   LibraryRefreshService({
     required AppDatabase db,
@@ -173,12 +187,12 @@ class LibraryRefreshService {
   final int _parallelSources;
   final Duration _heartbeat;
 
-  /// Set by [cancel]; the running update stops before its next novel.
-  bool _cancelRequested = false;
+  /// The token of the run in progress in this service, if any.
+  UpdateCancelToken? _current;
 
   /// Stops the update running in THIS service. One running in another
   /// engine is reached through [UpdateLease.requestCancel] instead.
-  void cancel() => _cancelRequested = true;
+  void cancel() => _current?.cancel();
 
   /// The whole library — what the background job runs.
   Future<LibraryRefreshResult> refreshAll({bool notify = false}) => run(
@@ -198,24 +212,38 @@ class LibraryRefreshService {
     bool showProgress = false,
     AnnouncePredicate announce = _always,
     void Function(LibraryUpdateProgress progress)? onProgress,
+    UpdateCancelToken? cancelToken,
   }) async {
+    // The caller's token may already be cancelled (Cancel tapped while
+    // starting): that is honoured, never reset.
+    final token = cancelToken ?? UpdateCancelToken();
+    if (token.isCancelled) {
+      return const LibraryRefreshResult(
+        succeeded: 0,
+        failed: 0,
+        errors: {},
+        cancelled: true,
+      );
+    }
     final lease = UpdateLease(_db, clock: _clock);
     if (!await lease.acquire()) return LibraryRefreshResult.running;
-    _cancelRequested = false;
-    var leaseLost = false;
+    _current = token;
 
     // The heartbeat keeps the lease from going stale, and is how a cancel
-    // requested from another engine reaches this one.
+    // requested from another engine reaches this one. Writes only to THIS
+    // run's token, so a beat still in flight after the run ends harms
+    // nothing.
     final beat = Timer.periodic(_heartbeat, (_) async {
       try {
         switch (await lease.heartbeat()) {
           case LeaseStatus.held:
             break;
           case LeaseStatus.cancelRequested:
-            _cancelRequested = true;
+            token.cancel();
           case LeaseStatus.lost:
-            leaseLost = true;
-            _cancelRequested = true;
+            token
+              .._leaseLost = true
+              ..cancel();
         }
       } catch (e) {
         // A failed beat is not a reason to stop: the next one retries, and
@@ -227,19 +255,22 @@ class LibraryRefreshService {
     try {
       return await _sweep(
         request,
+        token,
         showProgress: showProgress,
         announce: announce,
         onProgress: onProgress,
       );
     } finally {
       beat.cancel();
+      if (identical(_current, token)) _current = null;
       // A lost lease belongs to the run that took it — leave it alone.
-      if (!leaseLost) await lease.release();
+      if (!token._leaseLost) await lease.release();
     }
   }
 
   Future<LibraryRefreshResult> _sweep(
-    LibraryUpdateRequest request, {
+    LibraryUpdateRequest request,
+    UpdateCancelToken token, {
     required bool showProgress,
     required AnnouncePredicate announce,
     void Function(LibraryUpdateProgress progress)? onProgress,
@@ -311,15 +342,16 @@ class LibraryRefreshService {
 
     Future<void> updateOne(UpdateCandidate c) async {
       final novel = c.novel;
-      // Removed from the library while the update was queued behind other
-      // novels: Mihon re-checks too, so a removal is respected at once.
-      if (!await _stillInLibrary(novel.id)) {
-        done++;
-        return;
-      }
-      current.add(novel.title);
-      await report();
+      var checking = false;
       try {
+        // Removed from the library while the update was queued behind
+        // other novels: Mihon re-checks too, so a removal is respected at
+        // once. Inside the try: a busy database here is this novel's
+        // failure, not the whole update's.
+        if (!await _stillInLibrary(novel.id)) return;
+        checking = true;
+        current.add(novel.title);
+        await report();
         final details = await _service.getNovelDetails(
           novel.sourceId,
           novel.url,
@@ -343,7 +375,7 @@ class LibraryRefreshService {
         );
         failBySource[novel.sourceId] = (failBySource[novel.sourceId] ?? 0) + 1;
       } finally {
-        current.remove(novel.title);
+        if (checking) current.remove(novel.title);
         done++;
       }
       await report();
@@ -352,10 +384,10 @@ class LibraryRefreshService {
     final groups = groupBySource(targets);
     var nextGroup = 0;
     Future<void> worker() async {
-      while (!_cancelRequested && nextGroup < groups.length) {
+      while (!token.isCancelled && nextGroup < groups.length) {
         final group = groups[nextGroup++];
         for (final c in group) {
-          if (_cancelRequested) return;
+          if (token.isCancelled) return;
           await updateOne(c);
         }
       }
@@ -365,22 +397,33 @@ class LibraryRefreshService {
     await Future.wait([
       for (var i = 0; i < _parallelSources && i < groups.length; i++) worker(),
     ]);
-    final cancelled = _cancelRequested;
+    final cancelled = token.isCancelled;
     if (showProgress) {
       await _notifications.cancel(NotificationIds.librarySweepProgress);
     }
+    final result = LibraryRefreshResult(
+      succeeded: ok,
+      failed: failures.length,
+      errors: errors,
+      skipped: skipped,
+      cancelled: cancelled,
+    );
+    // Another run took the lease (this one was frozen past its staleness):
+    // that run owns the log, the stamp and the news now.
+    if (token._leaseLost) return result;
 
     await _recordSourceHealth(
       okBySource: okBySource,
       failBySource: failBySource,
     );
 
-    final shouldAnnounce = announce();
+    // Nothing is announced and nothing downloaded after a cancel, as in
+    // Mihon: "stop" means stop, not "stop checking but act on what you
+    // found".
+    final shouldAnnounce = !cancelled && announce();
     if (shouldAnnounce && await _settings.getNotifyNewChapters()) {
       await _announceNewChapters(sweepStart, hadChapters);
     }
-    // Mihon skips the downloads when the user cancelled: "stop" means stop
-    // fetching, not "stop checking but fetch what you found".
     if (!cancelled) await _queueNewDownloads(sweepStart, hadChapters);
     // The failure report is not gated on the new-chapters switch: turning
     // off good news is not asking to hide that a source stopped answering.
@@ -398,14 +441,7 @@ class LibraryRefreshService {
     // Stamped even on partial failure: the "last updated" line should
     // advance, and the next update picks up anything missed.
     await _settings.stampRefreshNow();
-
-    return LibraryRefreshResult(
-      succeeded: ok,
-      failed: failures.length,
-      errors: errors,
-      skipped: skipped,
-      cancelled: cancelled,
-    );
+    return result;
   }
 
   static const Duration _progressThrottle = Duration(milliseconds: 500);
@@ -542,9 +578,13 @@ class LibraryRefreshService {
       final existing = {
         for (final c in await _db.select(_db.categories).get()) c.id,
       };
-      final scope = (await _settings.getDownloadNewCategories()).restrictedTo(
-        existing,
-      );
+      final stored = await _settings.getDownloadNewCategories();
+      final scope = stored.restrictedTo(existing);
+      // Unlike the update scope, this one fails CLOSED: an include list
+      // whose every category was deleted must not widen to "every
+      // category" — that would download the whole library, storage and
+      // data the user opted out of.
+      if (stored.included.isNotEmpty && scope.included.isEmpty) return;
       final categories = <int, Set<int>>{};
       for (final link in await (_db.select(
         _db.novelCategories,

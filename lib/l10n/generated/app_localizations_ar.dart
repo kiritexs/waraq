@@ -346,8 +346,12 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'محدد $countString',
-      one: 'محدد 1',
+      other: '$countString محدد',
+      many: '$countString محددًا',
+      few: '$countString محددة',
+      two: 'محددان',
+      one: 'محدد واحد',
+      zero: 'لم يُحدَّد شيء',
     );
     return '$_temp0';
   }
@@ -1035,9 +1039,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get updatesRefreshing => 'جارٍ التحقق من التحديثات…';
-
-  @override
-  String get updatesRefreshFailed => 'لم تستجب بعض المصادر.';
 
   @override
   String get updatesLoadFailed => 'تعذر تحميل التحديثات.';
@@ -2471,7 +2472,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get libraryUpdateDownloadedOnly =>
-      'وضع «المُنزَّل فقط» مفعّل، لذا لا يمكن التحقق من المكتبة.';
+      'وضع «المنزَّل فقط» مفعّل، لذا لا يمكن التحقق من المكتبة.';
 
   @override
   String get libraryUpdateStartFailed => 'تعذّر بدء التحديث.';
@@ -2481,9 +2482,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get libraryUpdateCancelling => 'جارٍ الإيقاف…';
-
-  @override
-  String get updatesUnread => 'غير مقروء';
 
   @override
   String get updatesViewErrors => 'عرض';
@@ -2498,8 +2496,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateErrorsEmptyTitle => 'لا توجد أخطاء';
 
   @override
-  String get updateErrorsEmptyBody =>
-      'تحقّق آخر تحديث من كل الروايات التي حاولها.';
+  String get updateErrorsEmptyBody => 'فُحصت كل الروايات في آخر تحديث.';
 
   @override
   String get updateErrorsLoadFailed => 'تعذّر تحميل الأخطاء.';
@@ -2508,11 +2505,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateErrorKindConnection => 'لا يوجد اتصال بالإنترنت';
 
   @override
-  String get updateErrorKindCloudflareChallenge =>
-      'يطلب الموقع فحصًا أمنيًا — افتح الرواية لاجتيازه';
+  String get updateErrorKindCloudflareChallenge => 'مطلوب فحص أمني';
 
   @override
-  String get updateErrorKindCloudflareBlocked => 'الموقع يحظر التطبيق';
+  String get updateErrorKindCloudflareBlocked => 'محظور من الموقع';
 
   @override
   String get updateErrorKindSourceMissing => 'المصدر غير مثبّت';
@@ -2524,13 +2520,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateErrorKindSourceUntrusted => 'يجب إعادة تثبيت المصدر';
 
   @override
-  String get updateErrorKindTimeout => 'استغرق المصدر وقتًا طويلًا للرد';
+  String get updateErrorKindTimeout => 'انتهت المهلة';
 
   @override
-  String get updateErrorKindSource => 'أبلغ المصدر عن خطأ';
+  String get updateErrorKindSource => 'خطأ من المصدر';
 
   @override
-  String get updateErrorKindOther => 'حدث خطأ ما';
+  String get updateErrorKindOther => 'أخطاء أخرى';
 
   @override
   String get settingsLibraryUpdate => 'تحديث المكتبة';
@@ -2557,9 +2553,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'تخطّي الروايات التي لا يُتوقَّع لها فصل جديد بعد';
 
   @override
-  String get settingsUpdateCategories => 'الفئات';
-
-  @override
   String get categoryScopeAll => 'كل الفئات';
 
   @override
@@ -2575,7 +2568,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get categoryScopeHint =>
-      'اضغط للتضمين، ثم مرة أخرى للاستبعاد. تُستثنى الرواية الموجودة في فئة مستبعدة حتى لو كانت أيضًا في فئة مضمّنة. لا تضمّن شيئًا لتشمل كل الفئات.';
+      'اضغط للتضمين، ثم مرة أخرى للاستبعاد. تُستثنى الرواية الموجودة في فئة مستبعدة حتى لو كانت أيضًا في فئة مضمّنة. إن لم تضمّن أي فئة فستُشمل كلها.';
 
   @override
   String get categoryUncategorized => 'بلا فئة';
@@ -2589,4 +2582,36 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsNotificationsSection => 'الإشعارات';
+
+  @override
+  String get updateErrorHintCloudflareChallenge =>
+      'افتح الرواية واجتز الفحص في متصفح التطبيق، ثم تحقّق مجددًا.';
+
+  @override
+  String get updateErrorHintSourceMissing => 'ثبّته مجددًا من تصفح › الإضافات.';
+
+  @override
+  String get updateErrorHintSourceDisabled =>
+      'فعّله مجددًا من تصفح › الإضافات.';
+
+  @override
+  String get updateErrorHintSourceUntrusted => 'أعد تثبيته من تصفح › الإضافات.';
+
+  @override
+  String get updatesCheckNow => 'التحقق من التحديثات';
+
+  @override
+  String get updatesActionFailed => 'تعذّر تنفيذ ذلك — حاول مجددًا.';
+
+  @override
+  String get triStateIncluded => 'مُضمَّن';
+
+  @override
+  String get triStateExcluded => 'مُستبعَد';
+
+  @override
+  String get triStateIgnored => 'غير محدَّد';
+
+  @override
+  String get libraryUpdateCrashed => 'توقّف التحديث بسبب خطأ.';
 }

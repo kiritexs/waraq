@@ -858,6 +858,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
                         key: ValueKey<int>(chapter.id),
                         chapter: chapter,
                         isSelected: selected,
+                        selecting: _isSelectionMode,
                         downloadStatus: downloadStatus,
                         displayMode: _chapterPrefs.display,
                         onTap: () {
@@ -1417,6 +1418,7 @@ class _ChapterRow extends StatelessWidget {
     super.key,
     required this.chapter,
     required this.isSelected,
+    this.selecting = false,
     required this.onTap,
     required this.onLongPress,
     this.displayMode = ChapterDisplayMode.sourceTitle,
@@ -1431,6 +1433,9 @@ class _ChapterRow extends StatelessWidget {
 
   final ChapterEntity chapter;
   final bool isSelected;
+
+  /// The list is in selection mode: show the [SelectionMark].
+  final bool selecting;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
@@ -1601,7 +1606,11 @@ class _ChapterRow extends StatelessWidget {
     final bookmark = chapter.isBookmarked
         ? Icon(Icons.bookmark, color: scheme.primary, size: 20)
         : null;
-    final download = _buildDownloadIcon(context, scheme);
+    // While selecting, the download control's slot shows the selection
+    // mark instead — the same as on Updates.
+    final download = selecting
+        ? SelectionMark(selected: isSelected)
+        : _buildDownloadIcon(context, scheme);
     if (bookmark == null && download == null) return null;
     return Row(
       mainAxisSize: MainAxisSize.min,

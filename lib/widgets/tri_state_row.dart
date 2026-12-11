@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/settings/app_settings_service.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'app_panel.dart';
 
 /// A checkbox can only express two of the three states, so the state is
@@ -38,14 +39,30 @@ class TriStateRow extends StatelessWidget {
       // legible without relying on colour vision.
       TriState.excluded => (Icons.disabled_by_default_outlined, scheme.error),
     };
-    return AppPanel(
-      children: [
-        AppListRow(
-          title: label,
-          leading: Icon(icon, size: 22, color: color),
-          onTap: () => onChanged(value.next),
+    final t = AppLocalizations.of(context);
+    // The glyph carries the state on screen; a screen reader gets it as the
+    // row's value — otherwise "Reading" sounds the same included, excluded
+    // or not set.
+    final stateLabel = switch (value) {
+      TriState.ignored => t.triStateIgnored,
+      TriState.included => t.triStateIncluded,
+      TriState.excluded => t.triStateExcluded,
+    };
+    return MergeSemantics(
+      child: Semantics(
+        value: stateLabel,
+        child: AppPanel(
+          children: [
+            AppListRow(
+              title: label,
+              leading: ExcludeSemantics(
+                child: Icon(icon, size: 22, color: color),
+              ),
+              onTap: () => onChanged(value.next),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

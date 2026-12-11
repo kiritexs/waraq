@@ -27,6 +27,13 @@ void main() {
     ));
   });
 
+  test('a downloads notification opens the queue', () {
+    expect(notificationRouteFor('{"type":"downloads"}'), (
+      go: null,
+      push: '/more/downloads',
+    ));
+  });
+
   test('unknown, malformed or empty payloads go nowhere', () {
     for (final p in [
       null,

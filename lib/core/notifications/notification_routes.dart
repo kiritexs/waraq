@@ -31,6 +31,8 @@ NotificationRoute? notificationRouteFor(String? payload) {
       return (go: '/updates', push: null);
     case 'updateErrors':
       return (go: '/updates', push: kUpdateErrorsRoute);
+    case 'downloads':
+      return (go: null, push: '/more/downloads');
   }
   return null;
 }
