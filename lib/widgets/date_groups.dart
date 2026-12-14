@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Day groups for a newest-first list, and their header line. Shared by
 // History (grouped by when a chapter was read) and Updates (by when it

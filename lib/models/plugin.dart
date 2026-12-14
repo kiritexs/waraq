@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Plugin domain model — mirror of the `plugins` table. Note that the
 // `jsCode` field is included because runtime calls need it; we just don't

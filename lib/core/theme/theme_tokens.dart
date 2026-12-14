@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Design tokens — the single source of truth for fonts, radii, and
 // motion constants that the app theme + custom widgets share.

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Novel domain model — mirror of the `novels` table but
 // usable across UI and feature layers without leaking Drift types.

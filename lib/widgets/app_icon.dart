@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Icon catalogue — single source of truth for what icon each concept
 // renders as. Keeping all icon access in one

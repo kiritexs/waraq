@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Custom desktop window title bar — replaces the native OS caption (hidden
 // in `initDesktopWindow`). Left: app icon + name in a drag-to-move region

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Per-novel chapter prefs — persisted in `novels.chapterPrefs` so a novel
 // reopens in the filter/sort/display the user last chose for it.

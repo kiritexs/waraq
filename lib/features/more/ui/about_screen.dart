@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // About — Phase 5c. Repainted 2026-05-18 with grouped panels.
 //
@@ -26,7 +27,7 @@ import '../../../widgets/app_toast.dart';
 /// pubspec.yaml's `version:` line and the repo `LICENSE` file.
 class _AboutFacts {
   static const String version = '0.1.0';
-  static const String repoUrl = 'https://github.com/kiritexs/novel';
+  static const String repoUrl = 'https://github.com/kiritexs/waraq';
 }
 
 class AboutScreen extends ConsumerWidget {

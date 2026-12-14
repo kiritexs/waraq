@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // CloudflareCookieService — applies a manual/extracted clearance (cookie
 // → jar, UA → pinned store) and verifies it via a re-fetch.

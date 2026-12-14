@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Settings on a wide window: the categories and the open page side by
 // side (UI/UX batch 2, decision 1). Narrow windows keep one page at a

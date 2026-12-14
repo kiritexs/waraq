@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // The "download next N unread chapters" eligibility rule
 // (`nextDownloadableChapterIds`). Pure logic over an in-memory DB's

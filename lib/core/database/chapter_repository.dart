@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Shared chapter persistence — used by both NovelDetailsNotifier and
 // LibraryRefreshService so the upsert + prune logic lives in ONE place

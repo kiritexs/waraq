@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Generic in-app WebView for signing into (or just browsing) a source —
 // the LNReader-style "globe" action, available for EVERY source, not just

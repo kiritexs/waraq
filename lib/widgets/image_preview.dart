@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Full-screen, pinch-to-zoom cover preview. Opened by tapping a novel
 // cover. Resolves the image the SAME way [NovelCover] does — saved local

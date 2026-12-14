@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Reusable source/plugin icon. Renders the plugin's icon (served by its
 // repo, stored as `Plugin.iconPath`) in a rounded frame, falling back to

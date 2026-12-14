@@ -25,7 +25,7 @@
 ## التثبيت
 
 ستكون نسخ أندرويد وويندوز في صفحة
-[الإصدارات](https://github.com/kiritexs/novel/releases) بدءًا من الإصدار الأول
+[الإصدارات](https://github.com/kiritexs/waraq/releases) بدءًا من الإصدار الأول
 (v0.1).
 
 ولبنائه بنفسك تحتاج إلى Flutter SDK (الإصدار 3.50 أو أحدث):

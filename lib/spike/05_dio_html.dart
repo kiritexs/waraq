@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Phase 0.5 spike — verify the full novel-scraping pipeline:
 //   Dio fetch  →  html parse  →  extract structured data  →  render in RTL
@@ -74,7 +75,7 @@ class _SpikeHomeState extends State<SpikeHome> {
         receiveTimeout: const Duration(seconds: 30),
         headers: {
           'User-Agent':
-              'Novel-Reader-Spike/0.0.1 (https://github.com/kiritexs/novel)',
+              'Novel-Reader-Spike/0.0.1 (https://github.com/kiritexs/waraq)',
         },
       ),
     );

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Widget test for AboutScreen — Phase 5c.
 //
@@ -80,7 +81,7 @@ void main() {
     expect(find.text('License'), findsOneWidget);
     expect(find.text('Waraq Source-Available License'), findsOneWidget);
     expect(find.text('Source code'), findsOneWidget);
-    expect(find.text('https://github.com/kiritexs/novel'), findsOneWidget);
+    expect(find.text('https://github.com/kiritexs/waraq'), findsOneWidget);
     expect(find.text('Copyright'), findsOneWidget);
   });
 
@@ -94,10 +95,10 @@ void main() {
     await tester.pumpWidget(_wrap(_db()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('https://github.com/kiritexs/novel'));
+    await tester.tap(find.text('https://github.com/kiritexs/waraq'));
     await tester.pumpAndSettle();
 
-    expect(captured, ['https://github.com/kiritexs/novel']);
+    expect(captured, ['https://github.com/kiritexs/waraq']);
     expect(find.text('Link copied to clipboard'), findsOneWidget);
   });
 

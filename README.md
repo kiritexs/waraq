@@ -27,7 +27,7 @@ remembers where you stopped.
 ## Install
 
 Builds for Android and Windows will be on the
-[Releases](https://github.com/kiritexs/novel/releases) page from the
+[Releases](https://github.com/kiritexs/waraq/releases) page from the
 first release (v0.1).
 
 To build it yourself you need the Flutter SDK (3.50 or newer):

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Reusable cover image. Used by `NovelCard` (grid tile),
 // `NovelDetailsScreen` header, History/Updates row thumbnails, and the
