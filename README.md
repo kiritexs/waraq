@@ -91,6 +91,10 @@ The licence is also in Arabic, [LICENSE.ar.md](LICENSE.ar.md), for
 convenience; the English text governs.
 
 The licence covers every version of Waraq, and a new version of the
-licence applies to all of them from the day it's published.
+licence applies to all of them from the day it's published, except
+that it never takes away a permission you already had for a copy you
+got before it. If the project is closed, archived or becomes a paid
+product, the permissions to use the source code end 30 days later; an
+official build already on your device keeps working for you.
 
 Permission requests: kiritex@spacie.net
