@@ -71,8 +71,10 @@ Waraq is published under the
 - screenshots and videos of the app for reviews, tutorials and posts;
 - forking it on GitHub and changing your fork, as long as the fork stays
   public, keeps the licence, says it's a fork, and isn't sold or
-  distributed as builds. Pull requests back here are preferred over
-  keeping changes in a fork.
+  published as builds (not even on the fork's own Releases page). A
+  fork may ask for voluntary donations for its developer's work, but
+  nothing in it may require paying. Pull requests back here are
+  preferred over keeping changes in a fork.
 
 **Not allowed without written permission:**
 - re-uploading the code or builds anywhere;
