@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // User-Agent: the built-in default, a process-wide live override store,
 // and the Dio interceptor that applies it to every request.
 //

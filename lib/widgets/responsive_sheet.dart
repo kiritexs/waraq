@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Responsive modal — an expandable bottom sheet on narrow viewports, a
 // side panel on wide ones. Same body builder in both cases; only the
 // presentation container differs.

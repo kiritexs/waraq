@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Two connections share the database file: the app's, and the one the
 // background update job opens in its own Flutter engine. Each must WAIT
 // for the other's lock instead of failing at once — a background write

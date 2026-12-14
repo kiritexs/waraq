@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 5 tests — PluginRepoService.
 //
 // Asserts the core service behaviors that the UI relies on:

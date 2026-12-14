@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Per-plugin settings — schema models + parser + extractor.
 //
 // A plugin declares its settings as a static array on its exported

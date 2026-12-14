@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Desktop window chrome. Hides the native OS title bar so the app can
 // render its own (see `WindowTitleBar`). Windows / Linux / macOS only —
 // a no-op on mobile and web.

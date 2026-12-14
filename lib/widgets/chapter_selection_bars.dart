@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The chapter actions of a selection — Novel Details and Updates select
 // the same thing (chapters) and act on it the same way. Built on the
 // app-wide selection bars (`app_selection_bar.dart`), which every

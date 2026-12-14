@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Locale-agnostic text normalization for LOCAL substring search — the
 // Library search, Browse → Extensions search, and the chapter search.
 //

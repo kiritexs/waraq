@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // "My files" — the local source, reached from Browse › Sources.
 //
 // WHY IT LIVES IN BROWSE

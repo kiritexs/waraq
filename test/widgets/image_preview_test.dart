@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // showCoverPreview — the full-screen zoomable cover viewer.
 //
 // Exercised via the no-image path (no novelId/coverUrl → static fallback

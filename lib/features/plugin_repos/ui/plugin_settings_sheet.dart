@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Per-plugin settings sheet — Phase 5b.
 //
 // Rendered as a modal bottom sheet from the Browse → Extensions row

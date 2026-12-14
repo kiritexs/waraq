@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Global search — the enabled-source list the `/search` screen fans
 // `PluginService.search` out to. The per-source searches themselves run
 // imperatively in the screen's State (results held there, not in a

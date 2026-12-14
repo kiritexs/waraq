@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Global logger. Import this file and use `log.d(...)`, `log.w(...)`, etc.
 //
 //   import 'package:novel/core/utils/logger.dart';

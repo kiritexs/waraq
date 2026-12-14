@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The image cache for plugin icons shown from the network.
 //
 // Icons come from repository manifests the USER added, so the hosts of

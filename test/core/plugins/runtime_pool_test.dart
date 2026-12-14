@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Bounding the plugin runtime pool.
 //
 // The pool held one QuickJS runtime per plugin and evicted only when

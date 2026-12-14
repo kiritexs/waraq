@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // What the number on the Updates tab is counting.
 //
 // The badge and the Updates feed were written separately and drifted:

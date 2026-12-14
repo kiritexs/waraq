@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The reader's saved-image cache must stay bounded and must not remember
 // "no saved copy" past the chapter it was looked up for.
 

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A real backup file's bytes, for tests that restore one through the UI.
 //
 // Made by the app's own exporter from a small library rather than written

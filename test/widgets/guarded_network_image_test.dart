@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Every network image goes through a guarded cache — and the right one.
 //
 // The guard is only as good as its wiring: one widget left on

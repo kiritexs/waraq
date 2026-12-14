@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The in-app browser refuses to navigate to installers and archives —
 // the one download guard that also reaches Windows, whose WebView plugin
 // has no download hook (a pop-under on Novels Paradise tried to push a

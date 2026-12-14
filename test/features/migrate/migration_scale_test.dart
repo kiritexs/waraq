@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Migrating a long novel must not cost a database round trip per chapter.
 //
 // The database runs on a background isolate, so every awaited statement

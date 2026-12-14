@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Widget test for AboutScreen — Phase 5c.
 //
 // Asserts the identity block + detail rows render, that tapping the

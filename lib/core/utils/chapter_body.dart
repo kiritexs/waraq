@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Normalizes a plugin's `getChapter` result into paragraphs.
 //
 // Lives in core rather than inside the reader because THREE surfaces must

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The Android side of a library update the user started: keeps the
 // process alive once they leave the app, and is the update's progress
 // notification, with a Cancel action that comes back here.

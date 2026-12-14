@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The library update: check novels for new chapters.
 //
 // A port of Mihon's LibraryUpdateWorker (verified against mihonapp/mihon

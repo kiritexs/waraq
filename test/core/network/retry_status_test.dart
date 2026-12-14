@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // NetworkRetryStatus — the begin/end counter that drives the
 // "Retrying…" caption. Pins the balance + the clamp-at-zero guard.
 

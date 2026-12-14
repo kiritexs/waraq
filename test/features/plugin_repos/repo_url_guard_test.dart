@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Which repo URLs get the SSRF guard, and which deliberately do not.
 //
 // The distinction is who chose the string:

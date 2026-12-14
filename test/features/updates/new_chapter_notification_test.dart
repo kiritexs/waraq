@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // What the library sweep tells you about.
 //
 // The interesting logic is the definition of "new". It is derived from

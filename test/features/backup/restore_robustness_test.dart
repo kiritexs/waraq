@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Restoring a backup that is not perfect.
 //
 // A backup file is the user's only copy of a library they may have spent

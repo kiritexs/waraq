@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Persistent, gallery-invisible cover storage for LIBRARY novels.
 //
 // Why this exists: `NovelCover` renders via `cached_network_image`,

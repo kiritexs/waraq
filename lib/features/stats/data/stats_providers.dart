@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Library and reading statistics.
 //
 // Everything here is derived — no new columns, no denormalised counters

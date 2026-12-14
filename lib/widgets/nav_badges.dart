@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Counts that ride on the bottom nav.
 //
 // The nav is permanent screen real estate that until now carried no

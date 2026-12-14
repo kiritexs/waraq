@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Shell back-button contract (AdaptiveShellScaffold).
 //
 // Regression guard for "system back closed the whole app". The shell wraps

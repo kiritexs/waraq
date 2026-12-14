@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Spike 07 — can we run a JsRuntime inside a worker isolate?
 //
 // The plugin pipeline currently runs entirely on the main isolate

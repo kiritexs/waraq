@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // app_dio interceptor chain — the retry policy in particular (the
 // idempotent + transient-only scope added in the hardening pass).
 // Exercised through buildAppDio() against a fake HttpClientAdapter so

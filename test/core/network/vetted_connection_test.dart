@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // DNS rebinding: the connection must go to the address the guard checked.
 //
 // The attack: a plugin requests a name whose DNS the attacker runs. The

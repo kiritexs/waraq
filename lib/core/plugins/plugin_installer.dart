@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Plugin install / update / uninstall — DB-side lifecycle of a plugin.
 // Invocation (running plugin methods) lives in `plugin_service.dart`.
 

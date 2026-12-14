@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // First-run setup: "Restore a backup".
 //
 // The first thing a returning user does, on an empty library — so unlike

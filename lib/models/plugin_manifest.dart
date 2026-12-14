@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Plugin repository manifest — what `index.min.json` deserialises into.
 
 import 'package:freezed_annotation/freezed_annotation.dart';

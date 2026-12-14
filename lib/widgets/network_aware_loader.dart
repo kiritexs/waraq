@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Loading indicator that grows a discreet "Retrying…" caption under
 // the spinner whenever the network layer is inside a retry backoff.
 //

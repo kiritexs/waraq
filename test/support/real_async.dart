@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Waiting for work a widget test's fake clock cannot finish on its own.
 //
 // `testWidgets` runs on a fake clock, which is what makes `pump` fast and

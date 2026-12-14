@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Two races at the download worker's run boundary.
 //
 // Both live in the window between the drain loop deciding there is

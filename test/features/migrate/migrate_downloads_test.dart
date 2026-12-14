@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // What happens to downloaded files after a novel is migrated.
 //
 // Migration moves the download ROWS onto the target novel's chapters,

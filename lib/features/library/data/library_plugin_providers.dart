@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Shared installed-plugins stream provider — pulled out so Library
 // surfaces can consume it without taking a dependency on the Browse
 // feature folder. Watches `PluginInstaller.watchAll()` which already

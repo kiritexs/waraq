@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // upsertChapters — batch upsert preserving reading state + the guarded
 // prune of vanished-but-untouched chapters. Core data-integrity logic
 // shared by NovelDetailsNotifier + LibraryRefreshService.

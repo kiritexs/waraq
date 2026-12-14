@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Tailwind-style spacing scale.
 //
 // Use these constants instead of magic numbers in padding/margin/gap.

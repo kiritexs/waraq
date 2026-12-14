@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 2.8 spike — end-to-end plugin pipeline.
 //
 // Wires the whole chain together against the bundled test plugin and

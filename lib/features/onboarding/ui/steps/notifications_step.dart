@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The permission step that did not exist until there was a permission.
 //
 // When first-run setup was built, Waraq asked the OS for nothing at all

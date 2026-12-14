@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';

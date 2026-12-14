@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 0.4 spike — verify Arabic RTL rendering on Windows.
 //
 // This is THE critical spike — it's the bug that motivated the project

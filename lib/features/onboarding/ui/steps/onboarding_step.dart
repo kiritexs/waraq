@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // One step of first-run setup.
 //
 // A step owns its own copy and its own gating rule. `canAdvance` is a

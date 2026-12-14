@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Backup payload — what gets written to `novel_backup_YYYY-MM-DD.zip`.
 //
 // Plugins are referenced by id + repo URL only (no `jsCode`). On restore

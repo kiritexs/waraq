@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Reader settings sheet — Phase 3 polish.
 //
 // Modal bottom sheet opened from the Reader bottom bar's "tune" icon.

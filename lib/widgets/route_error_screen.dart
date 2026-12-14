@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Fallback screen for unmatched routes and malformed deep links.
 //
 // GoRouter's `builder`s parse path params (e.g. an int novelId); a

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The upgrade path real users take.
 //
 // `onUpgrade` is the only code in this app that NOBODY has ever run:

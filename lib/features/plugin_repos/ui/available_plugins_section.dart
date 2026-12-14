@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Available plugins section — Phase 5a + 5c.
 //
 // Lists plugins advertised by every enabled `plugin_repos` row. Tap

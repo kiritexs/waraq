@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The headless side of the background library check.
 //
 // This runs in a Flutter engine the OS started for us: no

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Registering the background worker with the OS.
 //
 // Split from `update_worker.dart` so `main.dart` depends on one small

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The public-suffix matcher, on the bundled Mozilla list.
 //
 // The cases follow the list's own published test set

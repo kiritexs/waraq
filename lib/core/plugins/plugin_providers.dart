@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Riverpod providers for the plugin layer.
 //
 //   pluginInstallerProvider → install / uninstall / enable / disable / watch

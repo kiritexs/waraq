@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Error → user-message mapping. Pins the connection-error needle
 // detection, the Cloudflare URL extraction (including the wrapped
 // PluginException string form), and the localized message resolution.

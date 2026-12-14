@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // How a source stops being marked "not responding".
 //
 // The flag had exactly one writer — the library sweep — and nothing

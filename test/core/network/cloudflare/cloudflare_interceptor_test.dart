@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Pins the interceptor's two behaviours:
 //   - a challenge response is converted into a CloudflareException
 //   - a solved host's pinned UA is applied on outgoing requests

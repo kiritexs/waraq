@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Removing novels the user only ever looked at.
 //
 // WHY THE DATABASE GROWS AT ALL

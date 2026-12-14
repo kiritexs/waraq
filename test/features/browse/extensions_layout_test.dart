@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Browse › Extensions — what is on the tab, and in what order.
 //
 // Two things moved here, and both are the kind of change that a later

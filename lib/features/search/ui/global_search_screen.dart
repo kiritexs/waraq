@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Global search — searches every enabled source at once, laid out the way
 // Mihon's GlobalSearchScreen is: a progress bar under the search field, a
 // row of filter chips ("Has results", and a language picker in place of

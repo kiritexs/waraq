@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Library tab — Phase 4.4 (2026-05-18, second polish pass).
 //
 // Surfaces (left → right in the AppBar):

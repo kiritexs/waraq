@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Auto-directional text input helper.
 //
 // Search fields inherit the app's ambient Directionality (LTR when the UI

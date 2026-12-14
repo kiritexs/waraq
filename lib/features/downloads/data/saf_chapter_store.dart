@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Android chapter store, backed by the Storage Access Framework.
 //
 // The user picks ONE folder (once). Android hands back a `content://` tree

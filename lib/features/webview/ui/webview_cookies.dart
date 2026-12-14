@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Reads the cookies an in-app browser holds for a site.
 //
 // On Windows the plugin's `CookieManager` reads through a SEPARATE hidden

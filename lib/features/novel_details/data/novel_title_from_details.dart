@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The novel's title as the source now gives it, for a details refresh.
 //
 // The title used to be written once — when the row was first made from a

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The download queue, grouped the way a reader thinks about it: by novel.
 //
 // The table holds one row per chapter, and the queue screen used to show

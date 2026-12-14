@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Icon catalogue — single source of truth for what icon each concept
 // renders as. Keeping all icon access in one
 // file means future style swaps land in one diff and widget tests can

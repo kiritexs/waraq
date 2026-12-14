@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Novel grids at large text: covers keep their 3:4 shape, and a one-line
 // title leaves the same cover height as a two-line one beside it.
 import 'package:flutter_riverpod/flutter_riverpod.dart';

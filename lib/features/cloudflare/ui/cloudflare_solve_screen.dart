@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Cloudflare solve flow — universal cookie-paste (v1, all platforms).
 //
 // Pushed by [solveCloudflare] when a screen hits a CloudflareException.

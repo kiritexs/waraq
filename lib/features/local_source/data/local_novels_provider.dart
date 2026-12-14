@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Live view of the novels imported from the user's own `local/` folder.
 //
 // A plain Drift stream rather than a re-scan: the rows are the source of

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Upcoming — when each library novel is expected to release next.
 //
 // A date-bucketed list (Expected already / Today / Tomorrow / This week

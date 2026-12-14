@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Rich (styled) chapter bodies.
 //
 // The single most important property here is NEGATIVE: a plugin that

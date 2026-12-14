@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // An in-memory Storage Access Framework tree, for testing code written
 // against `saf_util` / `saf_stream` without a device.
 //

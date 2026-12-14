@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Off-isolate plugin pipeline.
 //
 // Before this file, every plugin call ran on the main isolate:

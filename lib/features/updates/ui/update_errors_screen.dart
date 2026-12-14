@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // What the last library update could not check, and why.
 //
 // Mihon writes this to a text file and hands it to whatever text viewer

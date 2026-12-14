@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 4.2 tests — SourceDetailScreen.
 //
 // Asserts the right widget type renders (the "defined ≠ wired in"

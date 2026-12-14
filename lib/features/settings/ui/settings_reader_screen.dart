@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Settings → Reader.
 //
 // Renders the SAME controls as the in-reader sheet, from the same

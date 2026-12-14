@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Source Detail screen — Phase 4.2 (revised).
 //
 // Reached via tapping a row on the Browse → Sources sub-tab. Two modes:

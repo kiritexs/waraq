@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Where files go — and, on Android, the only permission Waraq asks for.
 //
 // THIS IS THE PERMISSION STEP

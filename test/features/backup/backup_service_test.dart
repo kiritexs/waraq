@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Backup / restore round-trip + merge semantics.
 //
 // This is data-loss-adjacent code, so the properties pinned here are the

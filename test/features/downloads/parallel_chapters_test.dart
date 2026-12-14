@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Chapters from ONE source must be able to download at the same time.
 //
 // They could not, and that is why "download 200 chapters of this novel"

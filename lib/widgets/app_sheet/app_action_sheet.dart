@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // What screens call: ask, confirm, pick, type — each a floating sheet
 // built from the kit in app_sheet.dart. There is no dialog version: one
 // way to ask, everywhere.

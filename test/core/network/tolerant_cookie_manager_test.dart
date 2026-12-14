@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // One unreadable Set-Cookie (raw Arabic text, JSON, a stray quote) used to
 // fail the WHOLE request: dio_cookie_manager forgives HttpException but not
 // the FormatException `dart:io` throws for those.

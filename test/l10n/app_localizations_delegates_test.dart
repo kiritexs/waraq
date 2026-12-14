@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The app's localization delegates must reach the Material widgets.
 //
 // Flutter 3.50 moved Material into `material_ui`, with its OWN

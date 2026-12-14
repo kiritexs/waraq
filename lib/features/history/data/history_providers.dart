@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Riverpod providers for the History tab — Phase 4.5.
 //
 // The Reader's `recordOpen()` writes a row into `history_entries` per

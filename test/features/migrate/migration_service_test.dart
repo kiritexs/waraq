@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // MigrationService tests — the transactional core of Migrate.
 //
 // Runs against an in-memory Drift DB with a fake PluginService, so the

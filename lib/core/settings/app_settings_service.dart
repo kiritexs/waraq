@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // App-wide key/value settings service.
 //
 // Persists arbitrary string values against the `app_settings` Drift

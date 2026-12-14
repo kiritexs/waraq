@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // App router. Defines the 5 top-level shell branches. The shell scaffold
 // (responsive — NavigationBar on narrow widths, NavigationRail on wider
 // ones) lives in `widgets/adaptive_shell_scaffold.dart`.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Full-screen reading — hiding the system status and navigation bars.
 //
 // WHY THIS IS NOT `SystemChrome.setEnabledSystemUIMode`

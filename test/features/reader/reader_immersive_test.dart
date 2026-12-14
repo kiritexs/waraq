@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Hiding the reader's chrome must take the SYSTEM bars with it.
 //
 // Mihon's reader does this in `setMenuVisibility`: showing the menu

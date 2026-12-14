@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Cross-screen "we're inside a Dio retry" signal.
 //
 // The retry interceptor in `app_dio.dart` flips the [activeRetries]

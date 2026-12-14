@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Maps low-level errors to user-facing messages.
 //
 // Plugin failures bubble up to the UI as a `PluginException` whose

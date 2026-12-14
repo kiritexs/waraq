@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Your own novels, read without any extension installed.
 //
 // Drop a folder of `.txt` files into `local/` inside the storage folder

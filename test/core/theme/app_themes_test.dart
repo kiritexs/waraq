@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Every colour theme, in light, dark and pure black, must read well and
 // must step up from the page. The first dark theme drew page, panels and
 // nav in one near-black, and the app looked like a single black sheet.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Tiny semver-flavoured version comparator.
 //
 // Plugin manifests carry a `version` string like `"1.0.0"` or `"2.3.1"`.

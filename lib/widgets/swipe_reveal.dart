@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Reveal painted behind a `Dismissible` row during a swipe — an icon +
 // label aligned to the swiped edge over a tinted background. Direction-
 // aware via `AlignmentDirectional` so it mirrors under RTL. Shared by the

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Whether first-run setup has been completed.
 //
 // One boolean, deliberately. The alternative — remembering which STEP a

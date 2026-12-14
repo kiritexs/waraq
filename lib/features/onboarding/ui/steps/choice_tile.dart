@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A pickable row in first-run setup.
 //
 // Bigger and more deliberate than the `_PickerRow` on the Settings

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // What the UI is allowed to offer for a Cloudflare block.
 //
 // The challenge path puts a "Solve Cloudflare" button on the error and

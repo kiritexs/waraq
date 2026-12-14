@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Chapter images, saved beside the chapter they belong to.
 //
 // A downloaded chapter used to keep only a URL, so reading it with no

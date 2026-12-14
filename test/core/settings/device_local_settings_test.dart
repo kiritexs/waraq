@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Which settings describe the USER and which describe THIS DEVICE.
 //
 // A backup carries the user. Anything that describes the device it was

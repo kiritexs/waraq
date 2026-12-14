@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Full-screen, pinch-to-zoom cover preview. Opened by tapping a novel
 // cover. Resolves the image the SAME way [NovelCover] does — saved local
 // file first (offline-proof for library novels), then the network URL — so

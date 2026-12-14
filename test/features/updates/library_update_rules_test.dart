@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Which novels a library update checks — Mihon's rules, pinned.
 //
 // Every one of these is silent when wrong: a novel that should be checked

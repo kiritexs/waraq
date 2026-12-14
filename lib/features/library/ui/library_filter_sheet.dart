@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Library filter sheet — opened from the AppBar filter icon.
 //
 // Filters: read status (all / has-unread / all-read), language

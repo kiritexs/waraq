@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A library update controller that runs nothing: it holds the state it is
 // given and records what screens ask of it.
 

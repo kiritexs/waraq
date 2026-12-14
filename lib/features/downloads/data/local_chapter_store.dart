@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // `dart:io` chapter store — desktop and iOS.
 //
 // Neither platform has Android's scoped-storage problem:

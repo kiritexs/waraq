@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Ported from Mihon (https://github.com/mihonapp/mihon),
 // domain/src/main/java/tachiyomi/domain/manga/interactor/FetchInterval.kt.
 // Copyright © 2015 Javier Tomás

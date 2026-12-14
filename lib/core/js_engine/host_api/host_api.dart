@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // NOT THE PRODUCTION PATH. Read `plugin_worker.dart` instead.
 //
 // Plugin JS runs in a dedicated worker isolate, and the worker cannot

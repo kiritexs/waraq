@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Incognito and downloaded-only mode.
 //
 // Both are single global switches with app-wide reach, which makes them

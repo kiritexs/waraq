@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // CupertinoSlider on iOS, Material Slider elsewhere.
 // Used for reader settings (font size, line height, etc.) where iOS users
 // feel the gesture difference.

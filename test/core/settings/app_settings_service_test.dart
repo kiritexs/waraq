@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 5c tests — AppSettingsService + resolveThemeMode.
 //
 // Drift-side service is fully testable against an in-memory DB;

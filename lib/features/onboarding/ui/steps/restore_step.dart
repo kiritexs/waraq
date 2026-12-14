@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // "Have you used Waraq before?" — asked first, because the answer
 // changes everything after it.
 //

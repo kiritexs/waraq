@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Floating sheet kit — the app's one way to ask, confirm and pick
 // (direction C).
 //

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Migrate sub-tab (Browse) — lists installed sources with a badge of how
 // many library novels each owns. Sources with zero library novels are
 // shown greyed and disabled. Tapping a source opens its migrate list.

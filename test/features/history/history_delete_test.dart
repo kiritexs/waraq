@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Swipe-to-remove on the History feed. deleteHistoryEntryProvider removes a
 // single entry (leaving chapter reading-state intact); restoreHistoryEntry-
 // Provider re-inserts it — the snackbar's Undo.

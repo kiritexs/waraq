@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // AdaptiveShellScaffold — responsive nav scaffold.
 //
 //   < 600 dp        : _AppBottomNav — equal-width slots in a container

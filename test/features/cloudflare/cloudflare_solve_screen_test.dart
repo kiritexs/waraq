@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The manual Cloudflare screen needs only the cookie: an empty User-Agent
 // field means the app's own (Settings → Advanced).
 import 'dart:typed_data';

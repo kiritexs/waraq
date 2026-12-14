@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Where the in-app browser keeps its data on Windows, and how it is wiped.
 //
 // WebView2 keeps a whole browser profile — cookies, cache, site storage,

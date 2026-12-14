@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Reader screen — Phase 3 MVP.
 //
 // Full-screen route (outside the shell) at

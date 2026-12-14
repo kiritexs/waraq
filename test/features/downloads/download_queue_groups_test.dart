@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The queue grouped by novel: one entry per novel with work left, its
 // progress counted over THIS batch only.
 import 'package:flutter_test/flutter_test.dart';

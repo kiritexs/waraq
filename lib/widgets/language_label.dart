@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // BCP-47 tag → the label a reader recognises.
 //
 // Lifted out of `_LanguageHeader` so the extension list's headers and

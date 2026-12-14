@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // What went wrong on the last library update, kept until the next one.
 //
 // Mihon writes the failures to a text file and opens it in whatever text

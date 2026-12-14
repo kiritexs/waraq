@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Automatic backup scheduling + rotation.
 //
 // Pins the behaviour that makes unattended backups safe:

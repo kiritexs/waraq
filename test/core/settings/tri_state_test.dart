@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Tri-state filters.
 //
 // The whole reason this exists is the EXCLUDE half: a boolean filter can

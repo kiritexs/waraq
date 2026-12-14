@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A file size for people: "46 MB", "3.2 MB", "180 KB".
 
 import 'package:intl/intl.dart';

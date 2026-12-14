@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The segmented control that replaced Browse's underline TabBar.
 //
 // The properties worth pinning are the ones that would silently break

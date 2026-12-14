@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Which User-Agent a request actually goes out with.
 //
 // A plugin may name its own for its site — some sites challenge the app's

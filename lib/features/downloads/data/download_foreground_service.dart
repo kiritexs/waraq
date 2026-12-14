@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Keeps the OS from freezing the app while the download queue drains.
 //
 // Downloads are ordinary Futures on the Dart isolate. Once the activity

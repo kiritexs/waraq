@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Whether the floating dock can be seen against the page it sits on.
 //
 // The dock was given the reading palette's TEXT colour and nothing

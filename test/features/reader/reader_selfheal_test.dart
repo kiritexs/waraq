@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Self-healing when a downloaded chapter's file has vanished.
 //
 // Chapters live in a folder the USER owns, so they can delete one from a

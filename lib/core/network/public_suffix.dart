@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Which domains are public suffixes — `com`, `co.uk`, `com.sa`, `github.io`
 // — under which anyone can register a site.
 //

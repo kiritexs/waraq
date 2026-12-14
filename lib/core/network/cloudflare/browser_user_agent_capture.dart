@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Learns the User-Agent of the user's OWN browser, for the manual
 // Cloudflare solve.
 //

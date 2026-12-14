@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Entry point. Wraps the app in a Riverpod ProviderScope so providers
 // declared anywhere in the tree are accessible. Everything else lives in
 // app.dart.

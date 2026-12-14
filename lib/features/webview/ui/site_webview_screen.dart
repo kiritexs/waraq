@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Generic in-app WebView for signing into (or just browsing) a source —
 // the LNReader-style "globe" action, available for EVERY source, not just
 // one. The user opens the site, logs into their account, then taps Done;

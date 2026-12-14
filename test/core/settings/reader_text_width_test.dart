@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // How wide the reading column may grow on a wide window.
 //
 // It used to be a fixed 720 px, centred, with no setting: on a maximised

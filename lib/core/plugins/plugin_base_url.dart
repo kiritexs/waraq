@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Reading a plugin's declared `baseUrl` out of its source.
 //
 // The plugin contract only says a plugin exports a

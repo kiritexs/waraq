@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Typed marker for a Cloudflare-challenge failure.
 //
 // The interceptor wraps a detected challenge in this and rejects the

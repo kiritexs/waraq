@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Database connection setup. Returns a QueryExecutor that lazily opens
 // the SQLite file in the app's private, unsynced folder (see
 // `app_internal_storage.dart` — it used to live in Documents).

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The two surfaces of the sheet kit (see app_sheet.dart): a content card,
 // and a card that is a single button.
 

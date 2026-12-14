@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 0.2 spike — verify Drift + sqlite3_flutter_libs works on Windows.
 //
 // Run:

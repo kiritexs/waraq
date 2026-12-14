@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // In-app Cloudflare solve — WebView auto-extraction (mobile and desktop).
 //
 // On Android/iOS we don't make the user copy-paste from DevTools (the

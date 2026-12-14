@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The rows of the sheet kit (see app_sheet.dart): the header, an action,
 // and a choice. Rows below the first are divided by an `outlineVariant`
 // hairline, the way the board draws them.

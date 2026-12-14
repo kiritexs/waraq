@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // What a real repository manifest is allowed to look like.
 //
 // The parser required six fields as `as String` casts and a `checksum`

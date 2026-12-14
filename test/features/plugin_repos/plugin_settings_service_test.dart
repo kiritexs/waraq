@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 5b tests — per-plugin settings.
 //
 // Covers the Drift-side service (PluginSettingsService) and the

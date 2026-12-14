@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Debug-only Dio interceptor that short-circuits requests to the test
 // plugin's fake host (`example-novels.test`) and serves bundled fixture
 // HTML from `test/fixtures/test_plugin/`. Wired into `buildAppDio` only

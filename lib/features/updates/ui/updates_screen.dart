@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Updates tab — new chapters of library novels, Mihon-style.
 //
 // The feed (`updatesProvider`): chapters first fetched after their novel

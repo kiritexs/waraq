@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Per-chapter download queue (v1).
 //
 // Persists state to the `downloads` Drift table (schema column `status`

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Settings → Backup: export to and restore from a file the user picks.
 //
 // These are the two buttons that move a user's library in or out of the

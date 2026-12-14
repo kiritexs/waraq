@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // "Clear cache" has to be safe to press.
 //
 // The whole point of the Settings row is that it costs the user nothing:

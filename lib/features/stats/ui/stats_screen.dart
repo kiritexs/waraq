@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Statistics — what you have read, and what is taking up space.
 //
 // Figures are grouped by the question they answer (Library / Reading /

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The selection-mode bars — one pair for every list that selects:
 // Library (novels), History (entries), Novel details and Updates
 // (chapters). UI/UX batch 2, decision 2.

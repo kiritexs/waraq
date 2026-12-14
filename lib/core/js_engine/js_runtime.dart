@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // JS runtime wrapper around `flutter_qjs` (tachibana-shin fork).
 // Stateful — one runtime per plugin invocation. Holds a long-lived
 // `JavascriptRuntime` that supports channel registration (for the

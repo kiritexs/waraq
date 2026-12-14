@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // AppDatabase — Drift schema for the entire app.
 //
 // All tables live in this file (Drift's canonical layout). Columns,

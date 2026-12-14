@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The update errors screen: grouped by what went wrong, worded by kind
 // (never the exception's text), and a re-check of just those novels.
 

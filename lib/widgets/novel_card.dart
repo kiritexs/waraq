@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Reusable novel card. Used by Source Detail (Phase 4.2), Library
 // (4.4), Search, and Migrate (Phase 8):
 // 3:4 cover, 2-line title, optional unread + downloaded badges

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Single shared Dio instance for all plugin HTTP traffic.
 // One global Dio + shared cookie_jar means Cloudflare cookies (which are
 // domain-scoped) benefit every plugin scraping the same host.

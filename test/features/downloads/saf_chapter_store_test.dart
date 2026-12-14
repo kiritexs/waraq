@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The Android download backend, against an in-memory SAF tree.
 //
 // SafChapterStore is the ONLY place Android downloads are written, and it

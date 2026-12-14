@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The shared selection bars: every action in words, at most four on the
 // card with the rest under More, and Select all / Select none on top.
 import 'package:flutter/semantics.dart' show SemanticsAction;

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // More tab.
 //
 // The page is mostly navigation, which tests poorly and breaks loudly.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Platform-aware Cloudflare solve dispatcher.
 //
 // Where the app has an in-app browser (Android, iOS, macOS, Windows), the

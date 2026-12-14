@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Chapter Filter / Sort / Display sheet — Novel Details.
 //
 // Modelled on LNReader's three-tab chapter settings sheet (Filter /

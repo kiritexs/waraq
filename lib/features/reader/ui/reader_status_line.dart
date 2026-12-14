@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The time and battery level, for full-screen reading.
 //
 // Full screen hides the system's status bar, and with it the clock and the

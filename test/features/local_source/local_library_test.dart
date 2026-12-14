@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Reading your own files, with no extension installed.
 //
 // The point of the feature is that a folder of `.txt` files becomes a

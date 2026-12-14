@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The one place the app builds a network image.
 //
 // Every image that is not on disk yet — a cover while browsing a source, a

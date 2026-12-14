@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Pins every Cloudflare-challenge detection signal + the
 // false-positive guards (a real novel page, a genuine non-CF 403).
 

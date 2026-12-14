@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Widget test for Settings → Appearance — Phase 5c.
 //
 // Asserts the picker renders each option, defaults to System, and

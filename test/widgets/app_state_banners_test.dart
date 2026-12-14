@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The top-of-app mode banners.
 //
 // These exist to stop a forgotten mode looking like a bug — "the source

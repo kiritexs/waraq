@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Where a nav destination's name sits, and what that costs.
 //
 // Placement is a value on `NavLabels` rather than a setting of its own,

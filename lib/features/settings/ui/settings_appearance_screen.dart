@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Settings → Appearance — Phase 5c.
 //
 // Repainted 2026-05-18 with custom panels: the M3 RadioListTile look

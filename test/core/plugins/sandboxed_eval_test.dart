@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Sandboxed evaluation of untrusted plugin JS.
 //
 // The property under test is the SAFETY machinery, not the JS engine:

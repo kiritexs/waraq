@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // MigrationService — moves a library novel from one source to another,
 // transferring reading state (read flags, bookmarks, scroll positions,
 // history, downloads, categories).

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Persistent, gallery-invisible icon storage for INSTALLED plugins.
 //
 // Why this exists: `PluginIcon` renders extension icons with a plain,

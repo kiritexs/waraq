@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The app's in-app browser: one WebView, used by the source sign-in
 // ("globe") screen and the Cloudflare solver, with the same settings and
 // the same guard against what a source's ad scripts try to do.

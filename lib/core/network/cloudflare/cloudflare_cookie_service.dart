@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Applies + verifies a manually-provided Cloudflare clearance.
 //
 // Desktop (and the universal v1 fallback on every platform): the user

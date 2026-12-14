@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Notifications are written in the language the app is in.
 //
 // Every one of them — new chapters, the update sweep, downloads — and the

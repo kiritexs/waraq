@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Chapter-number recognition.
 //
 // Cases are taken from Mihon's own `ChapterRecognitionTest` (the port

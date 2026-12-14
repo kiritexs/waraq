@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The Continue-reading button: solid accent, folds to its icon while a
 // list scrolls down, and keeps its name for screen readers when folded.
 import 'package:flutter/semantics.dart' show SemanticsAction;

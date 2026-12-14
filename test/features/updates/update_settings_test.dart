@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Starting updates from the Library, and the settings that shape every
 // update: smart-update rules, the category scope, downloading new
 // chapters.

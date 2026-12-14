@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The "Update available" list on Browse › Extensions.
 //
 // This provider decides what the user is told they must act on. The

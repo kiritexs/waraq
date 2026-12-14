@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Where app-INTERNAL files live — the database, the cookie jar, cached
 // covers and plugin icons — and the one-time move that gets them out of
 // the user's Documents folder.

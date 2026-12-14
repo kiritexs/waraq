@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Reusable inline full-screen error state. Used when a fetch fails AND no
 // cached data is on screen (the cache-aware degradation rule). When
 // prior data IS visible, callers

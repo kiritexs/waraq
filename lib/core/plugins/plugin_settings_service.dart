@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Per-plugin settings service — Phase 5b.
 //
 // CRUD against the `plugin_settings` Drift table. Values are stored as

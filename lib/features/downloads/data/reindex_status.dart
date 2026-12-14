@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Whether a downloads reindex is running right now.
 //
 // Exists so the app can SHOW that it is checking the folder. Without

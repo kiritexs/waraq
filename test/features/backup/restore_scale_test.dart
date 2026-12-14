@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Restore has to stay BULK, not row-by-row.
 //
 // This is a regression test for a real bug: restoring a backup on a

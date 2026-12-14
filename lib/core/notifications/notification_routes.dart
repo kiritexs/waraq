@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Where a tapped notification takes the user.
 //
 // Every notification the app posts carries a JSON payload saying what it

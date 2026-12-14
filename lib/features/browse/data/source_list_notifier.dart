@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Paginated AsyncNotifier for one source's Popular / Latest / Search list.
 //
 // Family arg is a record `(pluginId, kind, query?)`. Riverpod creates a

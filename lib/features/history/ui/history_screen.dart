@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // History tab — Phase 4.5.
 //
 // Watches `historyEntriesProvider` (Drift stream of `history_entries`

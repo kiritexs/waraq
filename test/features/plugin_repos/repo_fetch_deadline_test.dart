@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A repo that never answers must not hold the Extensions list hostage.
 //
 // There ARE timeouts on the shared Dio — connect 15 s, receive 30 s —

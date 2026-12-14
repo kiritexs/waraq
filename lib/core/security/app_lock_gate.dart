@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Covers the app until the user authenticates.
 //
 // Wraps the router rather than living on a route, for one reason: a

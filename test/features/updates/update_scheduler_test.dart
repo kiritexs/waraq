@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Background-check scheduling.
 //
 // The constraint mapping is the part worth pinning: it is handed

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A repository's name follows the app's language on screen.
 //
 // Hibr names itself "Hibr" with an Arabic translation. The Arabic UI shows

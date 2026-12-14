@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Automatic, unattended backups.
 //
 // WHY IT RUNS ON APP START RATHER THAN A BACKGROUND JOB

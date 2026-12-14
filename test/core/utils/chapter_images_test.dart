@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Images inside a prose chapter.
 //
 // Novels are text that OCCASIONALLY carries a picture — a map, an

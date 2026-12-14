@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Shows first-run setup INSTEAD of the app, until it is finished.
 //
 // A gate rather than a route, for the same reason the lock is one: a

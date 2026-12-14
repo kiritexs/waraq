@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The redirect-SSRF guard.
 //
 // The hole this closes: `pluginUrlRejectionReason` only ever saw the URL a

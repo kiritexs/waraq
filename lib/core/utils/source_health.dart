@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Which sources count as "not responding", as a pure function.
 //
 // The rule is deliberately conservative: a source is only flagged when

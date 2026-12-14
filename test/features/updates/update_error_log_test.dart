@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The update error log: how a failure is classified (that decides the
 // message the user reads) and how the log survives storage.
 

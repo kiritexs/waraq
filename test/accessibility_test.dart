@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Accessibility regression harness.
 //
 // These guidelines are what surfaced the real defects fixed alongside this

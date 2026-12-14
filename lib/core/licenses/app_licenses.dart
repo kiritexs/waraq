@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Licences that Flutter's licence page can't find by itself.
 //
 // `showLicensePage` lists every package's LICENSE file on its own. These

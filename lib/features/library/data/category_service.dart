@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Library categories service — CRUD + novel↔category mapping.
 //
 // Categories are user-defined library tabs ("Reading", "Plan to read",

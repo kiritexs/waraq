@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Hand-crafted app theme — light, dark, AMOLED.
 //
 // What's different from vanilla Material 3:

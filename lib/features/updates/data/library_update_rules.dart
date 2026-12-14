@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Which library novels an update checks, which it skips, and in what
 // order — the decisions of Mihon's LibraryUpdateWorker, kept pure so every
 // one of them is unit-tested without a database, a plugin or a clock.

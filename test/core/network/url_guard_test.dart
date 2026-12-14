@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // SSRF guard + header sanitization — security-critical, untrusted
 // plugin input. Pins every block rule and the false-allow guards.
 

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Riverpod providers for the Updates tab.
 //
 // The feed: chapters of LIBRARY novels that were first fetched after the

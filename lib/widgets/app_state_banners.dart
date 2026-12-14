@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Persistent strips across the very top of the app, one per active mode.
 //
 // WHY A BANNER AND NOT AN ICON

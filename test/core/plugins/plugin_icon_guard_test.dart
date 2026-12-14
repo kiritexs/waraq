@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Whether an extension's icon can be fetched from the repo it came with.
 //
 // Everything a repository serves sits on the host the user typed when

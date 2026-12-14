@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Regenerates lib/core/network/public_suffix_list.g.dart from Mozilla's
 // Public Suffix List.
 //

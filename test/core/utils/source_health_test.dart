@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The "not responding" rule.
 //
 // This badge is the app accusing a source of being broken, in a list the

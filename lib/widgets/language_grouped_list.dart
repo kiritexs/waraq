@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // One language-sectioned list, used by every extension list there is.
 //
 // Mihon's extension screen is a single column of sections — pending

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // How wide content may grow on a big window (UI/UX batch 2, decision 1).
 //
 // Every page used to stretch: a settings row's label and its switch sat

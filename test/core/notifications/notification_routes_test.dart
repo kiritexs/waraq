@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Where a tapped notification goes. A payload the app does not know must
 // go NOWHERE rather than somewhere wrong.
 

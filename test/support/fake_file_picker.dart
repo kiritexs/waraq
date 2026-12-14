@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A stand-in for the native file dialogs.
 //
 // Since file_picker 12 the app calls static entry points

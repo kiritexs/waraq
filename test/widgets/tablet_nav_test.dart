@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The nav at tablet and desktop widths.
 //
 // Above 600 dp the shell renders a NavigationRail, which is a SEPARATE

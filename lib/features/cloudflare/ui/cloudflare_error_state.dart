@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Inline full-screen state shown when a fetch failed because the source
 // is behind a Cloudflare challenge. Distinct from the generic
 // `ErrorState`: the primary action opens the solve flow, not a plain

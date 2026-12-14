@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 /// The app's colour themes — Mihon's model: a theme sets the accent and
 /// tints the light and the dark surfaces; theme mode (System / Light /
 /// Dark) is separate, and pure black is a switch over any theme.

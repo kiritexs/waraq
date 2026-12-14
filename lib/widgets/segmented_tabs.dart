@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Segmented control for a small, fixed set of sibling views.
 //
 // Replaces Material's underline `TabBar` on Browse. Everything around it

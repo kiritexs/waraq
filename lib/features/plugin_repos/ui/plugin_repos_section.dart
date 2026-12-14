@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Extension repositories — the body of the Extension repositories screen.
 //
 // One panel: a row per repository (name, last sync or "Off") with a menu

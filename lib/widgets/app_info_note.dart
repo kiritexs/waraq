@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A short explanatory note under a panel: an info icon beside secondary
 // text, set slightly in from the panel's edge.
 //

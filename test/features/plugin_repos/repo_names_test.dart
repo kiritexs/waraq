@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Per-language repository names: the rules.
 //
 // A repository can name itself per app language (`repo.names`), falling

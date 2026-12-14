@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // CloudflareStore — per-host User-Agent pin lifecycle + persistence.
 
 import 'package:flutter_test/flutter_test.dart';

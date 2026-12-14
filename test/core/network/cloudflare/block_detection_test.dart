@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Telling "prove you are human" apart from "no".
 //
 // A Cloudflare CHALLENGE is solvable and the app offers a WebView. A

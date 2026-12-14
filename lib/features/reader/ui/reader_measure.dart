@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // How wide a character of this chapter's text actually is.
 //
 // The reader caps its column in CHARACTERS per line (ReaderTextWidth),

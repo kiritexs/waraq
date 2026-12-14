@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // PluginIconStorageService — persistence + gallery-exclusion contract.
 //
 // Mirrors cover_storage_service_test but keyed by the plugin's STRING id,

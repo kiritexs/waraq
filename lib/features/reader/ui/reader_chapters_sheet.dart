@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Chapter-list sheet — opened from the Reader bottom bar's list icon.
 // Modal bottom sheet with every chapter of the current novel, the
 // active one highlighted + auto-scrolled-to on open. Tap → navigate

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Foreign-key cascade integrity. The schema declares
 // `onDelete: KeyAction.cascade` on the novel→chapter→{history,download}
 // chain (+ plugin→settings, category links); `PRAGMA foreign_keys = ON`

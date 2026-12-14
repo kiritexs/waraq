@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // One tri-state choice as a single tappable row: ignored / included /
 // excluded. Shared by the library filter sheet and the category pickers
 // for library updates and new-chapter downloads.

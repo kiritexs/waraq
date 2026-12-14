@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // `app.request(url, opts) → Promise<string>` host API.
 //
 // Wires the JS Promise-based fetch API to the shared Dart `Dio`

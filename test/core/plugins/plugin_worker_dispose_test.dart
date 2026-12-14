@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Disposing the plugin worker while it is starting.
 //
 // The worker spawns an isolate and waits for a handshake. Everything

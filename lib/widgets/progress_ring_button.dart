@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // An icon button with its progress drawn as a ring around it — the pause
 // / resume control of a download, where the progress sits on the thing
 // you would tap to stop it (Mihon's chapter download button does the

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 0.1 spike — verify flutter_qjs (tachibana-shin fork) works.
 //
 // Run with:

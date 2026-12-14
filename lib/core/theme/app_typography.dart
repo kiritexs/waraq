@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Hand-tuned text theme — Inter only.
 //
 // Previous iteration paired Lora (serif) for headlines + Inter (sans)

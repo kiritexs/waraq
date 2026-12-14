@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The broken-plugin MaterialBanner: renders for a PluginException,
 // Disable flips the plugin's enabled flag in the DB, and it no-ops when
 // the error carries no recoverable plugin id.

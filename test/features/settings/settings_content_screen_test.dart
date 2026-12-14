@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Widget test for Settings → Content — Phase 5c.
 //
 // Asserts the NSFW toggle reads from `showNsfwSourcesProvider`, defaults

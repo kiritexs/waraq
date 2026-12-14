@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Pure Cloudflare-challenge detection.
 //
 // Cloudflare fronts most of our real sources (the kolnovel family in

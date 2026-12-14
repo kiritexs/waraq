@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // How the bottom navigation is shaped and what it carries.
 //
 // WHY THESE THREE AND NOT A LIST OF DESIGNS

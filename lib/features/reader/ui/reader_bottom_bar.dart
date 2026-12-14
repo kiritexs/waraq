@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Reader bottom bar — floating action panel at the foot of every
 // reader screen. Replaces the AppBar gear icon as the primary access
 // point for settings / chapter list / prev-next nav.

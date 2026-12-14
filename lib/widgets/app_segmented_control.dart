@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The segmented control's look: a sunken track, a raised accent thumb
 // that slides between the segments, one word per segment.
 //

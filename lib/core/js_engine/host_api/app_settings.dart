@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // `app.settings.get(key)` + `app.settings.set(key, value)` host API.
 //
 // `get` is synchronous — the host pre-loads all of the plugin's

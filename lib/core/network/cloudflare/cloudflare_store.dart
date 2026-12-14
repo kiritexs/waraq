@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Process-wide store of the per-host User-Agent that solved a
 // Cloudflare challenge.
 //

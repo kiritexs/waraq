@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Which library categories something applies to — library updates, or
 // downloading new chapters — picked as include / exclude per category.
 //

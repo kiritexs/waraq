@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A response may only set cookies for its OWN site — never for a public
 // suffix like co.uk or com.sa that every site under it would share.
 //

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 5c tests — semver-ish version comparator + Available-row state
 // resolver. Both are pure Dart so we keep them in a single fast file.
 

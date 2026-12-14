@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Day groups for History and Updates: one quiet line per day.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

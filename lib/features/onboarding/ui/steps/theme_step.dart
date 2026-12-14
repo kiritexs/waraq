@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Theme — the same picker as Settings → Appearance: mode, the colour
 // themes as previews drawn in their own colours, and pure black.
 

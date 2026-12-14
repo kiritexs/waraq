@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Kiritex. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 """Draws Waraq's mark for Windows: the app icon and the installer's images.
 
 The mark is the Android one, from the same numbers, so the two cannot

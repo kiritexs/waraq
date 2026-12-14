@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Saved chapter images already resolved, so scrolling back over a picture
 // neither re-reads it from storage nor re-decodes it.
 //

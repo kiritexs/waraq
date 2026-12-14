@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Guards outbound HTTP made on behalf of untrusted plugin JS.
 //
 // Community plugins are third-party code. Before any Dio call we make

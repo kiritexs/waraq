@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // A source's browse pages overlap: a "latest" list shifts as novels are
 // posted between two page fetches, and some sources reshuffle "popular"
 // on every request. The grid must not show the same novel twice, and a

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The content of a popup-menu item: an icon and its words.
 //
 // Shared so every overflow menu in the app lines its items up the same

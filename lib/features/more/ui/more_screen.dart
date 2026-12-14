@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // More tab — quick modes, then everything that isn't a main tab.
 //
 // Refactored 2026-05-18 to use the custom AppPanel + AppListRow

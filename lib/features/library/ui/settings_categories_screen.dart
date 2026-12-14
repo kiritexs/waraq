@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Library categories management screen — Settings → Categories.
 //
 // CRUD on the `categories` table. Add via FAB, rename via row tap,

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // "Not responding" — the label a source wears after it has failed for
 // every one of the user's novels on it.
 //

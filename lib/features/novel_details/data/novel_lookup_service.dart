@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // `NovelLookupService` — find-or-create a `novels` row by (sourceId, url)
 // and return its integer id, so the Source Detail screen can navigate
 // to `/novel/:novelId` with a stable identifier.

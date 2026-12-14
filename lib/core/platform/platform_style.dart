@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Platform-style branch point.
 //
 // The app keeps ONE hand-crafted design system, but a few surfaces adopt

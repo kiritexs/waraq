@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The theme picker — Mihon's model, shared by Settings → Appearance and
 // onboarding: System / Light / Dark as a segmented control, the colour
 // themes as a row of mini app previews drawn in their own colours, and

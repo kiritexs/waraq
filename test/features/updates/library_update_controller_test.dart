@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The app-wide library update: start, progress, the notification, the
 // refusals, cancel — and the background job's side of the lease.
 

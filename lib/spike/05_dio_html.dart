@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Phase 0.5 spike — verify the full novel-scraping pipeline:
 //   Dio fetch  →  html parse  →  extract structured data  →  render in RTL
 //

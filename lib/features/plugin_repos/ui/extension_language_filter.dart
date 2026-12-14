@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // Which languages the Extensions tab shows.
 //
 // A repo can advertise several hundred extensions across thirty

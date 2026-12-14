@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+
 // The manual Cloudflare solve learns the user's browser's User-Agent from
 // the browser's own request to a one-time local address, then sends the
 // browser on to the site.
