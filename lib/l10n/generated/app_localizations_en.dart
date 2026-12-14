@@ -2609,7 +2609,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This source asks for a quick check in a browser first. Do it once, and the app can open it.';
 
   @override
-  String get aboutCopyrightHolder => '© 2026 Waraq contributors';
+  String get aboutCopyrightHolder => '© 2026 Kiritex';
 
   @override
   String get localSourceNovelsSection => 'Your novels';
@@ -2878,4 +2878,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsInUse(String size) {
     return '$size in use';
   }
+
+  @override
+  String get aboutLicenseName => 'Waraq Source-Available License';
 }

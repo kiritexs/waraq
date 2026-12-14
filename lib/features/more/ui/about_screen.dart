@@ -23,7 +23,6 @@ import '../../../widgets/app_toast.dart';
 /// pubspec.yaml's `version:` line and the repo `LICENSE` file.
 class _AboutFacts {
   static const String version = '0.1.0';
-  static const String license = 'Waraq Source-Available License';
   static const String repoUrl = 'https://github.com/kiritexs/novel';
 }
 
@@ -80,7 +79,7 @@ class AboutScreen extends ConsumerWidget {
                 children: [
                   AppListRow(
                     title: t.aboutLicense,
-                    subtitle: _AboutFacts.license,
+                    subtitle: t.aboutLicenseName,
                     leadingIcon: AppIcons.license,
                   ),
                   AppListRow(

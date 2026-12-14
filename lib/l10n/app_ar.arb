@@ -1136,7 +1136,7 @@
   "libraryRestoreFailed": "تعذّرت إعادة هذه الروايات",
   "cloudflareUserAgentHint": "Mozilla/5.0 (… متصفّحك …)",
   "cloudflareErrorBody": "يطلب هذا المصدر فحصًا سريعًا في متصفّح أولًا. أتمّه مرة واحدة ليتمكّن التطبيق من فتحه.",
-  "aboutCopyrightHolder": "© 2026 مساهمو ورق",
+  "aboutCopyrightHolder": "© 2026 Kiritex",
   "localSourceNovelsSection": "رواياتك",
   "readerSettingsThemeSection": "السمة",
   "onboardingStorageNone": "لم يتم اختيار مجلد بعد",
@@ -1199,5 +1199,6 @@
   "cloudflareCheckPass": "وُجد التصريح",
   "cloudflareCheckNoPass": "لا تصريح بعد",
   "cloudflareCheckError": "ما زلنا نتحقّق: تعذّرت قراءة الصفحة أو ملفاتها ({error})",
-  "settingsInUse": "المستخدَم: {size}"
+  "settingsInUse": "المستخدَم: {size}",
+  "aboutLicenseName": "ترخيص ورق: المصدر متاح"
 }

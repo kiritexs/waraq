@@ -11,4 +11,4 @@ PRODUCT_NAME = Waraq
 PRODUCT_BUNDLE_IDENTIFIER = app.waraq.reader
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 Waraq. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 Kiritex. All rights reserved.

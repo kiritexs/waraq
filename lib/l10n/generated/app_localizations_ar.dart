@@ -2648,7 +2648,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'يطلب هذا المصدر فحصًا سريعًا في متصفّح أولًا. أتمّه مرة واحدة ليتمكّن التطبيق من فتحه.';
 
   @override
-  String get aboutCopyrightHolder => '© 2026 مساهمو ورق';
+  String get aboutCopyrightHolder => '© 2026 Kiritex';
 
   @override
   String get localSourceNovelsSection => 'رواياتك';
@@ -2917,4 +2917,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String settingsInUse(String size) {
     return 'المستخدَم: $size';
   }
+
+  @override
+  String get aboutLicenseName => 'ترخيص ورق: المصدر متاح';
 }

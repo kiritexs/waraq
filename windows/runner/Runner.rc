@@ -93,7 +93,7 @@ BEGIN
             VALUE "FileDescription", "Waraq" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "Waraq" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Waraq. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Kiritex. All rights reserved." "\0"
             VALUE "OriginalFilename", "waraq.exe" "\0"
             VALUE "ProductName", "Waraq" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

@@ -1,17 +1,85 @@
-# novel
+# Waraq · ورق
 
-Cross-platform novel reader with community JS plugins
+A reader for web novels, for Android and Windows, built Arabic-first.
 
-## Getting Started
+> **Source-available, not open source. See [LICENSE](LICENSE).** You're
+> welcome to read the code, build it, and use it yourself, and to fork it
+> publicly on GitHub. Republishing the code or builds anywhere else is
+> not allowed.
 
-This project is a starting point for a Flutter application.
+Waraq reads novels from websites through plugins. Add a plugin
+repository, install the sources you want, and build a library: Waraq
+checks it for new chapters, downloads chapters to read offline, and
+remembers where you stopped.
 
-A few resources to get you started if this is your first Flutter project:
+- **Library** with categories, and an Updates page that checks your
+  novels for new chapters.
+- **Reader** made for Arabic first: right-to-left text, comfortable line
+  spacing, themes for day and night.
+- **Sources as plugins**, from any plugin repository URL. Waraq doesn't
+  host any novels.
+- **Downloads** for reading offline, **History**, **backup and restore**,
+  and moving a novel to another source.
+- **Cloudflare**-protected sites can be opened and passed in the app.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Install
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Builds for Android and Windows will be on the
+[Releases](https://github.com/kiritexs/novel/releases) page from the
+first release (v0.1).
+
+To build it yourself you need the Flutter SDK (3.50 or newer):
+
+```
+flutter pub get
+flutter build apk       # Android
+flutter build windows   # Windows
+```
+
+## Sources
+
+Sources are plugins written by other people. Waraq doesn't make, review
+or host them, and isn't affiliated with the sites they read from. Only
+install sources you trust.
+
+## Contributing
+
+Bug reports, translations and pull requests are welcome; see
+[CONTRIBUTING.md](CONTRIBUTING.md). Plugins belong in your own plugin
+repository, not here.
+
+## License
+
+Copyright © 2026 Kiritex. All rights reserved.
+
+Waraq is published under the
+[Waraq Source-Available License](LICENSE). It is not open source.
+
+**Allowed:**
+- reading the code;
+- building it and using it yourself, for free;
+- changing your own copy for yourself;
+- writing plugins for Waraq and publishing them under any licence;
+- sharing the link to this repository;
+- screenshots and videos of the app for reviews, tutorials and posts;
+- forking it on GitHub and changing your fork, as long as the fork stays
+  public, keeps the licence, says it's a fork, and isn't sold or
+  distributed as builds. Pull requests back here are preferred over
+  keeping changes in a fork.
+
+**Not allowed without written permission:**
+- re-uploading the code or builds anywhere;
+- publishing it to a store;
+- rebranding it;
+- selling it;
+- running it as a service for other people;
+- using it to train AI models.
+
+Novels belong to their authors and the sites that publish them. Plugins,
+code ported from Mihon, the Public Suffix List, fonts and libraries keep
+their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The licence covers every version of Waraq, and a new version of the
+licence applies to all of them from the day it's published.
+
+Permission requests: kiritex@spacie.net

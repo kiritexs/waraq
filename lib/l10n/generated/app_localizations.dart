@@ -4547,7 +4547,7 @@ abstract class AppLocalizations {
   /// Copyright line on the About screen.
   ///
   /// In en, this message translates to:
-  /// **'© 2026 Waraq contributors'**
+  /// **'© 2026 Kiritex'**
   String get aboutCopyrightHolder;
 
   /// Header above the list of novels found in the local folder.
@@ -4927,6 +4927,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{size} in use'**
   String settingsInUse(String size);
+
+  /// The name of the app's licence, shown on About. Source-available: the code can be read, but it is not open source.
+  ///
+  /// In en, this message translates to:
+  /// **'Waraq Source-Available License'**
+  String get aboutLicenseName;
 }
 
 class _AppLocalizationsDelegate

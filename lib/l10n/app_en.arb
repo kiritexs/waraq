@@ -2915,7 +2915,7 @@
   "@cloudflareErrorBody": {
     "description": "Body of the inline Cloudflare error state (no paste fields on this screen)."
   },
-  "aboutCopyrightHolder": "© 2026 Waraq contributors",
+  "aboutCopyrightHolder": "© 2026 Kiritex",
   "@aboutCopyrightHolder": {
     "description": "Copyright line on the About screen."
   },
@@ -3225,5 +3225,9 @@
         "type": "String"
       }
     }
+  },
+  "aboutLicenseName": "Waraq Source-Available License",
+  "@aboutLicenseName": {
+    "description": "The name of the app's licence, shown on About. Source-available: the code can be read, but it is not open source."
   }
 }
