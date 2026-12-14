@@ -4951,6 +4951,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t start the in-app browser.'**
   String get webViewStartFailed;
+
+  /// Toast when assigning the selected library novels to a category fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t move them to that category'**
+  String get libraryMoveToCategoryFailed;
+
+  /// Tooltip / screen-reader label of a stepper's minus button.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get commonDecrease;
+
+  /// Tooltip / screen-reader label of a stepper's plus button.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get commonIncrease;
 }
 
 class _AppLocalizationsDelegate

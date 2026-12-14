@@ -304,7 +304,22 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
   /// Add button shows progress and can't be pressed twice.
   bool _libraryBusy = false;
 
+  /// A tap is being handled, from its first await (the duplicate lookup)
+  /// on: a second tap then would open the duplicate sheet twice and could
+  /// run the move twice.
+  bool _toggling = false;
+
   Future<void> _toggleLibrary(bool current) async {
+    if (_toggling) return;
+    _toggling = true;
+    try {
+      await _toggleLibraryOnce(current);
+    } finally {
+      _toggling = false;
+    }
+  }
+
+  Future<void> _toggleLibraryOnce(bool current) async {
     final notifier = ref.read(novelDetailsProvider(widget.novelId).notifier);
     final novel = ref
         .read(novelDetailsProvider(widget.novelId))
@@ -848,6 +863,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
                             ? null
                             : IconButton(
                                 icon: const Icon(Icons.close, size: 18),
+                                tooltip: t.commonClear,
                                 onPressed: () {
                                   _chapterSearchController.clear();
                                   setState(() => _chapterQuery = '');

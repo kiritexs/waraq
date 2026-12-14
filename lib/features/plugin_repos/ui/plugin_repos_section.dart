@@ -140,8 +140,9 @@ class _PluginRepoRowState extends ConsumerState<_PluginRepoRow> {
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final repo = widget.repo;
-    final service = await ref.read(pluginRepoServiceProvider.future);
+    final PluginRepoService service;
     try {
+      service = await ref.read(pluginRepoServiceProvider.future);
       await service.removeRepo(repo.id);
     } catch (e) {
       log.w('[repos] remove failed: $e');
@@ -321,8 +322,7 @@ Future<void> _showRepoUrlSheet(
         // fetched — "no internet" is not "bad URL / malformed JSON".
         final duplicate =
             e is PluginRepoInvalidException &&
-            e.cause is StateError &&
-            (e.cause as StateError).message.contains('already uses this URL');
+            e.cause is PluginRepoDuplicateUrl;
         final connection = context.mounted
             ? connectionErrorMessage(context, e)
             : null;

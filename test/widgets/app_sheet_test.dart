@@ -178,6 +178,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(out, ['https://slow.test']);
     });
+
+    // Closing mid-submit dropped the answer: the work still finished (a
+    // repository got added) and nobody heard how it went.
+    testWidgets('while it works, Back and a tap outside do not close it', (
+      tester,
+    ) async {
+      final out = <Object?>[];
+      final gate = Completer<String?>();
+      await pumpOpener(
+        tester,
+        (context) => showAppTextInputSheet(
+          context: context,
+          title: 'Add repository',
+          confirmLabel: 'Add',
+          initialValue: 'https://slow.test',
+          onSubmit: (_) => gate.future,
+        ),
+        out,
+      );
+      await tester.tap(find.text('Add'));
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      expect(find.text('Add repository'), findsOneWidget);
+      expect(out, isEmpty);
+
+      gate.complete(null);
+      await tester.pumpAndSettle();
+      expect(out, ['https://slow.test']);
+    });
   });
 
   group('every screen size', () {

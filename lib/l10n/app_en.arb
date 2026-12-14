@@ -3233,5 +3233,17 @@
   "webViewStartFailed": "Couldn't start the in-app browser.",
   "@webViewStartFailed": {
     "description": "Shown in place of the in-app browser when it could not start (Windows profile folder locked or unwritable)."
+  },
+  "libraryMoveToCategoryFailed": "Couldn't move them to that category",
+  "@libraryMoveToCategoryFailed": {
+    "description": "Toast when assigning the selected library novels to a category fails."
+  },
+  "commonDecrease": "Less",
+  "@commonDecrease": {
+    "description": "Tooltip / screen-reader label of a stepper's minus button."
+  },
+  "commonIncrease": "More",
+  "@commonIncrease": {
+    "description": "Tooltip / screen-reader label of a stepper's plus button."
   }
 }

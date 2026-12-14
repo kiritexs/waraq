@@ -178,72 +178,58 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     // Categories tab uses DefaultTabController so we wrap once when
     // there are categories — drives the AppBar bottom + body PageView.
-    return DefaultTabController(
-      length: hasCategories ? categories.length + 1 : 1,
-      // Persist the user's last-selected tab across rebuilds via the
-      // initial-index hook.
-      initialIndex: hasCategories
-          ? _initialTabIndex(selectedCategoryId, categories)
-          : 0,
-      child: Scaffold(
-        appBar: inSelection
-            ? _buildSelectionAppBar(t, asyncNovels.valueOrNull ?? const [])
-            : _buildNormalAppBar(t, viewMode, sort, svc),
-        floatingActionButton: inSelection || continueTarget == null
-            ? null
-            // Lift the Continue-reading pill clear of the floating nav —
-            // the shell's `extendBody` exposes the nav height here as
-            // MediaQuery.padding.bottom (0 on the rail + in tests).
-            : Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.paddingOf(context).bottom,
+    return PopScope(
+      // While selecting, back means "stop selecting" — as in History and
+      // Updates — not "leave the app" with the selection still up.
+      canPop: !inSelection,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _exitSelection();
+      },
+      child: DefaultTabController(
+        length: hasCategories ? categories.length + 1 : 1,
+        // Persist the user's last-selected tab across rebuilds via the
+        // initial-index hook.
+        initialIndex: hasCategories
+            ? _initialTabIndex(selectedCategoryId, categories)
+            : 0,
+        child: Scaffold(
+          appBar: inSelection
+              ? _buildSelectionAppBar(t, asyncNovels.valueOrNull ?? const [])
+              : _buildNormalAppBar(t, viewMode, sort, svc),
+          floatingActionButton: inSelection || continueTarget == null
+              ? null
+              // Lift the Continue-reading pill clear of the floating nav —
+              // the shell's `extendBody` exposes the nav height here as
+              // MediaQuery.padding.bottom (0 on the rail + in tests).
+              : Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: ContinueReadingButton(
+                    label: t.libraryContinueReading,
+                    icon: Icons.play_arrow_rounded,
+                    extended: _fabExtended,
+                    onPressed: () =>
+                        context.push('/reader/${continueTarget.chapter.id}'),
+                  ),
                 ),
-                child: ContinueReadingButton(
-                  label: t.libraryContinueReading,
-                  icon: Icons.play_arrow_rounded,
-                  extended: _fabExtended,
-                  onPressed: () =>
-                      context.push('/reader/${continueTarget.chapter.id}'),
-                ),
+          body: CollapseFabOnScroll(
+            extended: _fabExtended,
+            child: asyncNovels.when(
+              loading: () => const Center(child: AdaptiveProgressIndicator()),
+              error: (e, _) => ErrorState(
+                message: t.libraryLoadFailed,
+                details: e.toString(),
+                retryLabel: t.sourceDetailRetry,
+                onRetry: () => ref.invalidate(libraryNovelsProvider),
               ),
-        body: CollapseFabOnScroll(
-          extended: _fabExtended,
-          child: asyncNovels.when(
-            loading: () => const Center(child: AdaptiveProgressIndicator()),
-            error: (e, _) => ErrorState(
-              message: t.libraryLoadFailed,
-              details: e.toString(),
-              retryLabel: t.sourceDetailRetry,
-              onRetry: () => ref.invalidate(libraryNovelsProvider),
-            ),
-            data: (novels) {
-              if (novels.isEmpty) return const _LibraryEmptyState();
-              if (hasCategories) {
-                // One tab body per category + "All" at index 0.
-                return TabBarView(
-                  children: [
-                    _buildList(
-                      t: t,
-                      novels: novels,
-                      sort: sort,
-                      viewMode: viewMode,
-                      readFilter: readFilter,
-                      langFilter: langFilter,
-                      pluginFilter: pluginFilter,
-                      statusFilter: statusFilter,
-                      unreadCounts: unreadCounts,
-                      downloadedCounts: downloadedCounts,
-                      downloadedOnly: downloadedOnly,
-                      downloadedFilter: downloadedFilter,
-                      startedFilter: startedFilter,
-                      bookmarkedFilter: bookmarkedFilter,
-                      startedIds: startedIds,
-                      bookmarkedIds: bookmarkedIds,
-                      categoryFilter: null,
-                      novelCategories: novelCategories,
-                      onTabChanged: (id) => svc.setLibraryCategoryId(id),
-                    ),
-                    for (final c in categories)
+              data: (novels) {
+                if (novels.isEmpty) return const _LibraryEmptyState();
+                if (hasCategories) {
+                  // One tab body per category + "All" at index 0.
+                  return TabBarView(
+                    children: [
                       _buildList(
                         t: t,
                         novels: novels,
@@ -261,46 +247,69 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         bookmarkedFilter: bookmarkedFilter,
                         startedIds: startedIds,
                         bookmarkedIds: bookmarkedIds,
-                        categoryFilter: c.id,
+                        categoryFilter: null,
                         novelCategories: novelCategories,
                         onTabChanged: (id) => svc.setLibraryCategoryId(id),
                       ),
-                  ],
+                      for (final c in categories)
+                        _buildList(
+                          t: t,
+                          novels: novels,
+                          sort: sort,
+                          viewMode: viewMode,
+                          readFilter: readFilter,
+                          langFilter: langFilter,
+                          pluginFilter: pluginFilter,
+                          statusFilter: statusFilter,
+                          unreadCounts: unreadCounts,
+                          downloadedCounts: downloadedCounts,
+                          downloadedOnly: downloadedOnly,
+                          downloadedFilter: downloadedFilter,
+                          startedFilter: startedFilter,
+                          bookmarkedFilter: bookmarkedFilter,
+                          startedIds: startedIds,
+                          bookmarkedIds: bookmarkedIds,
+                          categoryFilter: c.id,
+                          novelCategories: novelCategories,
+                          onTabChanged: (id) => svc.setLibraryCategoryId(id),
+                        ),
+                    ],
+                  );
+                }
+                return _buildList(
+                  t: t,
+                  novels: novels,
+                  sort: sort,
+                  viewMode: viewMode,
+                  readFilter: readFilter,
+                  langFilter: langFilter,
+                  pluginFilter: pluginFilter,
+                  statusFilter: statusFilter,
+                  unreadCounts: unreadCounts,
+                  downloadedCounts: downloadedCounts,
+                  downloadedOnly: downloadedOnly,
+                  downloadedFilter: downloadedFilter,
+                  startedFilter: startedFilter,
+                  bookmarkedFilter: bookmarkedFilter,
+                  startedIds: startedIds,
+                  bookmarkedIds: bookmarkedIds,
+                  categoryFilter: null,
+                  novelCategories: novelCategories,
+                  onTabChanged: (id) => svc.setLibraryCategoryId(id),
                 );
-              }
-              return _buildList(
-                t: t,
-                novels: novels,
-                sort: sort,
-                viewMode: viewMode,
-                readFilter: readFilter,
-                langFilter: langFilter,
-                pluginFilter: pluginFilter,
-                statusFilter: statusFilter,
-                unreadCounts: unreadCounts,
-                downloadedCounts: downloadedCounts,
-                downloadedOnly: downloadedOnly,
-                downloadedFilter: downloadedFilter,
-                startedFilter: startedFilter,
-                bookmarkedFilter: bookmarkedFilter,
-                startedIds: startedIds,
-                bookmarkedIds: bookmarkedIds,
-                categoryFilter: null,
-                novelCategories: novelCategories,
-                onTabChanged: (id) => svc.setLibraryCategoryId(id),
-              );
-            },
+              },
+            ),
           ),
+          // The bar's own SafeArea keeps it clear of the floating nav below
+          // (the shell's `extendBody` exposes the nav's height as padding).
+          bottomNavigationBar: inSelection
+              ? _SelectionBottomBar(
+                  selectedIds: _selectedNovelIds,
+                  categories: categories,
+                  onExit: _exitSelection,
+                )
+              : null,
         ),
-        // The bar's own SafeArea keeps it clear of the floating nav below
-        // (the shell's `extendBody` exposes the nav's height as padding).
-        bottomNavigationBar: inSelection
-            ? _SelectionBottomBar(
-                selectedIds: _selectedNovelIds,
-                categories: categories,
-                onExit: _exitSelection,
-              )
-            : null,
       ),
     );
   }
@@ -905,12 +914,20 @@ class _SelectionBottomBar extends ConsumerWidget {
         for (final c in categories) AppSheetChoice(value: c.id, label: c.name),
       ],
     );
-    if (categoryId == null) return;
-    await svc.assign(
-      novelIds: Set<int>.from(selectedIds),
-      categoryId: categoryId,
-    );
-    onExit();
+    if (categoryId == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await svc.assign(
+        novelIds: Set<int>.from(selectedIds),
+        categoryId: categoryId,
+      );
+    } catch (e) {
+      // Keep the selection so another try is one tap away.
+      log.w('[library] move to category failed: $e');
+      messenger.showErrorToast(t.libraryMoveToCategoryFailed);
+      return;
+    }
+    if (context.mounted) onExit();
   }
 }
 

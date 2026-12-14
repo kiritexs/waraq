@@ -28,6 +28,7 @@ import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/plugins/plugin_base_url.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/logger.dart';
 import '../../../core/utils/search_normalize.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_panel.dart';
@@ -794,7 +795,9 @@ class _DevInstallCard extends ConsumerWidget {
       messenger.showInfoToast('Test source installed');
       controller.animateTo(_kSourcesIndex);
     } catch (e) {
-      messenger.showErrorToast('Install failed: $e');
+      // Debug-only card: the detail goes to the log, not the screen.
+      log.w('[dev] test source install failed: $e');
+      messenger.showErrorToast('Install failed — see the log');
     }
   }
 }

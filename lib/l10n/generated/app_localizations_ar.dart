@@ -2929,4 +2929,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get webViewStartFailed => 'تعذّر تشغيل المتصفح الداخلي.';
+
+  @override
+  String get libraryMoveToCategoryFailed => 'تعذّر نقلها إلى هذا التصنيف';
+
+  @override
+  String get commonDecrease => 'أقل';
+
+  @override
+  String get commonIncrease => 'أكثر';
 }

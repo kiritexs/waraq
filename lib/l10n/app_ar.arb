@@ -1203,5 +1203,8 @@
   "aboutLicenseName": "ترخيص ورق: المصدر متاح",
   "aboutOpenSourceLicenses": "تراخيص المصادر المفتوحة",
   "aboutOpenSourceLicensesSubtitle": "المكتبات والشيفرات التي يستخدمها ورق",
-  "webViewStartFailed": "تعذّر تشغيل المتصفح الداخلي."
+  "webViewStartFailed": "تعذّر تشغيل المتصفح الداخلي.",
+  "libraryMoveToCategoryFailed": "تعذّر نقلها إلى هذا التصنيف",
+  "commonDecrease": "أقل",
+  "commonIncrease": "أكثر"
 }

@@ -13,6 +13,7 @@
 // These pump the REAL app (router + shell) so they exercise the wired
 // StatefulShellRoute + PopScope, not a stub.
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,6 +89,41 @@ void main() {
     expect(find.text('Your library is empty'), findsOneWidget);
     expect(find.text('No new chapters'), findsNothing);
 
+    await _unmount(tester);
+  });
+
+  // Flutter runs every PopScope on the page for one press — the shell's
+  // too. Library ending its selection must be the WHOLE answer to that
+  // press: no exit hint, so a second press doesn't close the app.
+  testWidgets('back while selecting on Library only ends the selection', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db
+        .into(db.novels)
+        .insert(
+          NovelsCompanion.insert(
+            sourceId: 'src',
+            url: 'https://x.test/novel',
+            title: 'Picked novel',
+            inLibrary: const Value(true),
+          ),
+        );
+    await _pumpApp(tester, db);
+
+    await tester.longPress(find.text('Picked novel'));
+    await _settleShell(tester);
+    expect(find.text('1 selected'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await _settleShell(tester);
+
+    expect(find.text('1 selected'), findsNothing);
+    expect(find.text('Press back again to exit'), findsNothing);
+    expect(find.text('Picked novel'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
     await _unmount(tester);
   });
 }

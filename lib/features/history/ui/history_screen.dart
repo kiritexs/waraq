@@ -97,6 +97,8 @@ class HistoryScreen extends ConsumerWidget {
         final present = {for (final r in live) r.history.id};
         if (!present.containsAll(selected)) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
+            // The tab can be gone by the next frame.
+            if (!context.mounted) return;
             final still = ref.read(historySelectionProvider);
             final pruned = still.intersection(present);
             if (pruned.length == still.length) return;
@@ -281,14 +283,22 @@ class _SelectionActionBar extends ConsumerWidget {
     final deleteEntries = ref.read(deleteHistoryEntriesProvider);
 
     final List<HistoryEntity> removed;
-    if (scope == HistoryRemoveScope.novels) {
-      final novelIds = {
-        for (final r in rows)
-          if (selected.contains(r.history.id)) r.novel.id,
-      };
-      removed = await deleteNovels(novelIds);
-    } else {
-      removed = await deleteEntries(selected);
+    try {
+      if (scope == HistoryRemoveScope.novels) {
+        final novelIds = {
+          for (final r in rows)
+            if (selected.contains(r.history.id)) r.novel.id,
+        };
+        removed = await deleteNovels(novelIds);
+      } else {
+        removed = await deleteEntries(selected);
+      }
+    } catch (e) {
+      // Nothing was removed (one transaction): say so and keep the
+      // selection, so a second try is one tap away.
+      log.w('[history] remove selected failed: $e');
+      messenger.showErrorToast(t.historyRemoveFailed);
+      return;
     }
     selectionNotifier.state = const {};
 
@@ -615,15 +625,22 @@ class _HistoryRowTileState extends ConsumerState<_HistoryRowTile> {
     // and the list rebuilds — no manual removal. Nothing else rebuilds this
     // list between the dismiss and that re-emit, so the dismissed row is
     // never rebuilt (avoids the "dismissed widget still in the tree" assert).
-    ref.read(deleteHistoryEntryProvider)(entry.id).catchError((Object e) {
-      log.w('[history] remove failed: $e');
-      messenger.showErrorToast(t.historyRemoveFailed);
-    });
+    // Whether it really went: Undo puts back only what was removed (a
+    // failed delete shows its own error, and its Undo does nothing).
+    final removed = ref
+        .read(deleteHistoryEntryProvider)(entry.id)
+        .then((_) => true)
+        .catchError((Object e) {
+          log.w('[history] remove failed: $e');
+          messenger.showErrorToast(t.historyRemoveFailed);
+          return false;
+        });
     messenger.showUndoToast(
       t.historyRemoved,
       undoLabel: t.commonUndo,
       onUndo: () async {
         try {
+          if (!await removed) return;
           await restore(entry);
         } catch (e) {
           log.w('[history] undo remove failed: $e');

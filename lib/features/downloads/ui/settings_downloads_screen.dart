@@ -479,7 +479,7 @@ class _StepperControl extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.remove),
           iconSize: 18,
-          visualDensity: VisualDensity.compact,
+          tooltip: AppLocalizations.of(context).commonDecrease,
           onPressed: value > min ? () => onChanged(value - 1) : null,
         ),
         SizedBox(
@@ -496,7 +496,7 @@ class _StepperControl extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.add),
           iconSize: 18,
-          visualDensity: VisualDensity.compact,
+          tooltip: AppLocalizations.of(context).commonIncrease,
           onPressed: value < max ? () => onChanged(value + 1) : null,
         ),
       ],

@@ -2890,4 +2890,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get webViewStartFailed => 'Couldn\'t start the in-app browser.';
+
+  @override
+  String get libraryMoveToCategoryFailed =>
+      'Couldn\'t move them to that category';
+
+  @override
+  String get commonDecrease => 'Less';
+
+  @override
+  String get commonIncrease => 'More';
 }

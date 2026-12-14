@@ -35,9 +35,13 @@ const double kAppSheetMaxWidth = 440;
 /// floating bottom nav (a branch navigator would draw them under it).
 /// Dismissing (scrim tap, back, swipe down) completes with null — callers
 /// treat null as "no".
+///
+/// [enableDrag] false keeps a swipe from closing it: a swipe closes the
+/// sheet directly, past any `PopScope` the sheet sets while it works.
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  bool enableDrag = true,
 }) {
   final size = MediaQuery.sizeOf(context);
   return showModalBottomSheet<T>(
@@ -47,6 +51,7 @@ Future<T?> showAppSheet<T>({
     backgroundColor: Colors.transparent,
     elevation: 0,
     showDragHandle: false,
+    enableDrag: enableDrag,
     constraints: BoxConstraints(
       maxWidth: kAppSheetMaxWidth + AppSpacing.md * 2,
       // Room for the status bar: a long list scrolls inside its card.

@@ -228,6 +228,9 @@ Future<String?> showAppTextInputSheet({
 }) {
   return showAppSheet<String>(
     context: context,
+    // A swipe can't be held off while [onSubmit] runs (see showAppSheet);
+    // Back and a tap outside are, by the sheet's PopScope.
+    enableDrag: false,
     builder: (ctx) => _TextInputSheet(
       title: title,
       message: message,
@@ -377,52 +380,57 @@ class _TextInputSheetState extends State<_TextInputSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return AppSheetFrame(
-      children: [
-        AppSheetCard(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppSheetHeader(title: widget.title, message: widget.message),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    0,
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                  ),
-                  child: TextField(
-                    controller: _controller,
-                    autofocus: true,
-                    enabled: !_busy,
-                    keyboardType: widget.keyboardType,
-                    textInputAction: TextInputAction.done,
-                    decoration: InputDecoration(
-                      hintText: widget.hint,
-                      prefixIcon: widget.prefixIcon == null
-                          ? null
-                          : Icon(widget.prefixIcon),
-                      errorText: _error,
-                      errorMaxLines: 3,
+    // Closing while [onSubmit] runs would drop its answer: the work still
+    // finishes, and nobody hears how it went.
+    return PopScope(
+      canPop: !_busy,
+      child: AppSheetFrame(
+        children: [
+          AppSheetCard(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppSheetHeader(title: widget.title, message: widget.message),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
                     ),
-                    // Editing answers the error: it goes until the next try.
-                    onChanged: (_) => setState(() => _error = null),
-                    onSubmitted: (_) => unawaited(_submit()),
+                    child: TextField(
+                      controller: _controller,
+                      autofocus: true,
+                      enabled: !_busy,
+                      keyboardType: widget.keyboardType,
+                      textInputAction: TextInputAction.done,
+                      decoration: InputDecoration(
+                        hintText: widget.hint,
+                        prefixIcon: widget.prefixIcon == null
+                            ? null
+                            : Icon(widget.prefixIcon),
+                        errorText: _error,
+                        errorMaxLines: 3,
+                      ),
+                      // Editing answers the error: it goes until the next try.
+                      onChanged: (_) => setState(() => _error = null),
+                      onSubmitted: (_) => unawaited(_submit()),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        AppSheetButtonCard(
-          label: widget.confirmLabel,
-          filled: true,
-          busy: _busy,
-          onPressed: _valid ? () => unawaited(_submit()) : null,
-        ),
-      ],
+          AppSheetButtonCard(
+            label: widget.confirmLabel,
+            filled: true,
+            busy: _busy,
+            onPressed: _valid ? () => unawaited(_submit()) : null,
+          ),
+        ],
+      ),
     );
   }
 }

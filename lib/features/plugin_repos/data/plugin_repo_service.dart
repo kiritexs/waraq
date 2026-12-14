@@ -192,6 +192,13 @@ class AvailablePlugin {
 /// Thrown by [PluginRepoService.addRepo] when the URL fetch returns
 /// something that doesn't parse as a valid manifest. Wraps the
 /// underlying cause for debugging.
+/// The cause when another repository already uses the URL being set.
+class PluginRepoDuplicateUrl implements Exception {
+  const PluginRepoDuplicateUrl();
+  @override
+  String toString() => 'Another repository already uses this URL';
+}
+
 class PluginRepoInvalidException implements Exception {
   PluginRepoInvalidException(this.url, this.cause);
   final String url;
@@ -348,10 +355,7 @@ class PluginRepoService {
               ..limit(1))
             .getSingleOrNull();
     if (clash != null) {
-      throw PluginRepoInvalidException(
-        trimmed,
-        StateError('Another repository already uses this URL'),
-      );
+      throw PluginRepoInvalidException(trimmed, const PluginRepoDuplicateUrl());
     }
     // Fetch BEFORE writing: a URL that does not serve a manifest must
     // not replace one that does.
