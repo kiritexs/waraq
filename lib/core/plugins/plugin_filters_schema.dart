@@ -1,5 +1,4 @@
 // Per-source SEARCH FILTERS — schema models + parser + extractor.
-// ARCHITECTURE.md §20.7 (source filters).
 //
 // A plugin declares optional search filters as a static array on its
 // exported source object. They drive the "Filter" tab in Source Detail:

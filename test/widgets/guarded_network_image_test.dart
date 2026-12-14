@@ -125,7 +125,7 @@ void main() {
     for (final file in files) {
       final path = file.path.replaceAll(r'\', '/');
       if (path == 'lib/widgets/guarded_network_image.dart') continue;
-      // Verification spikes are not part of the app (CLAUDE.md).
+      // Verification spikes are not part of the app.
       if (path.startsWith('lib/spike/')) continue;
       final lines = file.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {

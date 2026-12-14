@@ -3,12 +3,12 @@
 // `JavascriptRuntime` that supports channel registration (for the
 // `app.*` host API set up in Phase 2.2–2.4) and explicit disposal.
 //
-// Runs on the **main isolate**. ARCHITECTURE.md §5 specs an isolate per
+// Runs on the **main isolate**. The spec calls for an isolate per
 // invocation, but the channel callbacks (e.g., `app.request`) need to
 // call Dio which lives in the main isolate. Bidirectional isolate
 // comms would add ~150 lines of port plumbing. Real-world scrape CPU
 // work is < 100 ms on typical hardware, so this should rarely cause
-// UI jank. See WORK.md backlog for the isolate deferral note.
+// UI jank.
 
 import 'dart:async';
 

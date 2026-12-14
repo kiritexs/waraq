@@ -1,6 +1,6 @@
 // CupertinoSlider on iOS, Material Slider elsewhere.
-// See ARCHITECTURE.md §17.9. Used for reader settings (font size, line
-// height, etc.) where iOS users feel the gesture difference.
+// Used for reader settings (font size, line height, etc.) where iOS users
+// feel the gesture difference.
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';

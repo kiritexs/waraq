@@ -3,8 +3,7 @@
 //
 // We fetch a real Arabic Wikipedia article, extract the title and first
 // paragraph, and render them. This proves the same pipeline a community
-// plugin would use (Dio for HTTP, host-side html for parsing — see
-// ARCHITECTURE.md §17.9).
+// plugin would use (Dio for HTTP, host-side html for parsing).
 //
 // Run:
 //   flutter run -d windows -t lib/spike/05_dio_html.dart

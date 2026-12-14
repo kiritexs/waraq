@@ -1,6 +1,4 @@
 // Plugin repository manifest — what `index.min.json` deserialises into.
-// See ARCHITECTURE.md §6 / §20.6 for the schema and §20.5 for per-plugin
-// manifest fields.
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 

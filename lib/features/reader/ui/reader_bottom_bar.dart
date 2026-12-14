@@ -1,7 +1,6 @@
 // Reader bottom bar — floating action panel at the foot of every
 // reader screen. Replaces the AppBar gear icon as the primary access
-// point for settings / chapter list / prev-next nav. ARCHITECTURE.md
-// §19 references this layout.
+// point for settings / chapter list / prev-next nav.
 //
 // Layout (left → right):
 //   prev chapter · chapters list · "N / M · 42%" counter · settings ·

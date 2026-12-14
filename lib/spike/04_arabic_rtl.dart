@@ -9,7 +9,7 @@
 //
 // Visual verification required: launch the app, scroll through each
 // section, and compare against the checklist at the bottom of the
-// home screen. If anything looks broken, document in spike-results.md.
+// home screen. If anything looks broken, document it.
 //
 // This file lives under lib/spike/ and will be deleted before v1 ships.
 

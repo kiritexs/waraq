@@ -8,17 +8,17 @@
 // (which would un-do the warm-cream + indigo decoupling, see
 // `app_palette.dart` header for the rationale).
 //
-// Reader theme presets (ARCHITECTURE.md §17.5) live in
+// Reader theme presets live in
 // `AppReaderPalette` below — those are independent from the app
 // chrome and will get wired into the Reader theme preset picker
 // in a future 5.x slice.
 //
-// Reader font names (§17.6) live in `AppFonts` — bundled in
+// Reader font names live in `AppFonts` — bundled in
 // `assets/fonts/` when the Reader font picker lands.
 
 import 'package:material_ui/material_ui.dart';
 
-/// Reader-only background + text colors (ARCHITECTURE.md §17.5).
+/// Reader-only background + text colors.
 /// Independent of the app theme: a user can read in Sepia while the
 /// rest of the app sits in Dark, etc. Will be wired into the Reader
 /// theme preset picker (deferred 5.x slice).
@@ -51,7 +51,7 @@ abstract final class AppFonts {
   // dependency — Inter falls back to the platform sans on cold-start
   // network failures.
 
-  // Reader fonts (§17.6) — bundled in `assets/fonts/` when the Reader
+  // Reader fonts — bundled in `assets/fonts/` when the Reader
   // font picker lands. Inter doubles up: it's both an app body font
   // and a Latin reader-font option.
   static const String notoNaskhArabic = 'NotoNaskhArabic';
@@ -78,7 +78,7 @@ abstract final class AppFonts {
     openSans,
   ];
 
-  // Defaults per script (§17.6).
+  // Defaults per script.
   static const String defaultArabicReaderFont = notoNaskhArabic;
   static const String defaultLatinReaderFont = lora;
 }

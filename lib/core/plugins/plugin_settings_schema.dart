@@ -1,5 +1,4 @@
 // Per-plugin settings — schema models + parser + extractor.
-// ARCHITECTURE.md §22.
 //
 // A plugin declares its settings as a static array on its exported
 // source object:
@@ -26,7 +25,7 @@ import 'dart:convert';
 
 import 'sandboxed_eval.dart';
 
-/// Supported field types — keep in sync with ARCHITECTURE.md §22.2.
+/// Supported field types — keep in sync with the settings contract.
 enum SettingType { text, password, boolean, select, integer }
 
 /// One option in a `select` field.

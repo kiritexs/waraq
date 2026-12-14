@@ -16,8 +16,8 @@
 // A library refresh costs one round-trip per novel. At 30 novels that's
 // invisible; at 300 it's minutes of waiting and 300 requests fired at
 // sources that mostly have nothing new. This is the piece that makes a
-// large library viable — and it's the polite thing to do to sites we
-// scrape without asking.
+// large library viable — and it's the polite thing to do to the sites
+// novels are read from.
 //
 // HOW
 // ---

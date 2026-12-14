@@ -1,5 +1,4 @@
 // `app.settings.get(key)` + `app.settings.set(key, value)` host API.
-// ARCHITECTURE.md §22.4.
 //
 // `get` is synchronous — the host pre-loads all of the plugin's
 // persisted settings (merged with schema defaults) into a JS-side

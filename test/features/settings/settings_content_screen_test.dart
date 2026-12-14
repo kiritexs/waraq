@@ -1,7 +1,7 @@
 // Widget test for Settings → Content — Phase 5c.
 //
 // Asserts the NSFW toggle reads from `showNsfwSourcesProvider`, defaults
-// to off (per ARCHITECTURE.md §15.3), and flips the persisted setting
+// to off, and flips the persisted setting
 // when the user taps it. Repainted 2026-05-18 — the screen now uses
 // a bare `Switch` inside the trailing slot of an `AppListRow`
 // (custom widget) instead of `SwitchListTile`.

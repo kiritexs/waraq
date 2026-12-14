@@ -1562,7 +1562,7 @@ class ChapterEntity extends DataClass implements Insertable<ChapterEntity> {
   final bool isBookmarked;
 
   /// Paragraph index + intra-paragraph fraction encoded as a single
-  /// double — see ARCHITECTURE.md §19.2. Stored as 0.0 until first read.
+  /// double. Stored as 0.0 until first read.
   final double scrollPosition;
   final DateTime? lastReadAt;
 

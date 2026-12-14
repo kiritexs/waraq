@@ -6,10 +6,10 @@
 // recognised at the UI layer via `cloudflareUrlFromError(...)`, which
 // swaps in a "Solve Cloudflare" affordance instead of the generic error.
 //
-// Solving does NOT happen inside the request (see ARCHITECTURE.md §8 +
-// the worker's 60 s invocation / 30 s host-call timeouts — a manual
-// cookie-paste solve takes longer than both). Detection is fast; the
-// solve runs in the UI with a real BuildContext, then the screen retries.
+// Solving does NOT happen inside the request (the worker's 60 s invocation
+// / 30 s host-call timeouts — a manual cookie-paste solve takes longer than
+// both). Detection is fast; the solve runs in the UI with a real
+// BuildContext, then the screen retries.
 
 class CloudflareException implements Exception {
   CloudflareException(this.url);

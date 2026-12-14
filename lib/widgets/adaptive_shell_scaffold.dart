@@ -1,5 +1,4 @@
 // AdaptiveShellScaffold — responsive nav scaffold.
-// See ARCHITECTURE.md §16.2 for the breakpoint contract.
 //
 //   < 600 dp        : _AppBottomNav — equal-width slots in a container
 //                     whose SHAPE is a user setting (see

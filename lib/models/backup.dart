@@ -1,5 +1,4 @@
 // Backup payload — what gets written to `novel_backup_YYYY-MM-DD.zip`.
-// See ARCHITECTURE.md §10.
 //
 // Plugins are referenced by id + repo URL only (no `jsCode`). On restore
 // the app re-fetches the plugin from its repo so we don't ship a stale

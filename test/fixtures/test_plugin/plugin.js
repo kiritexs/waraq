@@ -13,7 +13,7 @@ const Source = {
     nsfw: false,
     baseUrl: 'https://example-novels.test',
 
-    // Per-plugin settings schema (ARCHITECTURE.md §22). The host renders
+    // Per-plugin settings schema. The host renders
     // this list into a modal bottom sheet when the user taps the
     // Settings item in the Extensions row's overflow menu. Values
     // declared here are read by `app.settings.get(key)` inside the

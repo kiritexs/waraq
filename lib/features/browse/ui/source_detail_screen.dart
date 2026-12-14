@@ -15,9 +15,9 @@
 // re-render mid-typing. Same UX rule as the Extensions search filter.
 //
 // Filter tab is a Phase 5 placeholder — the per-plugin filters schema
-// lands with the plugin-settings system (ARCHITECTURE.md §22).
+// lands with the plugin-settings system.
 //
-// Error UX (per memory/feedback_error_ux.md — cache-aware degradation):
+// Error UX (cache-aware degradation):
 //   - First-load failure (no cached data) → inline `ErrorState` widget
 //   - Refresh failure (cached data still visible) → toast with Retry
 //   - LoadMore failure → toast with Retry
@@ -597,7 +597,7 @@ class _NovelGrid extends ConsumerWidget {
   }
 }
 
-// ─── Filter tab (source search filters, ARCHITECTURE §20.7) ───────────
+// ─── Filter tab (source search filters) ──────────
 
 class _FilterTab extends ConsumerStatefulWidget {
   const _FilterTab({required this.pluginId});

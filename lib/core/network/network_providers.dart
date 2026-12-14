@@ -25,8 +25,8 @@ import 'cloudflare/cloudflare_cookie_service.dart';
 import 'cloudflare/cloudflare_store.dart';
 import 'user_agent.dart';
 
-/// Persistent cookie jar — survives app restarts. Domain-scoped per
-/// ARCHITECTURE.md §15.1, so plugins on the same host share cookies.
+/// Persistent cookie jar — survives app restarts. Domain-scoped,
+/// so plugins on the same host share cookies.
 final cookieJarProvider = FutureProvider<CookieJar>((ref) async {
   return buildCookieJar();
 });

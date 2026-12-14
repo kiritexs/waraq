@@ -7,7 +7,7 @@
 //   6. Calls the requested method with args and JSON-stringifies the result
 //   7. Disposes the runtime
 //
-// Per-invocation runtimes are deliberate (ARCHITECTURE.md §5):
+// Per-invocation runtimes are deliberate:
 // stateless calls, no leakage between invocations, plugins cannot retain
 // stateful caches.
 
@@ -100,7 +100,7 @@ class PluginService {
   /// expecting the pre-worker API.
   void disposePool() => _worker.dispose();
 
-  // ─── Public method shims (per ARCHITECTURE.md §20.4) ───────────────
+  // ─── Public method shims ───────────────
 
   /// Returns: `[{url, title, coverUrl}, ...]`. [filters] (from the
   /// source's declared filter schema) is passed as a trailing argument

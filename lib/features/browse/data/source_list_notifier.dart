@@ -19,7 +19,7 @@
 //   - `refresh()` re-fetches page 1, preserving the previous list via
 //     `copyWithPrevious(state)` so the UI keeps showing data while loading.
 //
-// Error UX (per memory/feedback_error_ux.md):
+// Error UX:
 //   - First-load failure → state becomes AsyncError, no previous data →
 //     screen renders inline ErrorState.
 //   - Refresh failure → state is AsyncError but `valueOrNull` still
@@ -37,7 +37,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/plugins/plugin_providers.dart';
 
 /// Typed item shape produced from `PluginService.getPopular/Latest/search`.
-/// Matches `ARCHITECTURE.md §20.4`.
 typedef NovelCardItem = ({String url, String title, String? coverUrl});
 
 /// Which list to fetch.

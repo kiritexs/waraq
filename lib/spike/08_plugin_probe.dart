@@ -10,9 +10,9 @@
 // read from the ENVIRONMENT, so no rebuild per plugin:
 //
 //   flutter build windows --debug -t lib/spike/08_plugin_probe.dart
-//   set PROBE_PLUGINS=D:\DEV\novel-plugins\plugins\english\royalroad.js;...
+//   set PROBE_PLUGINS=C:\path\to\plugins\royalroad.js;...
 //   set PROBE_QUERY=sword          (optional, default "the")
-//   set PROBE_OUT=D:\tmp\probe.txt (optional; always printed too)
+//   set PROBE_OUT=C:\tmp\probe.txt (optional; always printed too)
 //   set PROBE_FORBID=stolen|amazon (optional regex, case-insensitive: a
 //                                   chapter whose text matches is flagged)
 //   build\windows\x64\runner\Debug\waraq.exe

@@ -1,6 +1,6 @@
 // MigrationService — moves a library novel from one source to another,
 // transferring reading state (read flags, bookmarks, scroll positions,
-// history, downloads, categories). Implements ARCHITECTURE.md §21.3.
+// history, downloads, categories).
 //
 // Each novel migrates inside its OWN transaction: the target details are
 // fetched from the network FIRST (the slow, failable part), then a single
@@ -10,7 +10,7 @@
 //
 // The old novel row is NOT deleted — it's flipped to `inLibrary = false`
 // so the record (and any orphaned reading state on chapters the target
-// lacks) survives for a possible manual re-import, matching §21.3 step 6.
+// lacks) survives for a possible manual re-import.
 
 import 'dart:convert';
 
@@ -140,7 +140,7 @@ class MigrationService {
     final now = DateTime.now();
 
     // ── a. Find-or-create the target novel row by (sourceId, url). A
-    //    pre-existing row is the "duplicate on target" case (§21.4) — we
+    //    pre-existing row is the "duplicate on target" case — we
     //    merge the reading state into it rather than creating a second.
     final existing =
         await (_db.select(_db.novels)

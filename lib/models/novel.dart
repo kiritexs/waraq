@@ -1,4 +1,4 @@
-// Novel domain model — mirror of the `novels` table (database/§4) but
+// Novel domain model — mirror of the `novels` table but
 // usable across UI and feature layers without leaking Drift types.
 
 import 'package:freezed_annotation/freezed_annotation.dart';

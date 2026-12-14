@@ -7,7 +7,7 @@
 //   3. Cheap check: is this chapter in the `downloadStatusesProvider`
 //      map as `done`? If yes, decode the saved JSON file. If no (or
 //      decode fails), call `PluginService.getChapter(...)`.
-//   4. Normalize the result for rendering — the plugin contract (§20.4)
+//   4. Normalize the result for rendering — the plugin contract
 //      returns EITHER `{paragraphs: [...]}` OR `{text: '...'}`. We split
 //      `text` on blank-line boundaries to produce paragraphs.
 //   5. Emit the ReaderState carrying BOTH the raw plugin map and the
@@ -22,9 +22,8 @@
 //     back to. Called by the ReaderScreen once per mount, independent
 //     of whether the user scrolls past 95 %.
 //   - `markAsRead()` flips `chapters.isRead = true` and stamps
-//     `lastReadAt`. Triggered when the screen scrolls past 95 %
-//     (ARCHITECTURE.md §19.2). Doesn't touch `history_entries` —
-//     `recordOpen` already handled that.
+//     `lastReadAt`. Triggered when the screen scrolls past 95 %.
+//     Doesn't touch `history_entries` — `recordOpen` already handled that.
 //   - `reloadSiblings()` re-reads the novel's chapter list, so prev /
 //     next and "N / M" follow chapters that arrived after the open.
 //   - `toggleBookmark()` flips `chapters.isBookmarked`.
@@ -335,7 +334,7 @@ class ReaderNotifier extends AutoDisposeFamilyAsyncNotifier<ReaderState, int> {
   }
 
   /// Marks the chapter as read and stamps `lastReadAt`. Triggered when
-  /// the screen scrolls past 95% (§19.2). Doesn't insert a history
+  /// the screen scrolls past 95%. Doesn't insert a history
   /// row — [recordOpen] already did that on mount. No-op in incognito.
   Future<void> markAsRead() async {
     final current = state.valueOrNull;

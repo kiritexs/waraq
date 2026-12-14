@@ -7,10 +7,10 @@
 //                Settings/Disable/Uninstall) + Phase 5 will add the
 //                Available section. Both grouped by language.
 //   Migrate    — move library novels from one source to another
-//                (placeholder — full design in ARCHITECTURE.md §21)
+//                (placeholder)
 //
 // Tab order pairs Sources & Extensions ("what I have" vs "what I can
-// install"); Migrate sits on the right. See ARCHITECTURE.md §16.9.
+// install"); Migrate sits on the right.
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -831,7 +831,7 @@ class _ExtensionRowMenu extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context);
     // Hide the Settings menu item when the plugin declares no
-    // `settings: [...]` array (ARCHITECTURE.md §22.5).
+    // `settings: [...]` array.
     //
     // This is a CHEAP SOURCE-TEXT CHECK on purpose. It used to
     // `ref.watch(pluginSettingsSchemaProvider(plugin.id))`, which meant

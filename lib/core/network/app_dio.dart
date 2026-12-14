@@ -1,7 +1,6 @@
-// Single shared Dio instance for all plugin HTTP traffic. See
-// ARCHITECTURE.md §15.1 — one global Dio + shared cookie_jar means
-// Cloudflare cookies (which are domain-scoped) benefit every plugin
-// scraping the same host.
+// Single shared Dio instance for all plugin HTTP traffic.
+// One global Dio + shared cookie_jar means Cloudflare cookies (which are
+// domain-scoped) benefit every plugin scraping the same host.
 //
 // Per-plugin headers (User-Agent, custom auth) are applied later by the
 // plugin engine when it calls `Dio.get(..., options: Options(extra: {

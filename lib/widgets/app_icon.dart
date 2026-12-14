@@ -1,5 +1,5 @@
 // Icon catalogue — single source of truth for what icon each concept
-// renders as. ARCHITECTURE.md §17.9. Keeping all icon access in one
+// renders as. Keeping all icon access in one
 // file means future style swaps land in one diff and widget tests can
 // target `AppIcons.X` instead of a hard-coded `Icons.foo_outlined`.
 //

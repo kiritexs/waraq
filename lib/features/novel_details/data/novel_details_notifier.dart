@@ -11,7 +11,7 @@
 //      stay untouched on update).
 //   4. Re-read the now-fresh novel row + chapter list and emit.
 //
-// Error UX (per memory/feedback_error_ux.md — cache-aware degradation):
+// Error UX (cache-aware degradation):
 //   - First load fails → `AsyncError` with no cached data → screen
 //     renders the inline `ErrorState`.
 //   - Refresh fails when prior data exists → `AsyncError.copyWithPrevious`

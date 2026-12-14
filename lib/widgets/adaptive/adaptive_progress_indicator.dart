@@ -1,5 +1,5 @@
 // CupertinoActivityIndicator on iOS, Material CircularProgressIndicator
-// elsewhere. See ARCHITECTURE.md §17.9.
+// elsewhere.
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';

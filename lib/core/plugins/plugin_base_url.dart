@@ -1,6 +1,6 @@
 // Reading a plugin's declared `baseUrl` out of its source.
 //
-// The contract (ARCHITECTURE.md §5) only says a plugin exports a
+// The plugin contract only says a plugin exports a
 // `baseUrl`; plugins write it three ways, and the first version of this
 // read only the first, so the WebView ("globe") action and the site line
 // in Browse failed for 20 of the 22 plugins in our own repo:

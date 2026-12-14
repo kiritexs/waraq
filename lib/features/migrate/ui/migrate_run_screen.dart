@@ -1,5 +1,5 @@
-// Migrate — match preview, run, and summary (ARCHITECTURE.md §21.2
-// steps 4–6). One screen with four internal phases:
+// Migrate — match preview, run, and summary.
+// One screen with four internal phases:
 //
 //   matching  → search the target source for each novel's title
 //   preview   → user reviews/adjusts matches, toggles skips, hits Start

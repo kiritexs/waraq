@@ -1,7 +1,5 @@
 // Plugin install / update / uninstall — DB-side lifecycle of a plugin.
 // Invocation (running plugin methods) lives in `plugin_service.dart`.
-//
-// See ARCHITECTURE.md §5 (lifecycle), §20.5 (manifest), §20.9 (versioning).
 
 import 'dart:convert';
 
@@ -87,7 +85,7 @@ class PluginInstaller {
 
   /// Removes a plugin from the DB. Library novels added via this plugin
   /// are NOT removed — they become read-only (the user keeps their
-  /// data). See ARCHITECTURE.md §5.
+  /// data).
   Future<void> uninstall(String id) async {
     await (_db.delete(_db.plugins)..where((t) => t.id.equals(id))).go();
     // Don't leave trust records for plugins that no longer exist —
@@ -114,8 +112,7 @@ class PluginInstaller {
 
   /// Stream of all installed plugins. If [enabledOnly] is true, skips
   /// disabled rows. **Sorted by `language` then `name`** so the UI can
-  /// trivially insert language headers when consecutive rows differ
-  /// (ARCHITECTURE.md §16.9).
+  /// trivially insert language headers when consecutive rows differ.
   Stream<List<PluginEntity>> watchAll({bool enabledOnly = false}) {
     final query = _db.select(_db.plugins);
     if (enabledOnly) {

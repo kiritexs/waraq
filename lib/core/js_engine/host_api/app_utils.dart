@@ -1,4 +1,4 @@
-// `app.utils.*` helpers. See ARCHITECTURE.md §5, §15.2, §20.3.
+// `app.utils.*` helpers.
 //
 // Unlike `app.request` and `app.parseHtml`, these don't need a Dart
 // bridge — they're pure-JS utilities for things plugin authors do

@@ -1,4 +1,4 @@
-// Providers backing the Migrate flow (ARCHITECTURE.md §21).
+// Providers backing the Migrate flow.
 //
 // - [migrateSourceCountsProvider] : how many LIBRARY novels each source
 //   owns, so the Migrate sub-tab can badge sources and grey out empties.

@@ -33,7 +33,6 @@ import '../../../core/utils/logger.dart';
 import 'repo_names.dart';
 
 /// One plugin entry as advertised by an `index.min.json` manifest.
-/// Mirrors `ARCHITECTURE.md §20.6`.
 class RepoManifestEntry {
   const RepoManifestEntry({
     required this.id,

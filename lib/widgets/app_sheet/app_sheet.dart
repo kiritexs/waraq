@@ -1,5 +1,5 @@
 // Floating sheet kit — the app's one way to ask, confirm and pick
-// (direction C, docs/plans/2026-12-11-action-sheets-and-toasts.md).
+// (direction C).
 //
 // A sheet is one or more cards floating above the bottom edge, never a
 // dialog in the middle of the screen: the question and its actions in one

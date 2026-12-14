@@ -1,5 +1,4 @@
 // `app.parseHtml(html) → Promise<Node>` host API.
-// See ARCHITECTURE.md §5, §20.3.
 //
 // JS gets a `_ParsedNode` proxy that wraps an integer handle. Each
 // method (`text`, `html`, `attr`, `querySelector`, `querySelectorAll`)
@@ -120,7 +119,7 @@ class _NodeRegistry {
 
 /// Installs `app.parseHtml(html) → Promise<Node>` on [runtime].
 ///
-/// The Doc-like API mirrors `ARCHITECTURE.md §5`:
+/// The Doc-like API mirrors the plugin contract:
 ///
 /// ```javascript
 /// const doc = await app.parseHtml(html);

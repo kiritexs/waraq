@@ -62,7 +62,7 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     // AppSectionHeader upper-cases its label — the all-caps section
-    // caption is part of the project's type system (see CLAUDE.md), so
+    // caption is part of the project's type system, so
     // assert what actually renders rather than the source string.
     expect(find.text('YOUR READING'), findsOneWidget);
     expect(find.text('APP'), findsOneWidget);

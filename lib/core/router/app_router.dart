@@ -1,7 +1,6 @@
-// App router. Defines the 5 top-level shell branches per
-// ARCHITECTURE.md §16.4. The shell scaffold (responsive — NavigationBar
-// on narrow widths, NavigationRail on wider ones) lives in
-// `widgets/adaptive_shell_scaffold.dart`.
+// App router. Defines the 5 top-level shell branches. The shell scaffold
+// (responsive — NavigationBar on narrow widths, NavigationRail on wider
+// ones) lives in `widgets/adaptive_shell_scaffold.dart`.
 
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
@@ -75,7 +74,7 @@ GoRouter createAppRouter() {
           ),
         ],
       ),
-      // Full-screen routes outside the shell (ARCHITECTURE.md §16.5).
+      // Full-screen routes outside the shell.
       // Settings + About + Downloads live here intentionally so the
       // bottom nav is hidden while the user is configuring the app —
       // the AppBar back arrow is the only exit. Matches the "focused
@@ -159,7 +158,7 @@ GoRouter createAppRouter() {
           initialQuery: state.uri.queryParameters['q'],
         ),
       ),
-      // Migrate flow (ARCHITECTURE.md §21) — outside the shell so the bottom
+      // Migrate flow — outside the shell so the bottom
       // nav is hidden through source-select → match preview → run.
       GoRoute(
         path: '/browse/migrate/source/:pluginId',

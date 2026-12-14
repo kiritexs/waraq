@@ -1,6 +1,6 @@
 // Novel Details screen — Phase 4.3.
 //
-// Full-screen route (outside the shell, per ARCHITECTURE.md §16.5) at
+// Full-screen route (outside the shell) at
 // `/novel/:novelId`. Reached by tapping a `NovelCard` in Source Detail —
 // the tap handler calls `NovelLookupService.findOrCreate(...)` to ensure
 // a `novels` row exists, then pushes here with the stable int id.
@@ -11,7 +11,7 @@
 //   - Collapsible description section
 //   - Chapter list (sliver list)
 //
-// Error UX (per memory/feedback_error_ux.md — cache-aware degradation):
+// Error UX (cache-aware degradation):
 //   - First load fails → inline `ErrorState`
 //   - Refresh fails with cached data → toast + Retry, keep prior view
 //

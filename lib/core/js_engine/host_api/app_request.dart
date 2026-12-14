@@ -1,7 +1,7 @@
 // `app.request(url, opts) → Promise<string>` host API.
 //
 // Wires the JS Promise-based fetch API to the shared Dart `Dio`
-// instance. See ARCHITECTURE.md §5, §15.1, §20.3.
+// instance.
 //
 // Mechanism:
 //   1. JS calls `app.request(url, opts)` which creates a Promise,

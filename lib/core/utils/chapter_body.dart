@@ -6,7 +6,7 @@
 // If any of them normalized differently, an exported chapter would not
 // match the one you read — so there is exactly one implementation.
 //
-// Per the plugin contract (ARCHITECTURE.md §20.4) a plugin returns ONE of:
+// Per the plugin contract a plugin returns ONE of:
 //
 // ```
 // { paragraphs: ['...', '...'] }

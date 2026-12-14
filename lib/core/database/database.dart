@@ -1,7 +1,7 @@
 // AppDatabase — Drift schema for the entire app.
 //
 // All tables live in this file (Drift's canonical layout). Columns,
-// constraints, and indexes follow ARCHITECTURE.md §4 verbatim. Schema
+// constraints, and indexes follow the spec verbatim. Schema
 // changes go in `migration` with a bumped `schemaVersion`.
 
 import 'package:drift/drift.dart';
@@ -91,7 +91,7 @@ class Chapters extends Table {
   BoolColumn get isBookmarked => boolean().withDefault(const Constant(false))();
 
   /// Paragraph index + intra-paragraph fraction encoded as a single
-  /// double — see ARCHITECTURE.md §19.2. Stored as 0.0 until first read.
+  /// double. Stored as 0.0 until first read.
   RealColumn get scrollPosition => real().withDefault(const Constant(0.0))();
 
   DateTimeColumn get lastReadAt => dateTime().nullable()();
@@ -139,7 +139,7 @@ class Plugins extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-/// Plugin repositories the user has added (decentralised model — §6).
+/// Plugin repositories the user has added (decentralised model).
 @DataClassName('PluginRepoEntity')
 class PluginRepos extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -245,7 +245,7 @@ class AppSettings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-/// Per-plugin settings store — ARCHITECTURE.md §22. Each plugin
+/// Per-plugin settings store. Each plugin
 /// declares its own schema on `module.exports.settings`; this table
 /// just persists `(key → value)` pairs scoped by plugin id. Values are
 /// stored as strings (JSON-encoded for non-strings) so the DB stays

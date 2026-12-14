@@ -1,6 +1,6 @@
 // Reusable inline full-screen error state. Used when a fetch fails AND no
-// cached data is on screen (per the cache-aware degradation rule —
-// memory/feedback_error_ux.md). When prior data IS visible, callers
+// cached data is on screen (the cache-aware degradation rule). When
+// prior data IS visible, callers
 // should fire a toast with Retry instead of rendering this widget.
 
 import 'package:flutter/foundation.dart' show kDebugMode;

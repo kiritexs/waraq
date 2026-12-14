@@ -1,4 +1,4 @@
-// Migrate — source novel selection (ARCHITECTURE.md §21.2 steps 2–3).
+// Migrate — source novel selection.
 //
 // Shows the chosen source's library novels with a multi-select list
 // (everything selected by default). "Migrate to…" opens a picker of the

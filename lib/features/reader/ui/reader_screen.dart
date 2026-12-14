@@ -1,20 +1,20 @@
 // Reader screen — Phase 3 MVP.
 //
-// Full-screen route (outside the shell, per ARCHITECTURE.md §16.5) at
+// Full-screen route (outside the shell) at
 // `/reader/:chapterId`. Reached by tapping a chapter row on Novel
 // Details. Resolves direction from `novel.language` and wraps the whole
 // scaffold in `Directionality` so the AppBar back-arrow + scroll
-// physics flip on RTL languages too (§7).
+// physics flip on RTL languages too.
 //
 // MVP scope (this iteration):
 //   - Chapter title block + paragraphs in a vertical scroll
 //   - Top AppBar with back arrow + chapter name (auto-hide deferred)
-//   - Marks chapter as read once scroll passes 95 % (§19.2)
+//   - Marks chapter as read once scroll passes 95 %
 //   - Persists scroll fraction on dispose so reopen restores position
 //   - Cache-aware error UX (inline ErrorState on first load, toast
 //     when prior text is on screen)
 //
-// Polish deferred to later Reader iterations (§17.6, §19.5, §19.6):
+// Polish deferred to later Reader iterations:
 //   - Reader settings sheet (theme preset, font family, font size,
 //     line height, paragraph spacing, margin, justify, auto-advance)
 //   - Bundled reader fonts (Noto Naskh Arabic, Amiri, Tajawal, Cairo,
@@ -26,7 +26,7 @@
 //   - Long-press context menu (copy / highlight / search / bookmark)
 //   - Paragraph-index + intra-paragraph offset scroll persistence
 //   - `super_sliver_list` for virtualization (currently using ListView
-//     which is fine for typical chapter sizes; revisit at the §11 perf
+//     which is fine for typical chapter sizes; revisit at the perf
 //     pass in Phase 6.5)
 
 import 'dart:async';
@@ -429,7 +429,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   /// Schedules a 2-second-debounced scroll-position save and triggers
-  /// `markAsRead` once we've passed 95 % of the chapter (§19.2). Also
+  /// `markAsRead` once we've passed 95 % of the chapter. Also
   /// drives the auto-hide chrome — hide on scroll-down past a
   /// threshold, show on scroll-up, always show near scroll = 0.
   void _onScroll() {
@@ -1373,7 +1373,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                                   // which paragraph is at
                                                   // the top and jump back
                                                   // to one, which resume
-                                                  // needs (§19.7).
+                                                  // needs.
                                                   child: SuperListView.builder(
                                                     listController:
                                                         _listController,
@@ -1859,8 +1859,7 @@ class _ReaderTopBar extends StatelessWidget {
 enum _ReaderBarAction { refresh, webView, novel }
 
 /// Centered title block at the top of the chapter — novel name (small),
-/// chapter name (1.5× body, centered), and an ornamental divider per
-/// ARCHITECTURE.md §19.1.
+/// chapter name (1.5× body, centered), and an ornamental divider.
 class _ChapterTitleBlock extends StatelessWidget {
   const _ChapterTitleBlock({
     required this.novelTitle,
@@ -1928,7 +1927,7 @@ class _ChapterTitleBlock extends StatelessWidget {
 
 /// One paragraph of body text. `textAlign: TextAlign.start` — never
 /// hard-code `left`/`right` so RTL flows correctly. `letterSpacing: 0`
-/// avoids breaking Arabic ligatures (§7).
+/// avoids breaking Arabic ligatures.
 /// One chapter block as a widget.
 ///
 /// A `switch` on a sealed type, not a sniff. The first version asked
@@ -2362,7 +2361,7 @@ class _ReaderParagraph extends StatefulWidget {
   final Color? overrideTextColor;
 
   /// Reader typography — fed live from the settings sheet. Defaults
-  /// match §19.5.
+  /// match the Arabic defaults.
   final double fontSize;
   final double lineHeight;
   final ReaderTextAlign textAlign;

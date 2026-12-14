@@ -17,8 +17,7 @@ abstract class Chapter with _$Chapter {
     @Default(false) bool isRead,
     @Default(false) bool isBookmarked,
 
-    /// Encoded as paragraph index + intra-paragraph fraction. See
-    /// ARCHITECTURE.md §19.2.
+    /// Encoded as paragraph index + intra-paragraph fraction.
     @Default(0.0) double scrollPosition,
 
     DateTime? lastReadAt,

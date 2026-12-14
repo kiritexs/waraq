@@ -1,8 +1,7 @@
 // Phase 4.2 tests — SourceDetailScreen.
 //
-// Asserts the right widget type renders (the §1.7 "defined ≠ wired in"
-// lesson) and that the cache-aware error UX (memory/feedback_error_ux.md)
-// surfaces correctly:
+// Asserts the right widget type renders (the "defined ≠ wired in"
+// lesson) and that the cache-aware error UX surfaces correctly:
 //   - Happy path: 3 tabs render (Popular/Latest/Filter) with an AppBar
 //     search action; NovelCards mount with the fake data.
 //   - AppBar search: tapping the search icon swaps the AppBar into a

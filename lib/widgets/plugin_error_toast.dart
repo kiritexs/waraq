@@ -1,10 +1,8 @@
 // What a screen shows when a SOURCE fails (not the network, not
-// Cloudflare): a toast card, like every other message in the app
-// (ARCHITECTURE.md §20.8, memory/feedback_error_ux.md, CLAUDE.md "Asking
-// and telling"). It used to be a red MaterialBanner pinned to the top of
-// the app — a third way of telling, missed when dialogs and snackbars
-// moved to sheets and toasts — that outlived its screen without saying
-// which source it was about.
+// Cloudflare): a toast card, like every other message in the app. It used
+// to be a red MaterialBanner pinned to the top of the app — a third way of
+// telling, missed when dialogs and snackbars moved to sheets and toasts —
+// that outlived its screen without saying which source it was about.
 //
 // Two cases:
 //   - the source wrote a message for readers ("this link is from before

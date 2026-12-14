@@ -15,8 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Chapter {
 
- int get id; int get novelId; String get url; String get name; double? get chapterNumber; DateTime? get dateUpload; bool get isRead; bool get isBookmarked;/// Encoded as paragraph index + intra-paragraph fraction. See
-/// ARCHITECTURE.md §19.2.
+ int get id; int get novelId; String get url; String get name; double? get chapterNumber; DateTime? get dateUpload; bool get isRead; bool get isBookmarked;/// Encoded as paragraph index + intra-paragraph fraction.
  double get scrollPosition; DateTime? get lastReadAt; int? get sourceOrder;
 /// Create a copy of Chapter
 /// with the given fields replaced by the non-null parameter values.
@@ -232,8 +231,7 @@ class _Chapter implements Chapter {
 @override final  DateTime? dateUpload;
 @override@JsonKey() final  bool isRead;
 @override@JsonKey() final  bool isBookmarked;
-/// Encoded as paragraph index + intra-paragraph fraction. See
-/// ARCHITECTURE.md §19.2.
+/// Encoded as paragraph index + intra-paragraph fraction.
 @override@JsonKey() final  double scrollPosition;
 @override final  DateTime? lastReadAt;
 @override final  int? sourceOrder;

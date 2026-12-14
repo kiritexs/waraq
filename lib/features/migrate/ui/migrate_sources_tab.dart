@@ -1,7 +1,6 @@
 // Migrate sub-tab (Browse) — lists installed sources with a badge of how
 // many library novels each owns. Sources with zero library novels are
 // shown greyed and disabled. Tapping a source opens its migrate list.
-// ARCHITECTURE.md §21.2 step 1.
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,7 +52,7 @@ class MigrateSourcesTab extends ConsumerWidget {
             ? sources
             : sources.where((p) => !p.isNsfw).toList(growable: false);
         // Sources that actually own library novels float to the top;
-        // empties sink and grey out but stay visible (§21.2).
+        // empties sink and grey out but stay visible.
         final sorted = [...visible]
           ..sort((a, b) {
             final ca = counts[a.id] ?? 0;

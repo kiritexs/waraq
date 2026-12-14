@@ -1,4 +1,4 @@
-// MigrationService tests — the transactional core of Migrate (§21.3).
+// MigrationService tests — the transactional core of Migrate.
 //
 // Runs against an in-memory Drift DB with a fake PluginService, so the
 // whole re-key path (chapter matching, reading-state transfer, history +

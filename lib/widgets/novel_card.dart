@@ -1,5 +1,5 @@
 // Reusable novel card. Used by Source Detail (Phase 4.2), Library
-// (4.4), Search, and Migrate (Phase 8). ARCHITECTURE.md §18.2:
+// (4.4), Search, and Migrate (Phase 8):
 // 3:4 cover, 2-line title, optional unread + downloaded badges
 // overlaid on the cover (top-end corner).
 //

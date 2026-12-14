@@ -1,7 +1,7 @@
 // App-wide key/value settings service.
 //
 // Persists arbitrary string values against the `app_settings` Drift
-// table (ARCHITECTURE.md §17.4). Typed wrappers (`AppThemeMode` etc.)
+// table. Typed wrappers (`AppThemeMode` etc.)
 // live alongside the raw `get`/`set`/`watch` so callers don't have to
 // re-implement enum<->string serialization at every site.
 //
@@ -50,7 +50,7 @@ enum AppThemeMode {
 }
 
 /// Library card layout — grid is the dense visual mode, list is the
-/// information-dense row mode. ARCHITECTURE.md §18.2 / §18.4.
+/// information-dense row mode.
 enum LibraryViewMode {
   grid,
   list;
@@ -85,7 +85,7 @@ enum LibraryReadFilter {
   String get key => name;
 }
 
-/// Library sort order. ARCHITECTURE.md §18.7. Default `title` matches
+/// Library sort order. Default `title` matches
 /// the current MVP behaviour; `dateAdded` and `lastRead` will land in
 /// follow-up iterations as those columns get reliable values.
 enum LibrarySort {
@@ -104,7 +104,7 @@ enum LibrarySort {
   String get key => name;
 }
 
-/// Reader text alignment (§19.5). `start` flows naturally with RTL
+/// Reader text alignment. `start` flows naturally with RTL
 /// (Arabic right-aligns automatically). `justify` evens both edges —
 /// looks classic in Latin scripts but breaks Arabic without kashida.
 enum ReaderTextAlign {
@@ -121,7 +121,7 @@ enum ReaderTextAlign {
   String get key => name;
 }
 
-/// Reader horizontal margin preset (§19.5). The screen translates
+/// Reader horizontal margin preset. The screen translates
 /// `narrow` / `normal` / `wide` into pixel padding around the body
 /// column (see `marginPx` getter).
 enum ReaderMargin {
@@ -225,7 +225,7 @@ const double kReaderGlyphEm = 0.5;
 
 /// Reader-screen theme preset — INDEPENDENT of the app chrome theme.
 /// A user can read in Sepia while the rest of the app sits in Dark,
-/// or vice versa. ARCHITECTURE.md §17.5.
+/// or vice versa.
 ///
 ///   - `followApp` → use the active app theme's `colorScheme` (the
 ///     reader inherits whatever the chrome looks like).  Default.
@@ -325,7 +325,7 @@ enum DownloadCheckFrequency {
   };
 }
 
-/// Setting key constants — keep in sync with ARCHITECTURE.md §17.4.
+/// Setting key constants
 class AppSettingKeys {
   AppSettingKeys._();
 
@@ -347,7 +347,7 @@ class AppSettingKeys {
 
   /// Boolean — `"true"` shows 18+ plugins in Sources / Extensions /
   /// Available; anything else (including absence) hides them. Default
-  /// OFF per ARCHITECTURE.md §15.3. Stored as `"true"` / `"false"` so
+  /// OFF. Stored as `"true"` / `"false"` so
   /// the same `app_settings` text column serves every type.
   static const String showNsfwSources = 'show_nsfw_sources';
 
@@ -357,22 +357,22 @@ class AppSettingKeys {
   static const String locale = 'app_locale';
 
   /// One of `ReaderThemePreset.key` (`followApp` / `light` / `sepia` /
-  /// `dark` / `amoled`). Independent of the app theme — see §17.5.
+  /// `dark` / `amoled`). Independent of the app theme.
   /// Default `followApp`.
   static const String readerThemePreset = 'reader_theme_preset';
 
   /// Reader paragraph font size in logical pixels. Clamped 12–28 at
-  /// the UI layer (ARCHITECTURE.md §19.5). Default 18.
+  /// the UI layer. Default 18.
   static const String readerFontSize = 'reader_font_size';
 
   /// Reader paragraph `TextStyle.height` (line-height multiplier).
   /// Stored as a fixed-point string ('1.7') because the
   /// `app_settings` table only holds text. Clamped 1.4–2.2 at the UI
-  /// layer. Default 1.7 (matches §19.5 Arabic default).
+  /// layer. Default 1.7 (matches the Arabic default).
   static const String readerLineHeight = 'reader_line_height';
 
   /// Reader text alignment — `ReaderTextAlign.key` (`start` / `justify`).
-  /// Default `start` per §19.5 ("Arabic looks broken without kashida").
+  /// Default `start` ("Arabic looks broken without kashida").
   static const String readerTextAlign = 'reader_text_align';
 
   /// Reader horizontal margin — `ReaderMargin.key` (`narrow` / `normal`
@@ -384,7 +384,7 @@ class AppSettingKeys {
   /// (`narrow` / `normal` / `wide` / `full`). Default `normal`.
   static const String readerTextWidth = 'reader_text_width';
 
-  /// Paragraph spacing in em — clamped 0.4–1.5, default 0.7 per §19.5.
+  /// Paragraph spacing in em — clamped 0.4–1.5, default 0.7.
   /// Stored as a fixed-point string ('0.7').
   static const String readerParagraphSpacing = 'reader_paragraph_spacing';
 
@@ -828,7 +828,7 @@ class AppSettingsService {
   }
 
   /// Reader font size — int in `[12, 28]`. Missing / garbage values
-  /// fall back to the §19.5 default of 18.
+  /// fall back to the default of 18.
   Future<int> getReaderFontSize() async {
     final raw = await get(AppSettingKeys.readerFontSize);
     return _clampFontSize(int.tryParse(raw ?? ''));
@@ -844,7 +844,7 @@ class AppSettingsService {
   }
 
   /// Reader line-height multiplier — double in `[1.4, 2.2]`. Defaults
-  /// to 1.7 (Arabic-friendly per §19.5).
+  /// to 1.7 (Arabic-friendly).
   Future<double> getReaderLineHeight() async {
     final raw = await get(AppSettingKeys.readerLineHeight);
     return _clampLineHeight(double.tryParse(raw ?? ''));
@@ -894,7 +894,7 @@ class AppSettingsService {
     return watch(AppSettingKeys.readerTextWidth).map(ReaderTextWidth.fromKey);
   }
 
-  /// Paragraph spacing in em — clamped 0.4–1.5, default 0.7 (§19.5).
+  /// Paragraph spacing in em — clamped 0.4–1.5, default 0.7.
   Future<double> getReaderParagraphSpacing() async {
     final raw = await get(AppSettingKeys.readerParagraphSpacing);
     return _clampParagraphSpacing(double.tryParse(raw ?? ''));

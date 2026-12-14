@@ -1,4 +1,4 @@
-// Tailwind-style spacing scale. See ARCHITECTURE.md §17.9.
+// Tailwind-style spacing scale.
 //
 // Use these constants instead of magic numbers in padding/margin/gap.
 // Stick to the scale — if you need a value not on it, the design has

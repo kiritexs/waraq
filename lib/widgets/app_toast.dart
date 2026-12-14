@@ -1,5 +1,5 @@
 // Toast cards — the app's one way to report a result or an error
-// (direction C, docs/plans/2026-12-11-action-sheets-and-toasts.md).
+// (direction C).
 //
 // A toast is a rounded card floating above the bottom bar: errors in the
 // error container colours, everything else on the inverse surface. Up to
