@@ -4933,6 +4933,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waraq Source-Available License'**
   String get aboutLicenseName;
+
+  /// About row that opens the licences of the libraries and code the app uses.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source licences'**
+  String get aboutOpenSourceLicenses;
+
+  /// No description provided for @aboutOpenSourceLicensesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The libraries and code Waraq uses'**
+  String get aboutOpenSourceLicensesSubtitle;
 }
 
 class _AppLocalizationsDelegate

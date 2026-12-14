@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'core/licenses/app_licenses.dart';
 import 'core/utils/logger.dart';
 import 'core/window/desktop_window.dart';
 
@@ -26,6 +27,7 @@ void main() {
   runZonedGuarded<void>(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      registerAppLicenses();
       // Edge-to-edge: draw behind the (transparent) system status + nav
       // bars so the app uses the FULL screen. No-op on desktop/web. The
       // insets this exposes via `MediaQuery.padding` are already honoured

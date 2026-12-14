@@ -1,3 +1,13 @@
+// Ported from Mihon (https://github.com/mihonapp/mihon),
+// domain/src/main/java/tachiyomi/domain/chapter/service/ChapterRecognition.kt.
+// Copyright © 2015 Javier Tomás
+// Copyright © 2024 Mihon Open Source Project
+// Licensed under the Apache License, Version 2.0; see
+// LICENSES/Apache-2.0.txt. This file stays under that licence, not
+// Waraq's (LICENSE, Section 5).
+// Changed by Kiritex, 2026: translated from Kotlin to Dart and adapted
+// to Waraq, as described below.
+//
 // Pulls a chapter NUMBER out of a chapter title.
 //
 // WHY THIS EXISTS

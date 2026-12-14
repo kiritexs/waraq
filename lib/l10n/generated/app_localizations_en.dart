@@ -2881,4 +2881,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutLicenseName => 'Waraq Source-Available License';
+
+  @override
+  String get aboutOpenSourceLicenses => 'Open-source licences';
+
+  @override
+  String get aboutOpenSourceLicensesSubtitle =>
+      'The libraries and code Waraq uses';
 }

@@ -1200,5 +1200,7 @@
   "cloudflareCheckNoPass": "لا تصريح بعد",
   "cloudflareCheckError": "ما زلنا نتحقّق: تعذّرت قراءة الصفحة أو ملفاتها ({error})",
   "settingsInUse": "المستخدَم: {size}",
-  "aboutLicenseName": "ترخيص ورق: المصدر متاح"
+  "aboutLicenseName": "ترخيص ورق: المصدر متاح",
+  "aboutOpenSourceLicenses": "تراخيص المصادر المفتوحة",
+  "aboutOpenSourceLicensesSubtitle": "المكتبات والشيفرات التي يستخدمها ورق"
 }

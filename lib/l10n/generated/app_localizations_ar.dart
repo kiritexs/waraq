@@ -2920,4 +2920,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get aboutLicenseName => 'ترخيص ورق: المصدر متاح';
+
+  @override
+  String get aboutOpenSourceLicenses => 'تراخيص المصادر المفتوحة';
+
+  @override
+  String get aboutOpenSourceLicensesSubtitle =>
+      'المكتبات والشيفرات التي يستخدمها ورق';
 }

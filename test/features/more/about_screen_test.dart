@@ -57,6 +57,15 @@ List<String> _captureClipboard() {
 }
 
 void main() {
+  testWidgets('Open-source licences opens the licence page', (tester) async {
+    await tester.pumpWidget(_wrap(_db()));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Open-source licences'));
+    await tester.tap(find.text('Open-source licences'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
+  });
+
   testWidgets('renders app identity + license + repo + copyright', (
     tester,
   ) async {

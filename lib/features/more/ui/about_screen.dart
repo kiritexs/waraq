@@ -83,6 +83,16 @@ class AboutScreen extends ConsumerWidget {
                     leadingIcon: AppIcons.license,
                   ),
                   AppListRow(
+                    title: t.aboutOpenSourceLicenses,
+                    subtitle: t.aboutOpenSourceLicensesSubtitle,
+                    leadingIcon: AppIcons.info,
+                    onTap: () => showLicensePage(
+                      context: context,
+                      applicationName: t.appName,
+                      applicationVersion: _AboutFacts.version,
+                    ),
+                  ),
+                  AppListRow(
                     title: t.aboutSourceCode,
                     subtitle: _AboutFacts.repoUrl,
                     leadingIcon: AppIcons.link,
