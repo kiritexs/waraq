@@ -9,7 +9,8 @@ them.
 | What | Notes |
 |---|---|
 | Novels, chapters, covers | Belong to their authors and the sites that publish them. Fetched at run time by the plugins the user installs; Waraq ships none |
-| Plugins and plugin repositories | Written by other people, each under its own licence. Waraq's own plugin repository, Hibr, is a separate repository under the MIT licence |
+| Plugins and plugin repositories | Written by other people, each under its own licence. Users can add any repository they choose |
+| Hibr, Waraq's own plugin repository | Under Waraq's licence. The parts of its plugins ported from LNReader's plugins keep LNReader's MIT notice (© 2021 Rajarshee Chatterjee); the sites' icons and logos belong to those sites |
 
 ## Code from other projects
 
@@ -43,8 +44,7 @@ Waraq copies no code from [LNReader](https://github.com/lnreader/lnreader)
 (MIT, © 2021 Rajarshee Chatterjee), but some screens follow its lead: the
 globe button that opens a source's site, and the three-tab chapter
 settings sheet (`chapter_options_sheet.dart`). Most of Hibr's plugins are
-ported from LNReader's plugins; Hibr keeps LNReader's copyright in its own
-MIT licence.
+ported from LNReader's plugins; those parts keep LNReader's MIT notice.
 
 ## Fonts
 
