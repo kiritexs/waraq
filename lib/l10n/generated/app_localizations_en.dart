@@ -2870,9 +2870,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudflareCheckNoPass => 'no pass yet';
 
   @override
-  String cloudflareCheckError(String error) {
-    return 'Still checking: couldn’t read the page or its cookies ($error)';
-  }
+  String get cloudflareCheckError =>
+      'Still checking: couldn’t read the page or its cookies';
 
   @override
   String settingsInUse(String size) {
@@ -2888,4 +2887,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutOpenSourceLicensesSubtitle =>
       'The libraries and code Waraq uses';
+
+  @override
+  String get webViewStartFailed => 'Couldn\'t start the in-app browser.';
 }

@@ -79,4 +79,24 @@ void main() {
     );
     expect(await capture.userAgent, isNull);
   });
+
+  // Chrome often opens a connection and drops it before reading the reply
+  // (pre-connects, a tab closed at once). The User-Agent must still be
+  // kept, and the dropped reply must not become an uncaught error.
+  test('keeps the User-Agent when the browser hangs up early', () async {
+    final capture = await BrowserUserAgentCapture.start(target);
+    final socket = await Socket.connect(
+      capture.address.host,
+      capture.address.port,
+    );
+    socket.write(
+      'GET ${capture.address.path} HTTP/1.1\r\n'
+      'Host: ${capture.address.host}:${capture.address.port}\r\n'
+      'User-Agent: $ua\r\n\r\n',
+    );
+    await socket.flush();
+    socket.destroy();
+    expect(await capture.userAgent.timeout(const Duration(seconds: 5)), ua);
+    await capture.close();
+  });
 }

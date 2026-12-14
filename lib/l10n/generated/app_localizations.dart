@@ -4916,11 +4916,11 @@ abstract class AppLocalizations {
   /// **'no pass yet'**
   String get cloudflareCheckNoPass;
 
-  /// Status line when the last look failed; {error} is technical.
+  /// Status line when the last look failed; the technical detail goes to the log, not the screen.
   ///
   /// In en, this message translates to:
-  /// **'Still checking: couldn’t read the page or its cookies ({error})'**
-  String cloudflareCheckError(String error);
+  /// **'Still checking: couldn’t read the page or its cookies'**
+  String get cloudflareCheckError;
 
   /// How much space something takes, e.g. "46 MB in use".
   ///
@@ -4945,6 +4945,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The libraries and code Waraq uses'**
   String get aboutOpenSourceLicensesSubtitle;
+
+  /// Shown in place of the in-app browser when it could not start (Windows profile folder locked or unwritable).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the in-app browser.'**
+  String get webViewStartFailed;
 }
 
 class _AppLocalizationsDelegate

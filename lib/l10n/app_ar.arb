@@ -1198,9 +1198,10 @@
   "cloudflareCheckSite": "ما زلنا نتحقّق: الموقع ظاهر",
   "cloudflareCheckPass": "وُجد التصريح",
   "cloudflareCheckNoPass": "لا تصريح بعد",
-  "cloudflareCheckError": "ما زلنا نتحقّق: تعذّرت قراءة الصفحة أو ملفاتها ({error})",
+  "cloudflareCheckError": "ما زلنا نتحقّق: تعذّرت قراءة الصفحة أو ملفاتها",
   "settingsInUse": "المستخدَم: {size}",
   "aboutLicenseName": "ترخيص ورق: المصدر متاح",
   "aboutOpenSourceLicenses": "تراخيص المصادر المفتوحة",
-  "aboutOpenSourceLicensesSubtitle": "المكتبات والشيفرات التي يستخدمها ورق"
+  "aboutOpenSourceLicensesSubtitle": "المكتبات والشيفرات التي يستخدمها ورق",
+  "webViewStartFailed": "تعذّر تشغيل المتصفح الداخلي."
 }

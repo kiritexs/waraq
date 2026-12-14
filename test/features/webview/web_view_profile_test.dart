@@ -51,24 +51,29 @@ void main() {
     expect(await marker().exists(), isFalse);
   });
 
-  test('a profile still in use is left for the next start', () async {
-    // Windows cannot delete an open file — the stand-in for WebView2's
-    // processes still holding the folder.
-    if (!Platform.isWindows) return;
-    final held = File(p.join(profile().path, 'held'));
-    await held.create(recursive: true);
-    final handle = await held.open(mode: FileMode.append);
-    try {
-      final wipe = await wipeWebViewProfileIn(
-        root,
-        retryFor: const Duration(milliseconds: 500),
-      );
-      expect(wipe, WebViewProfileWipe.atNextStart);
-      expect(await marker().exists(), isTrue);
-    } finally {
-      await handle.close();
-    }
-  });
+  test(
+    'a profile still in use is left for the next start',
+    () async {
+      // Windows cannot delete an open file — the stand-in for WebView2's
+      // processes still holding the folder.
+      final held = File(p.join(profile().path, 'held'));
+      await held.create(recursive: true);
+      final handle = await held.open(mode: FileMode.append);
+      try {
+        final wipe = await wipeWebViewProfileIn(
+          root,
+          retryFor: const Duration(milliseconds: 500),
+        );
+        expect(wipe, WebViewProfileWipe.atNextStart);
+        expect(await marker().exists(), isTrue);
+      } finally {
+        await handle.close();
+      }
+    },
+    skip: Platform.isWindows
+        ? false
+        : 'only Windows refuses to delete an open file',
+  );
 
   test('size counts every file under the profile', () async {
     final f = File(p.join(profile().path, 'a/b.bin'));
@@ -93,5 +98,31 @@ void main() {
       }
     }
     expect(offenders, isEmpty);
+  });
+
+  group('the shared environment', () {
+    tearDown(() {
+      debugCreateWebViewEnvironment = null;
+      debugResetWebViewEnvironment();
+    });
+
+    test('a failed start is not kept: the next call tries again', () async {
+      var calls = 0;
+      debugResetWebViewEnvironment();
+      debugCreateWebViewEnvironment = () async {
+        calls++;
+        if (calls == 1) throw const FileSystemException('locked');
+        return null;
+      };
+      await expectLater(
+        webViewEnvironment(),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await webViewEnvironment(), isNull);
+      expect(calls, 2);
+      // And once it started, it is shared, not made again.
+      await webViewEnvironment();
+      expect(calls, 2);
+    });
   });
 }

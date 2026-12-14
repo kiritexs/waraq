@@ -53,8 +53,38 @@ Future<WebViewEnvironment?>? _environment;
 /// The one environment every in-app browser and cookie call uses; null
 /// where the platform picks the folder itself. Created on first use, after
 /// [cleanUpWebViewProfiles].
+///
+/// A failed start is not kept: the next call tries again (a folder locked
+/// for a moment must not break every browser until the app restarts). A
+/// call made while [wipeWebViewProfile] is deleting the folder waits for it.
 Future<WebViewEnvironment?> webViewEnvironment() =>
-    _environment ??= _createEnvironment();
+    _environment ??= _startEnvironment();
+
+/// Set while [wipeWebViewProfile] runs; a new environment waits for it.
+Future<void>? _wiping;
+
+/// Tests replace how the environment is made (the real one needs WebView2).
+@visibleForTesting
+Future<WebViewEnvironment?> Function()? debugCreateWebViewEnvironment;
+
+/// Tests start from no environment.
+@visibleForTesting
+void debugResetWebViewEnvironment() {
+  _environment = null;
+  _wiping = null;
+}
+
+Future<WebViewEnvironment?> _startEnvironment() async {
+  final wiping = _wiping;
+  if (wiping != null) await wiping;
+  try {
+    return await (debugCreateWebViewEnvironment ?? _createEnvironment)();
+  } catch (e) {
+    log.w('[webview] starting the browser profile failed: $e');
+    _environment = null;
+    rethrow;
+  }
+}
 
 Future<WebViewEnvironment?> _createEnvironment() async {
   if (!usesWebViewProfile) return null;
@@ -112,15 +142,28 @@ enum WebViewProfileWipe {
 Future<WebViewProfileWipe> wipeWebViewProfile({
   Duration retryFor = const Duration(seconds: 5),
 }) async {
-  final env = await _environment;
+  final done = Completer<void>();
+  final previous = _environment;
   _environment = null;
+  _wiping = done.future;
   try {
-    await env?.dispose();
-  } catch (e) {
-    log.w('[webview] closing the environment: $e');
+    WebViewEnvironment? env;
+    try {
+      env = await previous;
+    } catch (_) {
+      // It never started; there is nothing to close.
+    }
+    try {
+      await env?.dispose();
+    } catch (e) {
+      log.w('[webview] closing the environment: $e');
+    }
+    final root = Directory(await appInternalPath(''));
+    return await wipeWebViewProfileIn(root, retryFor: retryFor);
+  } finally {
+    _wiping = null;
+    done.complete();
   }
-  final root = Directory(await appInternalPath(''));
-  return wipeWebViewProfileIn(root, retryFor: retryFor);
 }
 
 /// [wipeWebViewProfile] for an explicit [appDataRoot] — testable.

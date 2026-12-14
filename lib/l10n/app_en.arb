@@ -3208,14 +3208,9 @@
   "@cloudflareCheckLoading": {
     "description": "Status under the in-app Cloudflare hint after it has waited a while: what the last look saw. Joined with the pass part by \" · \"."
   },
-  "cloudflareCheckError": "Still checking: couldn’t read the page or its cookies ({error})",
+  "cloudflareCheckError": "Still checking: couldn’t read the page or its cookies",
   "@cloudflareCheckError": {
-    "description": "Status line when the last look failed; {error} is technical.",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
+    "description": "Status line when the last look failed; the technical detail goes to the log, not the screen."
   },
   "settingsInUse": "{size} in use",
   "@settingsInUse": {
@@ -3234,5 +3229,9 @@
   "@aboutOpenSourceLicenses": {
     "description": "About row that opens the licenses of the libraries and code the app uses."
   },
-  "aboutOpenSourceLicensesSubtitle": "The libraries and code Waraq uses"
+  "aboutOpenSourceLicensesSubtitle": "The libraries and code Waraq uses",
+  "webViewStartFailed": "Couldn't start the in-app browser.",
+  "@webViewStartFailed": {
+    "description": "Shown in place of the in-app browser when it could not start (Windows profile folder locked or unwritable)."
+  }
 }

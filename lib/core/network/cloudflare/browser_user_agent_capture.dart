@@ -30,6 +30,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import '../../utils/logger.dart';
+
 /// How long the one-time address waits for the browser.
 const Duration kUserAgentCaptureTimeout = Duration(minutes: 5);
 
@@ -88,22 +90,29 @@ class BrowserUserAgentCapture {
 
   Future<void> _handle(HttpRequest request) async {
     final response = request.response;
-    if (request.method != 'GET' || request.uri.path != '/$_token') {
-      response.statusCode = HttpStatus.notFound;
-      await response.close();
-      return;
-    }
-    final ua = request.headers.value(HttpHeaders.userAgentHeader)?.trim();
-    response
-      ..statusCode = HttpStatus.found
-      ..headers.set(HttpHeaders.locationHeader, _target.toString())
-      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store');
-    await response.close();
-    if (!_userAgent.isCompleted) {
+    final ours = request.method == 'GET' && request.uri.path == '/$_token';
+    if (ours && !_userAgent.isCompleted) {
+      // Record it before answering: browsers often drop a connection
+      // early (pre-connects), and a failed reply must not lose the UA.
+      final ua = request.headers.value(HttpHeaders.userAgentHeader)?.trim();
       _userAgent.complete(ua == null || ua.isEmpty ? null : ua);
       // Keep forwarding a little longer, then go.
       _deadline?.cancel();
       _deadline = Timer(_linger, close);
+    }
+    try {
+      if (ours) {
+        response
+          ..statusCode = HttpStatus.found
+          ..headers.set(HttpHeaders.locationHeader, _target.toString())
+          ..headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+      } else {
+        response.statusCode = HttpStatus.notFound;
+      }
+      await response.close();
+    } catch (e) {
+      // The browser hung up; nothing to answer.
+      log.d('[cf] user-agent capture: reply not sent ($e)');
     }
   }
 

@@ -2909,9 +2909,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cloudflareCheckNoPass => 'لا تصريح بعد';
 
   @override
-  String cloudflareCheckError(String error) {
-    return 'ما زلنا نتحقّق: تعذّرت قراءة الصفحة أو ملفاتها ($error)';
-  }
+  String get cloudflareCheckError =>
+      'ما زلنا نتحقّق: تعذّرت قراءة الصفحة أو ملفاتها';
 
   @override
   String settingsInUse(String size) {
@@ -2927,4 +2926,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get aboutOpenSourceLicensesSubtitle =>
       'المكتبات والشيفرات التي يستخدمها ورق';
+
+  @override
+  String get webViewStartFailed => 'تعذّر تشغيل المتصفح الداخلي.';
 }

@@ -257,7 +257,23 @@ class _SettingsAdvancedScreenState
 
   /// Runs a clear and reports the outcome honestly — a failure says so
   /// rather than showing "Cleared" over something that didn't happen.
+  /// A clear in flight: a second tap would start a second wipe of the
+  /// same folders while the first still runs.
+  bool _clearing = false;
+
   Future<void> _clear(
+    Future<ClearOutcome> Function(CacheMaintenance) action,
+  ) async {
+    if (_clearing) return;
+    _clearing = true;
+    try {
+      await _runClear(action);
+    } finally {
+      _clearing = false;
+    }
+  }
+
+  Future<void> _runClear(
     Future<ClearOutcome> Function(CacheMaintenance) action,
   ) async {
     final t = AppLocalizations.of(context);

@@ -401,7 +401,7 @@ class _CheckStatus extends StatelessWidget {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final text = error != null
-        ? t.cloudflareCheckError(error!)
+        ? t.cloudflareCheckError
         : [
             switch (page) {
               CloudflarePageState.site => t.cloudflareCheckSite,

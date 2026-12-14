@@ -120,6 +120,23 @@ class CloudflareCookieService {
     }
     if (jarCookies.isEmpty) return 0;
     final base = Uri(scheme: url.scheme, host: url.host, path: '/');
+    // The browser's cookies replace the jar's — except a Cloudflare pass the
+    // browser doesn't have (one pasted by hand): wiping it would leave the
+    // pinned User-Agent without its pass and every request challenged.
+    if (!jarCookies.any((c) => c.name == 'cf_clearance')) {
+      final kept = (await _cookieJar.loadForRequest(
+        base,
+      )).where((c) => c.name == 'cf_clearance' && c.value.isNotEmpty);
+      for (final c in kept.take(1)) {
+        jarCookies.add(
+          Cookie(c.name, c.value)
+            ..path = '/'
+            ..secure = c.secure
+            ..httpOnly = c.httpOnly
+            ..expires = c.expires,
+        );
+      }
+    }
     await _cookieJar.delete(base, true);
     await _cookieJar.saveFromResponse(base, jarCookies);
     final ua = userAgent == null ? '' : stripSurroundingQuotes(userAgent);

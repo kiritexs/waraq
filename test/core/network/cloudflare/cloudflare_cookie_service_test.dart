@@ -156,6 +156,39 @@ void main() {
       },
     );
 
+    test(
+      'keeps a hand-pasted Cloudflare pass the browser does not have',
+      () async {
+        final jar = CookieJar();
+        await jar.saveFromResponse(url, [
+          Cookie('cf_clearance', 'pasted'),
+          Cookie('session', 'old'),
+        ]);
+        await _service(
+          _Adapter(),
+          jar,
+        ).importCookies(url: url, cookies: [(name: 'session', value: 'new')]);
+        final sent = await jar.loadForRequest(url);
+        String? valueOf(String name) =>
+            sent.where((c) => c.name == name).map((c) => c.value).firstOrNull;
+        expect(valueOf('cf_clearance'), 'pasted');
+        expect(valueOf('session'), 'new');
+      },
+    );
+
+    test('a pass from the browser replaces the pasted one', () async {
+      final jar = CookieJar();
+      await jar.saveFromResponse(url, [Cookie('cf_clearance', 'pasted')]);
+      await _service(_Adapter(), jar).importCookies(
+        url: url,
+        cookies: [(name: 'cf_clearance', value: 'fresh')],
+      );
+      final sent = await jar.loadForRequest(url);
+      expect(sent.where((c) => c.name == 'cf_clearance').map((c) => c.value), [
+        'fresh',
+      ]);
+    });
+
     test('skips a cookie Dart refuses and keeps the rest', () async {
       final jar = CookieJar();
       final count = await _service(_Adapter(), jar).importCookies(

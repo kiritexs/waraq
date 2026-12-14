@@ -31,6 +31,7 @@ import '../../../core/network/network_providers.dart';
 import '../../../core/network/user_agent.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/logger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_toast.dart';
@@ -137,17 +138,27 @@ class _CloudflareSolveScreenState extends ConsumerState<CloudflareSolveScreen> {
   /// plugin's User-Agent for nothing.
   Future<CloudflareTestResult?> _applyAndTest() async {
     final t = AppLocalizations.of(context);
+    final CloudflareCookieService service;
     try {
-      final service = (await _applyClearance())!;
+      service = (await _applyClearance())!;
+    } on FormatException {
+      // A cookie value Dart refuses (a stray quote, a space): say so
+      // rather than fail silently.
+      _snack(t.cloudflareBadCookie);
+      return null;
+    } on ArgumentError {
+      _snack(t.cloudflareBadCookie);
+      return null;
+    }
+    try {
       final result = await service.testConnection(widget.url);
       if (result == CloudflareTestResult.stillChallenged) {
         await service.forgetPin(widget.url);
       }
       return result;
     } catch (e) {
-      // A cookie value Dart refuses (a stray quote, a space): say so
-      // rather than fail silently.
-      _snack(t.cloudflareBadCookie);
+      log.w('[cf] testing the clearance failed: $e');
+      _snack(t.cloudflareTestNetworkError);
       return null;
     }
   }
@@ -190,6 +201,8 @@ class _CloudflareSolveScreenState extends ConsumerState<CloudflareSolveScreen> {
   }
 
   void _snack(String message) {
+    // Called after awaits: the screen may have closed meanwhile.
+    if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showErrorToast(message);
   }
 

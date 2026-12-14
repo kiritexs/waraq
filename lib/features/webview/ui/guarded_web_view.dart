@@ -33,6 +33,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_toast.dart';
+import '../../../widgets/error_state.dart';
 import '../data/web_view_profile.dart';
 
 /// File types a sign-in page never needs to hand over: programs,
@@ -84,7 +85,9 @@ class GuardedWebView extends StatefulWidget {
 class _GuardedWebViewState extends State<GuardedWebView> {
   /// The shared browser profile (Windows; null elsewhere) — every browser
   /// must open in it. Resolved once; quick after the app's first browser.
-  late final Future<WebViewEnvironment?> _environment = webViewEnvironment();
+  late Future<WebViewEnvironment?> _environment = webViewEnvironment();
+
+  void _retry() => setState(() => _environment = webViewEnvironment());
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +96,15 @@ class _GuardedWebViewState extends State<GuardedWebView> {
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Center(child: AdaptiveProgressIndicator());
+        }
+        // Without the shared profile, WebView2 would quietly start a second
+        // one next to the exe — show the failure instead.
+        if (snapshot.hasError ||
+            (usesWebViewProfile && snapshot.data == null)) {
+          return ErrorState(
+            message: AppLocalizations.of(context).webViewStartFailed,
+            onRetry: _retry,
+          );
         }
         return _browser(context, snapshot.data);
       },
