@@ -51,6 +51,28 @@ notices unchanged, say clearly that it is a fork of Waraq by Kiritex,
 and be used only non-commercially; it must not be distributed elsewhere
 as source, builds or installers.
 
+## Sending a pull request
+
+1. Fork the repository on GitHub and make your change on a branch.
+2. Send only code you wrote yourself, or code whose licence lets you
+   submit it (for example MIT). If it comes from elsewhere, say where in
+   the pull request and keep its licence notice.
+3. If you have an employer, make sure they don't own code you write in
+   your own time, or that they agree to this contribution.
+4. Sign off every commit with `git commit -s`. This adds a
+   `Signed-off-by:` line with your name, which records that the
+   contribution is yours to give.
+5. In the pull request, tick the box that says you have read Section 4
+   of the [licence](LICENSE) and agree to it for this contribution.
+   Pull requests without it can't be merged.
+6. Say how you would like to be credited (your name or a handle).
+
+What you agree to, in short: you keep the copyright in your
+contribution, and you give the author a permanent licence to use it in
+Waraq under any terms, including if Waraq later becomes paid or closed.
+You are credited for it; you are not paid for it, and the author doesn't
+have to merge it.
+
 ## Not accepted
 
 - Novel text, covers or other content from websites.
