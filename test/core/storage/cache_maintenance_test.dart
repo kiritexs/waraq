@@ -10,7 +10,9 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:novel/core/network/cloudflare/cloudflare_store.dart';
 import 'package:novel/core/storage/cache_maintenance.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Records whether the on-disk image cache was emptied, and can fail on
 /// demand. Only `emptyCache` is exercised.
@@ -82,6 +84,28 @@ void main() {
 
     final survived = await jar.loadForRequest(uri);
     expect(survived.map((c) => c.name), contains('session'));
+  });
+
+  test('Clear cookies also forgets the User-Agents pinned to them', () async {
+    // A pinned UA with no cookie marked the host "solved" when it was not.
+    SharedPreferences.setMockInitialValues({});
+    CloudflareStore.instance.resetForTest();
+    addTearDown(CloudflareStore.instance.resetForTest);
+    final jar = CookieJar();
+    final uri = Uri.parse('https://chikari.moe/');
+    await jar.saveFromResponse(uri, [Cookie('cf_clearance', 'x')]);
+    await CloudflareStore.instance.save('chikari.moe', 'Mozilla/5.0 Test');
+
+    final outcome = await CacheMaintenance(
+      cookieJar: jar,
+      imageCaches: [_FakeImageCache()],
+    ).clearCookies();
+
+    expect(outcome.ok, isTrue);
+    expect(await jar.loadForRequest(uri), isEmpty);
+    expect(CloudflareStore.instance.isSolved('chikari.moe'), isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys().where((k) => k.startsWith('cf_ua::')), isEmpty);
   });
 
   test('empties every cache it is given, even after one fails', () async {

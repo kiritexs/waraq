@@ -132,4 +132,63 @@ void main() {
     await svc.clear(url);
     expect(CloudflareStore.instance.isSolved('protected.test'), isFalse);
   });
+
+  group('importCookies (the sign-in screen\'s Done)', () {
+    final url = Uri.parse('https://chikari.moe/');
+
+    test(
+      'replaces the host\'s old cookies instead of adding to them',
+      () async {
+        final jar = CookieJar();
+        await jar.saveFromResponse(url, [Cookie('session', 'old')]);
+        await _service(
+          _Adapter(),
+          jar,
+        ).importCookies(url: url, cookies: [(name: 'session', value: 'new')]);
+        final sent = await jar.loadForRequest(url);
+        expect(sent.where((c) => c.name == 'session').map((c) => c.value), [
+          'new',
+        ]);
+      },
+    );
+
+    test('skips a cookie Dart refuses and keeps the rest', () async {
+      final jar = CookieJar();
+      final count = await _service(_Adapter(), jar).importCookies(
+        url: url,
+        cookies: [
+          (name: 'theme', value: 'dark mode, "quoted"'), // refused by dart:io
+          (name: 'cid', value: 'abc'),
+        ],
+      );
+      expect(count, 1);
+      expect((await jar.loadForRequest(url)).map((c) => c.name), ['cid']);
+    });
+
+    test('a plain login does not pin the browser\'s User-Agent', () async {
+      await _service(_Adapter(), CookieJar()).importCookies(
+        url: url,
+        cookies: [(name: 'session', value: 'abc')],
+        userAgent: 'Mozilla/5.0 WebView',
+      );
+      expect(CloudflareStore.instance.userAgentFor(url.host), isNull);
+    });
+
+    test('a Cloudflare clearance pins it', () async {
+      await _service(_Adapter(), CookieJar()).importCookies(
+        url: url,
+        cookies: [(name: 'cf_clearance', value: 'abc')],
+        userAgent: 'Mozilla/5.0 WebView',
+      );
+      expect(
+        CloudflareStore.instance.userAgentFor(url.host),
+        'Mozilla/5.0 WebView',
+      );
+    });
+
+    test('an empty User-Agent never marks a host solved', () async {
+      await CloudflareStore.instance.save(url.host, '  ');
+      expect(CloudflareStore.instance.isSolved(url.host), isFalse);
+    });
+  });
 }

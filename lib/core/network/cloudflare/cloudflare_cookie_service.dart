@@ -77,11 +77,22 @@ class CloudflareCookieService {
   }
 
   /// Imports a whole batch of cookies captured from an in-app WebView
-  /// sign-in into the shared jar for [url]'s host, and pins [userAgent] so
-  /// replayed requests look identical to the session that earned them.
-  /// Generic counterpart to [applyClearance] — used by the global "Open in
-  /// WebView / sign in" flow for ANY source (login sessions, not just
-  /// Cloudflare). Returns how many cookies were written.
+  /// sign-in into the shared jar for [url]'s host. Generic counterpart to
+  /// [applyClearance] — used by the global "Open in WebView / sign in" flow
+  /// for ANY source (login sessions, not just Cloudflare). Returns how many
+  /// cookies were written.
+  ///
+  /// - REPLACES the host's cookies rather than adding to them: the jar
+  ///   sends exact-host cookies before domain ones and never drops a
+  ///   duplicate name, so an import left on top of older cookies sent
+  ///   `name=old; name=new` from then on — the stale value usually wins.
+  /// - Skips a cookie Dart refuses (spaces, quotes, commas, non-ASCII are
+  ///   fine in a browser, not in `dart:io`'s Cookie) instead of failing
+  ///   the whole import on it.
+  /// - Pins [userAgent] only with a Cloudflare clearance: a pin overrides
+  ///   the User-Agent the plugin itself sends, so a plain login import
+  ///   pinned the browser's Chrome UA onto a source that needs its own —
+  ///   and it was challenged on every request after.
   Future<int> importCookies({
     required Uri url,
     required List<({String name, String value})> cookies,
@@ -92,23 +103,36 @@ class CloudflareCookieService {
     final jarCookies = <Cookie>[];
     for (final c in cookies) {
       if (c.name.isEmpty) continue;
-      jarCookies.add(
-        Cookie(c.name, c.value)
-          ..path = '/'
-          ..secure = isHttps
-          ..httpOnly = false,
-      );
+      try {
+        jarCookies.add(
+          Cookie(c.name, c.value)
+            ..path = '/'
+            ..secure = isHttps
+            ..httpOnly = false,
+        );
+      } catch (e) {
+        log.w('[session] skipped cookie ${c.name} for ${url.host}: $e');
+      }
     }
     if (jarCookies.isEmpty) return 0;
     final base = Uri(scheme: url.scheme, host: url.host, path: '/');
+    await _cookieJar.delete(base, true);
     await _cookieJar.saveFromResponse(base, jarCookies);
     final ua = userAgent == null ? '' : stripSurroundingQuotes(userAgent);
-    if (ua.isNotEmpty) {
+    final hasClearance = jarCookies.any(
+      (c) => c.name == 'cf_clearance' && c.value.isNotEmpty,
+    );
+    if (ua.isNotEmpty && hasClearance) {
       await CloudflareStore.instance.save(url.host, ua);
     }
     log.i('[session] imported ${jarCookies.length} cookies for ${url.host}');
     return jarCookies.length;
   }
+
+  /// Drops [url]'s host's pinned User-Agent — after the app was refused
+  /// with the clearance it belongs to. Left in place it kept overriding the
+  /// plugin's own User-Agent for nothing.
+  Future<void> forgetPin(Uri url) => CloudflareStore.instance.forget(url.host);
 
   /// Re-fetches [url] and reports whether the clearance took. Used by
   /// the solve sheet's "Test connection" button. Goes through the same

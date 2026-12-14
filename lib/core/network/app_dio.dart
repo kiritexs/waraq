@@ -103,7 +103,7 @@ Dio buildAppDio({required CookieJar cookieJar}) {
   // reaches the plugin. The retry interceptor is last so it sees the final
   // error after logging (and correctly ignores the CF challenge).
   dio.interceptors
-    ..add(CookieManager(cookieJar))
+    ..add(TolerantCookieManager(cookieJar))
     ..add(UserAgentInterceptor())
     ..add(CloudflareInterceptor())
     ..add(_ResponseSizeInterceptor())
@@ -275,5 +275,38 @@ class _LoggingInterceptor extends Interceptor {
     final tag = pluginId == null ? '[net]' : '[net:$pluginId]';
     log.w('$tag ✗ ${err.requestOptions.uri}  ${err.type}  ${err.message}');
     handler.next(err);
+  }
+}
+
+/// dio_cookie_manager, minus the one way it fails a whole request: it
+/// forgives a Set-Cookie that `dart:io` rejects with an HttpException
+/// (`ignoreInvalidCookies`), but `Cookie.fromSetCookieValue` also throws
+/// FormatException — raw Arabic text, JSON, a stray quote — and that one
+/// escaped, turning EVERY response from such a site into a
+/// CookieManagerSaveException. Here the readable cookies are kept and the
+/// odd one is skipped, as a browser would.
+class TolerantCookieManager extends CookieManager {
+  TolerantCookieManager(super.cookieJar) : super(ignoreInvalidCookies: true);
+
+  @override
+  Future<void> saveCookies(Response<dynamic> response) async {
+    try {
+      await super.saveCookies(response);
+    } on FormatException catch (e) {
+      log.w('[cookies] skipped a malformed Set-Cookie: $e');
+      final good = <Cookie>[];
+      for (final raw
+          in response.headers[HttpHeaders.setCookieHeader] ??
+              const <String>[]) {
+        try {
+          good.add(Cookie.fromSetCookieValue(raw));
+        } catch (_) {
+          // The odd one out.
+        }
+      }
+      if (good.isEmpty) return;
+      final uri = response.requestOptions.uri.resolveUri(response.realUri);
+      await cookieJar.saveFromResponse(uri, good);
+    }
   }
 }

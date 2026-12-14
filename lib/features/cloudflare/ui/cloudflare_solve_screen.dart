@@ -6,24 +6,30 @@
 // DevTools, and pastes both. We persist them (cookie → jar, UA → pinned
 // store) and pop `true` so the caller retries its fetch.
 //
-// (Mobile slice 2 will add a hidden-WebView path that auto-extracts
-// these and skips the manual paste — same persistence underneath.)
+// The fallback when the in-app browser can't pass the check (see
+// `cloudflare_solve.dart`). The User-Agent fills itself from the browser
+// the site was opened in (`BrowserUserAgentCapture`), so only the cookie
+// is pasted.
 //
 // A full route, not the responsive sheet: there are two text fields +
 // a soft keyboard + scrolling instructions, which the height-capped
 // sheet handles poorly.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/network/cloudflare/browser_user_agent_capture.dart';
 import '../../../core/network/cloudflare/cloudflare_cookie_service.dart';
 import '../../../core/network/network_providers.dart';
+import '../../../core/network/user_agent.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/app_toast.dart';
 
 // The platform-aware entry point lives in `cloudflare_solve.dart` — it
 // routes here (cookie-paste) on desktop/web and to the WebView on
@@ -45,52 +51,101 @@ class _CloudflareSolveScreenState extends ConsumerState<CloudflareSolveScreen> {
   bool _busy = false;
   CloudflareTestResult? _lastTest;
 
-  /// Seed the UA field once with the app's effective User-Agent so the
-  /// user usually only needs to paste the cf_clearance cookie. They can
-  /// still edit it if they solved in a browser with a different UA.
-  bool _uaSeeded = false;
+  /// The one-time local address "Open in browser" goes through, so the
+  /// browser's own User-Agent fills its field (see
+  /// `BrowserUserAgentCapture`).
+  BrowserUserAgentCapture? _capture;
+
+  /// The User-Agent field was filled from the browser, not typed.
+  bool _uaFromBrowser = false;
 
   @override
   void dispose() {
+    unawaited(_capture?.close());
     _clearanceController.dispose();
     _uaController.dispose();
     super.dispose();
   }
 
-  bool get _fieldsFilled =>
-      _clearanceController.text.trim().isNotEmpty &&
-      _uaController.text.trim().isNotEmpty;
+  /// Only the cookie is required: an empty User-Agent field means the
+  /// app's own (Settings → Advanced → Default User-Agent).
+  bool get _fieldsFilled => _clearanceController.text.trim().isNotEmpty;
 
+  /// Opens the site in the user's browser — through a one-time local
+  /// address that hands back the browser's User-Agent on the way, so the
+  /// user only copies the cookie. Straight to the site if that address
+  /// cannot be set up.
   Future<void> _openInBrowser() async {
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
+    Uri open = widget.url;
     try {
-      final ok = await launchUrl(
-        widget.url,
-        mode: LaunchMode.externalApplication,
+      unawaited(_capture?.close());
+      final capture = await BrowserUserAgentCapture.start(widget.url);
+      _capture = capture;
+      open = capture.address;
+      unawaited(
+        capture.userAgent.then((ua) {
+          if (!mounted || ua == null) return;
+          setState(() {
+            _uaController.text = ua;
+            _uaFromBrowser = true;
+            _lastTest = null;
+          });
+        }),
       );
+    } catch (_) {
+      // No local address (a locked-down machine): open the site itself;
+      // the user can still paste the User-Agent.
+      open = widget.url;
+    }
+    try {
+      final ok = await launchUrl(open, mode: LaunchMode.externalApplication);
       if (!ok && mounted) {
-        messenger?.showErrorSnackBar(
-          SnackBar(content: Text(t.cloudflareCouldNotOpen)),
-        );
+        messenger?.showErrorToast(t.cloudflareCouldNotOpen);
       }
     } catch (_) {
       if (mounted) {
-        messenger?.showErrorSnackBar(
-          SnackBar(content: Text(t.cloudflareCouldNotOpen)),
-        );
+        messenger?.showErrorToast(t.cloudflareCouldNotOpen);
       }
     }
   }
 
   Future<CloudflareCookieService?> _applyClearance() async {
     final service = await ref.read(cloudflareCookieServiceProvider.future);
+    final typed = _uaController.text.trim();
+    // Empty: the app's User-Agent — the one every source request already
+    // sends. It only works if it matches the browser that earned the
+    // cookie; "Test connection" says whether it does.
+    final ua = typed.isNotEmpty
+        ? typed
+        : await ref.read(appSettingsServiceProvider).getUserAgent();
     await service.applyClearance(
       url: widget.url,
-      cfClearance: _clearanceController.text,
-      userAgent: _uaController.text,
+      cfClearance: cleanClearanceInput(_clearanceController.text),
+      userAgent: ua,
     );
     return service;
+  }
+
+  /// Applies, then checks the app's own request gets through. A clearance
+  /// it is refused with is not kept pinned: the pin would override the
+  /// plugin's User-Agent for nothing.
+  Future<CloudflareTestResult?> _applyAndTest() async {
+    final t = AppLocalizations.of(context);
+    try {
+      final service = (await _applyClearance())!;
+      final result = await service.testConnection(widget.url);
+      if (result == CloudflareTestResult.stillChallenged) {
+        await service.forgetPin(widget.url);
+      }
+      return result;
+    } catch (e) {
+      // A cookie value Dart refuses (a stray quote, a space): say so
+      // rather than fail silently.
+      _snack(t.cloudflareBadCookie);
+      return null;
+    }
   }
 
   Future<void> _test() async {
@@ -100,8 +155,7 @@ class _CloudflareSolveScreenState extends ConsumerState<CloudflareSolveScreen> {
     }
     setState(() => _busy = true);
     try {
-      final service = await _applyClearance();
-      final result = await service!.testConnection(widget.url);
+      final result = await _applyAndTest();
       if (!mounted) return;
       setState(() => _lastTest = result);
     } finally {
@@ -109,6 +163,9 @@ class _CloudflareSolveScreenState extends ConsumerState<CloudflareSolveScreen> {
     }
   }
 
+  /// Saves and closes — once the app's own request is let through. On a
+  /// refusal the screen stays, showing the test's answer, instead of
+  /// closing into the same Cloudflare error.
   Future<void> _saveAndRetry() async {
     if (!_fieldsFilled) {
       _snack(AppLocalizations.of(context).cloudflareMissingFields);
@@ -116,8 +173,12 @@ class _CloudflareSolveScreenState extends ConsumerState<CloudflareSolveScreen> {
     }
     setState(() => _busy = true);
     try {
-      await _applyClearance();
-      if (!mounted) return;
+      final result = await _applyAndTest();
+      if (!mounted || result == null) return;
+      if (result == CloudflareTestResult.stillChallenged) {
+        setState(() => _lastTest = result);
+        return;
+      }
       Navigator.of(context).pop(true);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -125,24 +186,18 @@ class _CloudflareSolveScreenState extends ConsumerState<CloudflareSolveScreen> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showErrorSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.maybeOf(context)?.showErrorToast(message);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    // Pre-fill the UA field with the app's effective User-Agent (the one
-    // Dio actually sends). The user can overwrite it if they solved in a
-    // browser with a different UA — the cf_clearance must match whatever
-    // ends up here.
-    final effectiveUa = ref.watch(userAgentProvider).valueOrNull;
-    if (!_uaSeeded && effectiveUa != null) {
-      _uaController.text = effectiveUa;
-      _uaSeeded = true;
-    }
+    // The User-Agent field starts EMPTY and fills from the browser itself
+    // when the site is opened with the button. A cf_clearance only works
+    // with the browser that earned it — always the user's own browser
+    // here — so the app's own UA, pre-filled, was wrong for nearly
+    // everyone and led straight to "still challenged".
     return Scaffold(
       appBar: AppBar(title: Text(t.cloudflareTitle)),
       body: SafeArea(
@@ -197,12 +252,20 @@ class _CloudflareSolveScreenState extends ConsumerState<CloudflareSolveScreen> {
               controller: _uaController,
               decoration: InputDecoration(
                 labelText: t.cloudflareUserAgentLabel,
+                hintText: t.cloudflareUserAgentHint,
+                helperText: _uaFromBrowser
+                    ? t.cloudflareUserAgentFromBrowser
+                    : t.cloudflareUserAgentEmptyHelper,
+                helperMaxLines: 3,
                 border: const OutlineInputBorder(),
                 isDense: true,
               ),
               maxLines: 2,
               minLines: 1,
-              onChanged: (_) => setState(() => _lastTest = null),
+              onChanged: (_) => setState(() {
+                _lastTest = null;
+                _uaFromBrowser = false;
+              }),
             ),
             if (_lastTest != null) ...[
               const SizedBox(height: AppSpacing.md),
@@ -300,4 +363,15 @@ class _TestResultBanner extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The cookie's value from what the user pasted: DevTools copies vary —
+/// `cf_clearance=abc…`, `abc…; path=/; domain=…`, wrapped in quotes.
+String cleanClearanceInput(String raw) {
+  var v = raw.trim();
+  final eq = v.toLowerCase().indexOf('cf_clearance=');
+  if (eq >= 0) v = v.substring(eq + 'cf_clearance='.length);
+  final semi = v.indexOf(';');
+  if (semi >= 0) v = v.substring(0, semi);
+  return stripSurroundingQuotes(v.trim());
 }

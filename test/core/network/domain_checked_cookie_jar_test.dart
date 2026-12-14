@@ -130,4 +130,19 @@ void main() {
     expect(await _namesFor(jar, 'https://site.test/'), ['ok']);
     expect(await _namesFor(jar, 'https://victim.test/'), isEmpty);
   });
+
+  test('an expired cookie is not sent, even a Secure one over https', () async {
+    // cookie_jar alone sends an expired Secure cookie over https.
+    final jar = DomainCheckedCookieJar(CookieJar());
+    final uri = Uri.parse('https://chikari.moe/');
+    await jar.saveFromResponse(uri, [
+      Cookie('cf_clearance', 'old')
+        ..secure = true
+        ..expires = DateTime.now().subtract(const Duration(days: 1)),
+      Cookie('fresh', 'yes')
+        ..secure = true
+        ..expires = DateTime.now().add(const Duration(days: 1)),
+    ]);
+    expect((await jar.loadForRequest(uri)).map((c) => c.name), ['fresh']);
+  });
 }

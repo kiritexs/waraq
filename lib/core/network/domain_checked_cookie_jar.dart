@@ -47,8 +47,17 @@ class DomainCheckedCookieJar implements CookieJar {
     return _inner.saveFromResponse(uri, accepted);
   }
 
+  /// Expired cookies are left out. cookie_jar's own check sends an
+  /// expired cookie anyway when it is Secure and the request is https —
+  /// so an expired clearance or session went out on every request.
   @override
-  Future<List<Cookie>> loadForRequest(Uri uri) => _inner.loadForRequest(uri);
+  Future<List<Cookie>> loadForRequest(Uri uri) async {
+    final now = DateTime.now();
+    return [
+      for (final c in await _inner.loadForRequest(uri))
+        if (c.expires == null || c.expires!.isAfter(now)) c,
+    ];
+  }
 
   @override
   Future<void> deleteAll() => _inner.deleteAll();

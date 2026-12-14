@@ -130,6 +130,28 @@ class PluginTrustService {
     await _write({for (final p in plugins) p.id: _revoked});
   }
 
+  /// Every record as it stands — taken before [revokeAll] so the revoke
+  /// can be undone with [restoreRevoked].
+  Future<Map<String, String>> snapshot() => _read();
+
+  /// Undoes [revokeAll] with the [snapshot] taken before it. A plugin still
+  /// marked revoked gets its old record back (or none, if it had none); one
+  /// trusted again in the meantime — reinstalled — keeps its new record.
+  Future<void> restoreRevoked(Map<String, String> snapshot) =>
+      _db.transaction(() async {
+        final map = await _read();
+        for (final id in map.keys.toList()) {
+          if (map[id] != _revoked) continue;
+          final before = snapshot[id];
+          if (before == null) {
+            map.remove(id);
+          } else {
+            map[id] = before;
+          }
+        }
+        await _write(map);
+      });
+
   /// Trusts every currently-installed plugin that has no record yet.
   ///
   /// Called once at startup. Without it, enabling this feature would

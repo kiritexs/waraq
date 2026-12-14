@@ -16,6 +16,8 @@ import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/error_state.dart';
+import '../../../widgets/content_width.dart';
+import '../../../widgets/theme_picker.dart';
 
 class SettingsAppearanceScreen extends ConsumerWidget {
   const SettingsAppearanceScreen({super.key});
@@ -37,154 +39,115 @@ class SettingsAppearanceScreen extends ConsumerWidget {
           retryLabel: t.commonRetry,
           onRetry: () => ref.invalidate(appThemeModeProvider),
         ),
-        data: (currentTheme) => ListView(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-          children: [
-            AppSectionHeader(t.settingsAppearanceThemeSection),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: AppPanel(
-                children: _buildThemeRows(t, currentTheme, (next) {
-                  ref.read(appSettingsServiceProvider).setThemeMode(next);
-                }),
-              ),
-            ),
-            AppSectionHeader(t.settingsAppearanceLanguageSection),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: AppPanel(
-                children: _buildLocaleRows(
-                  t,
-                  localeAsync.valueOrNull,
-                  (next) =>
-                      ref.read(appSettingsServiceProvider).setLocale(next),
+        data: (currentTheme) => ContentGutter(
+          maxWidth: ContentWidths.settings,
+          builder: (context, gutter) => ListView(
+            padding: (const EdgeInsets.only(
+              bottom: AppSpacing.xl,
+            )).add(EdgeInsets.symmetric(horizontal: gutter)),
+            children: [
+              AppSectionHeader(t.settingsAppearanceThemeSection),
+              const ThemePicker(),
+              AppSectionHeader(t.settingsAppearanceLanguageSection),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: AppPanel(
+                  children: _buildLocaleRows(
+                    t,
+                    localeAsync.valueOrNull,
+                    (next) =>
+                        ref.read(appSettingsServiceProvider).setLocale(next),
+                  ),
                 ),
               ),
-            ),
 
-            AppSectionHeader(t.settingsNavSection),
-            _SubHeader(t.settingsNavStyle),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: AppPanel(
-                children: [
-                  _PickerRow(
-                    label: t.navStyleAnchored,
-                    subtitle: t.navStyleAnchoredSubtitle,
-                    icon: Icons.rectangle_outlined,
-                    selected: nav.style == NavStyle.anchored,
-                    onTap: () => settings.setNavStyle(NavStyle.anchored),
-                  ),
-                  _PickerRow(
-                    label: t.navStyleFloating,
-                    subtitle: t.navStyleFloatingSubtitle,
-                    icon: Icons.crop_16_9_outlined,
-                    selected: nav.style == NavStyle.floating,
-                    onTap: () => settings.setNavStyle(NavStyle.floating),
-                  ),
-                ],
-              ),
-            ),
-
-            _SubHeader(t.settingsNavLabels),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: AppPanel(
-                children: [
-                  for (final entry in <(NavLabels, String)>[
-                    (NavLabels.all, t.navLabelsAll),
-                    (NavLabels.selectedOnly, t.navLabelsSelected),
-                    (NavLabels.besideSelected, t.navLabelsBeside),
-                    (NavLabels.none, t.navLabelsNone),
-                  ])
+              AppSectionHeader(t.settingsNavStyle),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: AppPanel(
+                  children: [
                     _PickerRow(
-                      label: entry.$2,
-                      icon: AppIcons.translate,
-                      selected: nav.labels == entry.$1,
-                      onTap: () => settings.setNavLabels(entry.$1),
+                      label: t.navStyleAnchored,
+                      subtitle: t.navStyleAnchoredSubtitle,
+                      icon: Icons.rectangle_outlined,
+                      selected: nav.style == NavStyle.anchored,
+                      onTap: () => settings.setNavStyle(NavStyle.anchored),
                     ),
-                ],
-              ),
-            ),
-
-            _SubHeader(t.settingsNavTabs),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: AppPanel(
-                children: [
-                  AppListRow(
-                    title: t.settingsNavShowUpdates,
-                    leadingIcon: AppIcons.updatesOutlined,
-                    trailing: AdaptiveSwitch(
-                      value: nav.showUpdates,
-                      onChanged: settings.setShowUpdatesTab,
+                    _PickerRow(
+                      label: t.navStyleFloating,
+                      subtitle: t.navStyleFloatingSubtitle,
+                      icon: Icons.crop_16_9_outlined,
+                      selected: nav.style == NavStyle.floating,
+                      onTap: () => settings.setNavStyle(NavStyle.floating),
                     ),
-                  ),
-                  AppListRow(
-                    title: t.settingsNavShowHistory,
-                    leadingIcon: AppIcons.historyOutlined,
-                    trailing: AdaptiveSwitch(
-                      value: nav.showHistory,
-                      onChanged: settings.setShowHistoryTab,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg + AppSpacing.xs,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                0,
-              ),
-              child: Text(
-                t.settingsNavTabsHint,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ],
                 ),
               ),
-            ),
-          ],
+
+              AppSectionHeader(t.settingsNavLabels),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: AppPanel(
+                  children: [
+                    for (final entry in <(NavLabels, String)>[
+                      (NavLabels.all, t.navLabelsAll),
+                      (NavLabels.selectedOnly, t.navLabelsSelected),
+                      (NavLabels.besideSelected, t.navLabelsBeside),
+                      (NavLabels.none, t.navLabelsNone),
+                    ])
+                      _PickerRow(
+                        label: entry.$2,
+                        selected: nav.labels == entry.$1,
+                        onTap: () => settings.setNavLabels(entry.$1),
+                      ),
+                  ],
+                ),
+              ),
+
+              AppSectionHeader(t.settingsNavTabs),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: AppPanel(
+                  children: [
+                    AppListRow(
+                      title: t.settingsNavShowUpdates,
+                      leadingIcon: AppIcons.updatesOutlined,
+                      trailing: AdaptiveSwitch(
+                        value: nav.showUpdates,
+                        onChanged: settings.setShowUpdatesTab,
+                      ),
+                    ),
+                    AppListRow(
+                      title: t.settingsNavShowHistory,
+                      leadingIcon: AppIcons.historyOutlined,
+                      trailing: AdaptiveSwitch(
+                        value: nav.showHistory,
+                        onChanged: settings.setShowHistoryTab,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.lg + AppSpacing.xs,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  0,
+                ),
+                child: Text(
+                  t.settingsNavTabsHint,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
-}
-
-List<Widget> _buildThemeRows(
-  AppLocalizations t,
-  AppThemeMode current,
-  ValueChanged<AppThemeMode> onChanged,
-) {
-  Widget tile(
-    String label,
-    String? subtitle,
-    AppThemeMode value,
-    IconData icon,
-  ) => _PickerRow(
-    label: label,
-    subtitle: subtitle,
-    icon: icon,
-    selected: current == value,
-    onTap: () => onChanged(value),
-  );
-  return [
-    tile(
-      t.themeModeSystem,
-      t.themeModeSystemSubtitle,
-      AppThemeMode.system,
-      AppIcons.themeSystem,
-    ),
-    tile(t.themeModeLight, null, AppThemeMode.light, AppIcons.themeLight),
-    tile(t.themeModeDark, null, AppThemeMode.dark, AppIcons.themeDark),
-    tile(
-      t.themeModeAmoled,
-      t.themeModeAmoledSubtitle,
-      AppThemeMode.amoled,
-      AppIcons.themeAmoled,
-    ),
-  ];
 }
 
 List<Widget> _buildLocaleRows(
@@ -213,15 +176,15 @@ List<Widget> _buildLocaleRows(
 class _PickerRow extends StatelessWidget {
   const _PickerRow({
     required this.label,
-    required this.icon,
     required this.selected,
     required this.onTap,
     this.subtitle,
+    this.icon,
   });
 
   final String label;
   final String? subtitle;
-  final IconData icon;
+  final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -244,27 +207,3 @@ class _PickerRow extends StatelessWidget {
 ///
 /// `AppSectionHeader` upper-cases and spaces its label, which is right
 /// for a top-level section but too loud three times in a row under one.
-class _SubHeader extends StatelessWidget {
-  const _SubHeader(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg + AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.lg,
-        AppSpacing.sm,
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}

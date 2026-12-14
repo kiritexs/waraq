@@ -195,6 +195,54 @@ void main() {
       expect(await trust.isTrusted(await row('s')), isFalse);
     });
 
+    test('Undo of a revoke restores every approval exactly', () async {
+      await install(id: 'a');
+      await install(id: 'b');
+      final before = await trust.snapshot();
+      await trust.revokeAll();
+      expect(await trust.isTrusted(await row('a')), isFalse);
+
+      await trust.restoreRevoked(before);
+      expect(await trust.isTrusted(await row('a')), isTrue);
+      expect(await trust.isTrusted(await row('b')), isTrue);
+      expect(await trust.snapshot(), before);
+    });
+
+    test('Undo keeps an approval given in the meantime', () async {
+      await install(id: 'a');
+      final before = await trust.snapshot();
+      await trust.revokeAll();
+      // Reinstalled (approved again, as a newer build) before Undo.
+      await install(id: 'a', version: '2.0.0', code: '$jsCode // v2');
+      final reapproved = (await trust.snapshot())['a'];
+
+      await trust.restoreRevoked(before);
+      expect((await trust.snapshot())['a'], reapproved);
+      expect(await trust.isTrusted(await row('a')), isTrue);
+    });
+
+    test('Undo leaves a plugin that had no record with none', () async {
+      // Installed outside the installer: no record, so the startup
+      // backfill decides — after Undo, exactly as before the revoke.
+      await db
+          .into(db.plugins)
+          .insert(
+            PluginsCompanion.insert(
+              id: 'raw',
+              name: 'Raw',
+              language: 'en',
+              version: '1.0.0',
+              repoUrl: 'https://example.test/x.json',
+              jsCode: jsCode,
+            ),
+          );
+      final before = await trust.snapshot();
+      expect(before.containsKey('raw'), isFalse);
+      await trust.revokeAll();
+      await trust.restoreRevoked(before);
+      expect((await trust.snapshot()).containsKey('raw'), isFalse);
+    });
+
     test('uninstalling forgets the approval', () async {
       await install();
       await installer.uninstall('s');

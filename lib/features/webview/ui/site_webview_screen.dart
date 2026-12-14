@@ -6,9 +6,9 @@
 // the global login mechanism: the jar attaches the captured cookies per
 // host automatically, so no plugin code or per-source wiring is needed.
 //
-// Same WebView config as the Cloudflare solver (native UA so sec-ch-ua
-// client-hints match — see cloudflare_webview_screen.dart — plus cookies +
-// DOM storage enabled). The difference is the trigger: there's no single
+// Same browser as the Cloudflare solver — `GuardedWebView`: native UA so
+// sec-ch-ua client-hints match, cookies + DOM storage on, and no pop-ups
+// or downloads from the site's ad scripts. The difference is the trigger: there's no single
 // cookie to wait for, so the user signals completion with the Done button
 // and we snapshot the whole session.
 //
@@ -25,8 +25,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/network_providers.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/utils/logger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_toast.dart';
+import 'guarded_web_view.dart';
+import 'webview_cookies.dart';
 
 /// Opens [url] for an interactive sign-in and returns `true` if a session
 /// (cookies) was captured. On platforms without an in-app WebView
@@ -71,11 +75,22 @@ class _SiteWebViewScreenState extends ConsumerState<SiteWebViewScreen> {
   Future<void> _captureAndClose() async {
     if (_saving) return;
     setState(() => _saving = true);
-    final webUri = WebUri(widget.url.toString());
-    final raw = await CookieManager.instance().getCookies(url: webUri);
-    final cookies = <({String name, String value})>[
-      for (final c in raw) (name: c.name, value: c.value?.toString() ?? ''),
-    ];
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await _capture();
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      // Without this a failed save left the spinner over the page for good.
+      log.w('[webview] saving the sign-in failed: $e');
+      messenger?.showErrorToast(t.webViewSaveFailed);
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _capture() async {
+    final cookies = await readSiteCookies(_controller, widget.url);
     String ua = '';
     final controller = _controller;
     if (controller != null) {
@@ -94,8 +109,6 @@ class _SiteWebViewScreenState extends ConsumerState<SiteWebViewScreen> {
       cookies: cookies,
       userAgent: ua,
     );
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
   }
 
   @override
@@ -141,24 +154,8 @@ class _SiteWebViewScreenState extends ConsumerState<SiteWebViewScreen> {
           Expanded(
             child: Stack(
               children: [
-                InAppWebView(
-                  initialUrlRequest: URLRequest(
-                    url: WebUri(widget.url.toString()),
-                  ),
-                  initialSettings: InAppWebViewSettings(
-                    // Same rationale as the Cloudflare solver: cookies +
-                    // DOM storage on so logins persist; NO custom userAgent
-                    // (a custom UA drops Android's sec-ch-ua client-hints
-                    // and trips bot checks — see cloudflare_webview_screen).
-                    javaScriptEnabled: true,
-                    thirdPartyCookiesEnabled: true,
-                    sharedCookiesEnabled: true,
-                    domStorageEnabled: true,
-                    databaseEnabled: true,
-                    cacheEnabled: true,
-                    clearCache: false,
-                    incognito: false,
-                  ),
+                GuardedWebView(
+                  url: widget.url,
                   onWebViewCreated: (controller) => _controller = controller,
                   onProgressChanged: (controller, progress) {
                     if (mounted) setState(() => _progress = progress / 100);

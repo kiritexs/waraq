@@ -28,6 +28,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
 import '../../library/data/category_service.dart';
 import '../../library/ui/category_scope_sheet.dart';
 import '../../updates/data/update_scheduler.dart';
@@ -83,208 +84,216 @@ class SettingsNotificationsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(t.settingsNotifications)),
-      body: ListView(
-        padding: EdgeInsets.only(
-          bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          if (!permitted)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                0,
-              ),
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: scheme.tertiary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
+      body: ContentGutter(
+        maxWidth: ContentWidths.settings,
+        builder: (context, gutter) => ListView(
+          padding: (EdgeInsets.only(
+            bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+          )).add(EdgeInsets.symmetric(horizontal: gutter)),
+          children: [
+            if (!permitted)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  0,
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.notifications_off_outlined,
-                      size: 18,
-                      color: scheme.tertiary,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        t.settingsNotificationsBlocked,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.tertiary,
-                          height: 1.4,
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: scheme.tertiary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.notifications_off_outlined,
+                        size: 18,
+                        color: scheme.tertiary,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          t.settingsNotificationsBlocked,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.tertiary, height: 1.4),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-          AppSectionHeader(t.settingsNotificationsSection),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: AppPanel(
-              children: [
-                AppListRow(
-                  title: t.settingsNotifyNewChapters,
-                  subtitle: t.settingsNotifyNewChaptersSubtitle,
-                  leadingIcon: Icons.auto_stories_outlined,
-                  trailing: AdaptiveSwitch(
-                    value: newChapters && permitted,
-                    // Disabled rather than hidden when the OS says no:
-                    // hiding it would leave the user wondering where the
-                    // setting went, and the banner above already
-                    // explains why it is inert.
-                    onChanged: permitted ? settings.setNotifyNewChapters : null,
-                  ),
-                ),
-                AppListRow(
-                  title: t.settingsNotifyDownloads,
-                  subtitle: t.settingsNotifyDownloadsSubtitle,
-                  leadingIcon: Icons.download_outlined,
-                  trailing: AdaptiveSwitch(
-                    value: downloads && permitted,
-                    onChanged: permitted ? settings.setNotifyDownloads : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          if (backgroundUpdatesSupported) ...[
-            AppSectionHeader(t.settingsAutoUpdate),
+            AppSectionHeader(t.settingsNotificationsSection),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               child: AppPanel(
                 children: [
-                  for (final option in AutoUpdateInterval.values)
-                    AppListRow(
-                      title: _intervalLabel(t, option),
-                      leadingIcon: option == AutoUpdateInterval.never
-                          ? Icons.block
-                          : Icons.schedule,
-                      trailing: interval == option
-                          ? Icon(Icons.check, size: 18, color: scheme.primary)
+                  AppListRow(
+                    title: t.settingsNotifyNewChapters,
+                    subtitle: t.settingsNotifyNewChaptersSubtitle,
+                    leadingIcon: Icons.auto_stories_outlined,
+                    trailing: AdaptiveSwitch(
+                      value: newChapters && permitted,
+                      // Disabled rather than hidden when the OS says no:
+                      // hiding it would leave the user wondering where the
+                      // setting went, and the banner above already
+                      // explains why it is inert.
+                      onChanged: permitted
+                          ? settings.setNotifyNewChapters
                           : null,
-                      onTap: () => reschedule(nextInterval: option),
                     ),
+                  ),
+                  AppListRow(
+                    title: t.settingsNotifyDownloads,
+                    subtitle: t.settingsNotifyDownloadsSubtitle,
+                    leadingIcon: Icons.download_outlined,
+                    trailing: AdaptiveSwitch(
+                      value: downloads && permitted,
+                      onChanged: permitted ? settings.setNotifyDownloads : null,
+                    ),
+                  ),
                 ],
               ),
             ),
 
-            // The restriction switches only exist while something is
-            // scheduled — conditions on a job that never runs are a
-            // control with nothing behind it.
-            if (interval.isEnabled) ...[
-              AppSectionHeader(t.settingsAutoUpdateRestrictions),
+            if (backgroundUpdatesSupported) ...[
+              AppSectionHeader(t.settingsAutoUpdate),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                 child: AppPanel(
                   children: [
-                    AppListRow(
-                      title: t.settingsAutoUpdateWifi,
-                      subtitle: t.settingsAutoUpdateWifiSubtitle,
-                      leadingIcon: Icons.wifi,
-                      trailing: AdaptiveSwitch(
-                        value: restrictions.wifiOnly,
-                        onChanged: (v) => reschedule(
-                          nextRestrictions: restrictions.copyWith(wifiOnly: v),
-                        ),
+                    for (final option in AutoUpdateInterval.values)
+                      AppListRow(
+                        title: _intervalLabel(t, option),
+                        leadingIcon: option == AutoUpdateInterval.never
+                            ? Icons.block
+                            : Icons.schedule,
+                        trailing: interval == option
+                            ? Icon(Icons.check, size: 18, color: scheme.primary)
+                            : null,
+                        onTap: () => reschedule(nextInterval: option),
                       ),
-                    ),
-                    AppListRow(
-                      title: t.settingsAutoUpdateCharging,
-                      subtitle: t.settingsAutoUpdateChargingSubtitle,
-                      leadingIcon: Icons.battery_charging_full,
-                      trailing: AdaptiveSwitch(
-                        value: restrictions.chargingOnly,
-                        onChanged: (v) => reschedule(
-                          nextRestrictions: restrictions.copyWith(
-                            chargingOnly: v,
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
-            ],
 
-            // Said plainly rather than implied: WorkManager batches, and a
-            // user who picks "daily" and gets it at a different hour each
-            // day should know that is the platform, not a bug.
-            _Note(t.settingsAutoUpdateNote),
-          ],
-
-          // What ANY update checks — manual ones too, so not under the
-          // schedule (and shown where there is no schedule at all).
-          AppSectionHeader(t.settingsLibraryUpdate),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: AppPanel(
-              children: [
-                for (final (rule, title, subtitle, icon) in [
-                  (
-                    SmartUpdateRule.skipUnread,
-                    t.settingsSmartSkipUnread,
-                    null,
-                    Icons.mark_email_unread_outlined,
+              // The restriction switches only exist while something is
+              // scheduled — conditions on a job that never runs are a
+              // control with nothing behind it.
+              if (interval.isEnabled) ...[
+                AppSectionHeader(t.settingsAutoUpdateRestrictions),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
                   ),
-                  (
-                    SmartUpdateRule.skipNotStarted,
-                    t.settingsSmartSkipNotStarted,
-                    null,
-                    Icons.not_started_outlined,
-                  ),
-                  (
-                    SmartUpdateRule.skipCompleted,
-                    t.settingsSmartSkipCompleted,
-                    null,
-                    Icons.done_all,
-                  ),
-                  (
-                    SmartUpdateRule.skipNotDue,
-                    t.settingsSmartSkipNotDue,
-                    t.settingsSmartSkipNotDueSubtitle,
-                    Icons.event_repeat_outlined,
-                  ),
-                ])
-                  AppListRow(
-                    title: title,
-                    subtitle: subtitle,
-                    leadingIcon: icon,
-                    trailing: AdaptiveSwitch(
-                      value: rules.contains(rule),
-                      // From the STORED set, not the one on screen: two
-                      // quick taps would otherwise undo each other.
-                      onChanged: (on) => settings.updateSmartUpdateRules(
-                        (stored) =>
-                            on ? {...stored, rule} : ({...stored}..remove(rule)),
+                  child: AppPanel(
+                    children: [
+                      AppListRow(
+                        title: t.settingsAutoUpdateWifi,
+                        subtitle: t.settingsAutoUpdateWifiSubtitle,
+                        leadingIcon: Icons.wifi,
+                        trailing: AdaptiveSwitch(
+                          value: restrictions.wifiOnly,
+                          onChanged: (v) => reschedule(
+                            nextRestrictions: restrictions.copyWith(
+                              wifiOnly: v,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                AppListRow(
-                  title: t.categoriesTitle,
-                  subtitle: describeCategoryScope(t, updateScope, categories),
-                  leadingIcon: Icons.label_outline,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => showCategoryScopeSheet(
-                    context,
-                    title: t.categoryScopeUpdateTitle,
-                    scope: libraryUpdateCategoriesProvider,
-                    update: settings.updateLibraryUpdateCategories,
+                      AppListRow(
+                        title: t.settingsAutoUpdateCharging,
+                        subtitle: t.settingsAutoUpdateChargingSubtitle,
+                        leadingIcon: Icons.battery_charging_full,
+                        trailing: AdaptiveSwitch(
+                          value: restrictions.chargingOnly,
+                          onChanged: (v) => reschedule(
+                            nextRestrictions: restrictions.copyWith(
+                              chargingOnly: v,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
+
+              // Said plainly rather than implied: WorkManager batches, and a
+              // user who picks "daily" and gets it at a different hour each
+              // day should know that is the platform, not a bug.
+              _Note(t.settingsAutoUpdateNote),
+            ],
+
+            // What ANY update checks — manual ones too, so not under the
+            // schedule (and shown where there is no schedule at all).
+            AppSectionHeader(t.settingsLibraryUpdate),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: AppPanel(
+                children: [
+                  for (final (rule, title, subtitle, icon) in [
+                    (
+                      SmartUpdateRule.skipUnread,
+                      t.settingsSmartSkipUnread,
+                      null,
+                      Icons.mark_email_unread_outlined,
+                    ),
+                    (
+                      SmartUpdateRule.skipNotStarted,
+                      t.settingsSmartSkipNotStarted,
+                      null,
+                      Icons.not_started_outlined,
+                    ),
+                    (
+                      SmartUpdateRule.skipCompleted,
+                      t.settingsSmartSkipCompleted,
+                      null,
+                      Icons.done_all,
+                    ),
+                    (
+                      SmartUpdateRule.skipNotDue,
+                      t.settingsSmartSkipNotDue,
+                      t.settingsSmartSkipNotDueSubtitle,
+                      Icons.event_repeat_outlined,
+                    ),
+                  ])
+                    AppListRow(
+                      title: title,
+                      subtitle: subtitle,
+                      leadingIcon: icon,
+                      trailing: AdaptiveSwitch(
+                        value: rules.contains(rule),
+                        // From the STORED set, not the one on screen: two
+                        // quick taps would otherwise undo each other.
+                        onChanged: (on) => settings.updateSmartUpdateRules(
+                          (stored) => on
+                              ? {...stored, rule}
+                              : ({...stored}..remove(rule)),
+                        ),
+                      ),
+                    ),
+                  AppListRow(
+                    title: t.categoriesTitle,
+                    subtitle: describeCategoryScope(t, updateScope, categories),
+                    leadingIcon: Icons.label_outline,
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => showCategoryScopeSheet(
+                      context,
+                      title: t.categoryScopeUpdateTitle,
+                      scope: libraryUpdateCategoriesProvider,
+                      update: settings.updateLibraryUpdateCategories,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          _Note(t.settingsSmartUpdateNote),
-        ],
+            _Note(t.settingsSmartUpdateNote),
+          ],
+        ),
       ),
     );
   }

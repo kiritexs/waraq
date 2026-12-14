@@ -7,11 +7,15 @@
 // built-in default. A Cloudflare per-host solved UA still overrides this
 // for that host (the cf_clearance cookie is bound to it).
 
+import 'dart:async';
+
 import 'package:flutter_cache_manager/flutter_cache_manager.dart'
     show DefaultCacheManager;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/format_bytes.dart';
+import '../../webview/data/web_view_profile.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/network/guarded_image_cache.dart';
 import '../../../core/network/network_providers.dart';
@@ -24,9 +28,11 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/storage/database_cleanup.dart';
 import '../../onboarding/data/onboarding_service.dart';
 import '../../plugin_repos/data/plugin_icon_image_cache.dart';
-import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
+import '../../../core/utils/logger.dart';
+import '../../../widgets/app_toast.dart';
+import '../../../widgets/content_width.dart';
 
 class SettingsAdvancedScreen extends ConsumerStatefulWidget {
   const SettingsAdvancedScreen({super.key});
@@ -45,6 +51,25 @@ class _SettingsAdvancedScreenState
   /// their in-progress edit on every stream tick.
   bool _seeded = false;
 
+  /// A revoke in flight. A second tap would snapshot the already-revoked
+  /// records, and its Undo would restore "revoked".
+  bool _revoking = false;
+
+  /// How much the in-app browser keeps on Windows; null elsewhere or until
+  /// measured. Shown on "Clear browser data" so the clear is visible.
+  int? _browserBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _measureBrowserData();
+  }
+
+  Future<void> _measureBrowserData() async {
+    final bytes = await webViewProfileSize();
+    if (mounted) setState(() => _browserBytes = bytes);
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -57,8 +82,8 @@ class _SettingsAdvancedScreenState
     await ref.read(appSettingsServiceProvider).setUserAgent(_controller.text);
     if (!mounted) return;
     FocusScope.of(context).unfocus();
-    // Plain showSnackBar (not the error helper) — this is a confirmation.
-    messenger?.showSnackBar(SnackBar(content: Text(t.settingsUserAgentSaved)));
+    // An info toast (not the error one) — this is a confirmation.
+    messenger?.showInfoToast(t.settingsUserAgentSaved);
   }
 
   Future<void> _reset() async {
@@ -67,6 +92,8 @@ class _SettingsAdvancedScreenState
     setState(() => _controller.text = defaultUserAgent);
     FocusScope.of(context).unfocus();
   }
+
+  static const _pagePad = EdgeInsets.symmetric(horizontal: AppSpacing.lg);
 
   @override
   Widget build(BuildContext context) {
@@ -81,127 +108,145 @@ class _SettingsAdvancedScreenState
     final isDefault = current.isEmpty || current == defaultUserAgent;
     return Scaffold(
       appBar: AppBar(title: Text(t.settingsAdvanced)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.sm,
-          AppSpacing.lg,
-          AppSpacing.xl,
+      body: ContentGutter(
+        maxWidth: ContentWidths.settings,
+        builder: (context, gutter) => ListView(
+          padding: (const EdgeInsets.only(
+            bottom: AppSpacing.xl,
+          )).add(EdgeInsets.symmetric(horizontal: gutter)),
+          children: [
+            AppSectionHeader(t.settingsUserAgentTitle),
+            Padding(
+              padding: _pagePad,
+              child: Text(
+                t.settingsUserAgentDescription,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Padding(
+              padding: _pagePad,
+              child: TextField(
+                controller: _controller,
+                minLines: 2,
+                maxLines: 5,
+                keyboardType: TextInputType.multiline,
+                decoration: InputDecoration(
+                  labelText: t.cloudflareUserAgentLabel,
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+                // Rebuild so the Reset button enables/disables as the user edits.
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Padding(
+              padding: _pagePad,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: isDefault ? null : _reset,
+                      child: Text(t.settingsUserAgentReset),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _save,
+                      child: Text(t.settingsUserAgentSave),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: AppSpacing.xl),
+            Padding(
+              padding: _pagePad,
+              child: AppPanel(
+                children: [
+                  AppListRow(
+                    title: t.settingsRunSetupAgain,
+                    subtitle: t.settingsRunSetupAgainSubtitle,
+                    leadingIcon: Icons.restart_alt,
+                    // No confirm dialog: this destroys nothing. It clears a
+                    // single flag, and the flow it replays is four screens
+                    // the user can walk straight back out of.
+                    onTap: () => ref.read(onboardingServiceProvider).reset(),
+                  ),
+                ],
+              ),
+            ),
+            AppSectionHeader(t.settingsStorageSection),
+            Padding(
+              padding: _pagePad,
+              child: AppPanel(
+                children: [
+                  AppListRow(
+                    title: t.settingsClearCookies,
+                    subtitle: t.settingsClearCookiesSubtitle,
+                    leadingIcon: Icons.cookie_outlined,
+                    onTap: () => _confirmAndClear(
+                      title: t.settingsClearCookies,
+                      message: t.settingsClearCookiesSubtitle,
+                      action: (m) => m.clearCookies(),
+                    ),
+                  ),
+                  AppListRow(
+                    title: t.settingsClearWebView,
+                    subtitle: _browserBytes == null
+                        ? t.settingsClearWebViewSubtitle
+                        : '${t.settingsClearWebViewSubtitle} · '
+                              '${t.settingsInUse(formatBytes(_browserBytes!, locale: Localizations.localeOf(context).toString()))}',
+                    leadingIcon: Icons.public_off_outlined,
+                    onTap: () => _confirmAndClear(
+                      title: t.settingsClearWebView,
+                      message: t.settingsClearWebViewSubtitle,
+                      action: (m) => m.clearWebViewData(),
+                    ),
+                  ),
+                  AppListRow(
+                    title: t.settingsCleanupDatabase,
+                    subtitle: t.settingsCleanupDatabaseSubtitle,
+                    leadingIcon: Icons.cleaning_services_outlined,
+                    onTap: _cleanupDatabase,
+                  ),
+                  AppListRow(
+                    title: t.settingsClearCache,
+                    subtitle: t.settingsClearCacheSubtitle,
+                    leadingIcon: Icons.cleaning_services_outlined,
+                    // No confirm: everything this drops re-fetches on its
+                    // own, so the worst case is a moment of blank covers.
+                    // Reserving the dialog for the two that actually sign
+                    // you out keeps it meaningful.
+                    onTap: () => _clear((m) => m.clearRegenerableCaches()),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: AppSpacing.xl),
+            AppSectionHeader(t.settingsSecuritySection),
+            Padding(
+              padding: _pagePad,
+              child: AppPanel(
+                children: [
+                  AppListRow(
+                    title: t.settingsRevokePluginTrust,
+                    subtitle: t.settingsRevokePluginTrustSubtitle,
+                    leadingIcon: Icons.gpp_maybe_outlined,
+                    destructive: true,
+                    onTap: _revokePluginTrust,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        children: [
-          AppSectionHeader(t.settingsUserAgentTitle),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-            child: Text(
-              t.settingsUserAgentDescription,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _controller,
-            minLines: 2,
-            maxLines: 5,
-            keyboardType: TextInputType.multiline,
-            decoration: InputDecoration(
-              labelText: t.cloudflareUserAgentLabel,
-              border: const OutlineInputBorder(),
-              isDense: true,
-            ),
-            // Rebuild so the Reset button enables/disables as the user edits.
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: isDefault ? null : _reset,
-                  child: Text(t.settingsUserAgentReset),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: FilledButton(
-                  onPressed: _save,
-                  child: Text(t.settingsUserAgentSave),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppSpacing.xl),
-          AppPanel(
-            children: [
-              AppListRow(
-                title: t.settingsRunSetupAgain,
-                subtitle: t.settingsRunSetupAgainSubtitle,
-                leadingIcon: Icons.restart_alt,
-                // No confirm dialog: this destroys nothing. It clears a
-                // single flag, and the flow it replays is four screens
-                // the user can walk straight back out of.
-                onTap: () => ref.read(onboardingServiceProvider).reset(),
-              ),
-            ],
-          ),
-          AppSectionHeader(t.settingsStorageSection),
-          AppPanel(
-            children: [
-              AppListRow(
-                title: t.settingsClearCookies,
-                subtitle: t.settingsClearCookiesSubtitle,
-                leadingIcon: Icons.cookie_outlined,
-                onTap: () => _confirmAndClear(
-                  title: t.settingsClearCookies,
-                  message: t.settingsClearCookiesSubtitle,
-                  action: (m) => m.clearCookies(),
-                ),
-              ),
-              AppListRow(
-                title: t.settingsClearWebView,
-                subtitle: t.settingsClearWebViewSubtitle,
-                leadingIcon: Icons.public_off_outlined,
-                onTap: () => _confirmAndClear(
-                  title: t.settingsClearWebView,
-                  message: t.settingsClearWebViewSubtitle,
-                  action: (m) => m.clearWebViewData(),
-                ),
-              ),
-              AppListRow(
-                title: t.settingsCleanupDatabase,
-                subtitle: t.settingsCleanupDatabaseSubtitle,
-                leadingIcon: Icons.cleaning_services_outlined,
-                onTap: _cleanupDatabase,
-              ),
-              AppListRow(
-                title: t.settingsClearCache,
-                subtitle: t.settingsClearCacheSubtitle,
-                leadingIcon: Icons.cleaning_services_outlined,
-                // No confirm: everything this drops re-fetches on its
-                // own, so the worst case is a moment of blank covers.
-                // Reserving the dialog for the two that actually sign
-                // you out keeps it meaningful.
-                onTap: () => _clear((m) => m.clearRegenerableCaches()),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppSpacing.xl),
-          AppSectionHeader(t.settingsSecuritySection),
-          AppPanel(
-            children: [
-              AppListRow(
-                title: t.settingsRevokePluginTrust,
-                subtitle: t.settingsRevokePluginTrustSubtitle,
-                leadingIcon: Icons.gpp_maybe_outlined,
-                destructive: true,
-                onTap: _revokePluginTrust,
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -228,18 +273,17 @@ class _SettingsAdvancedScreenState
         CacheMaintenance(cookieJar: jar, imageCaches: imageCaches),
       );
       if (!mounted) return;
-      if (outcome.ok) {
-        messenger.showSnackBar(SnackBar(content: Text(t.settingsCleared)));
+      unawaited(_measureBrowserData());
+      if (outcome.ok && outcome.deferred) {
+        messenger.showInfoToast(t.settingsClearedAtNextStart);
+      } else if (outcome.ok) {
+        messenger.showInfoToast(t.settingsCleared);
       } else {
-        messenger.showErrorSnackBar(
-          SnackBar(content: Text(t.settingsClearFailed)),
-        );
+        messenger.showErrorToast(t.settingsClearFailed);
       }
     } catch (_) {
       if (!mounted) return;
-      messenger.showErrorSnackBar(
-        SnackBar(content: Text(t.settingsClearFailed)),
-      );
+      messenger.showErrorToast(t.settingsClearFailed);
     }
   }
 
@@ -259,25 +303,22 @@ class _SettingsAdvancedScreenState
     final preview = await service.preview();
     if (!mounted) return;
     if (preview.novels == 0) {
-      messenger?.showSnackBar(
-        SnackBar(content: Text(t.settingsCleanupNothing)),
-      );
+      messenger?.showInfoToast(t.settingsCleanupNothing);
       return;
     }
 
-    final confirmed = await showAdaptiveDestructiveDialog(
+    final confirmed = await confirmPermanentAction(
       context: context,
       title: t.settingsCleanupDatabase,
       message: t.settingsCleanupConfirm(preview.novels, preview.chapters),
-      destructiveLabel: t.settingsCleanupDatabase,
+      confirmLabel: t.settingsCleanupDatabase,
+      icon: Icons.cleaning_services_outlined,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     final removed = await service.run();
     if (!mounted) return;
-    messenger?.showSnackBar(
-      SnackBar(content: Text(t.settingsCleanupDone(removed.novels))),
-    );
+    messenger?.showInfoToast(t.settingsCleanupDone(removed.novels));
   }
 
   Future<void> _confirmAndClear({
@@ -285,35 +326,50 @@ class _SettingsAdvancedScreenState
     required String message,
     required Future<ClearOutcome> Function(CacheMaintenance) action,
   }) async {
-    final confirmed = await showAdaptiveDestructiveDialog(
+    final confirmed = await confirmPermanentAction(
       context: context,
       title: title,
       message: message,
-      destructiveLabel: title,
+      confirmLabel: title,
+      icon: Icons.delete_sweep_outlined,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await _clear(action);
   }
 
-  /// Clears every recorded source approval.
+  /// Revokes every recorded source approval — at once, with Undo.
   ///
-  /// Destructive in the "you will have work to do" sense rather than the
-  /// data-loss sense — nothing is deleted, but every installed source
-  /// stops running until it is reinstalled. That is a big enough
-  /// consequence to confirm first.
+  /// Nothing is deleted: the records are kept, so Undo restores them
+  /// exactly (a source reinstalled in the meantime keeps its new approval).
+  /// What Undo cannot take back: a library update or download that ran in
+  /// those seconds failed as "untrusted" and is logged as such — it runs
+  /// again on its next turn.
   Future<void> _revokePluginTrust() async {
+    if (_revoking) return;
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showAdaptiveDestructiveDialog(
-      context: context,
-      title: t.settingsRevokePluginTrust,
-      message: t.settingsRevokePluginTrustSubtitle,
-      destructiveLabel: t.settingsRevokePluginTrust,
-    );
-    if (confirmed != true || !mounted) return;
-    await PluginTrustService(ref.read(databaseProvider)).revokeAll();
-    messenger.showSnackBar(
-      SnackBar(content: Text(t.settingsRevokePluginTrustDone)),
+    final trust = PluginTrustService(ref.read(databaseProvider));
+    _revoking = true;
+    final Map<String, String> before;
+    try {
+      before = await trust.snapshot();
+      await trust.revokeAll();
+    } catch (e) {
+      log.w('[trust] revoke failed: $e');
+      messenger.showErrorToast(t.settingsRevokePluginTrustFailed);
+      return;
+    } finally {
+      _revoking = false;
+    }
+    messenger.showUndoToast(
+      t.settingsRevokePluginTrustDone,
+      undoLabel: t.commonUndo,
+      onUndo: () => unawaited(
+        trust.restoreRevoked(before).catchError((Object e) {
+          log.w('[trust] undo revoke failed: $e');
+          messenger.showErrorToast(t.settingsRevokePluginTrustUndoFailed);
+        }),
+      ),
     );
   }
 }

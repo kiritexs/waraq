@@ -45,11 +45,33 @@ void main() {
       );
     });
 
-    test('detects a challenge-platform script marker on a 403', () {
+    // Cloudflare injects this script into ORDINARY pages too, and sites
+    // put Turnstile on their own login forms: on its own, on a 403, it is
+    // a site's error page, not a check to pass.
+    test('a bare challenge-platform script on a 403 is not a challenge', () {
       expect(
         isCloudflareChallenge(
           statusCode: 403,
           body: '<script src="/cdn-cgi/challenge-platform/h/b/orchestrate">',
+        ),
+        isFalse,
+      );
+      expect(
+        isCloudflareChallenge(
+          statusCode: 403,
+          body: '<div class="cf-turnstile"></div> Members only.',
+        ),
+        isFalse,
+      );
+    });
+
+    test('the challenge page itself is still caught on a 403', () {
+      expect(
+        isCloudflareChallenge(
+          statusCode: 403,
+          body:
+              '<script>window._cf_chl_opt={cvId:"3"};</script>'
+              '<script src="/cdn-cgi/challenge-platform/h/b/orchestrate">',
         ),
         isTrue,
       );

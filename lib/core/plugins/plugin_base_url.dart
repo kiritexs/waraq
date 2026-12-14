@@ -1,19 +1,65 @@
 // Reading a plugin's declared `baseUrl` out of its source.
 //
-// Every plugin in the contract (ARCHITECTURE.md §5) declares
-// `baseUrl: '<url>'` as a literal, so a regex over the JS is enough and
-// costs nothing — the alternative is booting the QuickJS runtime for
-// every row of a list, or a schema column that would have to be
-// backfilled for every already-installed plugin.
+// The contract (ARCHITECTURE.md §5) only says a plugin exports a
+// `baseUrl`; plugins write it three ways, and the first version of this
+// read only the first, so the WebView ("globe") action and the site line
+// in Browse failed for 20 of the 22 plugins in our own repo:
 //
-// Both functions return null rather than guessing when the value is
-// computed at runtime instead of written as a literal. Callers show the
-// source without a site line; nothing breaks.
+//   baseUrl: 'https://kolnovel.com'               a literal
+//   "baseUrl": "https://hizomanga.net"            a quoted key (a CFG block)
+//   baseUrl: BASE  +  const BASE = 'https://…'    a named constant
+//
+// [baseUrlFromJs] reads those from the text, which costs nothing and runs
+// for every row of a list. [resolveBaseUrl] — for the one-off WebView
+// action — falls back to running the plugin in the sandbox and reading
+// the value it actually exports, so any other shape still works there.
+//
+// The text reader returns null rather than guessing when the value is
+// computed at runtime. Callers show the source without a site line;
+// nothing breaks.
 
-/// The `baseUrl` literal declared in [jsCode], or null.
+import 'sandboxed_eval.dart';
+
+final _literal = RegExp(
+  r'''['"]?\bbaseUrl['"]?\s*:\s*['"](https?://[^'"\s]+)['"]''',
+);
+final _named = RegExp(r'''\bbaseUrl\s*:\s*([A-Za-z_$][\w$]*)\s*[,}\n]''');
+
+/// The `baseUrl` declared in [jsCode] — as a literal, under a quoted key,
+/// or through a named string constant — or null.
 String? baseUrlFromJs(String jsCode) {
-  final m = RegExp(r'''baseUrl\s*:\s*['"]([^'"]+)['"]''').firstMatch(jsCode);
-  return m?.group(1);
+  final literal = _literal.firstMatch(jsCode);
+  if (literal != null) return literal.group(1);
+  final named = _named.firstMatch(jsCode)?.group(1);
+  if (named == null) return null;
+  final definition = RegExp(
+    '(?:const|let|var)\\s+${RegExp.escape(named)}\\s*=\\s*'
+    '[\'"](https?://[^\'"\\s]+)[\'"]',
+  ).firstMatch(jsCode);
+  return definition?.group(1);
+}
+
+/// [baseUrlFromJs], and when the text does not say, the `baseUrl` the
+/// plugin actually exports — read by running it in the sandbox (no host
+/// APIs, hard deadline; see `sandboxed_eval.dart`). Null when neither
+/// gives an http(s) URL. [evaluate] is for tests: QuickJS does not start
+/// under `flutter test`.
+Future<String?> resolveBaseUrl(
+  String jsCode, {
+  Future<String?> Function(String jsCode, String expression) evaluate =
+      _evaluateSandboxed,
+}) async {
+  final fromText = baseUrlFromJs(jsCode);
+  if (fromText != null) return fromText;
+  final exported = await evaluate(
+    jsCode,
+    'String(((globalThis.module || {}).exports || {}).baseUrl || "")',
+  );
+  final uri = exported == null ? null : Uri.tryParse(exported.trim());
+  if (uri == null || !(uri.isScheme('http') || uri.isScheme('https'))) {
+    return null;
+  }
+  return uri.hasAuthority && uri.host.isNotEmpty ? uri.toString() : null;
 }
 
 /// The bare host of [jsCode]'s `baseUrl` — `novelbin.com`, not
@@ -30,3 +76,6 @@ String? hostFromJs(String jsCode) {
   if (host == null || host.isEmpty) return null;
   return host.startsWith('www.') ? host.substring(4) : host;
 }
+
+Future<String?> _evaluateSandboxed(String jsCode, String expression) =>
+    evaluateSandboxed(jsCode, expression);

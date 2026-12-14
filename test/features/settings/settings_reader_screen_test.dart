@@ -38,7 +38,7 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   _storedValuesReachTheScreen();
   _textWidth();
-  testWidgets('renders Reader section + Typography section + all preset rows', (
+  testWidgets('renders Theme section + Typography section + all preset rows', (
     tester,
   ) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -48,7 +48,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Section caps (uppercased by AppSectionHeader).
-    expect(find.text('READER'), findsOneWidget);
+    expect(find.text('THEME'), findsOneWidget);
     expect(find.text('TYPOGRAPHY'), findsOneWidget);
 
     // All five preset labels render.

@@ -50,7 +50,7 @@ class CloudflareErrorState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              t.cloudflareBody,
+              t.cloudflareErrorBody,
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

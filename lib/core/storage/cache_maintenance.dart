@@ -16,19 +16,25 @@
 // Each operation is independent and best-effort: clearing cookies must
 // still happen if the image cache can't be reached.
 
+import 'dart:async';
+
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../features/webview/data/web_view_profile.dart';
+import '../network/cloudflare/cloudflare_store.dart';
 import '../utils/logger.dart';
 
 /// What a clear actually managed to do. Reported so the UI can say
 /// "cookies cleared" rather than claiming success it can't vouch for.
-typedef ClearOutcome = ({bool ok, String? error});
+/// [deferred]: done in part, finishing at the next start (the in-app
+/// browser's profile was still in use on Windows).
+typedef ClearOutcome = ({bool ok, String? error, bool deferred});
 
-const ClearOutcome _success = (ok: true, error: null);
+const ClearOutcome _success = (ok: true, error: null, deferred: false);
 
 class CacheMaintenance {
   /// [imageCaches] is every network image cache to empty — named by the
@@ -51,10 +57,13 @@ class CacheMaintenance {
   Future<ClearOutcome> clearCookies() async {
     try {
       await _cookieJar.deleteAll();
+      // The User-Agents pinned to solved Cloudflare hosts go with their
+      // cookies: left behind they mark a host solved that no longer is.
+      await CloudflareStore.instance.forgetAll();
       return _success;
     } catch (e) {
       log.w('[cache] cookie clear failed: $e');
-      return (ok: false, error: '$e');
+      return (ok: false, error: '$e', deferred: false);
     }
   }
 
@@ -64,17 +73,34 @@ class CacheMaintenance {
   /// localStorage and caches, and a Cloudflare clearance obtained in the
   /// WebView lives there rather than in Dio's jar. Clearing one and not
   /// the other is how "I cleared cookies and it still fails" happens.
+  ///
+  /// On Windows the whole profile folder goes (see `web_view_profile.dart`).
+  /// Before that, this skipped Windows and macOS entirely — the in-app
+  /// browser was mobile only when it was written — and still reported
+  /// "Cleared".
   Future<ClearOutcome> clearWebViewData() async {
-    // No WebView on desktop — report success rather than a scary error
-    // for something that legitimately has nothing to clear.
     if (!_webViewSupported) return _success;
     try {
-      await CookieManager.instance().deleteAllCookies();
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        // The whole profile — cookies, cache, site storage — by deleting
+        // its folder (web_view_profile.dart). The plugin's own calls clear
+        // less here, and `clearAllCache` is not even implemented on
+        // Windows (it threw, and the screen said "Clear failed").
+        final wipe = await wipeWebViewProfile();
+        return (
+          ok: true,
+          error: null,
+          deferred: wipe == WebViewProfileWipe.atNextStart,
+        );
+      }
+      await CookieManager.instance(
+        webViewEnvironment: await webViewEnvironment(),
+      ).deleteAllCookies();
       await InAppWebViewController.clearAllCache();
       return _success;
     } catch (e) {
       log.w('[cache] webview clear failed: $e');
-      return (ok: false, error: '$e');
+      return (ok: false, error: '$e', deferred: false);
     }
   }
 
@@ -106,7 +132,9 @@ class CacheMaintenance {
     // The in-memory half is independent of the disk half, so a disk
     // failure must not leave stale bitmaps painting.
     _evictDecodedImages();
-    return errors.isEmpty ? _success : (ok: false, error: errors.join('; '));
+    return errors.isEmpty
+        ? _success
+        : (ok: false, error: errors.join('; '), deferred: false);
   }
 
   /// Everything the app can drop and simply rebuild, in one action.
@@ -135,7 +163,12 @@ class CacheMaintenance {
     }
   }
 
+  /// Where the app has an in-app browser (flutter_inappwebview's native
+  /// platforms). Elsewhere there is nothing to clear.
   static bool get _webViewSupported =>
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.windows);
 }

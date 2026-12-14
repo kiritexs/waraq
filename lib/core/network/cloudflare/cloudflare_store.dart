@@ -64,6 +64,9 @@ class CloudflareStore {
 
   /// Records that [host] was solved with [userAgent]; persists it.
   Future<void> save(String host, String userAgent) async {
+    // An empty UA (a failed read) would mark the host solved while the
+    // request's own User-Agent goes out with the cookie.
+    if (userAgent.trim().isEmpty) return;
     final h = host.toLowerCase();
     _uaByHost[h] = userAgent;
     revision.value++;
@@ -84,6 +87,26 @@ class CloudflareStore {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('$_prefix$h');
+    } catch (_) {
+      // Nothing persisted — fine.
+    }
+  }
+
+  /// Forgets every host — "Clear cookies": a pinned UA is only half of a
+  /// clearance, and without its cookie it just marks the host solved when
+  /// it is not.
+  Future<void> forgetAll() async {
+    final hosts = _uaByHost.keys.toList();
+    _uaByHost.clear();
+    revision.value++;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final h in hosts) {
+        await prefs.remove('$_prefix$h');
+      }
+      for (final key in prefs.getKeys().toList()) {
+        if (key.startsWith(_prefix)) await prefs.remove(key);
+      }
     } catch (_) {
       // Nothing persisted — fine.
     }

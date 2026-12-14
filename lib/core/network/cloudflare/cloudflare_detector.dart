@@ -24,17 +24,21 @@
 /// These span the interstitial ("Just a moment…"), the legacy IUAM
 /// ("Checking your browser"), and the Turnstile/challenge-platform
 /// script tags.
+///
+/// NOT `challenge-platform` / `cdn-cgi/challenge-platform` / `turnstile`:
+/// Cloudflare injects its bot-detection script into ordinary pages, and
+/// sites put Turnstile on their own login forms, so a locked chapter's
+/// 403 or a WordPress 503 was sent to "Solve" for a check that was never
+/// there. Real challenge pages carry the markers below (and, today, the
+/// `cf-mitigated: challenge` header).
 const List<String> _challengeBodyMarkers = [
   'just a moment',
   'cf-browser-verification',
   'cf_chl_opt',
   'cf-challenge',
-  'challenge-platform',
   '_cf_chl_',
   'checking your browser before accessing',
   'enable javascript and cookies to continue',
-  'cdn-cgi/challenge-platform',
-  'turnstile',
 ];
 
 /// Lowercased body substrings that mark a Cloudflare BLOCK — the site

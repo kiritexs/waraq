@@ -160,11 +160,11 @@ class PluginService {
     return filters;
   }
 
-  /// The source's declared `baseUrl` (its site root), read from the plugin
-  /// source. Powers the global "Open in WebView / sign in" action so the
-  /// user can authenticate on the real site. See `baseUrlFromJs` for why
-  /// this is a regex; null when the plugin computes it dynamically (the
-  /// caller degrades gracefully).
+  /// The source's `baseUrl` (its site root). Powers the global "Open in
+  /// WebView / sign in" action so the user can authenticate on the real
+  /// site. Read from the source text, or by running the plugin in the
+  /// sandbox when the text does not say (`resolveBaseUrl`); null only
+  /// when the plugin exports no http(s) URL at all.
   Future<String?> getBaseUrl(String pluginId) async {
     final plugin =
         await (_db.select(_db.plugins)
@@ -172,7 +172,7 @@ class PluginService {
               ..limit(1))
             .getSingleOrNull();
     if (plugin == null) return null;
-    return baseUrlFromJs(plugin.jsCode);
+    return resolveBaseUrl(plugin.jsCode);
   }
 
   /// Returns: `{title, author, description, coverUrl, status, genres,

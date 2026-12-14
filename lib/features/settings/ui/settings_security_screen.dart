@@ -20,6 +20,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
 
 /// Whether this device can authenticate at all. Resolved once — the
 /// answer only changes if the user enrols a credential in system
@@ -45,68 +46,77 @@ class SettingsSecurityScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(t.settingsSecurity)),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-        children: [
-          AppSectionHeader(t.settingsAppLock),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  canAuth
-                      ? t.settingsAppLockSubtitle
-                      : t.settingsAppLockUnavailable,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: canAuth ? scheme.onSurfaceVariant : scheme.error,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppPanel(
-                  children: [
-                    for (final option in AppLockMode.values)
-                      AppListRow(
-                        title: _modeLabel(t, option),
-                        // "Never" stays tappable even without a
-                        // credential, so someone who removes their
-                        // device lock while ours is on can still turn
-                        // it off.
-                        onTap: (canAuth || option == AppLockMode.never)
-                            ? () => svc.setAppLockMode(option)
-                            : null,
-                        trailing: option == mode
-                            ? Icon(Icons.check, size: 18, color: scheme.primary)
-                            : const SizedBox(width: 18),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          if (AppLockService.secureScreenSupported) ...[
-            AppSectionHeader(t.settingsSecureScreen),
+      body: ContentGutter(
+        maxWidth: ContentWidths.settings,
+        builder: (context, gutter) => ListView(
+          padding: (const EdgeInsets.only(
+            bottom: AppSpacing.xl,
+          )).add(EdgeInsets.symmetric(horizontal: gutter)),
+          children: [
+            AppSectionHeader(t.settingsAppLock),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: AppPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppListRow(
-                    title: t.settingsSecureScreen,
-                    subtitle: t.settingsSecureScreenSubtitle,
-                    leadingIcon: Icons.screenshot_monitor_outlined,
-                    trailing: AdaptiveSwitch(
-                      value: secure,
-                      onChanged: (next) => _setSecure(ref, next),
+                  Text(
+                    canAuth
+                        ? t.settingsAppLockSubtitle
+                        : t.settingsAppLockUnavailable,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: canAuth ? scheme.onSurfaceVariant : scheme.error,
+                      height: 1.5,
                     ),
-                    onTap: () => _setSecure(ref, !secure),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppPanel(
+                    children: [
+                      for (final option in AppLockMode.values)
+                        AppListRow(
+                          title: _modeLabel(t, option),
+                          // "Never" stays tappable even without a
+                          // credential, so someone who removes their
+                          // device lock while ours is on can still turn
+                          // it off.
+                          onTap: (canAuth || option == AppLockMode.never)
+                              ? () => svc.setAppLockMode(option)
+                              : null,
+                          trailing: option == mode
+                              ? Icon(
+                                  Icons.check,
+                                  size: 18,
+                                  color: scheme.primary,
+                                )
+                              : const SizedBox(width: 18),
+                        ),
+                    ],
                   ),
                 ],
               ),
             ),
+
+            if (AppLockService.secureScreenSupported) ...[
+              AppSectionHeader(t.settingsSecureScreen),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: AppPanel(
+                  children: [
+                    AppListRow(
+                      title: t.settingsSecureScreen,
+                      subtitle: t.settingsSecureScreenSubtitle,
+                      leadingIcon: Icons.screenshot_monitor_outlined,
+                      trailing: AdaptiveSwitch(
+                        value: secure,
+                        onChanged: (next) => _setSecure(ref, next),
+                      ),
+                      onTap: () => _setSecure(ref, !secure),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
