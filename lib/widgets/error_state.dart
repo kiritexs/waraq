@@ -1,8 +1,9 @@
 // Reusable inline full-screen error state. Used when a fetch fails AND no
 // cached data is on screen (per the cache-aware degradation rule —
 // memory/feedback_error_ux.md). When prior data IS visible, callers
-// should fire a snackbar with Retry instead of rendering this widget.
+// should fire a toast with Retry instead of rendering this widget.
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -21,8 +22,10 @@ class ErrorState extends StatelessWidget {
 
   final String message;
 
-  /// Optional secondary line — e.g. exception message or hint. Rendered
-  /// in muted onSurfaceVariant style.
+  /// The raw error, for developers — shown in DEBUG builds only. Users get
+  /// [message], chosen by the error's type; the exception's own text
+  /// ("Exception: Connection reset by peer") never reaches a release
+  /// build's screen.
   final String? details;
 
   /// When non-null, a Retry button is shown.
@@ -53,7 +56,7 @@ class ErrorState extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
-            if (details != null) ...[
+            if (kDebugMode && details != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
                 details!,
@@ -95,11 +98,18 @@ class EmptyState extends StatelessWidget {
     required this.message,
     this.icon = Icons.inbox_outlined,
     this.title,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String message;
   final IconData icon;
   final String? title;
+
+  /// Optional way out of the empty state (e.g. "Go to Library"). Both
+  /// [actionLabel] and [onAction] must be set for the button to show.
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +139,13 @@ class EmptyState extends StatelessWidget {
                   ?.copyWith(color: scheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.tonal(
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ],
           ],
         ),
       ),

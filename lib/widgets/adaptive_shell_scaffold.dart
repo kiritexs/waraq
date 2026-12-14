@@ -41,6 +41,7 @@ import '../core/theme/theme_tokens.dart';
 import '../core/utils/logger.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_icon.dart';
+import 'app_toast.dart';
 import 'nav_badges.dart';
 
 /// Widest an active nav label may render, in logical pixels.
@@ -187,22 +188,12 @@ class _AdaptiveShellScaffoldState extends ConsumerState<AdaptiveShellScaffold> {
 
   void _showExitHint() {
     final t = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(t.pressBackAgainToExit),
-          duration: _kExitWindow,
-          behavior: SnackBarBehavior.floating,
-          // Lift clear of the floating pill nav at the bottom.
-          margin: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            0,
-            AppSpacing.lg,
-            110,
-          ),
-        ),
-      );
+    // Lives exactly as long as the double-back window it describes. (The
+    // host bar sits above the shell's bottomNavigationBar, so it clears
+    // the floating nav without a hand-made margin.)
+    ScaffoldMessenger.of(
+      context,
+    ).showInfoToast(t.pressBackAgainToExit, duration: _kExitWindow);
   }
 
   /// The destinations to SHOW, each carrying the branch it selects.
@@ -233,9 +224,7 @@ class _AdaptiveShellScaffoldState extends ConsumerState<AdaptiveShellScaffold> {
           selectedIcon: AppIcons.updatesSelected,
           // Not on the tab you are looking at: what is new there is on
           // screen.
-          badge: currentBranch == _updatesBranch
-              ? null
-              : NavBadge.updates,
+          badge: currentBranch == _updatesBranch ? null : NavBadge.updates,
         ),
       if (prefs.showHistory)
         _NavDest(

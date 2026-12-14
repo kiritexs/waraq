@@ -12,7 +12,7 @@ import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/plugins/plugin_installer.dart';
 import 'package:novel/l10n/app_localizations_delegates.dart';
 import 'package:novel/l10n/generated/app_localizations.dart';
-import 'package:novel/widgets/plugin_error_banner.dart';
+import 'package:novel/widgets/plugin_error_toast.dart';
 
 class _Harness extends StatelessWidget {
   const _Harness({required this.error});
@@ -23,7 +23,7 @@ class _Harness extends StatelessWidget {
     return Scaffold(
       body: Center(
         child: ElevatedButton(
-          onPressed: () => showPluginErrorBanner(context, error),
+          onPressed: () => showPluginErrorToast(context, error),
           child: const Text('trigger'),
         ),
       ),
@@ -64,42 +64,43 @@ void main() {
   });
   tearDown(() => db.close());
 
-  testWidgets('renders for a PluginException + Disable flips enabled=false', (
+  testWidgets('a crash: a toast naming the source, Disable turns it off', (
     tester,
   ) async {
-    await _pump(tester, db, 'PluginException(p1): bad shape');
-
-    expect(find.byType(MaterialBanner), findsOneWidget);
+    await _pump(tester, db, 'PluginException(p1): TypeError: x is undefined');
+    // A toast card, like every other message — not a pinned banner.
+    expect(find.byType(MaterialBanner), findsNothing);
+    expect(find.textContaining('Source One:'), findsOneWidget);
     expect(find.text('Disable source'), findsOneWidget);
-    expect(find.text('Dismiss'), findsOneWidget);
     expect((await installer.get('p1'))!.enabled, isTrue, reason: 'not yet');
 
     await tester.tap(find.text('Disable source'));
     await tester.pumpAndSettle();
-
     expect((await installer.get('p1'))!.enabled, isFalse);
-    // Confirmation snackbar.
-    expect(
-      find.text('Source disabled. Re-enable it from Browse → Extensions.'),
-      findsOneWidget,
-    );
   });
 
-  testWidgets('Dismiss closes the banner without disabling', (tester) async {
-    await _pump(tester, db, 'PluginException(p1): bad shape');
-    expect(find.byType(MaterialBanner), findsOneWidget);
-
-    await tester.tap(find.text('Dismiss'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(MaterialBanner), findsNothing);
-    expect((await installer.get('p1'))!.enabled, isTrue);
+  testWidgets('a message the source wrote: shown under its name, no Disable', (
+    tester,
+  ) async {
+    // The source works and explains; calling it broken and offering to
+    // disable it was the wrong advice.
+    await _pump(
+      tester,
+      db,
+      'PluginException(p1): Exception: p1: This novel moved — migrate it.',
+    );
+    expect(
+      find.text('Source One: This novel moved — migrate it.'),
+      findsOneWidget,
+    );
+    expect(find.text('Disable source'), findsNothing);
   });
 
   testWidgets('no-op when the error has no recoverable plugin id', (
     tester,
   ) async {
-    await _pump(tester, db, 'SocketException: host lookup failed');
-    expect(find.byType(MaterialBanner), findsNothing);
+    await _pump(tester, db, Exception('no id here'));
+    expect(find.textContaining('Source One'), findsNothing);
+    expect(find.text('Disable source'), findsNothing);
   });
 }

@@ -103,3 +103,12 @@ abstract final class AppMotion {
 
   static const Curve easeOut = Curves.easeOutCubic;
 }
+
+/// Tints with one meaning each, shared by every screen that shows it.
+abstract final class AppTints {
+  /// A picked or open row: selection mode in every list, the open
+  /// category beside the Settings list. One value everywhere — four
+  /// screens had drifted to two different tints.
+  static Color selected(ColorScheme scheme) =>
+      scheme.primary.withValues(alpha: 0.10);
+}

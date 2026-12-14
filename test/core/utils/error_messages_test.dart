@@ -154,10 +154,27 @@ void main() {
         ),
       );
       final t = AppLocalizations.of(ctx);
+      // Offline: the name could not even be resolved.
       expect(
-        connectionErrorMessage(ctx, 'SocketException'),
+        connectionErrorMessage(
+          ctx,
+          'SocketException: Failed host lookup: kolnovel.com',
+        ),
         t.errorNoConnection,
       );
+      // Online, but the source dropped or refused it: not "no internet".
+      for (final e in [
+        'Exception: Connection reset by peer',
+        'SocketException: Connection refused',
+        'TimeoutException after 0:00:30',
+        'SocketException',
+      ]) {
+        expect(
+          connectionErrorMessage(ctx, e),
+          t.errorSourceUnreachable,
+          reason: e,
+        );
+      }
       expect(connectionErrorMessage(ctx, 'parse error'), isNull);
     });
   });

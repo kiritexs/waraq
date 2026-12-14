@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/network/user_agent.dart';
 import 'package:novel/core/settings/app_settings_service.dart';
+import 'package:novel/core/theme/app_color_theme.dart';
 
 AppSettingsService _make() {
   final db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -358,8 +359,8 @@ void main() {
 
     test('setThemeMode persists and getThemeMode reads it back', () async {
       final svc = _make();
-      await svc.setThemeMode(AppThemeMode.amoled);
-      expect(await svc.getThemeMode(), AppThemeMode.amoled);
+      await svc.setThemeMode(AppThemeMode.dark);
+      expect(await svc.getThemeMode(), AppThemeMode.dark);
     });
 
     test('unknown key value parses back to `system` (safe fallback)', () async {
@@ -375,7 +376,8 @@ void main() {
     test('maps each known string to the right enum', () {
       expect(AppThemeMode.fromKey('light'), AppThemeMode.light);
       expect(AppThemeMode.fromKey('dark'), AppThemeMode.dark);
-      expect(AppThemeMode.fromKey('amoled'), AppThemeMode.amoled);
+      // Pure black was a mode before the dark styles; it reads as dark.
+      expect(AppThemeMode.fromKey('amoled'), AppThemeMode.dark);
       expect(AppThemeMode.fromKey('system'), AppThemeMode.system);
     });
 
@@ -387,28 +389,91 @@ void main() {
   });
 
   group('resolveThemeMode', () {
-    test('light → light, no AMOLED', () {
-      final r = resolveThemeMode(AppThemeMode.light);
-      expect(r.materialMode, ThemeMode.light);
-      expect(r.useAmoledDark, isFalse);
+    test('maps each mode to its ThemeMode', () {
+      expect(resolveThemeMode(AppThemeMode.light), ThemeMode.light);
+      expect(resolveThemeMode(AppThemeMode.dark), ThemeMode.dark);
+      expect(resolveThemeMode(AppThemeMode.system), ThemeMode.system);
+    });
+  });
+
+  group('AppSettingsService — colour theme and pure black', () {
+    Future<AppThemeChoice> read(AppSettingsService svc) =>
+        svc.watchThemeChoice().first;
+
+    test('defaults to indigo, pure black off', () async {
+      final svc = _make();
+      expect(await read(svc), AppThemeChoice.fallback);
+      expect(await svc.getThemeChoice(), AppThemeChoice.fallback);
     });
 
-    test('dark → dark, no AMOLED', () {
-      final r = resolveThemeMode(AppThemeMode.dark);
-      expect(r.materialMode, ThemeMode.dark);
-      expect(r.useAmoledDark, isFalse);
+    test('persists the theme and the switch', () async {
+      final svc = _make();
+      await svc.setColorTheme(AppColorTheme.teal);
+      await svc.setPureBlack(true);
+      expect(
+        await read(svc),
+        const AppThemeChoice(theme: AppColorTheme.teal, pureBlack: true),
+      );
     });
 
-    test('amoled → dark, with AMOLED override', () {
-      final r = resolveThemeMode(AppThemeMode.amoled);
-      expect(r.materialMode, ThemeMode.dark);
-      expect(r.useAmoledDark, isTrue);
+    test('an old pure-black mode reads as Dark + pure black', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.themeMode, 'amoled');
+      expect(await svc.getThemeMode(), AppThemeMode.dark);
+      expect((await read(svc)).pureBlack, isTrue);
     });
 
-    test('system → system, no AMOLED', () {
-      final r = resolveThemeMode(AppThemeMode.system);
-      expect(r.materialMode, ThemeMode.system);
-      expect(r.useAmoledDark, isFalse);
+    test('choosing a mode over an old pure-black one keeps black', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.themeMode, 'amoled');
+      await svc.setThemeMode(AppThemeMode.system);
+      expect(await svc.getThemeMode(), AppThemeMode.system);
+      expect((await read(svc)).pureBlack, isTrue);
+    });
+
+    test('the short-lived dark styles carry over', () async {
+      for (final (style, theme, black) in [
+        ('warm', AppColorTheme.indigo, false),
+        ('graphite', AppColorTheme.mono, false),
+        ('midnight', AppColorTheme.midnight, false),
+        ('black', AppColorTheme.indigo, true),
+      ]) {
+        final svc = _make();
+        await svc.set(AppSettingKeys.legacyDarkStyle, style);
+        expect(
+          await read(svc),
+          AppThemeChoice(theme: theme, pureBlack: black),
+          reason: style,
+        );
+      }
+    });
+
+    test('a chosen theme and switch win over the old rows', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.legacyDarkStyle, 'black');
+      await svc.setColorTheme(AppColorTheme.rose);
+      await svc.setPureBlack(false);
+      expect(
+        await read(svc),
+        const AppThemeChoice(theme: AppColorTheme.rose, pureBlack: false),
+      );
+    });
+
+    test('an unknown stored theme falls back to indigo', () async {
+      final svc = _make();
+      await svc.set(AppSettingKeys.colorTheme, 'sepia-future');
+      expect((await read(svc)).theme, AppColorTheme.indigo);
+    });
+
+    test('emits again when the theme changes', () async {
+      final svc = _make();
+      final seen = <AppColorTheme>[];
+      final sub = svc.watchThemeChoice().listen((c) => seen.add(c.theme));
+      await pumpEventQueue();
+      await svc.setColorTheme(AppColorTheme.amber);
+      await pumpEventQueue();
+      await sub.cancel();
+      expect(seen, [AppColorTheme.indigo, AppColorTheme.amber]);
     });
   });
 

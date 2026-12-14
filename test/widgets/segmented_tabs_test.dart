@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:novel/core/theme/app_theme.dart';
+import 'package:novel/core/theme/app_color_theme.dart';
 import 'package:novel/widgets/segmented_tabs.dart';
 
 void main() {
@@ -175,9 +176,12 @@ void main() {
     // tab had no container at all in half the themes and nothing
     // caught it, because every other test only ever asserted on text.
     for (final entry in {
-      'light': buildLightTheme,
-      'dark': buildDarkTheme,
-      'amoled': buildAmoledTheme,
+      for (final theme in AppColorTheme.values) ...{
+        '${theme.name} light': () => buildLightTheme(theme: theme),
+        '${theme.name} dark': () => buildDarkTheme(theme: theme),
+        '${theme.name} black': () =>
+            buildDarkTheme(theme: theme, pureBlack: true),
+      },
     }.entries) {
       testWidgets(entry.key, (tester) async {
         final theme = entry.value();

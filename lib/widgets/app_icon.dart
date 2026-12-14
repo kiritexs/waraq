@@ -50,7 +50,7 @@ class AppIcons {
   static IconData get themeSystem => Icons.phone_android_outlined;
   static IconData get themeLight => Icons.light_mode_outlined;
   static IconData get themeDark => Icons.dark_mode_outlined;
-  static IconData get themeAmoled => Icons.bedtime;
+  static IconData get themeAmoled => Icons.circle;
 
   static IconData get translate => Icons.translate;
   static IconData get language => Icons.language;

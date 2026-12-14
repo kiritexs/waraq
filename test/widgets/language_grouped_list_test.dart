@@ -10,6 +10,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:novel/widgets/app_panel.dart';
 import 'package:novel/widgets/language_grouped_list.dart';
 
 typedef _Row = ({String lang, String name});
@@ -26,9 +27,18 @@ List<String> headersOf(List<Widget> children) => [
     if (c is LanguageHeader) c.language,
 ];
 
+/// The rows of a group, which sit in its panel (board 5A).
+List<String> rowsIn(Widget c) {
+  final panel = c is Padding ? c.child : c;
+  if (panel is! AppPanel) return const [];
+  return [
+    for (final r in panel.children)
+      if (r is Text) r.data!,
+  ];
+}
+
 List<String> rowsOf(List<Widget> children) => [
-  for (final c in children)
-    if (c is Text) c.data!,
+  for (final c in children) ...rowsIn(c),
 ];
 
 void main() {
@@ -59,7 +69,9 @@ void main() {
     final seen = <String, List<String>>{};
     for (final c in children) {
       if (c is LanguageHeader) current = c.language;
-      if (c is Text) seen.putIfAbsent(current!, () => []).add(c.data!);
+      for (final row in rowsIn(c)) {
+        seen.putIfAbsent(current!, () => []).add(row);
+      }
     }
     expect(seen['en'], ['Alpha', 'Gamma']);
     expect(seen['ar'], ['Beta']);
@@ -71,20 +83,17 @@ void main() {
       (lang: 'en', name: 'alpha'),
       (lang: 'en', name: 'Mu'),
     ]);
-    expect(
-      rowsOf(children),
-      ['alpha', 'Mu', 'Zeta'],
-      reason: 'a hundred-entry catalogue in arrival order is unnavigable',
-    );
+    expect(rowsOf(children), [
+      'alpha',
+      'Mu',
+      'Zeta',
+    ], reason: 'a hundred-entry catalogue in arrival order is unnavigable');
   });
 
   test('languages are ordered by the label the reader sees', () async {
     // Not by the tag: 'ar' sorts before 'en', but العربية sorts after
     // English, and the reader is looking at the label.
-    final children = group([
-      (lang: 'ar', name: 'A'),
-      (lang: 'en', name: 'B'),
-    ]);
+    final children = group([(lang: 'ar', name: 'A'), (lang: 'en', name: 'B')]);
     expect(headersOf(children), ['en', 'ar']);
   });
 
@@ -93,11 +102,21 @@ void main() {
   });
 
   test('one language gets one header and no divider', () async {
-    final children = group([
-      (lang: 'en', name: 'A'),
-      (lang: 'en', name: 'B'),
-    ]);
+    final children = group([(lang: 'en', name: 'A'), (lang: 'en', name: 'B')]);
     expect(headersOf(children), ['en']);
     expect(children.whereType<Divider>(), isEmpty);
+  });
+
+  test('each language\'s rows sit in one panel, headers carry the prefix', () {
+    final children = languageGroupedChildren<({String lang, String name})>(
+      items: [(lang: 'en', name: 'A'), (lang: 'en', name: 'B')],
+      languageOf: (r) => r.lang,
+      nameOf: (r) => r.name,
+      rowBuilder: (r) => Text(r.name),
+      headerPrefix: 'Installed',
+    );
+    expect(children.whereType<LanguageHeader>().single.prefix, 'Installed');
+    expect(children.whereType<Padding>(), hasLength(1));
+    expect(rowsOf(children), ['A', 'B']);
   });
 }

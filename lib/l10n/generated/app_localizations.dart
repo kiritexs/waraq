@@ -710,30 +710,6 @@ abstract class AppLocalizations {
   /// **'Mark previous as read'**
   String get chapterActionMarkPreviousRead;
 
-  /// Title of the selection-mode AppBar on Novel Details, showing how many chapters are currently selected
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{1 selected} other{{count} selected}}'**
-  String chapterSelectionTitle(int count);
-
-  /// Overflow menu action in selection mode that selects every chapter in the list
-  ///
-  /// In en, this message translates to:
-  /// **'Select all'**
-  String get chapterSelectionSelectAll;
-
-  /// Overflow menu action in selection mode that flips the selected/unselected state of every chapter
-  ///
-  /// In en, this message translates to:
-  /// **'Invert selection'**
-  String get chapterSelectionInvert;
-
-  /// Tooltip on the close button of the selection-mode AppBar
-  ///
-  /// In en, this message translates to:
-  /// **'Exit selection'**
-  String get chapterSelectionExit;
-
   /// Bottom-bar action label / tooltip for the download icon in chapter selection mode
   ///
   /// In en, this message translates to:
@@ -857,7 +833,7 @@ abstract class AppLocalizations {
   /// Helper text under the Plugin repositories section title
   ///
   /// In en, this message translates to:
-  /// **'Add a GitHub raw URL pointing at an `index.min.json` to pull installable extensions.'**
+  /// **'Add a GitHub raw URL pointing at an index.min.json to pull installable extensions.'**
   String get pluginReposExplainer;
 
   /// Button + dialog confirm action for adding a new plugin repo
@@ -925,18 +901,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove repository'**
   String get pluginReposRemove;
-
-  /// Destructive confirm dialog title for removing a repo
-  ///
-  /// In en, this message translates to:
-  /// **'Remove this repository?'**
-  String get pluginReposRemoveConfirmTitle;
-
-  /// Destructive confirm dialog body for removing a repo
-  ///
-  /// In en, this message translates to:
-  /// **'Extensions you already installed from this repository stay installed — they just won\'t receive updates from here anymore.'**
-  String get pluginReposRemoveConfirmBody;
 
   /// Placeholder shown in the Plugin repositories section when zero repos are added
   ///
@@ -1181,7 +1145,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Settings → Appearance row, summarising what it controls
   ///
   /// In en, this message translates to:
-  /// **'Theme, dark mode, AMOLED'**
+  /// **'Theme, colours, language'**
   String get settingsAppearanceSubtitle;
 
   /// Title of the Settings → Content category (NSFW filter, language defaults)
@@ -1273,18 +1237,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dark'**
   String get themeModeDark;
-
-  /// Theme-mode picker option — pure-black dark variant for OLED displays
-  ///
-  /// In en, this message translates to:
-  /// **'AMOLED Black'**
-  String get themeModeAmoled;
-
-  /// Subtitle hint under the AMOLED Black theme-mode option
-  ///
-  /// In en, this message translates to:
-  /// **'Pure-black surfaces — saves power on OLED displays'**
-  String get themeModeAmoledSubtitle;
 
   /// Section header above the theme-mode radio group on Settings → Appearance
   ///
@@ -1646,30 +1598,6 @@ abstract class AppLocalizations {
   /// **'All'**
   String get libraryCategoryAll;
 
-  /// Tooltip on the X button that exits library multi-select
-  ///
-  /// In en, this message translates to:
-  /// **'Close selection'**
-  String get librarySelectionClose;
-
-  /// AppBar title while in library multi-select
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} selected} other{{count} selected}}'**
-  String librarySelectionCount(int count);
-
-  /// Tooltip on the select-all action in library multi-select
-  ///
-  /// In en, this message translates to:
-  /// **'Select all'**
-  String get librarySelectionAll;
-
-  /// Tooltip on the invert action in library multi-select
-  ///
-  /// In en, this message translates to:
-  /// **'Invert selection'**
-  String get librarySelectionInvert;
-
   /// Tooltip on the Remove action in the library selection bottom bar
   ///
   /// In en, this message translates to:
@@ -1796,18 +1724,6 @@ abstract class AppLocalizations {
   /// **'Clear history'**
   String get historyClearAll;
 
-  /// Destructive confirm dialog title for clearing all history entries
-  ///
-  /// In en, this message translates to:
-  /// **'Clear reading history?'**
-  String get historyClearConfirmTitle;
-
-  /// Destructive confirm dialog body explaining what Clear history does
-  ///
-  /// In en, this message translates to:
-  /// **'This removes every entry from your reading history. Your library and chapter read-state are not affected.'**
-  String get historyClearConfirmBody;
-
   /// Headline of the inline ErrorState on History when the DB stream errors
   ///
   /// In en, this message translates to:
@@ -1820,36 +1736,6 @@ abstract class AppLocalizations {
   /// **'Remove'**
   String get historyRemove;
 
-  /// Title of the History contextual bar while picking rows
-  ///
-  /// In en, this message translates to:
-  /// **'{count} selected'**
-  String historySelectedCount(int count);
-
-  /// Picks every visible history row
-  ///
-  /// In en, this message translates to:
-  /// **'Select all'**
-  String get historySelectAll;
-
-  /// Unpicks every history row
-  ///
-  /// In en, this message translates to:
-  /// **'Clear selection'**
-  String get historySelectNone;
-
-  /// Selection scope — remove only the picked entries
-  ///
-  /// In en, this message translates to:
-  /// **'These chapters'**
-  String get historyScopeChapters;
-
-  /// Selection scope — remove all history for the picked rows' novels
-  ///
-  /// In en, this message translates to:
-  /// **'Their whole novels'**
-  String get historyScopeNovels;
-
   /// Snackbar after a bulk history removal
   ///
   /// In en, this message translates to:
@@ -1861,12 +1747,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed from history'**
   String get historyRemoved;
-
-  /// Label on the History swipe reveal once the swipe is far enough to remove the whole novel from history
-  ///
-  /// In en, this message translates to:
-  /// **'Remove all'**
-  String get historyRemoveAll;
 
   /// Snackbar shown after a full swipe removed every history entry for a novel
   ///
@@ -1883,19 +1763,19 @@ abstract class AppLocalizations {
   /// Removes only the visible entry, so the row falls back to the chapter read before it
   ///
   /// In en, this message translates to:
-  /// **'Remove this chapter'**
+  /// **'Remove this entry'**
   String get historyRemoveThisChapter;
 
   /// Removes every history entry for the novel
   ///
   /// In en, this message translates to:
-  /// **'Remove this novel\'s history'**
+  /// **'Remove all of this novel'**
   String get historyRemoveThisNovel;
 
-  /// Tooltip on the per-row button that opens the removal sheet. Exists so removal is not swipe-only, which is undiscoverable and fails WCAG 2.5.1 (pointer gestures need a single-pointer alternative).
+  /// Tooltip of the ⋮ menu on a History row.
   ///
   /// In en, this message translates to:
-  /// **'Remove…'**
+  /// **'Remove options'**
   String get historyRowActions;
 
   /// Generic Undo action (e.g. undo removing a History entry)
@@ -1915,18 +1795,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday'**
   String get historyGroupYesterday;
-
-  /// Date-group header for entries from the past 7 days (excluding today/yesterday)
-  ///
-  /// In en, this message translates to:
-  /// **'Earlier this week'**
-  String get historyGroupThisWeek;
-
-  /// Date-group header for entries older than 7 days
-  ///
-  /// In en, this message translates to:
-  /// **'Earlier'**
-  String get historyGroupEarlier;
 
   /// Headline on the Updates empty state when no library novels have new chapters
   ///
@@ -2177,13 +2045,13 @@ abstract class AppLocalizations {
   /// No description provided for @cloudflareBody.
   ///
   /// In en, this message translates to:
-  /// **'This source is behind a Cloudflare check. Solve it once in your browser, then paste the clearance below to continue.'**
+  /// **'This source is behind a Cloudflare check. Pass it once in your own browser, then copy its cf_clearance cookie into the field below — your browser’s User-Agent fills in by itself.'**
   String get cloudflareBody;
 
   /// Button that opens the Cloudflare solve sheet.
   ///
   /// In en, this message translates to:
-  /// **'Solve Cloudflare'**
+  /// **'Verify in browser'**
   String get cloudflareSolve;
 
   /// No description provided for @cloudflareOpenInBrowser.
@@ -2195,19 +2063,19 @@ abstract class AppLocalizations {
   /// No description provided for @cloudflareStep1.
   ///
   /// In en, this message translates to:
-  /// **'1. Open the site in your browser and wait for the \"Just a moment…\" check to finish.'**
+  /// **'1. Open the site in your browser and wait until the \"Just a moment…\" check is done.'**
   String get cloudflareStep1;
 
   /// No description provided for @cloudflareStep2.
   ///
   /// In en, this message translates to:
-  /// **'2. Open DevTools (F12) → Application → Cookies, and copy the value of the cf_clearance cookie.'**
+  /// **'2. Copy the cf_clearance cookie: press F12, open Application → Cookies, pick the site, and copy the value next to cf_clearance.'**
   String get cloudflareStep2;
 
   /// No description provided for @cloudflareStep3.
   ///
   /// In en, this message translates to:
-  /// **'3. Paste the cf_clearance value below. The User-Agent is pre-filled to match the app — only change it if you solved in a browser with a different one.'**
+  /// **'3. Your browser’s User-Agent fills in by itself when you open the site with the button above. You can also leave it empty to use the app’s own (Settings → Advanced).'**
   String get cloudflareStep3;
 
   /// No description provided for @cloudflareClearanceLabel.
@@ -2219,7 +2087,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudflareUserAgentLabel.
   ///
   /// In en, this message translates to:
-  /// **'User-Agent'**
+  /// **'Your browser’s User-Agent (optional)'**
   String get cloudflareUserAgentLabel;
 
   /// No description provided for @cloudflareTest.
@@ -2255,7 +2123,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudflareMissingFields.
   ///
   /// In en, this message translates to:
-  /// **'Paste both the cf_clearance value and the User-Agent.'**
+  /// **'Paste the cf_clearance cookie first.'**
   String get cloudflareMissingFields;
 
   /// No description provided for @cloudflareCouldNotOpen.
@@ -2713,12 +2581,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disable source'**
   String get pluginErrorDisable;
-
-  /// No description provided for @pluginErrorDismiss.
-  ///
-  /// In en, this message translates to:
-  /// **'Dismiss'**
-  String get pluginErrorDismiss;
 
   /// No description provided for @pluginErrorDisabled.
   ///
@@ -3620,16 +3482,10 @@ abstract class AppLocalizations {
   /// **'Sources in your library'**
   String get migrateSourcesInLibrary;
 
-  /// Section header for the bottom-navigation settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Navigation'**
-  String get settingsNavSection;
-
   /// Sub-header above the nav container shape picker.
   ///
   /// In en, this message translates to:
-  /// **'Style'**
+  /// **'Navigation style'**
   String get settingsNavStyle;
 
   /// Nav style: full-width bar attached to the bottom edge.
@@ -3659,7 +3515,7 @@ abstract class AppLocalizations {
   /// Sub-header above the nav label-density picker.
   ///
   /// In en, this message translates to:
-  /// **'Labels'**
+  /// **'Navigation labels'**
   String get settingsNavLabels;
 
   /// Label mode: every destination named.
@@ -3689,7 +3545,7 @@ abstract class AppLocalizations {
   /// Sub-header above the show/hide tab switches.
   ///
   /// In en, this message translates to:
-  /// **'Tabs'**
+  /// **'Navigation tabs'**
   String get settingsNavTabs;
 
   /// Switch that shows or hides the Updates tab.
@@ -4513,6 +4369,564 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dismiss'**
   String get updatesDismissErrors;
+
+  /// Subtitle on the migrate target list for the novels' own source, used when a site moved its pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Same source: find these novels again at their new address'**
+  String get migrateSameSource;
+
+  /// Filter chip on global search: list only sources that found something.
+  ///
+  /// In en, this message translates to:
+  /// **'Has results'**
+  String get globalSearchHasResults;
+
+  /// Filter chip on global search: search sources in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'All languages'**
+  String get globalSearchAllLanguages;
+
+  /// Shown when every source finished and none found anything (with the Has results filter on).
+  ///
+  /// In en, this message translates to:
+  /// **'No source found “{query}”'**
+  String globalSearchNothingFound(String query);
+
+  /// Tooltip and screen-reader label on a global-search source header; opens that source searched for the same query.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in {source}'**
+  String globalSearchOpenSource(String source);
+
+  /// Toast after removing an extension repository; offers Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Repository removed'**
+  String get pluginReposRemoved;
+
+  /// Error toast when removing a repository fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t remove the repository'**
+  String get pluginReposRemoveFailed;
+
+  /// Error toast when Undo of a repository removal fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t put the repository back'**
+  String get pluginReposRestoreFailed;
+
+  /// Error toast when Undo of revoking plugin trust fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t restore the source approvals'**
+  String get settingsRevokePluginTrustUndoFailed;
+
+  /// Closes a sheet whose changes already applied (a live filter).
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get commonDone;
+
+  /// Toast after clearing all reading history; offers Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'History cleared'**
+  String get historyCleared;
+
+  /// Error toast when clearing history fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t clear your history'**
+  String get historyClearFailed;
+
+  /// Error toast when Undo of clearing history fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t bring your history back'**
+  String get historyRestoreFailed;
+
+  /// Error toast when revoking plugin trust fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t revoke the source approvals'**
+  String get settingsRevokePluginTrustFailed;
+
+  /// A connection was reset, refused, closed or timed out while the device is online (not "no internet").
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reach this source. Check your connection, or try again later.'**
+  String get errorSourceUnreachable;
+
+  /// Migration summary: the novel could not be loaded from the target source.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open this novel on the new source.'**
+  String get migrateFailedLoadTarget;
+
+  /// Migration summary: moving the reading state failed and was rolled back.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t move this novel. Nothing was changed.'**
+  String get migrateFailedApply;
+
+  /// Compact "how long ago" for under a minute (list rows).
+  ///
+  /// In en, this message translates to:
+  /// **'now'**
+  String get timeShortNow;
+
+  /// Compact minutes ago, e.g. "5m". Arabic uses the short د.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}m'**
+  String timeShortMinutes(int n);
+
+  /// Compact hours ago, e.g. "3h". Arabic uses the short س.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}h'**
+  String timeShortHours(int n);
+
+  /// Compact days ago, e.g. "2d". Arabic uses the short ي.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}d'**
+  String timeShortDays(int n);
+
+  /// A compact time made into a phrase, e.g. "Synced 5m ago".
+  ///
+  /// In en, this message translates to:
+  /// **'{time} ago'**
+  String timeAgo(String time);
+
+  /// Reader bottom bar: which chapter of how many, e.g. "5 / 30".
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {total}'**
+  String readerChapterCounter(int current, int total);
+
+  /// Reader bottom bar: the chapter counter plus how far into it, e.g. "5 / 30 · 42%".
+  ///
+  /// In en, this message translates to:
+  /// **'{counter} · {percent}%'**
+  String readerCounterWithProgress(String counter, int percent);
+
+  /// Undo toast after removing novels from the library in selection mode.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Removed 1 novel from your library} other{Removed {count} novels from your library}}'**
+  String libraryRemovedCount(int count);
+
+  /// Error toast when removing novels from the library fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t remove those novels'**
+  String get libraryRemoveFailed;
+
+  /// Error toast when Undo of a library removal fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t put those novels back'**
+  String get libraryRestoreFailed;
+
+  /// Hint in the empty User-Agent field on the Cloudflare paste screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Mozilla/5.0 (… your browser …)'**
+  String get cloudflareUserAgentHint;
+
+  /// Body of the inline Cloudflare error state (no paste fields on this screen).
+  ///
+  /// In en, this message translates to:
+  /// **'This source asks for a quick check in a browser first. Do it once, and the app can open it.'**
+  String get cloudflareErrorBody;
+
+  /// Copyright line on the About screen.
+  ///
+  /// In en, this message translates to:
+  /// **'© 2026 Waraq contributors'**
+  String get aboutCopyrightHolder;
+
+  /// Header above the list of novels found in the local folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Your novels'**
+  String get localSourceNovelsSection;
+
+  /// Header above the reader colour presets in reader settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get readerSettingsThemeSection;
+
+  /// Title of the storage status card before a folder is picked (not the button label).
+  ///
+  /// In en, this message translates to:
+  /// **'No folder chosen yet'**
+  String get onboardingStorageNone;
+
+  /// Button on the empty History screen that opens the Library.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Library'**
+  String get historyEmptyAction;
+
+  /// Repo menu: stop listing this repository's extensions without removing it.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get pluginReposTurnOff;
+
+  /// Repo menu: list this repository's extensions again.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get pluginReposTurnOn;
+
+  /// Subtitle of a repository that is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off · its extensions are hidden'**
+  String get pluginReposOff;
+
+  /// Toast when turning a repository on/off fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change the repository'**
+  String get pluginReposToggleFailed;
+
+  /// Shown above the disabled Next button on the storage step.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder, or set it up later, to go on.'**
+  String get onboardingStorageNextHint;
+
+  /// Screen-reader label of the small check before a read chapter's title.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get chapterReadMark;
+
+  /// Tooltip of the reader top bar overflow menu on phones.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get readerMoreActions;
+
+  /// Selection-mode title: how many items are picked (any list).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 selected} other{{count} selected}}'**
+  String selectionCount(int count);
+
+  /// Tooltip of the close button in selection mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit selection'**
+  String get selectionExit;
+
+  /// Selection-mode action: pick every item.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectionSelectAll;
+
+  /// Selection-mode action when everything is picked: clear it.
+  ///
+  /// In en, this message translates to:
+  /// **'Select none'**
+  String get selectionSelectNone;
+
+  /// Selection-mode overflow: pick the unpicked items instead.
+  ///
+  /// In en, this message translates to:
+  /// **'Invert selection'**
+  String get selectionInvert;
+
+  /// Selection bar / overflow: further actions.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get selectionMore;
+
+  /// History selection bar: remove the picked entries only.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove entries'**
+  String get historyRemoveEntries;
+
+  /// History selection bar: remove every entry of the picked novels.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove novels’ history'**
+  String get historyRemoveNovels;
+
+  /// Download queue: section of novels with chapters still downloading, waiting or paused.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get downloadsSectionActive;
+
+  /// Download queue row: chapters of this batch downloaded out of the batch.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total, plural, one{{total} chapter} other{{total} chapters}}'**
+  String downloadsProgress(int done, int total);
+
+  /// Download queue row: queued behind other work.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting · {done} of {total}'**
+  String downloadsWaitingProgress(int done, int total);
+
+  /// Download queue row: every remaining chapter is paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused · {done} of {total}'**
+  String downloadsPausedProgress(int done, int total);
+
+  /// Toast when pausing/resuming/cancelling a novel's downloads fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change the download'**
+  String get downloadsActionFailed;
+
+  /// Undo toast after cancelling a novel's remaining downloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads cancelled'**
+  String get downloadsNovelCancelled;
+
+  /// Toast when removing a History entry or a novel's history fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t remove it from your history'**
+  String get historyRemoveFailed;
+
+  /// Toast when turning a failing source off fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t disable the source'**
+  String get pluginErrorDisableFailed;
+
+  /// Sheet title when adding a novel whose name is already in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in your library'**
+  String get duplicateNovelTitle;
+
+  /// Sheet body: the same-named library novel and its source.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” from {source} is in your library. Bring its reading progress here?'**
+  String duplicateNovelBody(String title, String source);
+
+  /// Merge: progress, history and categories move here; the other copy leaves the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Move progress here'**
+  String get duplicateNovelMove;
+
+  /// Copy: progress and history copied here; the other copy stays in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy progress, keep both'**
+  String get duplicateNovelCopy;
+
+  /// Add without touching the other copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Add anyway'**
+  String get duplicateNovelAddAnyway;
+
+  /// Toast after moving a same-named novel's progress here.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress moved from {source}'**
+  String duplicateNovelMoved(String source);
+
+  /// Toast after copying a same-named novel's progress here.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress copied from {source}'**
+  String duplicateNovelCopied(String source);
+
+  /// A novel's pack in the Updates feed: how many new chapters it holds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 new chapter} other{{count} new chapters}}'**
+  String updatesPackCount(int count);
+
+  /// Tooltip: download every chapter of a pack that is not downloaded yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Download these chapters'**
+  String get updatesPackDownload;
+
+  /// Theme mode segment: follow the device. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeModeSystemShort;
+
+  /// Colour theme name (the default).
+  ///
+  /// In en, this message translates to:
+  /// **'Indigo'**
+  String get colorThemeIndigo;
+
+  /// Colour theme name: blue-grey.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight'**
+  String get colorThemeMidnight;
+
+  /// Colour theme name.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get colorThemeTeal;
+
+  /// Colour theme name.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose'**
+  String get colorThemeRose;
+
+  /// Colour theme name.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber'**
+  String get colorThemeAmber;
+
+  /// Colour theme name: greys only.
+  ///
+  /// In en, this message translates to:
+  /// **'Mono'**
+  String get colorThemeMono;
+
+  /// Switch: black pages when the app is dark.
+  ///
+  /// In en, this message translates to:
+  /// **'Pure black'**
+  String get themePureBlack;
+
+  /// No description provided for @themePureBlackSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Black pages in dark mode, for OLED screens'**
+  String get themePureBlackSubtitle;
+
+  /// Toast in the in-app browser when a page tries to open a new window (usually an ad).
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked a pop-up from this site'**
+  String get webViewBlockedPopup;
+
+  /// Toast in the in-app browser when a page tries to download a file (installers, archives).
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked a download from this site'**
+  String get webViewBlockedDownload;
+
+  /// Helper under the User-Agent field when it was read from the browser the site was opened in.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled in from your browser'**
+  String get cloudflareUserAgentFromBrowser;
+
+  /// Button on the in-app Cloudflare screen (desktop): switch to passing the check in the user's own browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Solve in your browser'**
+  String get cloudflareSolveInBrowser;
+
+  /// Shown on the in-app Cloudflare screen when Cloudflare refuses the embedded browser outright.
+  ///
+  /// In en, this message translates to:
+  /// **'This site blocks the in-app browser — pass the check in your own browser instead.'**
+  String get cloudflareWebViewBlocked;
+
+  /// Helper under the optional User-Agent field on the manual Cloudflare screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Left empty, the app’s own User-Agent is used (Settings → Advanced). The cookie works only if it matches the browser that got it.'**
+  String get cloudflareUserAgentEmptyHelper;
+
+  /// In-app Cloudflare screen: the site loads in the embedded browser with no challenge (no clearance issued) while the app is still challenged.
+  ///
+  /// In en, this message translates to:
+  /// **'This site opens here without any check, yet it still refuses the app’s own requests — so there is nothing to pass. The app can’t read this source on this device yet.'**
+  String get cloudflareWebViewNoCheck;
+
+  /// Toast when the pasted cf_clearance value cannot be stored as a cookie.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn’t look like a cookie value — copy just the value next to cf_clearance.'**
+  String get cloudflareBadCookie;
+
+  /// In-app Cloudflare screen: the clearance was applied twice and the app was refused both times.
+  ///
+  /// In en, this message translates to:
+  /// **'This site lets the browser in but still refuses the app’s own requests, even with a fresh pass.'**
+  String get cloudflareWebViewRefused;
+
+  /// Toast when saving the cookies from the in-app sign-in browser fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save your sign-in. Try Done again.'**
+  String get webViewSaveFailed;
+
+  /// Toast: the in-app browser data was still in use; it is deleted at the next start.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared — the last of it goes the next time you open Waraq.'**
+  String get settingsClearedAtNextStart;
+
+  /// Status under the in-app Cloudflare hint after it has waited a while: what the last look saw. Joined with the pass part by " · ".
+  ///
+  /// In en, this message translates to:
+  /// **'Still checking: page still loading'**
+  String get cloudflareCheckLoading;
+
+  /// No description provided for @cloudflareCheckChallenge.
+  ///
+  /// In en, this message translates to:
+  /// **'Still checking: the Cloudflare check is showing'**
+  String get cloudflareCheckChallenge;
+
+  /// No description provided for @cloudflareCheckSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Still checking: the site is showing'**
+  String get cloudflareCheckSite;
+
+  /// No description provided for @cloudflareCheckPass.
+  ///
+  /// In en, this message translates to:
+  /// **'pass found'**
+  String get cloudflareCheckPass;
+
+  /// No description provided for @cloudflareCheckNoPass.
+  ///
+  /// In en, this message translates to:
+  /// **'no pass yet'**
+  String get cloudflareCheckNoPass;
+
+  /// Status line when the last look failed; {error} is technical.
+  ///
+  /// In en, this message translates to:
+  /// **'Still checking: couldn’t read the page or its cookies ({error})'**
+  String cloudflareCheckError(String error);
+
+  /// How much space something takes, e.g. "46 MB in use".
+  ///
+  /// In en, this message translates to:
+  /// **'{size} in use'**
+  String settingsInUse(String size);
 }
 
 class _AppLocalizationsDelegate

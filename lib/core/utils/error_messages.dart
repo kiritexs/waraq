@@ -13,7 +13,7 @@
 // (e.g. 'connection closed' / 'connection reset' / 'xmlhttprequest'
 // appeared in the message helper but not the bool), so Updates'
 // `result.errors.values.every(isConnectionError)` could disagree with
-// each per-screen snackbar over the same error.
+// each per-screen toast over the same error.
 
 import 'package:flutter/widgets.dart';
 
@@ -88,10 +88,26 @@ String? settingsErrorMessage(BuildContext context, Object? error) {
 String? connectionErrorMessage(BuildContext context, Object? error) {
   final fromSettings = settingsErrorMessage(context, error);
   if (fromSettings != null) return fromSettings;
-  return isConnectionError(error)
-      ? AppLocalizations.of(context).errorNoConnection
-      : null;
+  if (!isConnectionError(error)) return null;
+  final t = AppLocalizations.of(context);
+  // "No internet" only when the device really looks offline. A reset,
+  // refused, closed or timed-out connection happens while online — the
+  // source (or something between) dropped it — and telling the user to
+  // check their Wi-Fi then sends them the wrong way.
+  final s = error.toString().toLowerCase();
+  return _offlineNeedles.any(s.contains)
+      ? t.errorNoConnection
+      : t.errorSourceUnreachable;
 }
+
+/// The subset of [_connectionErrorNeedles] that means "this device is
+/// offline": the name could not be resolved, or there is no route.
+const List<String> _offlineNeedles = [
+  'failed host lookup',
+  'network is unreachable',
+  'no address associated with',
+  'socket is not connected',
+];
 
 /// Recovers the challenged URL from a Cloudflare error, or null when
 /// [error] isn't a Cloudflare challenge. The interceptor wraps the
@@ -158,9 +174,52 @@ String? pluginIdFromError(Object? error) {
 
 /// True when a plugin error will actually surface the Disable-source
 /// banner — i.e. it's a plugin error AND we can recover an id to target.
-/// Screens gate the cache-aware snackbar on `!isDisableablePluginError`
+/// Screens gate the cache-aware toast on `!isDisableablePluginError`
 /// so a plugin error with NO recoverable id (e.g. the `?` sentinel from
-/// a disposed-worker failure) still gets the snackbar instead of falling
+/// a disposed-worker failure) still gets the toast instead of falling
 /// between the two surfaces and showing nothing at all.
 bool isDisableablePluginError(Object? error) =>
     isPluginError(error) && pluginIdFromError(error) != null;
+
+/// A plugin error's own message — the words its source wrote for readers
+/// ("NovelFire is not responding (error 522) — try again later", "this
+/// link is from before the site moved — migrate the novel") — without the
+/// layers of wrapping it picks up on its way from the worker isolate.
+///
+/// Null when nothing readable is left: a JavaScript engine error is a bug
+/// in the plugin ("TypeError: cannot read property 'x' of undefined"),
+/// and the app's own plugin-plumbing messages ("…expected an object",
+/// "Plugin returned non-JSON…") are for logs, not readers. Shared by the
+/// update-errors list and the broken-source banner, so both say the same.
+String? pluginErrorDetail(Object error) {
+  var s = error is PluginException ? error.message : error.toString();
+  final pluginId = error is PluginException
+      ? error.pluginId
+      : pluginIdFromError(error);
+  s = s.replaceFirst(RegExp(r'^PluginException\([^)]*\):\s*'), '');
+  // `Exception: Exception: …` — one per rethrow across the isolate hop.
+  while (s.startsWith('Exception: ')) {
+    s = s.substring('Exception: '.length);
+  }
+  s = s.trim();
+  // Sources tag their messages with their own id ("novelsparadise: …");
+  // the screen already says which source it is.
+  if (pluginId != null && s.startsWith('$pluginId:')) {
+    s = s.substring(pluginId.length + 1).trim();
+  }
+  if (_jsEngineError.hasMatch(s) || _appPluginPlumbing.hasMatch(s)) {
+    return null;
+  }
+  return s.isEmpty ? null : s;
+}
+
+final RegExp _jsEngineError = RegExp(
+  r'^(TypeError|ReferenceError|SyntaxError|RangeError|InternalError|EvalError|URIError)\b',
+);
+
+/// The app's own messages about a plugin call going wrong — the plugin
+/// worker and service write these, not the source (see plugin_service.dart
+/// / plugin_worker.dart).
+final RegExp _appPluginPlumbing = RegExp(
+  r'^("\w+" (expected an|array item)|Plugin returned non-JSON|Could not start the plugin engine|The plugin engine was shut down|PluginWorker was disposed|Plugin runtime was disposed|Plugin source failed to load|Unknown (host method|DOM)|Plugin not installed$|Plugin is disabled$)',
+);

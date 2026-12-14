@@ -338,34 +338,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chapterActionMarkPreviousRead => 'تمييز السابقة كمقروءة';
 
   @override
-  String chapterSelectionTitle(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString محدد',
-      many: '$countString محددًا',
-      few: '$countString محددة',
-      two: 'محددان',
-      one: 'محدد واحد',
-      zero: 'لم يُحدَّد شيء',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get chapterSelectionSelectAll => 'تحديد الكل';
-
-  @override
-  String get chapterSelectionInvert => 'عكس التحديد';
-
-  @override
-  String get chapterSelectionExit => 'إنهاء التحديد';
-
-  @override
   String get chapterActionDownload => 'تنزيل';
 
   @override
@@ -442,7 +414,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get pluginReposExplainer =>
-      'أضف رابط GitHub raw يشير إلى `index.min.json` لسحب الإضافات القابلة للتثبيت.';
+      'أضف رابط GitHub raw يشير إلى index.min.json لسحب الإضافات القابلة للتثبيت.';
 
   @override
   String get pluginReposAddAction => 'إضافة رابط مستودع';
@@ -478,13 +450,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get pluginReposRemove => 'إزالة المستودع';
-
-  @override
-  String get pluginReposRemoveConfirmTitle => 'إزالة هذا المستودع؟';
-
-  @override
-  String get pluginReposRemoveConfirmBody =>
-      'الإضافات التي ثبتها بالفعل من هذا المستودع ستبقى مثبتة — فقط لن تتلقى تحديثات من هنا.';
 
   @override
   String get pluginReposEmpty => 'لا توجد مستودعات إضافات بعد.';
@@ -617,7 +582,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsAppearance => 'المظهر';
 
   @override
-  String get settingsAppearanceSubtitle => 'السمة، الوضع الداكن، AMOLED';
+  String get settingsAppearanceSubtitle => 'السمة، الألوان، اللغة';
 
   @override
   String get settingsContent => 'المحتوى';
@@ -666,13 +631,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get themeModeDark => 'داكن';
-
-  @override
-  String get themeModeAmoled => 'AMOLED أسود';
-
-  @override
-  String get themeModeAmoledSubtitle =>
-      'أسطح سوداء صافية — توفّر الطاقة على شاشات OLED';
 
   @override
   String get settingsAppearanceThemeSection => 'السمة';
@@ -858,30 +816,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get libraryCategoryAll => 'الكل';
 
   @override
-  String get librarySelectionClose => 'إغلاق التحديد';
-
-  @override
-  String librarySelectionCount(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'تم تحديد $countString',
-      one: 'تم تحديد $countString',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get librarySelectionAll => 'تحديد الكل';
-
-  @override
-  String get librarySelectionInvert => 'عكس التحديد';
-
-  @override
   String get librarySelectionRemove => 'إزالة من المكتبة';
 
   @override
@@ -951,34 +885,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get historyClearAll => 'مسح السجل';
 
   @override
-  String get historyClearConfirmTitle => 'مسح سجل القراءة؟';
-
-  @override
-  String get historyClearConfirmBody =>
-      'سيؤدي هذا إلى حذف جميع الإدخالات من سجل القراءة. مكتبتك وحالة قراءة الفصول لن تتأثر.';
-
-  @override
   String get historyLoadFailed => 'تعذر تحميل السجل.';
 
   @override
   String get historyRemove => 'إزالة';
-
-  @override
-  String historySelectedCount(int count) {
-    return 'تم تحديد $count';
-  }
-
-  @override
-  String get historySelectAll => 'تحديد الكل';
-
-  @override
-  String get historySelectNone => 'إلغاء التحديد';
-
-  @override
-  String get historyScopeChapters => 'هذه الفصول';
-
-  @override
-  String get historyScopeNovels => 'رواياتها كاملة';
 
   @override
   String historyRemovedCount(int count) {
@@ -998,22 +908,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get historyRemoved => 'تمت الإزالة من السجل';
 
   @override
-  String get historyRemoveAll => 'حذف الكل';
-
-  @override
   String get historyRemovedAll => 'تم حذف هذه الرواية من السجل';
 
   @override
   String get historyRemoveSheetTitle => 'إزالة من السجل';
 
   @override
-  String get historyRemoveThisChapter => 'إزالة هذا الفصل';
+  String get historyRemoveThisChapter => 'إزالة هذا الإدخال';
 
   @override
-  String get historyRemoveThisNovel => 'إزالة سجل هذه الرواية';
+  String get historyRemoveThisNovel => 'إزالة كل سجل هذه الرواية';
 
   @override
-  String get historyRowActions => 'إزالة…';
+  String get historyRowActions => 'خيارات الإزالة';
 
   @override
   String get commonUndo => 'تراجع';
@@ -1023,12 +930,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get historyGroupYesterday => 'أمس';
-
-  @override
-  String get historyGroupThisWeek => 'خلال هذا الأسبوع';
-
-  @override
-  String get historyGroupEarlier => 'سابقًا';
 
   @override
   String get updatesEmptyTitle => 'لا توجد فصول جديدة';
@@ -1176,31 +1077,31 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cloudflareBody =>
-      'هذا المصدر محمي بفحص Cloudflare. تجاوزه مرة واحدة في متصفّحك ثم الصق بيانات التحقّق أدناه للمتابعة.';
+      'هذا المصدر محمي بفحص Cloudflare. اجتزه مرة واحدة في متصفّحك، ثم انسخ كوكي cf_clearance منه إلى الحقل أدناه — يُملأ User-Agent لمتصفّحك تلقائيًا.';
 
   @override
-  String get cloudflareSolve => 'تجاوز Cloudflare';
+  String get cloudflareSolve => 'التحقّق في المتصفّح';
 
   @override
   String get cloudflareOpenInBrowser => 'فتح في المتصفّح';
 
   @override
   String get cloudflareStep1 =>
-      '١. افتح الموقع في متصفّحك وانتظر انتهاء فحص \"Just a moment…\".';
+      '١. افتح الموقع في متصفّحك وانتظر حتى ينتهي فحص \"Just a moment…\".';
 
   @override
   String get cloudflareStep2 =>
-      '٢. افتح أدوات المطوّر (F12) ← Application ← Cookies، وانسخ قيمة كوكي cf_clearance.';
+      '٢. انسخ كوكي cf_clearance: اضغط F12، وافتح Application ← Cookies، واختر الموقع، وانسخ القيمة المجاورة لـ cf_clearance.';
 
   @override
   String get cloudflareStep3 =>
-      '٣. الصق قيمة cf_clearance أدناه. حقل User-Agent مملوء مسبقًا ليطابق التطبيق — غيّره فقط إذا تجاوزت الفحص في متصفّح بـUser-Agent مختلف.';
+      '٣. يُملأ User-Agent لمتصفّحك تلقائيًا عند فتح الموقع بالزر أعلاه، ويمكنك تركه فارغًا ليُستخدم User-Agent التطبيق (الإعدادات ← متقدّم).';
 
   @override
   String get cloudflareClearanceLabel => 'قيمة كوكي cf_clearance';
 
   @override
-  String get cloudflareUserAgentLabel => 'User-Agent';
+  String get cloudflareUserAgentLabel => 'User-Agent لمتصفّحك (اختياري)';
 
   @override
   String get cloudflareTest => 'اختبار الاتصال';
@@ -1220,8 +1121,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر الوصول إلى المصدر للاختبار. تحقّق من اتصالك.';
 
   @override
-  String get cloudflareMissingFields =>
-      'الصق كلًّا من قيمة cf_clearance وUser-Agent.';
+  String get cloudflareMissingFields => 'الصق قيمة cf_clearance أولًا.';
 
   @override
   String get cloudflareCouldNotOpen => 'تعذّر فتح متصفّح على هذا الجهاز.';
@@ -1498,9 +1398,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get pluginErrorDisable => 'تعطيل المصدر';
-
-  @override
-  String get pluginErrorDismiss => 'تجاهل';
 
   @override
   String get pluginErrorDisabled =>
@@ -2077,10 +1974,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get migrateSourcesInLibrary => 'المصادر في مكتبتك';
 
   @override
-  String get settingsNavSection => 'التنقل';
-
-  @override
-  String get settingsNavStyle => 'الشكل';
+  String get settingsNavStyle => 'شكل التنقل';
 
   @override
   String get navStyleAnchored => 'مثبّت';
@@ -2096,7 +1990,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navStyleFloatingSubtitle => 'شريط عائم فوق الصفحة';
 
   @override
-  String get settingsNavLabels => 'التسميات';
+  String get settingsNavLabels => 'تسميات التنقل';
 
   @override
   String get navLabelsAll => 'كل التبويبات';
@@ -2111,7 +2005,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navLabelsNone => 'بدون تسميات';
 
   @override
-  String get settingsNavTabs => 'التبويبات';
+  String get settingsNavTabs => 'تبويبات التنقل';
 
   @override
   String get settingsNavShowUpdates => 'إظهار التحديثات';
@@ -2632,4 +2526,395 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get updatesDismissErrors => 'تجاهل';
+
+  @override
+  String get migrateSameSource =>
+      'المصدر نفسه: ابحث عن هذه الروايات مجدداً في عنوانها الجديد';
+
+  @override
+  String get globalSearchHasResults => 'فيها نتائج';
+
+  @override
+  String get globalSearchAllLanguages => 'كل اللغات';
+
+  @override
+  String globalSearchNothingFound(String query) {
+    return 'لم يعثر أي مصدر على «$query»';
+  }
+
+  @override
+  String globalSearchOpenSource(String source) {
+    return 'ابحث في $source';
+  }
+
+  @override
+  String get pluginReposRemoved => 'أُزيل المستودع';
+
+  @override
+  String get pluginReposRemoveFailed => 'تعذّرت إزالة المستودع';
+
+  @override
+  String get pluginReposRestoreFailed => 'تعذّرت إعادة المستودع';
+
+  @override
+  String get settingsRevokePluginTrustUndoFailed =>
+      'تعذّرت استعادة موافقات المصادر';
+
+  @override
+  String get commonDone => 'تم';
+
+  @override
+  String get historyCleared => 'مُسح السجل';
+
+  @override
+  String get historyClearFailed => 'تعذّر مسح السجل';
+
+  @override
+  String get historyRestoreFailed => 'تعذّرت استعادة السجل';
+
+  @override
+  String get settingsRevokePluginTrustFailed => 'تعذّر إلغاء موافقات المصادر';
+
+  @override
+  String get errorSourceUnreachable =>
+      'تعذّر الوصول إلى هذا المصدر. تحقّق من اتصالك أو حاول لاحقاً.';
+
+  @override
+  String get migrateFailedLoadTarget =>
+      'تعذّر فتح هذه الرواية في المصدر الجديد.';
+
+  @override
+  String get migrateFailedApply => 'تعذّر نقل هذه الرواية، ولم يتغيّر شيء.';
+
+  @override
+  String get timeShortNow => 'الآن';
+
+  @override
+  String timeShortMinutes(int n) {
+    return '$n د';
+  }
+
+  @override
+  String timeShortHours(int n) {
+    return '$n س';
+  }
+
+  @override
+  String timeShortDays(int n) {
+    return '$n ي';
+  }
+
+  @override
+  String timeAgo(String time) {
+    return 'منذ $time';
+  }
+
+  @override
+  String readerChapterCounter(int current, int total) {
+    return '$current من $total';
+  }
+
+  @override
+  String readerCounterWithProgress(String counter, int percent) {
+    return '$counter · $percent%';
+  }
+
+  @override
+  String libraryRemovedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أُزيلت $count رواية من مكتبتك',
+      many: 'أُزيلت $count رواية من مكتبتك',
+      few: 'أُزيلت $count روايات من مكتبتك',
+      two: 'أُزيلت روايتان من مكتبتك',
+      one: 'أُزيلت رواية واحدة من مكتبتك',
+      zero: 'لم تُزل أي رواية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryRemoveFailed => 'تعذّرت إزالة هذه الروايات';
+
+  @override
+  String get libraryRestoreFailed => 'تعذّرت إعادة هذه الروايات';
+
+  @override
+  String get cloudflareUserAgentHint => 'Mozilla/5.0 (… متصفّحك …)';
+
+  @override
+  String get cloudflareErrorBody =>
+      'يطلب هذا المصدر فحصًا سريعًا في متصفّح أولًا. أتمّه مرة واحدة ليتمكّن التطبيق من فتحه.';
+
+  @override
+  String get aboutCopyrightHolder => '© 2026 مساهمو ورق';
+
+  @override
+  String get localSourceNovelsSection => 'رواياتك';
+
+  @override
+  String get readerSettingsThemeSection => 'السمة';
+
+  @override
+  String get onboardingStorageNone => 'لم يتم اختيار مجلد بعد';
+
+  @override
+  String get historyEmptyAction => 'اذهب إلى المكتبة';
+
+  @override
+  String get pluginReposTurnOff => 'إيقاف';
+
+  @override
+  String get pluginReposTurnOn => 'تشغيل';
+
+  @override
+  String get pluginReposOff => 'متوقف · إضافاته مخفية';
+
+  @override
+  String get pluginReposToggleFailed => 'تعذّر تغيير المستودع';
+
+  @override
+  String get onboardingStorageNextHint =>
+      'اختر مجلدًا، أو أعدّه لاحقًا، للمتابعة.';
+
+  @override
+  String get chapterReadMark => 'مقروء';
+
+  @override
+  String get readerMoreActions => 'إجراءات أخرى';
+
+  @override
+  String selectionCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString محدد',
+      many: '$countString محددًا',
+      few: '$countString محددة',
+      two: 'محددان',
+      one: 'محدد واحد',
+      zero: 'لم يُحدَّد شيء',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get selectionExit => 'إنهاء التحديد';
+
+  @override
+  String get selectionSelectAll => 'تحديد الكل';
+
+  @override
+  String get selectionSelectNone => 'إلغاء التحديد';
+
+  @override
+  String get selectionInvert => 'عكس التحديد';
+
+  @override
+  String get selectionMore => 'المزيد';
+
+  @override
+  String get historyRemoveEntries => 'إزالة الإدخالات';
+
+  @override
+  String get historyRemoveNovels => 'إزالة سجل الروايات';
+
+  @override
+  String get downloadsSectionActive => 'قيد التنزيل';
+
+  @override
+  String downloadsProgress(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'الفصول: $doneString من $totalString';
+  }
+
+  @override
+  String downloadsWaitingProgress(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'في الانتظار · $doneString من $totalString';
+  }
+
+  @override
+  String downloadsPausedProgress(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'متوقف مؤقتًا · $doneString من $totalString';
+  }
+
+  @override
+  String get downloadsActionFailed => 'تعذّر تغيير التنزيل';
+
+  @override
+  String get downloadsNovelCancelled => 'أُلغيت التنزيلات';
+
+  @override
+  String get historyRemoveFailed => 'تعذّرت الإزالة من السجل';
+
+  @override
+  String get pluginErrorDisableFailed => 'تعذّر إيقاف المصدر';
+
+  @override
+  String get duplicateNovelTitle => 'موجودة في مكتبتك';
+
+  @override
+  String duplicateNovelBody(String title, String source) {
+    return '«$title» من $source موجودة في مكتبتك. هل تنقل تقدّم قراءتها إلى هنا؟';
+  }
+
+  @override
+  String get duplicateNovelMove => 'انقل التقدّم إلى هنا';
+
+  @override
+  String get duplicateNovelCopy => 'انسخ التقدّم واحتفظ بالاثنتين';
+
+  @override
+  String get duplicateNovelAddAnyway => 'أضِفها على أي حال';
+
+  @override
+  String duplicateNovelMoved(String source) {
+    return 'نُقل التقدّم من $source';
+  }
+
+  @override
+  String duplicateNovelCopied(String source) {
+    return 'نُسخ التقدّم من $source';
+  }
+
+  @override
+  String updatesPackCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString فصل جديد',
+      many: '$countString فصلًا جديدًا',
+      few: '$countString فصول جديدة',
+      two: 'فصلان جديدان',
+      one: 'فصل جديد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get updatesPackDownload => 'نزّل هذه الفصول';
+
+  @override
+  String get themeModeSystemShort => 'النظام';
+
+  @override
+  String get colorThemeIndigo => 'نيلي';
+
+  @override
+  String get colorThemeMidnight => 'ليلي';
+
+  @override
+  String get colorThemeTeal => 'تركوازي';
+
+  @override
+  String get colorThemeRose => 'وردي';
+
+  @override
+  String get colorThemeAmber => 'كهرماني';
+
+  @override
+  String get colorThemeMono => 'أحادي';
+
+  @override
+  String get themePureBlack => 'أسود صافٍ';
+
+  @override
+  String get themePureBlackSubtitle =>
+      'صفحات سوداء في الوضع الداكن، لشاشات OLED';
+
+  @override
+  String get webViewBlockedPopup => 'حُجبت نافذة منبثقة من هذا الموقع';
+
+  @override
+  String get webViewBlockedDownload => 'حُجب تنزيل ملف من هذا الموقع';
+
+  @override
+  String get cloudflareUserAgentFromBrowser => 'مُلئ من متصفحك';
+
+  @override
+  String get cloudflareSolveInBrowser => 'حُلّه في متصفحك';
+
+  @override
+  String get cloudflareWebViewBlocked =>
+      'هذا الموقع يحجب المتصفح المدمج — اجتز التحقق في متصفحك بدلًا من ذلك.';
+
+  @override
+  String get cloudflareUserAgentEmptyHelper =>
+      'إن تُرك فارغًا يُستخدم User-Agent التطبيق (الإعدادات ← متقدّم). لا يعمل الكوكي إلا إن طابق المتصفّح الذي حصل عليه.';
+
+  @override
+  String get cloudflareWebViewNoCheck =>
+      'يُفتح هذا الموقع هنا دون أي تحقق، لكنه ما يزال يرفض طلبات التطبيق نفسه — فلا يوجد ما يُجتاز. لا يستطيع التطبيق قراءة هذا المصدر على هذا الجهاز بعد.';
+
+  @override
+  String get cloudflareBadCookie =>
+      'لا يبدو هذا قيمة كوكي — انسخ القيمة المجاورة لـ cf_clearance فقط.';
+
+  @override
+  String get cloudflareWebViewRefused =>
+      'يسمح هذا الموقع للمتصفّح بالدخول لكنه ما يزال يرفض طلبات التطبيق نفسه، حتى بعد اجتياز جديد.';
+
+  @override
+  String get webViewSaveFailed => 'تعذّر حفظ تسجيل دخولك. جرّب «تم» مرة أخرى.';
+
+  @override
+  String get settingsClearedAtNextStart =>
+      'تم المسح — ويُحذف ما تبقّى عند فتح ورق في المرة القادمة.';
+
+  @override
+  String get cloudflareCheckLoading => 'ما زلنا نتحقّق: الصفحة لم تكتمل';
+
+  @override
+  String get cloudflareCheckChallenge => 'ما زلنا نتحقّق: فحص Cloudflare ظاهر';
+
+  @override
+  String get cloudflareCheckSite => 'ما زلنا نتحقّق: الموقع ظاهر';
+
+  @override
+  String get cloudflareCheckPass => 'وُجد التصريح';
+
+  @override
+  String get cloudflareCheckNoPass => 'لا تصريح بعد';
+
+  @override
+  String cloudflareCheckError(String error) {
+    return 'ما زلنا نتحقّق: تعذّرت قراءة الصفحة أو ملفاتها ($error)';
+  }
+
+  @override
+  String settingsInUse(String size) {
+    return 'المستخدَم: $size';
+  }
 }

@@ -5,8 +5,9 @@
 // Phase 1.4: l10n (en + ar).
 // Phase 1.6: MaterialApp.router with go_router + 5 shell branches.
 // Phase 1.7: AdaptiveShellScaffold replaces the bootstrap shell.
-// Phase 5c (now): `themeMode` + AMOLED dark variant resolved from
-// the user's `app_theme_mode` setting (Settings → Appearance).
+// Theme: `themeMode` from the user's `app_theme_mode` setting; both
+// themes in their colour theme, the dark one black if they turned pure
+// black on (Settings → Appearance).
 
 import 'dart:async';
 
@@ -27,7 +28,7 @@ import 'features/updates/data/background_updates.dart';
 import 'features/updates/data/library_update_controller.dart';
 import 'features/updates/data/update_scheduler.dart';
 import 'features/downloads/data/download_service.dart';
-import 'widgets/app_snack_bar.dart';
+import 'widgets/app_toast.dart';
 import 'widgets/app_state_banners.dart';
 import 'features/downloads/data/reindex_status.dart';
 import 'features/local_source/data/local_library_service.dart';
@@ -35,6 +36,7 @@ import 'core/router/app_router.dart';
 import 'features/backup/data/auto_backup_service.dart';
 import 'core/settings/app_settings_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/app_color_theme.dart';
 import 'core/window/desktop_window.dart';
 import 'l10n/app_localizations_delegates.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -179,36 +181,22 @@ class _NovelAppState extends ConsumerState<NovelApp>
     if (!outcome.crashed && outcome.allSkipped) {
       // Not an error: the refresh worked and found every novel skipped.
       // Say so, and where the rules are.
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(t.libraryUpdateAllSkipped(outcome.skipped)),
-            action: SnackBarAction(
-              label: t.settingsTitle,
-              onPressed: () => unawaited(
-                _router.push<void>('/more/settings/notifications'),
-              ),
-            ),
-          ),
-        );
+      messenger.showInfoToast(
+        t.libraryUpdateAllSkipped(outcome.skipped),
+        actionLabel: t.settingsTitle,
+        onAction: () =>
+            unawaited(_router.push<void>('/more/settings/notifications')),
+      );
       return;
     }
-    messenger.showErrorSnackBar(
-      SnackBar(
-        content: Text(
-          outcome.crashed
-              ? t.libraryUpdateCrashed
-              : t.notificationSweepFailedBody(outcome.failed),
-        ),
-        action: outcome.failed > 0
-            ? SnackBarAction(
-                label: t.updatesViewErrors,
-                onPressed: () =>
-                    unawaited(_router.push<void>(kUpdateErrorsRoute)),
-              )
-            : null,
-      ),
+    messenger.showErrorToast(
+      outcome.crashed
+          ? t.libraryUpdateCrashed
+          : t.notificationSweepFailedBody(outcome.failed),
+      actionLabel: outcome.failed > 0 ? t.updatesViewErrors : null,
+      onAction: outcome.failed > 0
+          ? () => unawaited(_router.push<void>(kUpdateErrorsRoute))
+          : null,
     );
   }
 
@@ -274,7 +262,9 @@ class _NovelAppState extends ConsumerState<NovelApp>
     // sees a flash of the wrong theme in practice.
     final appThemeMode =
         ref.watch(appThemeModeProvider).valueOrNull ?? AppThemeMode.system;
-    final resolved = resolveThemeMode(appThemeMode);
+    final colors =
+        ref.watch(appThemeChoiceProvider).valueOrNull ??
+        AppThemeChoice.fallback;
     // `null` ⇒ follow the system locale.
     final locale = ref.watch(appLocaleProvider).valueOrNull;
     // An update the user started and watched ends without a notification
@@ -289,9 +279,12 @@ class _NovelAppState extends ConsumerState<NovelApp>
       scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appName,
-      theme: buildLightTheme(),
-      darkTheme: resolved.useAmoledDark ? buildAmoledTheme() : buildDarkTheme(),
-      themeMode: resolved.materialMode,
+      theme: buildLightTheme(theme: colors.theme),
+      darkTheme: buildDarkTheme(
+        theme: colors.theme,
+        pureBlack: colors.pureBlack,
+      ),
+      themeMode: resolveThemeMode(appThemeMode),
       locale: locale,
       localizationsDelegates: kAppLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

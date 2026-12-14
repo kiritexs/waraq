@@ -459,28 +459,6 @@
   "@chapterActionMarkPreviousRead": {
     "description": "Chapter-row long-press menu action that marks every chapter ordered before this one as read"
   },
-  "chapterSelectionTitle": "{count, plural, one{1 selected} other{{count} selected}}",
-  "@chapterSelectionTitle": {
-    "description": "Title of the selection-mode AppBar on Novel Details, showing how many chapters are currently selected",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
-  "chapterSelectionSelectAll": "Select all",
-  "@chapterSelectionSelectAll": {
-    "description": "Overflow menu action in selection mode that selects every chapter in the list"
-  },
-  "chapterSelectionInvert": "Invert selection",
-  "@chapterSelectionInvert": {
-    "description": "Overflow menu action in selection mode that flips the selected/unselected state of every chapter"
-  },
-  "chapterSelectionExit": "Exit selection",
-  "@chapterSelectionExit": {
-    "description": "Tooltip on the close button of the selection-mode AppBar"
-  },
   "chapterActionDownload": "Download",
   "@chapterActionDownload": {
     "description": "Bottom-bar action label / tooltip for the download icon in chapter selection mode"
@@ -571,7 +549,7 @@
   "@pluginReposSectionTitle": {
     "description": "Title of the Plugin repositories section / card on Browse → Extensions"
   },
-  "pluginReposExplainer": "Add a GitHub raw URL pointing at an `index.min.json` to pull installable extensions.",
+  "pluginReposExplainer": "Add a GitHub raw URL pointing at an index.min.json to pull installable extensions.",
   "@pluginReposExplainer": {
     "description": "Helper text under the Plugin repositories section title"
   },
@@ -618,14 +596,6 @@
   "pluginReposRemove": "Remove repository",
   "@pluginReposRemove": {
     "description": "Per-repo overflow item / destructive button label"
-  },
-  "pluginReposRemoveConfirmTitle": "Remove this repository?",
-  "@pluginReposRemoveConfirmTitle": {
-    "description": "Destructive confirm dialog title for removing a repo"
-  },
-  "pluginReposRemoveConfirmBody": "Extensions you already installed from this repository stay installed — they just won't receive updates from here anymore.",
-  "@pluginReposRemoveConfirmBody": {
-    "description": "Destructive confirm dialog body for removing a repo"
   },
   "pluginReposEmpty": "No extension repositories yet.",
   "@pluginReposEmpty": {
@@ -792,7 +762,7 @@
   "@settingsAppearance": {
     "description": "Title of the Settings → Appearance row + sub-screen (theme mode picker)"
   },
-  "settingsAppearanceSubtitle": "Theme, dark mode, AMOLED",
+  "settingsAppearanceSubtitle": "Theme, colours, language",
   "@settingsAppearanceSubtitle": {
     "description": "Subtitle of the Settings → Appearance row, summarising what it controls"
   },
@@ -855,14 +825,6 @@
   "themeModeDark": "Dark",
   "@themeModeDark": {
     "description": "Theme-mode picker option — Material 3 dark"
-  },
-  "themeModeAmoled": "AMOLED Black",
-  "@themeModeAmoled": {
-    "description": "Theme-mode picker option — pure-black dark variant for OLED displays"
-  },
-  "themeModeAmoledSubtitle": "Pure-black surfaces — saves power on OLED displays",
-  "@themeModeAmoledSubtitle": {
-    "description": "Subtitle hint under the AMOLED Black theme-mode option"
   },
   "settingsAppearanceThemeSection": "Theme",
   "@settingsAppearanceThemeSection": {
@@ -1109,28 +1071,6 @@
   "@libraryCategoryAll": {
     "description": "Default tab name for the categories TabBar — shows every library novel"
   },
-  "librarySelectionClose": "Close selection",
-  "@librarySelectionClose": {
-    "description": "Tooltip on the X button that exits library multi-select"
-  },
-  "librarySelectionCount": "{count, plural, one{{count} selected} other{{count} selected}}",
-  "@librarySelectionCount": {
-    "description": "AppBar title while in library multi-select",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
-  "librarySelectionAll": "Select all",
-  "@librarySelectionAll": {
-    "description": "Tooltip on the select-all action in library multi-select"
-  },
-  "librarySelectionInvert": "Invert selection",
-  "@librarySelectionInvert": {
-    "description": "Tooltip on the invert action in library multi-select"
-  },
   "librarySelectionRemove": "Remove from library",
   "@librarySelectionRemove": {
     "description": "Tooltip on the Remove action in the library selection bottom bar"
@@ -1220,44 +1160,11 @@
   "@historyClearAll": {
     "description": "AppBar action on the History tab that wipes all entries"
   },
-  "historyClearConfirmTitle": "Clear reading history?",
-  "@historyClearConfirmTitle": {
-    "description": "Destructive confirm dialog title for clearing all history entries"
-  },
-  "historyClearConfirmBody": "This removes every entry from your reading history. Your library and chapter read-state are not affected.",
-  "@historyClearConfirmBody": {
-    "description": "Destructive confirm dialog body explaining what Clear history does"
-  },
   "historyLoadFailed": "Couldn't load your history.",
   "@historyLoadFailed": {
     "description": "Headline of the inline ErrorState on History when the DB stream errors"
   },
   "historyRemove": "Remove",
-  "historySelectedCount": "{count} selected",
-  "@historySelectedCount": {
-    "description": "Title of the History contextual bar while picking rows",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "historySelectAll": "Select all",
-  "@historySelectAll": {
-    "description": "Picks every visible history row"
-  },
-  "historySelectNone": "Clear selection",
-  "@historySelectNone": {
-    "description": "Unpicks every history row"
-  },
-  "historyScopeChapters": "These chapters",
-  "@historyScopeChapters": {
-    "description": "Selection scope — remove only the picked entries"
-  },
-  "historyScopeNovels": "Their whole novels",
-  "@historyScopeNovels": {
-    "description": "Selection scope — remove all history for the picked rows' novels"
-  },
   "historyRemovedCount": "{count, plural, =1{1 entry removed} other{{count} entries removed}}",
   "@historyRemovedCount": {
     "description": "Snackbar after a bulk history removal",
@@ -1274,10 +1181,6 @@
   "@historyRemoved": {
     "description": "Snackbar shown after swiping a single History entry away"
   },
-  "historyRemoveAll": "Remove all",
-  "@historyRemoveAll": {
-    "description": "Label on the History swipe reveal once the swipe is far enough to remove the whole novel from history"
-  },
   "historyRemovedAll": "Removed this novel from history",
   "@historyRemovedAll": {
     "description": "Snackbar shown after a full swipe removed every history entry for a novel"
@@ -1286,17 +1189,17 @@
   "@historyRemoveSheetTitle": {
     "description": "Title of the sheet offering the two removal scopes on a History row"
   },
-  "historyRemoveThisChapter": "Remove this chapter",
+  "historyRemoveThisChapter": "Remove this entry",
   "@historyRemoveThisChapter": {
     "description": "Removes only the visible entry, so the row falls back to the chapter read before it"
   },
-  "historyRemoveThisNovel": "Remove this novel's history",
+  "historyRemoveThisNovel": "Remove all of this novel",
   "@historyRemoveThisNovel": {
     "description": "Removes every history entry for the novel"
   },
-  "historyRowActions": "Remove…",
+  "historyRowActions": "Remove options",
   "@historyRowActions": {
-    "description": "Tooltip on the per-row button that opens the removal sheet. Exists so removal is not swipe-only, which is undiscoverable and fails WCAG 2.5.1 (pointer gestures need a single-pointer alternative)."
+    "description": "Tooltip of the ⋮ menu on a History row."
   },
   "commonUndo": "Undo",
   "@commonUndo": {
@@ -1309,14 +1212,6 @@
   "historyGroupYesterday": "Yesterday",
   "@historyGroupYesterday": {
     "description": "Date-group header on the History feed for entries read yesterday"
-  },
-  "historyGroupThisWeek": "Earlier this week",
-  "@historyGroupThisWeek": {
-    "description": "Date-group header for entries from the past 7 days (excluding today/yesterday)"
-  },
-  "historyGroupEarlier": "Earlier",
-  "@historyGroupEarlier": {
-    "description": "Date-group header for entries older than 7 days"
   },
   "updatesEmptyTitle": "No new chapters",
   "@updatesEmptyTitle": {
@@ -1497,23 +1392,23 @@
   "@cloudflareTitle": {
     "description": "Title of the inline error / sheet shown when a source is gated behind a Cloudflare challenge."
   },
-  "cloudflareBody": "This source is behind a Cloudflare check. Solve it once in your browser, then paste the clearance below to continue.",
+  "cloudflareBody": "This source is behind a Cloudflare check. Pass it once in your own browser, then copy its cf_clearance cookie into the field below — your browser’s User-Agent fills in by itself.",
   "@cloudflareBody": {},
-  "cloudflareSolve": "Solve Cloudflare",
+  "cloudflareSolve": "Verify in browser",
   "@cloudflareSolve": {
     "description": "Button that opens the Cloudflare solve sheet."
   },
   "cloudflareOpenInBrowser": "Open in browser",
   "@cloudflareOpenInBrowser": {},
-  "cloudflareStep1": "1. Open the site in your browser and wait for the \"Just a moment…\" check to finish.",
+  "cloudflareStep1": "1. Open the site in your browser and wait until the \"Just a moment…\" check is done.",
   "@cloudflareStep1": {},
-  "cloudflareStep2": "2. Open DevTools (F12) → Application → Cookies, and copy the value of the cf_clearance cookie.",
+  "cloudflareStep2": "2. Copy the cf_clearance cookie: press F12, open Application → Cookies, pick the site, and copy the value next to cf_clearance.",
   "@cloudflareStep2": {},
-  "cloudflareStep3": "3. Paste the cf_clearance value below. The User-Agent is pre-filled to match the app — only change it if you solved in a browser with a different one.",
+  "cloudflareStep3": "3. Your browser’s User-Agent fills in by itself when you open the site with the button above. You can also leave it empty to use the app’s own (Settings → Advanced).",
   "@cloudflareStep3": {},
   "cloudflareClearanceLabel": "cf_clearance cookie value",
   "@cloudflareClearanceLabel": {},
-  "cloudflareUserAgentLabel": "User-Agent",
+  "cloudflareUserAgentLabel": "Your browser’s User-Agent (optional)",
   "@cloudflareUserAgentLabel": {},
   "cloudflareTest": "Test connection",
   "@cloudflareTest": {},
@@ -1525,7 +1420,7 @@
   "@cloudflareTestStillChallenged": {},
   "cloudflareTestNetworkError": "Couldn't reach the source to test. Check your connection.",
   "@cloudflareTestNetworkError": {},
-  "cloudflareMissingFields": "Paste both the cf_clearance value and the User-Agent.",
+  "cloudflareMissingFields": "Paste the cf_clearance cookie first.",
   "@cloudflareMissingFields": {},
   "cloudflareCouldNotOpen": "Couldn't open a browser on this device.",
   "@cloudflareCouldNotOpen": {},
@@ -1875,8 +1770,6 @@
   },
   "pluginErrorDisable": "Disable source",
   "@pluginErrorDisable": {},
-  "pluginErrorDismiss": "Dismiss",
-  "@pluginErrorDismiss": {},
   "pluginErrorDisabled": "Source disabled. Re-enable it from Browse → Extensions.",
   "@pluginErrorDisabled": {},
   "readerSettingsReadingSection": "Reading",
@@ -2172,11 +2065,7 @@
   "@migrateSourcesInLibrary": {
     "description": "Section header above the source list on Browse > Migrate."
   },
-  "settingsNavSection": "Navigation",
-  "@settingsNavSection": {
-    "description": "Section header for the bottom-navigation settings."
-  },
-  "settingsNavStyle": "Style",
+  "settingsNavStyle": "Navigation style",
   "@settingsNavStyle": {
     "description": "Sub-header above the nav container shape picker."
   },
@@ -2196,7 +2085,7 @@
   "@navStyleFloatingSubtitle": {
     "description": "Explains the floating nav style."
   },
-  "settingsNavLabels": "Labels",
+  "settingsNavLabels": "Navigation labels",
   "@settingsNavLabels": {
     "description": "Sub-header above the nav label-density picker."
   },
@@ -2216,7 +2105,7 @@
   "@navLabelsNone": {
     "description": "Label mode: icons only."
   },
-  "settingsNavTabs": "Tabs",
+  "settingsNavTabs": "Navigation tabs",
   "@settingsNavTabs": {
     "description": "Sub-header above the show/hide tab switches."
   },
@@ -2858,5 +2747,483 @@
   "updatesDismissErrors": "Dismiss",
   "@updatesDismissErrors": {
     "description": "Button on the Updates failures banner: hides it until a different novel fails."
+  },
+  "migrateSameSource": "Same source: find these novels again at their new address",
+  "@migrateSameSource": {
+    "description": "Subtitle on the migrate target list for the novels' own source, used when a site moved its pages."
+  },
+  "globalSearchHasResults": "Has results",
+  "@globalSearchHasResults": {
+    "description": "Filter chip on global search: list only sources that found something."
+  },
+  "globalSearchAllLanguages": "All languages",
+  "@globalSearchAllLanguages": {
+    "description": "Filter chip on global search: search sources in every language."
+  },
+  "globalSearchNothingFound": "No source found “{query}”",
+  "@globalSearchNothingFound": {
+    "description": "Shown when every source finished and none found anything (with the Has results filter on).",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "globalSearchOpenSource": "Search in {source}",
+  "@globalSearchOpenSource": {
+    "description": "Tooltip and screen-reader label on a global-search source header; opens that source searched for the same query.",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginReposRemoved": "Repository removed",
+  "@pluginReposRemoved": {
+    "description": "Toast after removing an extension repository; offers Undo."
+  },
+  "pluginReposRemoveFailed": "Couldn’t remove the repository",
+  "@pluginReposRemoveFailed": {
+    "description": "Error toast when removing a repository fails."
+  },
+  "pluginReposRestoreFailed": "Couldn’t put the repository back",
+  "@pluginReposRestoreFailed": {
+    "description": "Error toast when Undo of a repository removal fails."
+  },
+  "settingsRevokePluginTrustUndoFailed": "Couldn’t restore the source approvals",
+  "@settingsRevokePluginTrustUndoFailed": {
+    "description": "Error toast when Undo of revoking plugin trust fails."
+  },
+  "commonDone": "Done",
+  "@commonDone": {
+    "description": "Closes a sheet whose changes already applied (a live filter)."
+  },
+  "historyCleared": "History cleared",
+  "@historyCleared": {
+    "description": "Toast after clearing all reading history; offers Undo."
+  },
+  "historyClearFailed": "Couldn’t clear your history",
+  "@historyClearFailed": {
+    "description": "Error toast when clearing history fails."
+  },
+  "historyRestoreFailed": "Couldn’t bring your history back",
+  "@historyRestoreFailed": {
+    "description": "Error toast when Undo of clearing history fails."
+  },
+  "settingsRevokePluginTrustFailed": "Couldn’t revoke the source approvals",
+  "@settingsRevokePluginTrustFailed": {
+    "description": "Error toast when revoking plugin trust fails."
+  },
+  "errorSourceUnreachable": "Couldn’t reach this source. Check your connection, or try again later.",
+  "@errorSourceUnreachable": {
+    "description": "A connection was reset, refused, closed or timed out while the device is online (not \"no internet\")."
+  },
+  "migrateFailedLoadTarget": "Couldn’t open this novel on the new source.",
+  "@migrateFailedLoadTarget": {
+    "description": "Migration summary: the novel could not be loaded from the target source."
+  },
+  "migrateFailedApply": "Couldn’t move this novel. Nothing was changed.",
+  "@migrateFailedApply": {
+    "description": "Migration summary: moving the reading state failed and was rolled back."
+  },
+  "timeShortNow": "now",
+  "@timeShortNow": {
+    "description": "Compact \"how long ago\" for under a minute (list rows)."
+  },
+  "timeShortMinutes": "{n}m",
+  "@timeShortMinutes": {
+    "description": "Compact minutes ago, e.g. \"5m\". Arabic uses the short د.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeShortHours": "{n}h",
+  "@timeShortHours": {
+    "description": "Compact hours ago, e.g. \"3h\". Arabic uses the short س.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeShortDays": "{n}d",
+  "@timeShortDays": {
+    "description": "Compact days ago, e.g. \"2d\". Arabic uses the short ي.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeAgo": "{time} ago",
+  "@timeAgo": {
+    "description": "A compact time made into a phrase, e.g. \"Synced 5m ago\".",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "readerChapterCounter": "{current} / {total}",
+  "@readerChapterCounter": {
+    "description": "Reader bottom bar: which chapter of how many, e.g. \"5 / 30\".",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "readerCounterWithProgress": "{counter} · {percent}%",
+  "@readerCounterWithProgress": {
+    "description": "Reader bottom bar: the chapter counter plus how far into it, e.g. \"5 / 30 · 42%\".",
+    "placeholders": {
+      "counter": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryRemovedCount": "{count, plural, one{Removed 1 novel from your library} other{Removed {count} novels from your library}}",
+  "@libraryRemovedCount": {
+    "description": "Undo toast after removing novels from the library in selection mode.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryRemoveFailed": "Couldn’t remove those novels",
+  "@libraryRemoveFailed": {
+    "description": "Error toast when removing novels from the library fails."
+  },
+  "libraryRestoreFailed": "Couldn’t put those novels back",
+  "@libraryRestoreFailed": {
+    "description": "Error toast when Undo of a library removal fails."
+  },
+  "cloudflareUserAgentHint": "Mozilla/5.0 (… your browser …)",
+  "@cloudflareUserAgentHint": {
+    "description": "Hint in the empty User-Agent field on the Cloudflare paste screen."
+  },
+  "cloudflareErrorBody": "This source asks for a quick check in a browser first. Do it once, and the app can open it.",
+  "@cloudflareErrorBody": {
+    "description": "Body of the inline Cloudflare error state (no paste fields on this screen)."
+  },
+  "aboutCopyrightHolder": "© 2026 Waraq contributors",
+  "@aboutCopyrightHolder": {
+    "description": "Copyright line on the About screen."
+  },
+  "localSourceNovelsSection": "Your novels",
+  "@localSourceNovelsSection": {
+    "description": "Header above the list of novels found in the local folder."
+  },
+  "readerSettingsThemeSection": "Theme",
+  "@readerSettingsThemeSection": {
+    "description": "Header above the reader colour presets in reader settings."
+  },
+  "onboardingStorageNone": "No folder chosen yet",
+  "@onboardingStorageNone": {
+    "description": "Title of the storage status card before a folder is picked (not the button label)."
+  },
+  "historyEmptyAction": "Go to Library",
+  "@historyEmptyAction": {
+    "description": "Button on the empty History screen that opens the Library."
+  },
+  "pluginReposTurnOff": "Turn off",
+  "@pluginReposTurnOff": {
+    "description": "Repo menu: stop listing this repository's extensions without removing it."
+  },
+  "pluginReposTurnOn": "Turn on",
+  "@pluginReposTurnOn": {
+    "description": "Repo menu: list this repository's extensions again."
+  },
+  "pluginReposOff": "Off · its extensions are hidden",
+  "@pluginReposOff": {
+    "description": "Subtitle of a repository that is turned off."
+  },
+  "pluginReposToggleFailed": "Couldn’t change the repository",
+  "@pluginReposToggleFailed": {
+    "description": "Toast when turning a repository on/off fails."
+  },
+  "onboardingStorageNextHint": "Choose a folder, or set it up later, to go on.",
+  "@onboardingStorageNextHint": {
+    "description": "Shown above the disabled Next button on the storage step."
+  },
+  "chapterReadMark": "Read",
+  "@chapterReadMark": {
+    "description": "Screen-reader label of the small check before a read chapter's title."
+  },
+  "readerMoreActions": "More actions",
+  "@readerMoreActions": {
+    "description": "Tooltip of the reader top bar overflow menu on phones."
+  },
+  "selectionCount": "{count, plural, one{1 selected} other{{count} selected}}",
+  "@selectionCount": {
+    "description": "Selection-mode title: how many items are picked (any list).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "selectionExit": "Exit selection",
+  "@selectionExit": {
+    "description": "Tooltip of the close button in selection mode."
+  },
+  "selectionSelectAll": "Select all",
+  "@selectionSelectAll": {
+    "description": "Selection-mode action: pick every item."
+  },
+  "selectionSelectNone": "Select none",
+  "@selectionSelectNone": {
+    "description": "Selection-mode action when everything is picked: clear it."
+  },
+  "selectionInvert": "Invert selection",
+  "@selectionInvert": {
+    "description": "Selection-mode overflow: pick the unpicked items instead."
+  },
+  "selectionMore": "More",
+  "@selectionMore": {
+    "description": "Selection bar / overflow: further actions."
+  },
+  "historyRemoveEntries": "Remove entries",
+  "@historyRemoveEntries": {
+    "description": "History selection bar: remove the picked entries only."
+  },
+  "historyRemoveNovels": "Remove novels’ history",
+  "@historyRemoveNovels": {
+    "description": "History selection bar: remove every entry of the picked novels."
+  },
+  "downloadsSectionActive": "In progress",
+  "@downloadsSectionActive": {
+    "description": "Download queue: section of novels with chapters still downloading, waiting or paused."
+  },
+  "downloadsProgress": "{done} of {total, plural, one{{total} chapter} other{{total} chapters}}",
+  "@downloadsProgress": {
+    "description": "Download queue row: chapters of this batch downloaded out of the batch.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "downloadsWaitingProgress": "Waiting · {done} of {total}",
+  "@downloadsWaitingProgress": {
+    "description": "Download queue row: queued behind other work.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "downloadsPausedProgress": "Paused · {done} of {total}",
+  "@downloadsPausedProgress": {
+    "description": "Download queue row: every remaining chapter is paused.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "downloadsActionFailed": "Couldn’t change the download",
+  "@downloadsActionFailed": {
+    "description": "Toast when pausing/resuming/cancelling a novel's downloads fails."
+  },
+  "downloadsNovelCancelled": "Downloads cancelled",
+  "@downloadsNovelCancelled": {
+    "description": "Undo toast after cancelling a novel's remaining downloads."
+  },
+  "historyRemoveFailed": "Couldn’t remove it from your history",
+  "@historyRemoveFailed": {
+    "description": "Toast when removing a History entry or a novel's history fails."
+  },
+  "pluginErrorDisableFailed": "Couldn’t disable the source",
+  "@pluginErrorDisableFailed": {
+    "description": "Toast when turning a failing source off fails."
+  },
+  "duplicateNovelTitle": "Already in your library",
+  "@duplicateNovelTitle": {
+    "description": "Sheet title when adding a novel whose name is already in the library."
+  },
+  "duplicateNovelBody": "“{title}” from {source} is in your library. Bring its reading progress here?",
+  "@duplicateNovelBody": {
+    "description": "Sheet body: the same-named library novel and its source.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateNovelMove": "Move progress here",
+  "@duplicateNovelMove": {
+    "description": "Merge: progress, history and categories move here; the other copy leaves the library."
+  },
+  "duplicateNovelCopy": "Copy progress, keep both",
+  "@duplicateNovelCopy": {
+    "description": "Copy: progress and history copied here; the other copy stays in the library."
+  },
+  "duplicateNovelAddAnyway": "Add anyway",
+  "@duplicateNovelAddAnyway": {
+    "description": "Add without touching the other copy."
+  },
+  "duplicateNovelMoved": "Progress moved from {source}",
+  "@duplicateNovelMoved": {
+    "description": "Toast after moving a same-named novel's progress here.",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateNovelCopied": "Progress copied from {source}",
+  "@duplicateNovelCopied": {
+    "description": "Toast after copying a same-named novel's progress here.",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesPackCount": "{count, plural, one{1 new chapter} other{{count} new chapters}}",
+  "@updatesPackCount": {
+    "description": "A novel's pack in the Updates feed: how many new chapters it holds.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "updatesPackDownload": "Download these chapters",
+  "@updatesPackDownload": {
+    "description": "Tooltip: download every chapter of a pack that is not downloaded yet."
+  },
+  "themeModeSystemShort": "System",
+  "@themeModeSystemShort": {
+    "description": "Theme mode segment: follow the device. One short word."
+  },
+  "colorThemeIndigo": "Indigo",
+  "@colorThemeIndigo": {
+    "description": "Colour theme name (the default)."
+  },
+  "colorThemeMidnight": "Midnight",
+  "@colorThemeMidnight": {
+    "description": "Colour theme name: blue-grey."
+  },
+  "colorThemeTeal": "Teal",
+  "@colorThemeTeal": {
+    "description": "Colour theme name."
+  },
+  "colorThemeRose": "Rose",
+  "@colorThemeRose": {
+    "description": "Colour theme name."
+  },
+  "colorThemeAmber": "Amber",
+  "@colorThemeAmber": {
+    "description": "Colour theme name."
+  },
+  "colorThemeMono": "Mono",
+  "@colorThemeMono": {
+    "description": "Colour theme name: greys only."
+  },
+  "themePureBlack": "Pure black",
+  "@themePureBlack": {
+    "description": "Switch: black pages when the app is dark."
+  },
+  "themePureBlackSubtitle": "Black pages in dark mode, for OLED screens",
+  "webViewBlockedPopup": "Blocked a pop-up from this site",
+  "@webViewBlockedPopup": {
+    "description": "Toast in the in-app browser when a page tries to open a new window (usually an ad)."
+  },
+  "webViewBlockedDownload": "Blocked a download from this site",
+  "@webViewBlockedDownload": {
+    "description": "Toast in the in-app browser when a page tries to download a file (installers, archives)."
+  },
+  "cloudflareUserAgentFromBrowser": "Filled in from your browser",
+  "@cloudflareUserAgentFromBrowser": {
+    "description": "Helper under the User-Agent field when it was read from the browser the site was opened in."
+  },
+  "cloudflareSolveInBrowser": "Solve in your browser",
+  "@cloudflareSolveInBrowser": {
+    "description": "Button on the in-app Cloudflare screen (desktop): switch to passing the check in the user's own browser."
+  },
+  "cloudflareWebViewBlocked": "This site blocks the in-app browser — pass the check in your own browser instead.",
+  "@cloudflareWebViewBlocked": {
+    "description": "Shown on the in-app Cloudflare screen when Cloudflare refuses the embedded browser outright."
+  },
+  "cloudflareUserAgentEmptyHelper": "Left empty, the app’s own User-Agent is used (Settings → Advanced). The cookie works only if it matches the browser that got it.",
+  "@cloudflareUserAgentEmptyHelper": {
+    "description": "Helper under the optional User-Agent field on the manual Cloudflare screen."
+  },
+  "cloudflareWebViewNoCheck": "This site opens here without any check, yet it still refuses the app’s own requests — so there is nothing to pass. The app can’t read this source on this device yet.",
+  "@cloudflareWebViewNoCheck": {
+    "description": "In-app Cloudflare screen: the site loads in the embedded browser with no challenge (no clearance issued) while the app is still challenged."
+  },
+  "cloudflareBadCookie": "That doesn’t look like a cookie value — copy just the value next to cf_clearance.",
+  "@cloudflareBadCookie": {
+    "description": "Toast when the pasted cf_clearance value cannot be stored as a cookie."
+  },
+  "cloudflareWebViewRefused": "This site lets the browser in but still refuses the app’s own requests, even with a fresh pass.",
+  "@cloudflareWebViewRefused": {
+    "description": "In-app Cloudflare screen: the clearance was applied twice and the app was refused both times."
+  },
+  "webViewSaveFailed": "Couldn’t save your sign-in. Try Done again.",
+  "@webViewSaveFailed": {
+    "description": "Toast when saving the cookies from the in-app sign-in browser fails."
+  },
+  "settingsClearedAtNextStart": "Cleared — the last of it goes the next time you open Waraq.",
+  "@settingsClearedAtNextStart": {
+    "description": "Toast: the in-app browser data was still in use; it is deleted at the next start."
+  },
+  "cloudflareCheckLoading": "Still checking: page still loading",
+  "cloudflareCheckChallenge": "Still checking: the Cloudflare check is showing",
+  "cloudflareCheckSite": "Still checking: the site is showing",
+  "cloudflareCheckPass": "pass found",
+  "cloudflareCheckNoPass": "no pass yet",
+  "@cloudflareCheckLoading": {
+    "description": "Status under the in-app Cloudflare hint after it has waited a while: what the last look saw. Joined with the pass part by \" · \"."
+  },
+  "cloudflareCheckError": "Still checking: couldn’t read the page or its cookies ({error})",
+  "@cloudflareCheckError": {
+    "description": "Status line when the last look failed; {error} is technical.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsInUse": "{size} in use",
+  "@settingsInUse": {
+    "description": "How much space something takes, e.g. \"46 MB in use\".",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
   }
 }

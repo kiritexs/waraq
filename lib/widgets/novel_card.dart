@@ -6,10 +6,100 @@
 // In selection mode the card draws a primary-tinted overlay + check
 // mark — invoked by long-press in Library's multi-select.
 
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/spacing.dart';
 import 'novel_cover.dart';
+
+/// Covers are 3:4 (width:height).
+const double kNovelCoverAspect = 3 / 4;
+
+/// Widest a card grows before a grid adds a column, at 1x text.
+const double kNovelCardMaxWidth = 160;
+
+/// How much larger text may widen a card (fewer columns, whole words).
+const double _kMaxWidthGrowth = 1.5;
+
+/// The card's title slot: two lines of the title style at the user's text
+/// size, plus its padding. Fixed, so a one-line title and a two-line one
+/// leave the same cover height — covers in a row line up.
+double novelCardTitleExtent(BuildContext context) {
+  final style = Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
+  // Both scripts in the sample: an Arabic fallback font can set taller
+  // lines than Inter when the style leaves line height to the font.
+  final painter = TextPainter(
+    text: TextSpan(text: 'Ag \u0639\u0631\nAg \u0639\u0631', style: style),
+    textScaler: MediaQuery.textScalerOf(context),
+    textDirection: TextDirection.ltr,
+    maxLines: 2,
+  )..layout();
+  final extent = painter.height + 2 * AppSpacing.sm;
+  painter.dispose();
+  return extent.ceilToDouble();
+}
+
+/// Card width for the user's text size: [base] at 1x, growing with the
+/// text up to 1.5x so a long word at 2x is not broken mid-word.
+double novelCardWidth(
+  BuildContext context, {
+  double base = kNovelCardMaxWidth,
+}) {
+  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+  return base * scale.clamp(1.0, _kMaxWidthGrowth);
+}
+
+/// A grid of [NovelCard]s: as many columns as fit [maxTileWidth], each
+/// tile a 3:4 cover plus a [titleExtent] title slot. Replaces a fixed
+/// `childAspectRatio`, which at 2x text squeezed covers into strips.
+class NovelGridDelegate extends SliverGridDelegate {
+  const NovelGridDelegate({
+    required this.maxTileWidth,
+    required this.titleExtent,
+    this.spacing = AppSpacing.md,
+  });
+
+  /// Builds one for the current text size.
+  factory NovelGridDelegate.of(BuildContext context) => NovelGridDelegate(
+    maxTileWidth: novelCardWidth(context),
+    titleExtent: novelCardTitleExtent(context),
+  );
+
+  final double maxTileWidth;
+  final double titleExtent;
+  final double spacing;
+
+  @override
+  SliverGridLayout getLayout(SliverConstraints constraints) {
+    // Same column rule as SliverGridDelegateWithMaxCrossAxisExtent.
+    final count = math.max(
+      1,
+      (constraints.crossAxisExtent / (maxTileWidth + spacing)).ceil(),
+    );
+    final usable = math.max(
+      0.0,
+      constraints.crossAxisExtent - spacing * (count - 1),
+    );
+    final width = usable / count;
+    final height = width / kNovelCoverAspect + titleExtent;
+    return SliverGridRegularTileLayout(
+      crossAxisCount: count,
+      mainAxisStride: height + spacing,
+      crossAxisStride: width + spacing,
+      childMainAxisExtent: height,
+      childCrossAxisExtent: width,
+      reverseCrossAxis: axisDirectionIsReversed(constraints.crossAxisDirection),
+    );
+  }
+
+  @override
+  bool shouldRelayout(NovelGridDelegate oldDelegate) =>
+      oldDelegate.maxTileWidth != maxTileWidth ||
+      oldDelegate.titleExtent != titleExtent ||
+      oldDelegate.spacing != spacing;
+}
 
 class NovelCard extends StatelessWidget {
   const NovelCard({
@@ -121,16 +211,21 @@ class NovelCard extends StatelessWidget {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.sm,
-              ),
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium,
+            // A fixed two-line slot, so covers in one row share a height
+            // whether their titles take one line or two.
+            SizedBox(
+              height: novelCardTitleExtent(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
               ),
             ),
           ],

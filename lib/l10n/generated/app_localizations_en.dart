@@ -339,30 +339,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chapterActionMarkPreviousRead => 'Mark previous as read';
 
   @override
-  String chapterSelectionTitle(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString selected',
-      one: '1 selected',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get chapterSelectionSelectAll => 'Select all';
-
-  @override
-  String get chapterSelectionInvert => 'Invert selection';
-
-  @override
-  String get chapterSelectionExit => 'Exit selection';
-
-  @override
   String get chapterActionDownload => 'Download';
 
   @override
@@ -435,7 +411,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginReposExplainer =>
-      'Add a GitHub raw URL pointing at an `index.min.json` to pull installable extensions.';
+      'Add a GitHub raw URL pointing at an index.min.json to pull installable extensions.';
 
   @override
   String get pluginReposAddAction => 'Add repo URL';
@@ -471,13 +447,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginReposRemove => 'Remove repository';
-
-  @override
-  String get pluginReposRemoveConfirmTitle => 'Remove this repository?';
-
-  @override
-  String get pluginReposRemoveConfirmBody =>
-      'Extensions you already installed from this repository stay installed — they just won\'t receive updates from here anymore.';
 
   @override
   String get pluginReposEmpty => 'No extension repositories yet.';
@@ -611,7 +580,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearance => 'Appearance';
 
   @override
-  String get settingsAppearanceSubtitle => 'Theme, dark mode, AMOLED';
+  String get settingsAppearanceSubtitle => 'Theme, colours, language';
 
   @override
   String get settingsContent => 'Content';
@@ -660,13 +629,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeModeDark => 'Dark';
-
-  @override
-  String get themeModeAmoled => 'AMOLED Black';
-
-  @override
-  String get themeModeAmoledSubtitle =>
-      'Pure-black surfaces — saves power on OLED displays';
 
   @override
   String get settingsAppearanceThemeSection => 'Theme';
@@ -854,30 +816,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryCategoryAll => 'All';
 
   @override
-  String get librarySelectionClose => 'Close selection';
-
-  @override
-  String librarySelectionCount(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString selected',
-      one: '$countString selected',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get librarySelectionAll => 'Select all';
-
-  @override
-  String get librarySelectionInvert => 'Invert selection';
-
-  @override
   String get librarySelectionRemove => 'Remove from library';
 
   @override
@@ -948,34 +886,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyClearAll => 'Clear history';
 
   @override
-  String get historyClearConfirmTitle => 'Clear reading history?';
-
-  @override
-  String get historyClearConfirmBody =>
-      'This removes every entry from your reading history. Your library and chapter read-state are not affected.';
-
-  @override
   String get historyLoadFailed => 'Couldn\'t load your history.';
 
   @override
   String get historyRemove => 'Remove';
-
-  @override
-  String historySelectedCount(int count) {
-    return '$count selected';
-  }
-
-  @override
-  String get historySelectAll => 'Select all';
-
-  @override
-  String get historySelectNone => 'Clear selection';
-
-  @override
-  String get historyScopeChapters => 'These chapters';
-
-  @override
-  String get historyScopeNovels => 'Their whole novels';
 
   @override
   String historyRemovedCount(int count) {
@@ -992,22 +906,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyRemoved => 'Removed from history';
 
   @override
-  String get historyRemoveAll => 'Remove all';
-
-  @override
   String get historyRemovedAll => 'Removed this novel from history';
 
   @override
   String get historyRemoveSheetTitle => 'Remove from history';
 
   @override
-  String get historyRemoveThisChapter => 'Remove this chapter';
+  String get historyRemoveThisChapter => 'Remove this entry';
 
   @override
-  String get historyRemoveThisNovel => 'Remove this novel\'s history';
+  String get historyRemoveThisNovel => 'Remove all of this novel';
 
   @override
-  String get historyRowActions => 'Remove…';
+  String get historyRowActions => 'Remove options';
 
   @override
   String get commonUndo => 'Undo';
@@ -1017,12 +928,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyGroupYesterday => 'Yesterday';
-
-  @override
-  String get historyGroupThisWeek => 'Earlier this week';
-
-  @override
-  String get historyGroupEarlier => 'Earlier';
 
   @override
   String get updatesEmptyTitle => 'No new chapters';
@@ -1168,31 +1073,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudflareBody =>
-      'This source is behind a Cloudflare check. Solve it once in your browser, then paste the clearance below to continue.';
+      'This source is behind a Cloudflare check. Pass it once in your own browser, then copy its cf_clearance cookie into the field below — your browser’s User-Agent fills in by itself.';
 
   @override
-  String get cloudflareSolve => 'Solve Cloudflare';
+  String get cloudflareSolve => 'Verify in browser';
 
   @override
   String get cloudflareOpenInBrowser => 'Open in browser';
 
   @override
   String get cloudflareStep1 =>
-      '1. Open the site in your browser and wait for the \"Just a moment…\" check to finish.';
+      '1. Open the site in your browser and wait until the \"Just a moment…\" check is done.';
 
   @override
   String get cloudflareStep2 =>
-      '2. Open DevTools (F12) → Application → Cookies, and copy the value of the cf_clearance cookie.';
+      '2. Copy the cf_clearance cookie: press F12, open Application → Cookies, pick the site, and copy the value next to cf_clearance.';
 
   @override
   String get cloudflareStep3 =>
-      '3. Paste the cf_clearance value below. The User-Agent is pre-filled to match the app — only change it if you solved in a browser with a different one.';
+      '3. Your browser’s User-Agent fills in by itself when you open the site with the button above. You can also leave it empty to use the app’s own (Settings → Advanced).';
 
   @override
   String get cloudflareClearanceLabel => 'cf_clearance cookie value';
 
   @override
-  String get cloudflareUserAgentLabel => 'User-Agent';
+  String get cloudflareUserAgentLabel => 'Your browser’s User-Agent (optional)';
 
   @override
   String get cloudflareTest => 'Test connection';
@@ -1212,8 +1117,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t reach the source to test. Check your connection.';
 
   @override
-  String get cloudflareMissingFields =>
-      'Paste both the cf_clearance value and the User-Agent.';
+  String get cloudflareMissingFields => 'Paste the cf_clearance cookie first.';
 
   @override
   String get cloudflareCouldNotOpen =>
@@ -1489,9 +1393,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginErrorDisable => 'Disable source';
-
-  @override
-  String get pluginErrorDismiss => 'Dismiss';
 
   @override
   String get pluginErrorDisabled =>
@@ -2051,10 +1952,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get migrateSourcesInLibrary => 'Sources in your library';
 
   @override
-  String get settingsNavSection => 'Navigation';
-
-  @override
-  String get settingsNavStyle => 'Style';
+  String get settingsNavStyle => 'Navigation style';
 
   @override
   String get navStyleAnchored => 'Anchored';
@@ -2070,7 +1968,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navStyleFloatingSubtitle => 'A pill hovering above the page';
 
   @override
-  String get settingsNavLabels => 'Labels';
+  String get settingsNavLabels => 'Navigation labels';
 
   @override
   String get navLabelsAll => 'All tabs';
@@ -2085,7 +1983,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navLabelsNone => 'No labels';
 
   @override
-  String get settingsNavTabs => 'Tabs';
+  String get settingsNavTabs => 'Navigation tabs';
 
   @override
   String get settingsNavShowUpdates => 'Show Updates';
@@ -2591,4 +2489,393 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updatesDismissErrors => 'Dismiss';
+
+  @override
+  String get migrateSameSource =>
+      'Same source: find these novels again at their new address';
+
+  @override
+  String get globalSearchHasResults => 'Has results';
+
+  @override
+  String get globalSearchAllLanguages => 'All languages';
+
+  @override
+  String globalSearchNothingFound(String query) {
+    return 'No source found “$query”';
+  }
+
+  @override
+  String globalSearchOpenSource(String source) {
+    return 'Search in $source';
+  }
+
+  @override
+  String get pluginReposRemoved => 'Repository removed';
+
+  @override
+  String get pluginReposRemoveFailed => 'Couldn’t remove the repository';
+
+  @override
+  String get pluginReposRestoreFailed => 'Couldn’t put the repository back';
+
+  @override
+  String get settingsRevokePluginTrustUndoFailed =>
+      'Couldn’t restore the source approvals';
+
+  @override
+  String get commonDone => 'Done';
+
+  @override
+  String get historyCleared => 'History cleared';
+
+  @override
+  String get historyClearFailed => 'Couldn’t clear your history';
+
+  @override
+  String get historyRestoreFailed => 'Couldn’t bring your history back';
+
+  @override
+  String get settingsRevokePluginTrustFailed =>
+      'Couldn’t revoke the source approvals';
+
+  @override
+  String get errorSourceUnreachable =>
+      'Couldn’t reach this source. Check your connection, or try again later.';
+
+  @override
+  String get migrateFailedLoadTarget =>
+      'Couldn’t open this novel on the new source.';
+
+  @override
+  String get migrateFailedApply =>
+      'Couldn’t move this novel. Nothing was changed.';
+
+  @override
+  String get timeShortNow => 'now';
+
+  @override
+  String timeShortMinutes(int n) {
+    return '${n}m';
+  }
+
+  @override
+  String timeShortHours(int n) {
+    return '${n}h';
+  }
+
+  @override
+  String timeShortDays(int n) {
+    return '${n}d';
+  }
+
+  @override
+  String timeAgo(String time) {
+    return '$time ago';
+  }
+
+  @override
+  String readerChapterCounter(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String readerCounterWithProgress(String counter, int percent) {
+    return '$counter · $percent%';
+  }
+
+  @override
+  String libraryRemovedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Removed $count novels from your library',
+      one: 'Removed 1 novel from your library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryRemoveFailed => 'Couldn’t remove those novels';
+
+  @override
+  String get libraryRestoreFailed => 'Couldn’t put those novels back';
+
+  @override
+  String get cloudflareUserAgentHint => 'Mozilla/5.0 (… your browser …)';
+
+  @override
+  String get cloudflareErrorBody =>
+      'This source asks for a quick check in a browser first. Do it once, and the app can open it.';
+
+  @override
+  String get aboutCopyrightHolder => '© 2026 Waraq contributors';
+
+  @override
+  String get localSourceNovelsSection => 'Your novels';
+
+  @override
+  String get readerSettingsThemeSection => 'Theme';
+
+  @override
+  String get onboardingStorageNone => 'No folder chosen yet';
+
+  @override
+  String get historyEmptyAction => 'Go to Library';
+
+  @override
+  String get pluginReposTurnOff => 'Turn off';
+
+  @override
+  String get pluginReposTurnOn => 'Turn on';
+
+  @override
+  String get pluginReposOff => 'Off · its extensions are hidden';
+
+  @override
+  String get pluginReposToggleFailed => 'Couldn’t change the repository';
+
+  @override
+  String get onboardingStorageNextHint =>
+      'Choose a folder, or set it up later, to go on.';
+
+  @override
+  String get chapterReadMark => 'Read';
+
+  @override
+  String get readerMoreActions => 'More actions';
+
+  @override
+  String selectionCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString selected',
+      one: '1 selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get selectionExit => 'Exit selection';
+
+  @override
+  String get selectionSelectAll => 'Select all';
+
+  @override
+  String get selectionSelectNone => 'Select none';
+
+  @override
+  String get selectionInvert => 'Invert selection';
+
+  @override
+  String get selectionMore => 'More';
+
+  @override
+  String get historyRemoveEntries => 'Remove entries';
+
+  @override
+  String get historyRemoveNovels => 'Remove novels’ history';
+
+  @override
+  String get downloadsSectionActive => 'In progress';
+
+  @override
+  String downloadsProgress(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$totalString chapters',
+      one: '$totalString chapter',
+    );
+    return '$doneString of $_temp0';
+  }
+
+  @override
+  String downloadsWaitingProgress(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Waiting · $doneString of $totalString';
+  }
+
+  @override
+  String downloadsPausedProgress(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Paused · $doneString of $totalString';
+  }
+
+  @override
+  String get downloadsActionFailed => 'Couldn’t change the download';
+
+  @override
+  String get downloadsNovelCancelled => 'Downloads cancelled';
+
+  @override
+  String get historyRemoveFailed => 'Couldn’t remove it from your history';
+
+  @override
+  String get pluginErrorDisableFailed => 'Couldn’t disable the source';
+
+  @override
+  String get duplicateNovelTitle => 'Already in your library';
+
+  @override
+  String duplicateNovelBody(String title, String source) {
+    return '“$title” from $source is in your library. Bring its reading progress here?';
+  }
+
+  @override
+  String get duplicateNovelMove => 'Move progress here';
+
+  @override
+  String get duplicateNovelCopy => 'Copy progress, keep both';
+
+  @override
+  String get duplicateNovelAddAnyway => 'Add anyway';
+
+  @override
+  String duplicateNovelMoved(String source) {
+    return 'Progress moved from $source';
+  }
+
+  @override
+  String duplicateNovelCopied(String source) {
+    return 'Progress copied from $source';
+  }
+
+  @override
+  String updatesPackCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString new chapters',
+      one: '1 new chapter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get updatesPackDownload => 'Download these chapters';
+
+  @override
+  String get themeModeSystemShort => 'System';
+
+  @override
+  String get colorThemeIndigo => 'Indigo';
+
+  @override
+  String get colorThemeMidnight => 'Midnight';
+
+  @override
+  String get colorThemeTeal => 'Teal';
+
+  @override
+  String get colorThemeRose => 'Rose';
+
+  @override
+  String get colorThemeAmber => 'Amber';
+
+  @override
+  String get colorThemeMono => 'Mono';
+
+  @override
+  String get themePureBlack => 'Pure black';
+
+  @override
+  String get themePureBlackSubtitle =>
+      'Black pages in dark mode, for OLED screens';
+
+  @override
+  String get webViewBlockedPopup => 'Blocked a pop-up from this site';
+
+  @override
+  String get webViewBlockedDownload => 'Blocked a download from this site';
+
+  @override
+  String get cloudflareUserAgentFromBrowser => 'Filled in from your browser';
+
+  @override
+  String get cloudflareSolveInBrowser => 'Solve in your browser';
+
+  @override
+  String get cloudflareWebViewBlocked =>
+      'This site blocks the in-app browser — pass the check in your own browser instead.';
+
+  @override
+  String get cloudflareUserAgentEmptyHelper =>
+      'Left empty, the app’s own User-Agent is used (Settings → Advanced). The cookie works only if it matches the browser that got it.';
+
+  @override
+  String get cloudflareWebViewNoCheck =>
+      'This site opens here without any check, yet it still refuses the app’s own requests — so there is nothing to pass. The app can’t read this source on this device yet.';
+
+  @override
+  String get cloudflareBadCookie =>
+      'That doesn’t look like a cookie value — copy just the value next to cf_clearance.';
+
+  @override
+  String get cloudflareWebViewRefused =>
+      'This site lets the browser in but still refuses the app’s own requests, even with a fresh pass.';
+
+  @override
+  String get webViewSaveFailed => 'Couldn’t save your sign-in. Try Done again.';
+
+  @override
+  String get settingsClearedAtNextStart =>
+      'Cleared — the last of it goes the next time you open Waraq.';
+
+  @override
+  String get cloudflareCheckLoading => 'Still checking: page still loading';
+
+  @override
+  String get cloudflareCheckChallenge =>
+      'Still checking: the Cloudflare check is showing';
+
+  @override
+  String get cloudflareCheckSite => 'Still checking: the site is showing';
+
+  @override
+  String get cloudflareCheckPass => 'pass found';
+
+  @override
+  String get cloudflareCheckNoPass => 'no pass yet';
+
+  @override
+  String cloudflareCheckError(String error) {
+    return 'Still checking: couldn’t read the page or its cookies ($error)';
+  }
+
+  @override
+  String settingsInUse(String size) {
+    return '$size in use';
+  }
 }

@@ -58,6 +58,12 @@ dependencies:
   # ─── Internationalization ────────────────────────────────────────
   intl: any
 
+  # ─── Time ─────────────────────────────────────────────────────────
+  # `clock.now()` instead of `DateTime.now()` where a deadline must follow
+  # fake time in widget tests (toast lifetimes). Already in the tree via
+  # flutter_test; declared because lib/ imports it.
+  clock: ^1.1.2
+
   # ─── Local prefs (small key-value, app config) ───────────────────
   shared_preferences: ^2.3.3
 

@@ -23,25 +23,25 @@ import '../network/user_agent.dart';
 import '../security/app_lock_service.dart';
 import 'nav_preferences.dart';
 import 'update_preferences.dart';
+import '../theme/app_color_theme.dart';
 import '../theme/theme_tokens.dart';
 
-/// User-selectable app theme mode. Maps to a `ThemeMode` + a choice of
-/// `darkTheme` builder via [resolveThemeMode]:
-///   - light  → ThemeMode.light + buildLightTheme
-///   - dark   → ThemeMode.dark  + buildDarkTheme
-///   - amoled → ThemeMode.dark  + buildAmoledTheme (pure-black surfaces)
-///   - system → ThemeMode.system + buildDarkTheme
+/// User-selectable app theme mode, mapped to a `ThemeMode` by
+/// [resolveThemeMode]. The colours are a separate setting,
+/// `AppThemeChoice` (theme + pure black).
+///
+/// Pure black used to be a fourth mode, stored as `amoled`; it now reads
+/// as [dark] here and as the pure-black switch there.
 enum AppThemeMode {
   light,
   dark,
-  amoled,
   system;
 
   static AppThemeMode fromKey(String? raw) {
     return switch (raw) {
       'light' => AppThemeMode.light,
-      'dark' => AppThemeMode.dark,
-      'amoled' => AppThemeMode.amoled,
+      // Pure black was a mode before the dark styles; still dark.
+      'dark' || 'amoled' => AppThemeMode.dark,
       _ => AppThemeMode.system,
     };
   }
@@ -195,8 +195,11 @@ enum ReaderTextWidth {
   ///
   /// [fontSize] is the size the text is actually drawn at — after the
   /// system text scale — so "70 characters" means 70 of the glyphs on
-  /// screen. A glyph averages about half an em across, the usual
-  /// typographic estimate for body text in Latin and Arabic alike.
+  /// screen. [glyphEm] is how wide one of them is, as a fraction of the
+  /// font size: the reader measures it from the chapter's own text in its
+  /// own font (Arabic runs narrower than Latin, so a fixed half-em gave
+  /// Arabic chapters ~95 characters on a "70" line); half an em is the
+  /// fallback estimate.
   ///
   /// The column allows for the NORMAL margin, whatever margin is chosen,
   /// so the line holds about [charsPerLine] characters at the default
@@ -206,10 +209,13 @@ enum ReaderTextWidth {
   /// centred column bigger and the text stayed exactly where it was.
   /// At 18 sp `normal` comes to 686 px — where the old fixed 720 px cap
   /// sat.
-  double maxColumnWidth({required double fontSize}) {
+  double maxColumnWidth({
+    required double fontSize,
+    double glyphEm = kReaderGlyphEm,
+  }) {
     final chars = charsPerLine;
     if (chars == null) return double.infinity;
-    return chars * fontSize * kReaderGlyphEm + 2 * ReaderMargin.normal.marginPx;
+    return chars * fontSize * glyphEm + 2 * ReaderMargin.normal.marginPx;
   }
 }
 
@@ -323,8 +329,21 @@ enum DownloadCheckFrequency {
 class AppSettingKeys {
   AppSettingKeys._();
 
-  /// Stored as `AppThemeMode.key` (`light` / `dark` / `amoled` / `system`).
+  /// Stored as `AppThemeMode.key` (`light` / `dark` / `system`); older
+  /// builds also wrote `amoled`, which reads as `dark` + pure black.
   static const String themeMode = 'app_theme_mode';
+
+  /// Stored as `AppColorTheme.key`. Unset → indigo, or what an older
+  /// [legacyDarkStyle] row says.
+  static const String colorTheme = 'app_color_theme';
+
+  /// `true` / `false`. Unset → on only if an older build stored pure black
+  /// ([legacyDarkStyle] `black`, or [themeMode] `amoled`).
+  static const String pureBlack = 'app_pure_black';
+
+  /// A short-lived dark-only picker (warm / graphite / midnight / black);
+  /// read, never written.
+  static const String legacyDarkStyle = 'app_dark_style';
 
   /// Boolean — `"true"` shows 18+ plugins in Sources / Extensions /
   /// Available; anything else (including absence) hides them. Default
@@ -544,6 +563,11 @@ class AppSettingKeys {
   /// it is.
   static const String hideInLibraryResults = 'browse_hide_in_library';
 
+  /// Boolean — global search lists only the sources that found something
+  /// (Mihon's "Has results" chip). Default OFF.
+  static const String globalSearchOnlyWithResults =
+      'global_search_only_results';
+
   /// JSON object of `sourceId -> ISO-8601 timestamp` for sources whose
   /// every library novel failed on the last refresh. Sources that
   /// answered are removed from the map rather than stamped with a
@@ -660,11 +684,65 @@ class AppSettingsService {
     return AppThemeMode.fromKey(await get(AppSettingKeys.themeMode));
   }
 
-  Future<void> setThemeMode(AppThemeMode mode) =>
-      set(AppSettingKeys.themeMode, mode.key);
+  /// Overwriting a stored pure-black mode (`amoled`, from before the
+  /// pure-black switch) first turns the switch on, so choosing System or
+  /// Dark does not quietly drop the black.
+  Future<void> setThemeMode(AppThemeMode mode) => _db.transaction(() async {
+    if (await get(AppSettingKeys.themeMode) == 'amoled' &&
+        await get(AppSettingKeys.pureBlack) == null) {
+      await set(AppSettingKeys.pureBlack, 'true');
+    }
+    await set(AppSettingKeys.themeMode, mode.key);
+  });
 
   Stream<AppThemeMode> watchThemeMode() {
     return watch(AppSettingKeys.themeMode).map(AppThemeMode.fromKey);
+  }
+
+  Future<void> setColorTheme(AppColorTheme theme) =>
+      set(AppSettingKeys.colorTheme, theme.key);
+
+  Future<void> setPureBlack(bool on) =>
+      set(AppSettingKeys.pureBlack, on ? 'true' : 'false');
+
+  static const _themeChoiceKeys = [
+    AppSettingKeys.colorTheme,
+    AppSettingKeys.pureBlack,
+    AppSettingKeys.legacyDarkStyle,
+    AppSettingKeys.themeMode,
+  ];
+
+  static AppThemeChoice _themeChoiceOf(List<AppSettingEntity> rows) {
+    String? valueOf(String key) {
+      for (final r in rows) {
+        if (r.key == key) return r.value;
+      }
+      return null;
+    }
+
+    return AppThemeChoice.fromStored(
+      theme: valueOf(AppSettingKeys.colorTheme),
+      pureBlack: valueOf(AppSettingKeys.pureBlack),
+      legacyDarkStyle: valueOf(AppSettingKeys.legacyDarkStyle),
+      legacyThemeMode: valueOf(AppSettingKeys.themeMode),
+    );
+  }
+
+  /// One read of [watchThemeChoice]'s value.
+  Future<AppThemeChoice> getThemeChoice() async => _themeChoiceOf(
+    await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.isIn(_themeChoiceKeys))).get(),
+  );
+
+  /// The colour theme and the pure-black switch, older stored shapes
+  /// included (see [AppThemeChoice.fromStored]). All their rows are
+  /// watched in one query, so the value never passes through a wrong
+  /// one in between.
+  Stream<AppThemeChoice> watchThemeChoice() {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.isIn(_themeChoiceKeys));
+    return query.watch().map(_themeChoiceOf).distinct();
   }
 
   /// Default OFF — anything other than the literal `"true"` is treated
@@ -1172,6 +1250,12 @@ class AppSettingsService {
   Stream<bool> watchHideInLibraryResults() =>
       _watchBool(AppSettingKeys.hideInLibraryResults, orElse: false);
 
+  Future<void> setGlobalSearchOnlyWithResults(bool v) =>
+      _setBool(AppSettingKeys.globalSearchOnlyWithResults, v);
+
+  Stream<bool> watchGlobalSearchOnlyWithResults() =>
+      _watchBool(AppSettingKeys.globalSearchOnlyWithResults, orElse: false);
+
   // ─── Security ──────────────────────────────────────────────────────
 
   Future<AppLockMode> getAppLockMode() async =>
@@ -1513,6 +1597,11 @@ final appThemeModeProvider = StreamProvider<AppThemeMode>((ref) {
   return ref.watch(appSettingsServiceProvider).watchThemeMode();
 });
 
+/// The colour theme and the pure-black switch.
+final appThemeChoiceProvider = StreamProvider<AppThemeChoice>((ref) {
+  return ref.watch(appSettingsServiceProvider).watchThemeChoice();
+});
+
 /// Reactive "Show NSFW sources" boolean. Browse-side filters
 /// `ref.watch(...)` this and exclude `isNsfw == true` rows when the
 /// value resolves to `false` (the default).
@@ -1742,6 +1831,13 @@ final hideInLibraryResultsProvider = StreamProvider<bool>((ref) {
   return ref.watch(appSettingsServiceProvider).watchHideInLibraryResults();
 });
 
+/// Global search lists only sources with results. Default OFF.
+final globalSearchOnlyWithResultsProvider = StreamProvider<bool>((ref) {
+  return ref
+      .watch(appSettingsServiceProvider)
+      .watchGlobalSearchOnlyWithResults();
+});
+
 /// When the app should demand authentication again. Default never.
 final appLockModeProvider = StreamProvider<AppLockMode>((ref) {
   return ref.watch(appSettingsServiceProvider).watchAppLockMode();
@@ -1865,19 +1961,9 @@ final libraryDownloadBadgeProvider = StreamProvider<bool>((ref) {
   );
 }
 
-/// Resolves the user's [AppThemeMode] selection into the
-/// `MaterialApp` knobs. Returns `(materialMode, useAmoledDark)` so the
-/// caller can pick the right `darkTheme` builder.
-({ThemeMode materialMode, bool useAmoledDark}) resolveThemeMode(
-  AppThemeMode mode,
-) {
-  return switch (mode) {
-    AppThemeMode.light => (materialMode: ThemeMode.light, useAmoledDark: false),
-    AppThemeMode.dark => (materialMode: ThemeMode.dark, useAmoledDark: false),
-    AppThemeMode.amoled => (materialMode: ThemeMode.dark, useAmoledDark: true),
-    AppThemeMode.system => (
-      materialMode: ThemeMode.system,
-      useAmoledDark: false,
-    ),
-  };
-}
+/// The `MaterialApp.themeMode` for the user's [AppThemeMode].
+ThemeMode resolveThemeMode(AppThemeMode mode) => switch (mode) {
+  AppThemeMode.light => ThemeMode.light,
+  AppThemeMode.dark => ThemeMode.dark,
+  AppThemeMode.system => ThemeMode.system,
+};

@@ -48,16 +48,26 @@ class AppPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: scheme.outlineVariant, width: 0.6),
       ),
-      child: Padding(
-        padding: padding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) sep,
-              children[i],
-            ],
-          ],
+      // Clipped, with a transparent surface of its own: a row's tap
+      // ripple (ListTile, InkWell) draws on this, inside the rounded card,
+      // rather than on the page beneath the panel's colour — where it
+      // never showed.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: padding,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) sep,
+                  children[i],
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -81,6 +91,7 @@ class AppListRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.destructive = false,
+    this.selected = false,
   }) : assert(
          leadingIcon == null || leading == null,
          'Pass either leadingIcon or leading, not both.',
@@ -98,72 +109,95 @@ class AppListRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool destructive;
 
+  /// The row whose page is open beside the list (Settings on a wide
+  /// window): tinted, and announced as selected.
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final titleColor = destructive ? scheme.error : scheme.onSurface;
     final iconColor = destructive ? scheme.error : scheme.onSurfaceVariant;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: 14,
-        ),
-        child: Row(
-          children: [
-            if (leading != null) ...[
-              leading!,
-              const SizedBox(width: 14),
-            ] else if (leadingIcon != null) ...[
-              Icon(leadingIcon, size: 18, color: iconColor),
-              const SizedBox(width: 14),
-            ],
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: text.bodyLarge?.copyWith(
-                      color: titleColor,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: selected ? AppTints.selected(scheme) : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: 14,
             ),
-            if (trailing != null) ...[const SizedBox(width: 12), trailing!],
-          ],
+            child: Row(
+              children: [
+                if (leading != null) ...[
+                  leading!,
+                  const SizedBox(width: 14),
+                ] else if (leadingIcon != null) ...[
+                  Icon(leadingIcon, size: 18, color: iconColor),
+                  const SizedBox(width: 14),
+                ],
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: text.bodyLarge?.copyWith(
+                          color: titleColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// A small all-caps wide-tracked label above an [AppPanel].
-/// Matches the convention Notion / Linear use in settings panes —
-/// signals "this is a section heading" without using a heavy bar.
+/// A small label above an [AppPanel] that signals "this is a section
+/// heading" without a heavy bar (the convention Notion / Linear use).
+///
+/// Latin text: all-caps, wide-tracked. Arabic text gets neither — it has
+/// no capitals, and letter-spacing pulls its joined letters apart — and
+/// one size up, since the caption size made Arabic headers the smallest
+/// text on the screen.
 class AppSectionHeader extends StatelessWidget {
-  const AppSectionHeader(this.label, {super.key});
+  const AppSectionHeader(this.label, {super.key, this.trailing});
 
   final String label;
+
+  /// An action that belongs to the section — "Update all" beside the
+  /// updates header — aligned with the label.
+  final Widget? trailing;
+
+  static final RegExp _arabicScript = RegExp(
+    '[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]',
+  );
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final arabic = _arabicScript.hasMatch(label);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -171,13 +205,25 @@ class AppSectionHeader extends StatelessWidget {
         AppSpacing.lg,
         AppSpacing.sm,
       ),
-      child: Text(
-        label.toUpperCase(),
-        style: text.labelSmall?.copyWith(
-          color: scheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.2,
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                // design-lint: ignore the caption style capitalises Latin
+                // labels; Arabic has no case and is left as written.
+                arabic ? label : label.toUpperCase(),
+                style: (arabic ? text.labelMedium : text.labelSmall)?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: arabic ? 0 : 1.2,
+                ),
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
       ),
     );
   }

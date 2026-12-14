@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../platform/platform_style.dart';
 import 'app_palette.dart';
+import 'app_color_theme.dart';
 import 'app_typography.dart';
 import 'theme_tokens.dart';
 
@@ -28,34 +29,18 @@ import 'theme_tokens.dart';
 // also handed to ThemeData so `Theme.of(context).platform` — which every
 // adaptive widget branches on — stays consistent with it. Defaults to the
 // real running platform; tests pass it explicitly.
-ThemeData buildLightTheme({TargetPlatform? platform}) =>
-    _build(AppPalette.light(), platform: platform);
-ThemeData buildDarkTheme({TargetPlatform? platform}) =>
-    _build(AppPalette.dark(), platform: platform);
+ThemeData buildLightTheme({
+  AppColorTheme theme = AppColorTheme.fallback,
+  TargetPlatform? platform,
+}) => _build(AppPalette.light(theme), platform: platform);
 
-/// AMOLED variant — dark scheme with pure-black surfaces. Saves OLED
-/// power; the indigo accent still pops against absolute black.
-///
-/// We build the AMOLED ColorScheme FIRST and feed it through `_build`,
-/// rather than `copyWith`-ing a finished dark theme. `_build` bakes the
-/// scheme's `surface` into the AppBar / canvas / nav / sheet / dialog
-/// component themes at construction time; copyWith-ing only the
-/// top-level colorScheme afterwards left those chrome surfaces at the
-/// dark grey, so the AppBar band wasn't actually black.
-ThemeData buildAmoledTheme({TargetPlatform? platform}) {
-  final dark = AppPalette.dark();
-  final amoled = dark.copyWith(
-    surface: Colors.black,
-    surfaceContainerLowest: Colors.black,
-    surfaceContainerLow: Colors.black,
-    surfaceContainer: Colors.black,
-    // Slight lift on the highest container so cards/sheets still float
-    // visibly against pure black backgrounds.
-    surfaceContainerHigh: const Color(0xFF0A0A0A),
-    surfaceContainerHighest: const Color(0xFF0A0A0A),
-  );
-  return _build(amoled, platform: platform);
-}
+/// The dark theme of [theme]; [pureBlack] swaps its surfaces for black.
+/// Every theme shares the component themes — only colours differ.
+ThemeData buildDarkTheme({
+  AppColorTheme theme = AppColorTheme.fallback,
+  bool pureBlack = false,
+  TargetPlatform? platform,
+}) => _build(AppPalette.dark(theme, pureBlack), platform: platform);
 
 ThemeData _build(ColorScheme scheme, {TargetPlatform? platform}) {
   final resolved = platform ?? stylePlatform;
@@ -185,12 +170,28 @@ ThemeData _build(ColorScheme scheme, {TargetPlatform? platform}) {
     ),
 
     // ─── Switches / chips / list tiles ───────────────────────────
+    // Off = an outlined track with a muted thumb, both `onSurfaceVariant`
+    // (~4.9:1 on the light panel, ~8:1 in dark). The hairline `outline` /
+    // `outlineVariant` it used before measured 1.1-1.4:1 — an "off"
+    // switch looked disabled, below WCAG's 3:1 for a control.
     switchTheme: SwitchThemeData(
+      // Disabled first, on M3's values, so a disabled switch never reads
+      // as an enabled "off" one now that "off" is clearly visible.
       thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return states.contains(WidgetState.selected)
+              ? scheme.surface
+              : scheme.onSurface.withValues(alpha: 0.38);
+        }
         if (states.contains(WidgetState.selected)) return scheme.onPrimary;
-        return scheme.outline;
+        return scheme.onSurfaceVariant;
       }),
       trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return states.contains(WidgetState.selected)
+              ? scheme.onSurface.withValues(alpha: 0.12)
+              : scheme.surfaceContainerLow;
+        }
         if (states.contains(WidgetState.selected)) return scheme.primary;
         return scheme.surfaceContainerLow;
       }),
@@ -198,7 +199,10 @@ ThemeData _build(ColorScheme scheme, {TargetPlatform? platform}) {
         if (states.contains(WidgetState.selected)) {
           return Colors.transparent;
         }
-        return scheme.outlineVariant;
+        if (states.contains(WidgetState.disabled)) {
+          return scheme.onSurface.withValues(alpha: 0.12);
+        }
+        return scheme.onSurfaceVariant;
       }),
     ),
     chipTheme: ChipThemeData(

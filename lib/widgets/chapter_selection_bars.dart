@@ -1,68 +1,12 @@
-// The selection-mode bars of a chapter list — Novel Details and Updates
-// select the same thing (chapters) and act on it the same way, so they
-// share one top bar and one action bar.
-//
-// The top bar is slim: exit, count, and Select all / Invert in the
-// overflow. The actions live in a BottomAppBar, where they fit on a phone
-// without crowding the title.
+// The chapter actions of a selection — Novel Details and Updates select
+// the same thing (chapters) and act on it the same way. Built on the
+// app-wide selection bars (`app_selection_bar.dart`), which every
+// selecting list shares; the top bar is `AppSelectionTopBar` directly.
 
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
-
-/// Selection-mode app bar for a chapter list.
-class ChapterSelectionAppBar extends StatelessWidget
-    implements PreferredSizeWidget {
-  const ChapterSelectionAppBar({
-    super.key,
-    required this.count,
-    required this.onExit,
-    required this.onSelectAll,
-    required this.onInvert,
-  });
-
-  final int count;
-  final VoidCallback onExit;
-  final VoidCallback onSelectAll;
-  final VoidCallback onInvert;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    return AppBar(
-      leading: IconButton(
-        icon: const Icon(Icons.close),
-        tooltip: t.chapterSelectionExit,
-        onPressed: onExit,
-      ),
-      title: Text(t.chapterSelectionTitle(count)),
-      actions: [
-        PopupMenuButton<_Overflow>(
-          icon: const Icon(Icons.more_vert),
-          onSelected: (action) => switch (action) {
-            _Overflow.selectAll => onSelectAll(),
-            _Overflow.invert => onInvert(),
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              value: _Overflow.selectAll,
-              child: Text(t.chapterSelectionSelectAll),
-            ),
-            PopupMenuItem(
-              value: _Overflow.invert,
-              child: Text(t.chapterSelectionInvert),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-enum _Overflow { selectAll, invert }
+import 'app_selection_bar.dart';
 
 /// A row's place in a selection, as a glyph: filled check when selected,
 /// an empty circle when not. The row's tint alone was about 1.03:1 against
@@ -126,51 +70,49 @@ class ChapterSelectionActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return BottomAppBar(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          IconButton(
-            icon: const Icon(Icons.check_circle_outline),
-            tooltip: t.chapterActionMarkRead,
-            onPressed: onMarkRead,
+    // Most used first. On Novel Details the fifth (mark previous) puts
+    // Mark unread and it under More; Updates fits all four.
+    return AppSelectionBar(
+      actions: [
+        AppSelectionAction(
+          icon: Icons.check_circle_outline,
+          label: t.chapterActionMarkRead,
+          onPressed: onMarkRead,
+        ),
+        if (allDownloaded)
+          AppSelectionAction(
+            icon: Icons.delete_outline,
+            label: t.chapterDownloadRemove,
+            onPressed: onRemoveDownloads,
+            destructive: true,
+          )
+        else
+          AppSelectionAction(
+            icon: Icons.download_outlined,
+            label: t.chapterActionDownload,
+            onPressed: onDownload,
           ),
-          IconButton(
-            icon: const Icon(Icons.visibility_off_outlined),
-            tooltip: t.chapterActionMarkUnread,
-            onPressed: onMarkUnread,
+        AppSelectionAction(
+          icon: allBookmarked
+              ? Icons.bookmark_remove_outlined
+              : Icons.bookmark_add_outlined,
+          label: allBookmarked
+              ? t.chapterActionUnbookmark
+              : t.chapterActionBookmark,
+          onPressed: () => onBookmark(!allBookmarked),
+        ),
+        AppSelectionAction(
+          icon: Icons.visibility_off_outlined,
+          label: t.chapterActionMarkUnread,
+          onPressed: onMarkUnread,
+        ),
+        if (showMarkPrevious)
+          AppSelectionAction(
+            icon: Icons.checklist_outlined,
+            label: t.chapterActionMarkPreviousRead,
+            onPressed: onMarkPrevious,
           ),
-          IconButton(
-            icon: Icon(
-              allBookmarked
-                  ? Icons.bookmark_remove_outlined
-                  : Icons.bookmark_add_outlined,
-            ),
-            tooltip: allBookmarked
-                ? t.chapterActionUnbookmark
-                : t.chapterActionBookmark,
-            onPressed: () => onBookmark(!allBookmarked),
-          ),
-          if (showMarkPrevious)
-            IconButton(
-              icon: const Icon(Icons.checklist_outlined),
-              tooltip: t.chapterActionMarkPreviousRead,
-              onPressed: onMarkPrevious,
-            ),
-          if (allDownloaded)
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: t.chapterDownloadRemove,
-              onPressed: onRemoveDownloads,
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.download_outlined),
-              tooltip: t.chapterActionDownload,
-              onPressed: onDownload,
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
