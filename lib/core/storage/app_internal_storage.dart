@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
-// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
+// License: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Where app-INTERNAL files live — the database, the cookie jar, cached
 // covers and plugin icons — and the one-time move that gets them out of

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
-// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
+// License: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 import 'package:flutter/widgets.dart' show TextDirection;
 import 'package:flutter_test/flutter_test.dart';

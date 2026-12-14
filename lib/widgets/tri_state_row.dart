@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
-// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
+// License: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // One tri-state choice as a single tappable row: ignored / included /
 // excluded. Shared by the library filter sheet and the category pickers

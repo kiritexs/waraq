@@ -4928,16 +4928,16 @@ abstract class AppLocalizations {
   /// **'{size} in use'**
   String settingsInUse(String size);
 
-  /// The name of the app's licence, shown on About. Source-available: the code can be read, but it is not open source.
+  /// The name of the app's license, shown on About. Source-available: the code can be read, but it is not open source.
   ///
   /// In en, this message translates to:
   /// **'Waraq Source-Available License'**
   String get aboutLicenseName;
 
-  /// About row that opens the licences of the libraries and code the app uses.
+  /// About row that opens the licenses of the libraries and code the app uses.
   ///
   /// In en, this message translates to:
-  /// **'Open-source licences'**
+  /// **'Open-source licenses'**
   String get aboutOpenSourceLicenses;
 
   /// No description provided for @aboutOpenSourceLicensesSubtitle.

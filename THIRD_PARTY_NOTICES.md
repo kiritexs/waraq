@@ -1,7 +1,7 @@
 # Third-party notices
 
 Waraq's own code is under [LICENSE](LICENSE). Everything below belongs
-to its owners and keeps its own terms; Waraq's licence doesn't change
+to its owners and keeps its own terms; Waraq's license doesn't change
 them.
 
 ## Novels and plugins
@@ -9,12 +9,12 @@ them.
 | What | Notes |
 |---|---|
 | Novels, chapters, covers | Belong to their authors and the sites that publish them. Fetched at run time by the plugins the user installs; Waraq ships none |
-| Plugins and plugin repositories | Written by other people, each under its own licence. Users can add any repository they choose |
-| Hibr, Waraq's own plugin repository | Under Waraq's licence. The parts of its plugins ported from LNReader's plugins keep LNReader's MIT notice (© 2021 Rajarshee Chatterjee); the sites' icons and logos belong to those sites |
+| Plugins and plugin repositories | Written by other people, each under its own license. Users can add any repository they choose |
+| Hibr, Waraq's own plugin repository | Under Waraq's license. The parts of its plugins ported from LNReader's plugins keep LNReader's MIT notice (© 2021 Rajarshee Chatterjee); the sites' icons and logos belong to those sites |
 
 ## Code from other projects
 
-| What | From | Licence |
+| What | From | License |
 |---|---|---|
 | `lib/core/utils/chapter_number.dart`: a port of `ChapterRecognition` | [Mihon](https://github.com/mihonapp/mihon) | Apache-2.0. Translated from Kotlin to Dart and changed for Waraq |
 | `lib/core/utils/fetch_interval.dart`: a port of `FetchInterval` | Mihon | Apache-2.0, as above |
@@ -54,20 +54,20 @@ SIL Open Font License 1.1.
 
 ## Built into the app
 
-| What | Licence |
+| What | License |
 |---|---|
 | QuickJS, the JavaScript engine that runs plugins (through `flutter_qjs`) | MIT |
 | SQLite (through `sqlite3_flutter_libs`) | Public domain |
-| Microsoft Edge WebView2 loader (Windows, through `flutter_inappwebview`) | Microsoft's WebView2 SDK licence (BSD-style). The WebView2 runtime itself is part of Windows and not shipped with Waraq |
-| The Windows installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) | Inno Setup licence |
+| Microsoft Edge WebView2 loader (Windows, through `flutter_inappwebview`) | Microsoft's WebView2 SDK license (BSD-style). The WebView2 runtime itself is part of Windows and not shipped with Waraq |
+| The Windows installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) | Inno Setup license |
 
 ## Flutter and Dart packages
 
-Each keeps its own licence; see `pubspec.yaml` and each package's page on
-[pub.dev](https://pub.dev). In the app, About → Open-source licences shows
-the full text of every package's licence and Mihon's notice.
+Each keeps its own license; see `pubspec.yaml` and each package's page on
+[pub.dev](https://pub.dev). In the app, About → Open-source licenses shows
+the full text of every package's license and Mihon's notice.
 
-| Package | Licence |
+| Package | License |
 |---|---|
 | Flutter SDK, `material_ui`, `cupertino_ui`, `flutter_localizations`, `intl`, `http`, `path`, `path_provider`, `shared_preferences`, `url_launcher`, `go_router`, `google_fonts`, `crypto`, `json_annotation`, `local_auth`, `battery_plus`, `wakelock_plus` | BSD-3-Clause |
 | `flutter_local_notifications`, `saf_stream`, `saf_util` | BSD-3-Clause |

@@ -3228,11 +3228,11 @@
   },
   "aboutLicenseName": "Waraq Source-Available License",
   "@aboutLicenseName": {
-    "description": "The name of the app's licence, shown on About. Source-available: the code can be read, but it is not open source."
+    "description": "The name of the app's license, shown on About. Source-available: the code can be read, but it is not open source."
   },
-  "aboutOpenSourceLicenses": "Open-source licences",
+  "aboutOpenSourceLicenses": "Open-source licenses",
   "@aboutOpenSourceLicenses": {
-    "description": "About row that opens the licences of the libraries and code the app uses."
+    "description": "About row that opens the licenses of the libraries and code the app uses."
   },
   "aboutOpenSourceLicensesSubtitle": "The libraries and code Waraq uses"
 }

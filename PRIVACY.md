@@ -37,7 +37,7 @@ device for that.
 
 Plugins are written by other people. They run inside Waraq and can only
 make requests through Waraq, which blocks requests to your local
-network. A plugin can still send what it requests to the site it reads
+network (except to a repository address you typed in yourself). A plugin can still send what it requests to the site it reads
 from, so only install plugins you trust.
 
 ## Debug info

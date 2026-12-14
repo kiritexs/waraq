@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
-// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
+// License: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // The shared selection bars: every action in words, at most four on the
 // card with the rest under More, and Select all / Select none on top.

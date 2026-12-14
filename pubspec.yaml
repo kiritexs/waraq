@@ -157,7 +157,7 @@ flutter:
     # Phase 2.8 spike fixtures — bundled so the spike can run on any
     # platform via rootBundle. Removed before v1 along with lib/spike/.
     - test/fixtures/test_plugin/
-    # Licences shown on About -> Open-source licences (app_licenses.dart).
+    # Licenses shown on About -> Open-source licenses (app_licenses.dart).
     - LICENSES/
 
   # assets:

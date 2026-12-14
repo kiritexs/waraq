@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Kiritex. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
-// Licence: https://github.com/kiritexs/waraq/blob/main/LICENSE
+// License: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // Widget test for AboutScreen — Phase 5c.
 //
@@ -61,11 +61,11 @@ List<String> _captureClipboard() {
 }
 
 void main() {
-  testWidgets('Open-source licences opens the licence page', (tester) async {
+  testWidgets('Open-source licenses opens the licence page', (tester) async {
     await tester.pumpWidget(_wrap(_db()));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Open-source licences'));
-    await tester.tap(find.text('Open-source licences'));
+    await tester.ensureVisible(find.text('Open-source licenses'));
+    await tester.tap(find.text('Open-source licenses'));
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
   });

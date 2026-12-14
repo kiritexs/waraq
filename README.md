@@ -51,8 +51,9 @@ Waraq collects nothing about you. See [PRIVACY.md](PRIVACY.md).
 ## Contributing
 
 Bug reports, translations and pull requests are welcome; see
-[CONTRIBUTING.md](CONTRIBUTING.md). Plugins belong in your own plugin
-repository, not here.
+[CONTRIBUTING.md](CONTRIBUTING.md). Waraq's own sources live in its
+plugin repository, [Hibr](https://github.com/kiritexs/hibr); other
+plugins belong in your own plugin repository, not here.
 
 ## License
 
@@ -66,11 +67,11 @@ Waraq is published under the
 - installing official builds, or building it yourself, and using it
   yourself, for free;
 - changing your own copy for yourself;
-- writing plugins for Waraq and publishing them under any licence;
+- writing plugins for Waraq and publishing them under any license;
 - sharing the link to this repository;
 - screenshots and videos of the app for reviews, tutorials and posts;
 - forking it on GitHub and changing your fork, as long as the fork stays
-  public, keeps the licence, says it's a fork, and isn't sold or
+  public, keeps the license, says it's a fork, and isn't sold or
   published as builds (not even on the fork's own Releases page). A
   fork may ask for voluntary donations for its developer's work, but
   nothing in it may require paying. Pull requests back here are
@@ -86,12 +87,12 @@ Waraq is published under the
 
 Novels belong to their authors and the sites that publish them. Plugins,
 code ported from Mihon, the Public Suffix List, fonts and libraries keep
-their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-The licence is also in Arabic, [LICENSE.ar.md](LICENSE.ar.md), for
+their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The license is also in Arabic, [LICENSE.ar.md](LICENSE.ar.md), for
 convenience; the English text governs.
 
-The licence covers every version of Waraq, and a new version of the
-licence applies to all of them from the day it's published, except
+The license covers every version of Waraq, and a new version of the
+license applies to all of them from the day it's published, except
 that it never takes away a permission you already had for a copy you
 got before it. If the project is closed, archived or becomes a paid
 product, the permissions to use the source code end 30 days later; an
