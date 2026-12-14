@@ -1,5 +1,7 @@
 # Waraq · ورق
 
+[العربية](README.ar.md)
+
 A reader for web novels, for Android and Windows, built Arabic-first.
 
 > **Source-available, not open source. See [LICENSE](LICENSE).** You're
@@ -42,6 +44,10 @@ Sources are plugins written by other people. Waraq doesn't make, review
 or host them, and isn't affiliated with the sites they read from. Only
 install sources you trust.
 
+## Privacy
+
+Waraq collects nothing about you. See [PRIVACY.md](PRIVACY.md).
+
 ## Contributing
 
 Bug reports, translations and pull requests are welcome; see
@@ -57,7 +63,8 @@ Waraq is published under the
 
 **Allowed:**
 - reading the code;
-- building it and using it yourself, for free;
+- installing official builds, or building it yourself, and using it
+  yourself, for free;
 - changing your own copy for yourself;
 - writing plugins for Waraq and publishing them under any licence;
 - sharing the link to this repository;
@@ -78,6 +85,8 @@ Waraq is published under the
 Novels belong to their authors and the sites that publish them. Plugins,
 code ported from Mihon, the Public Suffix List, fonts and libraries keep
 their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The licence is also in Arabic, [LICENSE.ar.md](LICENSE.ar.md), for
+convenience; the English text governs.
 
 The licence covers every version of Waraq, and a new version of the
 licence applies to all of them from the day it's published.
