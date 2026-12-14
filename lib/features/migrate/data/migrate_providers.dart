@@ -64,4 +64,22 @@ class MigrateRequest {
   final String sourcePluginId;
   final String targetPluginId;
   final List<int> novelIds;
+
+  /// Migrating within one source: the site moved its pages, and each novel
+  /// is found again under its new address.
+  bool get isSameSource => sourcePluginId == targetPluginId;
 }
+
+/// The search results [novelUrl] may be migrated to. Mihon's one rule: a
+/// result that IS the novel (same source and same URL) is not a target —
+/// on a same-source migration a title search usually finds the novel
+/// itself first.
+List<T>
+migrationCandidates<T extends ({String url, String title, String? coverUrl})>(
+  List<T> results, {
+  required MigrateRequest request,
+  required String novelUrl,
+}) => [
+  for (final r in results)
+    if (r.url.isNotEmpty && !(request.isSameSource && r.url == novelUrl)) r,
+];

@@ -19,9 +19,9 @@
 //
 // Error UX (per memory/feedback_error_ux.md — cache-aware degradation):
 //   - First-load failure (no cached data) → inline `ErrorState` widget
-//   - Refresh failure (cached data still visible) → snackbar with Retry
-//   - LoadMore failure → snackbar with Retry
-//   - Slow source (> 10 s on first load) → "still waiting…" snackbar
+//   - Refresh failure (cached data still visible) → toast with Retry
+//   - LoadMore failure → toast with Retry
+//   - Slow source (> 10 s on first load) → "still waiting…" toast
 
 import 'dart:async';
 import 'dart:convert';
@@ -37,12 +37,12 @@ import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/app_toast.dart';
 import '../../../widgets/auto_direction_input.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/novel_card.dart';
-import '../../../widgets/plugin_error_banner.dart';
+import '../../../widgets/plugin_error_toast.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
 import '../../library/data/library_providers.dart';
 import '../../novel_details/data/novel_lookup_service.dart';
@@ -61,9 +61,17 @@ final _pluginByIdProvider = FutureProvider.family<PluginEntity?, String>((
 });
 
 class SourceDetailScreen extends ConsumerStatefulWidget {
-  const SourceDetailScreen({super.key, required this.pluginId});
+  const SourceDetailScreen({
+    super.key,
+    required this.pluginId,
+    this.initialQuery,
+  });
 
   final String pluginId;
+
+  /// Opens straight into search with this query, committed — how global
+  /// search's source header hands its query over, as in Mihon.
+  final String? initialQuery;
 
   @override
   ConsumerState<SourceDetailScreen> createState() => _SourceDetailScreenState();
@@ -78,8 +86,13 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController();
+    final initial = (widget.initialQuery ?? '').trim();
+    _searchController = TextEditingController(text: initial);
     _searchFocusNode = FocusNode();
+    if (initial.isNotEmpty) {
+      _searching = true;
+      _committedQuery = initial;
+    }
     // Fire-and-forget plugin warmup. By the time the user taps a
     // novel card, the JsRuntime is hot, the host API is set up, and
     // the plugin source is parsed — so the first getNovelDetails
@@ -115,15 +128,13 @@ class _SourceDetailScreenState extends ConsumerState<SourceDetailScreen> {
     final uri = (base != null && base.isNotEmpty) ? Uri.tryParse(base) : null;
     if (!mounted) return;
     if (uri == null) {
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.sourceWebViewUnavailable)),
-      );
+      messenger?.showErrorToast(t.sourceWebViewUnavailable);
       return;
     }
     final saved = await openSiteWebView(context, uri);
     if (!mounted) return;
     if (saved == true) {
-      messenger?.showSnackBar(SnackBar(content: Text(t.sourceWebViewSignedIn)));
+      messenger?.showInfoToast(t.sourceWebViewSignedIn);
     }
   }
 
@@ -311,13 +322,14 @@ class _SourceListView extends ConsumerStatefulWidget {
 }
 
 class _SourceListViewState extends ConsumerState<_SourceListView>
-    with
-        AutomaticKeepAliveClientMixin,
-        PluginErrorBannerMixin<_SourceListView> {
+    with AutomaticKeepAliveClientMixin, PluginErrorToastMixin<_SourceListView> {
   final _scrollController = ScrollController();
   Timer? _slowSourceTimer;
   bool _slowNoticeShown = false;
   bool _loadMoreInFlight = false;
+
+  /// The last page failed; filling the screen waits for the user.
+  bool _fillFailed = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -355,18 +367,23 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
       if (state.isLoading && state.valueOrNull == null) {
         _slowNoticeShown = true;
         final t = AppLocalizations.of(context);
-        // Plain `showSnackBar` (NOT `showErrorSnackBar`) — this is an
-        // informational hint, not an error. Using the error variant
-        // would clear any in-flight load-more error bar with its Retry
-        // action before the user could tap it.
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.sourceDetailSlowSource),
-            duration: const Duration(seconds: 5),
-          ),
-        );
+        // An info toast (NOT an error one) — this is an informational
+        // hint, not an error.
+        ScaffoldMessenger.of(context).showInfoToast(t.sourceDetailSlowSource);
       }
     });
+  }
+
+  /// Loads the next page while the list does not fill the screen. More
+  /// pages load as the user scrolls near the end — but a wide window shows
+  /// a whole page of 12 without any scrolling, so the next page never
+  /// came until the window was narrowed and scrolled. Runs after every
+  /// build with data, so it keeps going until the screen is filled (or
+  /// the source has no more), and again when the window grows.
+  void _fillIfShort() {
+    if (!mounted || _fillFailed || !_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.maxScrollExtent <= 400) _maybeLoadMore();
   }
 
   void _onScroll() {
@@ -378,7 +395,7 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
   }
 
   Future<void> _maybeLoadMore() async {
-    // May fire from a SnackBar "Retry" action that outlives this view
+    // May fire from a toast "Retry" action that outlives this view
     // (the messenger persists across route changes) — guard ref/setState.
     if (!mounted) return;
     final notifier = ref.read(sourceListProvider(widget.keyArg).notifier);
@@ -388,19 +405,17 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
     setState(() => _loadMoreInFlight = true);
     try {
       await notifier.loadMore();
+      _fillFailed = false;
     } catch (e) {
       if (!mounted) return;
+      // Auto-filling stops here: it runs after every build, so a failing
+      // page would be asked for again and again. Retry or a scroll resumes.
+      _fillFailed = true;
       final t = AppLocalizations.of(context);
-      ScaffoldMessenger.of(context).showErrorSnackBar(
-        SnackBar(
-          content: Text(
-            connectionErrorMessage(context, e) ?? t.sourceDetailLoadMoreFailed,
-          ),
-          action: SnackBarAction(
-            label: t.sourceDetailRetry,
-            onPressed: _maybeLoadMore,
-          ),
-        ),
+      ScaffoldMessenger.of(context).showErrorToast(
+        connectionErrorMessage(context, e) ?? t.sourceDetailLoadMoreFailed,
+        actionLabel: t.sourceDetailRetry,
+        onAction: _maybeLoadMore,
       );
     } finally {
       if (mounted) setState(() => _loadMoreInFlight = false);
@@ -408,7 +423,7 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
   }
 
   Future<void> _refresh() async {
-    if (!mounted) return; // may fire from a persisted SnackBar action
+    if (!mounted) return; // may fire from a persisted toast action
     await ref.read(sourceListProvider(widget.keyArg).notifier).refresh();
   }
 
@@ -420,10 +435,10 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
 
     // Broken plugin (threw / bad shape) → persistent Disable-source
     // banner, regardless of cache. Excludes network + Cloudflare.
-    maybeShowPluginErrorBanner(asyncList);
+    maybeShowPluginErrorToast(asyncList);
 
     // Cache-aware degradation: when refresh fails AND we have prior
-    // data, surface a snackbar and let the data render. Connection
+    // data, surface a toast and let the data render. Connection
     // errors take priority over the generic refresh message so the
     // user sees what actually went wrong. Plugin failures are skipped
     // here — the banner above owns that case.
@@ -431,7 +446,7 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
     // `!next.isLoading` is load-bearing — see novel_details for the
     // full rationale (Riverpod's loading-from-error state still
     // reports `hasError`, so without this guard tapping Retry fires
-    // TWO snackbars). `showErrorSnackBar` replaces queued bars so
+    // TWO toasts). Toasts dedupe identical messages so
     // rapid retries don't pile a string of identical toasts.
     ref.listen<AsyncValue<List<NovelCardItem>>>(
       sourceListProvider(widget.keyArg),
@@ -440,23 +455,20 @@ class _SourceListViewState extends ConsumerState<_SourceListView>
             next.valueOrNull != null &&
             !next.isLoading &&
             !isDisableablePluginError(next.error)) {
-          ScaffoldMessenger.maybeOf(context)?.showErrorSnackBar(
-            SnackBar(
-              content: Text(
-                connectionErrorMessage(context, next.error) ??
-                    t.sourceDetailRefreshFailed,
-              ),
-              action: SnackBarAction(
-                label: t.sourceDetailRetry,
-                onPressed: _refresh,
-              ),
-            ),
+          ScaffoldMessenger.maybeOf(context)?.showErrorToast(
+            connectionErrorMessage(context, next.error) ??
+                t.sourceDetailRefreshFailed,
+            actionLabel: t.sourceDetailRetry,
+            onAction: _refresh,
           );
         }
       },
     );
 
     final cached = asyncList.valueOrNull;
+    if (cached != null && !asyncList.isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fillIfShort());
+    }
 
     // No cached data → LOADING wins over error so tapping the inline
     // ErrorState's Retry visibly switches to the NetworkAwareLoader
@@ -541,12 +553,7 @@ class _NovelGrid extends ConsumerWidget {
           SliverPadding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 160,
-                mainAxisSpacing: AppSpacing.md,
-                crossAxisSpacing: AppSpacing.md,
-                childAspectRatio: 0.55,
-              ),
+              gridDelegate: NovelGridDelegate.of(context),
               delegate: SliverChildBuilderDelegate((ctx, i) {
                 final item = items[i];
                 return NovelCard(

@@ -30,6 +30,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/theme_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/content_width.dart';
 import '../data/onboarding_service.dart';
 import 'steps/onboarding_step.dart';
 import 'steps/language_step.dart';
@@ -98,7 +99,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _outer.dispose();
     super.dispose();
+  }
+
+  /// The header's scroll: on a short screen (landscape, large text) the
+  /// header scrolls away before the step's list does. Reset per step, so
+  /// each step opens with its title and explanation in view.
+  final ScrollController _outer = ScrollController();
+
+  void _showHeader() {
+    if (_outer.hasClients) _outer.jumpTo(0);
   }
 
   /// System back, at the binding level rather than through a PopScope.
@@ -127,6 +138,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       return;
     }
     HapticFeedback.lightImpact();
+    _showHeader();
     setState(() {
       _forward = true;
       _index++;
@@ -135,6 +147,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   void _back() {
     if (_index == 0) return;
+    _showHeader();
     setState(() {
       _forward = false;
       _index--;
@@ -151,64 +164,83 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.xl,
-                AppSpacing.xl,
-                AppSpacing.lg,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _BrandMark(),
-                  const SizedBox(height: AppSpacing.xl),
-                  // The heading is the STEP's, not the flow's. A
-                  // constant "Welcome to Waraq" across four screens
-                  // tells the user nothing about where they are.
-                  Text(
-                    step.title(t),
-                    style: text.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                      height: 1.15,
+        // A column of form width on a big window: the header no longer
+        // floats off to one side and Next is a button, not a 1232 px
+        // bar. Steps rarely scroll on a desktop-tall window, so the
+        // column itself is centred rather than given a gutter.
+        child: ContentWidth(
+          maxWidth: ContentWidths.form,
+          child: Column(
+            children: [
+              // One scroll for the whole step: on a short screen (landscape,
+              // 2x text) the header scrolls away first, then the step's own
+              // list — a fixed header left room for about one row. The
+              // footer (dots, Next, Back) stays pinned below.
+              Expanded(
+                child: NestedScrollView(
+                  controller: _outer,
+                  headerSliverBuilder: (context, _) => [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.xl,
+                          AppSpacing.xl,
+                          AppSpacing.xl,
+                          AppSpacing.lg,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _BrandMark(),
+                            const SizedBox(height: AppSpacing.xl),
+                            // The heading is the STEP's, not the flow's. A
+                            // constant "Welcome to Waraq" across four screens
+                            // tells the user nothing about where they are.
+                            Text(
+                              step.title(t),
+                              style: text.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.5,
+                                height: 1.15,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              step.body(t),
+                              style: text.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  body: _StepTransition(
+                    index: _index,
+                    forward: _forward,
+                    child: Padding(
+                      key: ValueKey(_index),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xl,
+                      ),
+                      child: step.build(context),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    step.body(t),
-                    style: text.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: _StepTransition(
-                index: _index,
-                forward: _forward,
-                child: Padding(
-                  key: ValueKey(_index),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xl,
-                  ),
-                  child: step.build(context),
                 ),
               ),
-            ),
-            _Footer(
-              index: _index,
-              total: _steps.length,
-              canAdvance: canAdvance,
-              isLast: _isLast,
-              onNext: _next,
-              onBack: _index == 0 ? null : _back,
-            ),
-          ],
+              _Footer(
+                index: _index,
+                total: _steps.length,
+                canAdvance: canAdvance,
+                blockedReason: step.blockedReason(AppLocalizations.of(context)),
+                isLast: _isLast,
+                onNext: _next,
+                onBack: _index == 0 ? null : _back,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -295,6 +327,7 @@ class _Footer extends StatelessWidget {
     required this.index,
     required this.total,
     required this.canAdvance,
+    required this.blockedReason,
     required this.isLast,
     required this.onNext,
     required this.onBack,
@@ -303,6 +336,9 @@ class _Footer extends StatelessWidget {
   final int index;
   final int total;
   final bool canAdvance;
+
+  /// Said above a disabled Next, so it is never disabled without a word.
+  final String? blockedReason;
   final bool isLast;
   final VoidCallback onNext;
   final VoidCallback? onBack;
@@ -311,13 +347,17 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    // A landscape phone has ~390 dp of height: the roomy gaps alone took
+    // a sixth of it. Tighter there, same order.
+    final short = MediaQuery.sizeOf(context).height < 480;
+    final gap = short ? AppSpacing.sm : AppSpacing.lg;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.xl,
-        AppSpacing.lg,
+        gap,
         AppSpacing.xl,
-        AppSpacing.md,
+        short ? AppSpacing.xs : AppSpacing.md,
       ),
       decoration: BoxDecoration(
         border: Border(
@@ -344,14 +384,29 @@ class _Footer extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: i == index
                           ? scheme.primary
-                          : scheme.outlineVariant,
+                          // onSurfaceVariant at 80%: 3.4:1 (light) / 5.3:1 (dark)
+                          // on surface; outlineVariant was ~1.1:1.
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          SizedBox(height: gap),
+          if (!canAdvance && blockedReason != null) ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                blockedReason!,
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           // Full width, and BELOW the dots rather than sharing a row
           // with Back. Sharing meant reserving Back's slot on step one
           // too, where nothing fills it, and the primary button sat
@@ -366,10 +421,13 @@ class _Footer extends StatelessWidget {
               child: Text(isLast ? t.onboardingFinish : t.onboardingNext),
             ),
           ),
-          // Back gets a slot of fixed height present on EVERY step, so
-          // the primary button does not move as it appears.
-          SizedBox(
-            height: 44,
+          // Back gets a slot present on EVERY step, so the primary button
+          // does not move as it appears. At least a tap target tall, and
+          // free to grow: a fixed 44 cut "Back" in half at 2x text.
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
             child: onBack == null
                 ? null
                 : Center(

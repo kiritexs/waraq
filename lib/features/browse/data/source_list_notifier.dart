@@ -24,9 +24,11 @@
 //     screen renders inline ErrorState.
 //   - Refresh failure → state is AsyncError but `valueOrNull` still
 //     returns the cached list → screen keeps rendering it + fires
-//     a snackbar with Retry.
+//     a toast with Retry.
 //   - LoadMore failure → state stays as AsyncData(previousList), the
-//     exception bubbles out of loadMore() → caller fires a snackbar.
+//     exception bubbles out of loadMore() → caller fires a toast.
+
+import 'dart:async';
 
 import 'dart:convert';
 
@@ -54,8 +56,11 @@ typedef SourceListKey = ({
   String? filtersJson,
 });
 
+/// How long a source's browsed list outlives its screen.
+const Duration kSourceListKeep = Duration(minutes: 5);
+
 class SourceListNotifier
-    extends FamilyAsyncNotifier<List<NovelCardItem>, SourceListKey> {
+    extends AutoDisposeFamilyAsyncNotifier<List<NovelCardItem>, SourceListKey> {
   int _nextPage = 1;
   bool _hasMore = true;
   bool _isLoadingMore = false;
@@ -64,7 +69,7 @@ class SourceListNotifier
   // post-`await` `state =` (Riverpod 2.6 has no `ref.mounted` here).
   bool _disposed = false;
 
-  /// In-flight guard for [refresh]. The cache-aware snackbar's Retry +
+  /// In-flight guard for [refresh]. The cache-aware toast's Retry +
   /// the AppBar refresh icon + pull-to-refresh would otherwise race two
   /// page-1 fetches whose results overwrite each other.
   bool _refreshing = false;
@@ -76,9 +81,20 @@ class SourceListNotifier
   /// False once an empty page comes back — caller stops requesting more.
   bool get hasMore => _hasMore;
 
+  /// Holds the list [kSourceListKeep] past its last listener, then lets
+  /// it go. Re-armed each time something listens again.
+  void _keepForAWhile() {
+    final link = ref.keepAlive();
+    Timer? release;
+    ref.onCancel(() => release = Timer(kSourceListKeep, link.close));
+    ref.onResume(() => release?.cancel());
+    ref.onDispose(() => release?.cancel());
+  }
+
   @override
   Future<List<NovelCardItem>> build(SourceListKey arg) async {
     ref.onDispose(() => _disposed = true);
+    _keepForAWhile();
     _nextPage = 1;
     _hasMore = true;
     _isLoadingMore = false;
@@ -172,15 +188,16 @@ class SourceListNotifier
   }
 }
 
-// NOT autoDispose — paginated browse results (and the pages already
-// scrolled) are cached so returning to a source doesn't refetch page 1
-// and lose scroll position.
-final sourceListProvider =
-    AsyncNotifierProvider.family<
-      SourceListNotifier,
-      List<NovelCardItem>,
-      SourceListKey
-    >(SourceListNotifier.new);
+// Kept while the source is open — opening a novel and coming back keeps
+// the pages already scrolled — and for [kSourceListKeep] after the source
+// screen closes, so a quick back-and-forth doesn't refetch. Then dropped:
+// it used to live for the whole session, so a source showed the same old
+// results hours later, until a restart or a manual refresh (Mihon reloads
+// a source each time it is opened).
+final sourceListProvider = AsyncNotifierProvider.autoDispose
+    .family<SourceListNotifier, List<NovelCardItem>, SourceListKey>(
+      SourceListNotifier.new,
+    );
 
 /// Decodes the canonical filters JSON (built by the Filter tab) back into
 /// the `{ key: value }` map the plugin receives. Null / empty / malformed

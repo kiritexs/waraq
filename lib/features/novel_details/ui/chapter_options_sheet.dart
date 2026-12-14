@@ -158,7 +158,6 @@ class _ChapterOptionsSheetState extends State<_ChapterOptionsSheet> {
     return DefaultTabController(
       length: 3,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
           TabBar(
             tabs: [
@@ -167,10 +166,10 @@ class _ChapterOptionsSheetState extends State<_ChapterOptionsSheet> {
               Tab(text: t.chapterOptionsDisplay),
             ],
           ),
-          // Fixed height so the TabBarView (which can't size to its
-          // child) has bounded constraints inside the sheet.
-          SizedBox(
-            height: 196,
+          // The rest of the sheet, not a fixed 196: at 2x text the taller
+          // tab bar pushed a fixed-height view past the sheet (a 16 px
+          // overflow on a small phone). Each tab's list scrolls within.
+          Expanded(
             child: TabBarView(
               children: [_filterTab(t), _sortTab(t), _displayTab(t)],
             ),

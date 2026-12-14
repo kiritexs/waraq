@@ -18,11 +18,14 @@ import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/content_width.dart';
 import '../../../widgets/novel_cover.dart';
 import '../../browse/data/source_list_notifier.dart' show NovelCardItem;
 import '../data/migrate_providers.dart';
 import '../data/migration_service.dart';
 import '../../downloads/data/download_service.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
+import '../../../core/utils/error_messages.dart';
 
 enum _Phase { matching, preview, running, done }
 
@@ -83,16 +86,18 @@ class _MigrateRunScreenState extends ConsumerState<MigrateRunScreen> {
       List<NovelCardItem> results;
       try {
         final raw = await service.search(req.targetPluginId, novel.title, 1);
-        results = raw
-            .map(
-              (m) => (
+        results = migrationCandidates<NovelCardItem>(
+          [
+            for (final m in raw)
+              (
                 url: (m['url'] as String?) ?? '',
                 title: (m['title'] as String?) ?? '',
                 coverUrl: m['coverUrl'] as String?,
               ),
-            )
-            .where((r) => r.url.isNotEmpty)
-            .toList(growable: false);
+          ],
+          request: req,
+          novelUrl: novel.url,
+        );
       } catch (_) {
         results = const [];
       }
@@ -150,57 +155,31 @@ class _MigrateRunScreenState extends ConsumerState<MigrateRunScreen> {
 
   Future<void> _pickMatch(_Row row) async {
     final t = AppLocalizations.of(context);
-    final chosen = await showModalBottomSheet<NovelCardItem>(
+    final chosen = await showAppChoiceSheet<NovelCardItem>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.6,
-        minChildSize: 0.3,
-        maxChildSize: 0.95,
-        builder: (ctx, controller) => ListView(
-          controller: controller,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                0,
-                AppSpacing.lg,
-                AppSpacing.sm,
-              ),
-              child: Text(
-                t.migratePickMatchTitle,
-                style: Theme.of(ctx).textTheme.titleMedium,
+      title: t.migratePickMatchTitle,
+      // Whose match this is: the novel being moved.
+      message: row.novel.title,
+      selected: row.chosen,
+      choices: [
+        for (final r in row.results)
+          AppSheetChoice(
+            value: r,
+            label: r.title,
+            leading: SizedBox(
+              width: 36,
+              height: 50,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: NovelCover(
+                  coverUrl: r.coverUrl,
+                  title: r.title,
+                  memCacheWidth: 100,
+                ),
               ),
             ),
-            for (final r in row.results)
-              ListTile(
-                leading: SizedBox(
-                  width: 36,
-                  height: 50,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: NovelCover(
-                      coverUrl: r.coverUrl,
-                      title: r.title,
-                      memCacheWidth: 100,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  r.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: r.url == row.chosen?.url
-                    ? const Icon(Icons.check)
-                    : null,
-                onTap: () => Navigator.of(ctx).pop(r),
-              ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
     if (chosen == null || !mounted) return;
     setState(() {
@@ -286,26 +265,32 @@ class _PreviewBody extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView.separated(
-            itemCount: rows.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (ctx, i) {
-              final row = rows[i];
-              final hasMatch = row.results.isNotEmpty;
-              final active = row.willMigrate;
-              return Opacity(
-                opacity: active ? 1 : 0.5,
-                child: ListTile(
-                  leading: SizedBox(
-                    width: 40,
-                    height: 56,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: NovelCover(
-                        coverUrl: row.novel.coverUrl,
-                        title: row.novel.title,
-                        novelId: row.novel.id,
-                        memCacheWidth: 120,
+          child: ContentGutter(
+            builder: (context, gutter) => ListView.separated(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              itemCount: rows.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (ctx, i) {
+                final row = rows[i];
+                final hasMatch = row.results.isNotEmpty;
+                final active = row.willMigrate;
+                // A row that will not migrate dims its cover and title only.
+                // Its reason ("No match") stays full strength: dimming the
+                // whole row took the red reason to ~2.2:1.
+                return ListTile(
+                  leading: Opacity(
+                    opacity: active ? 1 : 0.5,
+                    child: SizedBox(
+                      width: 40,
+                      height: 56,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: NovelCover(
+                          coverUrl: row.novel.coverUrl,
+                          title: row.novel.title,
+                          novelId: row.novel.id,
+                          memCacheWidth: 120,
+                        ),
                       ),
                     ),
                   ),
@@ -313,13 +298,19 @@ class _PreviewBody extends StatelessWidget {
                     row.novel.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: active
+                        ? null
+                        : TextStyle(color: scheme.onSurfaceVariant),
                   ),
                   subtitle: Row(
                     children: [
+                      // Not colour alone: no match has its own mark.
                       Icon(
-                        Icons.arrow_forward,
+                        hasMatch ? Icons.arrow_forward : Icons.error_outline,
                         size: 14,
-                        color: scheme.onSurfaceVariant,
+                        color: hasMatch
+                            ? scheme.onSurfaceVariant
+                            : scheme.error,
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
@@ -346,9 +337,9 @@ class _PreviewBody extends StatelessWidget {
                         )
                       : null,
                   onTap: hasMatch ? () => onPick(row) : null,
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
         Material(
@@ -356,13 +347,15 @@ class _PreviewBody extends StatelessWidget {
           elevation: 8,
           child: SafeArea(
             top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: planned == 0 ? null : onStart,
-                  child: Text(t.migrateStartButton(planned)),
+            child: ContentWidth(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: planned == 0 ? null : onStart,
+                    child: Text(t.migrateStartButton(planned)),
+                  ),
                 ),
               ),
             ),
@@ -391,54 +384,69 @@ class _SummaryBody extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            children: [
-              Icon(Icons.check_circle_outline, size: 56, color: scheme.primary),
-              const SizedBox(height: AppSpacing.md),
-              Center(
-                child: Text(
-                  t.migrateSummaryHeading,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
+          child: ContentGutter(
+            builder: (context, gutter) => ListView(
+              padding: EdgeInsets.all(AppSpacing.lg).copyWith(
+                left: gutter + AppSpacing.lg,
+                right: gutter + AppSpacing.lg,
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Center(
-                child: Text(
-                  '${t.migrateSummaryMigrated(migrated)} · '
-                  '${t.migrateSummarySkipped(skipped)} · '
-                  '${t.migrateSummaryFailed(failed.length)}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
+              children: [
+                Icon(
+                  Icons.check_circle_outline,
+                  size: 56,
+                  color: scheme.primary,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Center(
+                  child: Text(
+                    t.migrateSummaryHeading,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
-              ),
-              if (failed.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xl),
-                for (final f in failed)
-                  ListTile(
-                    dense: true,
-                    leading: Icon(Icons.error_outline, color: scheme.error),
-                    title: Text(f.title),
-                    subtitle: Text(
-                      f.error ?? '',
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+                const SizedBox(height: AppSpacing.sm),
+                Center(
+                  child: Text(
+                    '${t.migrateSummaryMigrated(migrated)} · '
+                    '${t.migrateSummarySkipped(skipped)} · '
+                    '${t.migrateSummaryFailed(failed.length)}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
+                ),
+                if (failed.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  for (final f in failed)
+                    ListTile(
+                      dense: true,
+                      leading: Icon(Icons.error_outline, color: scheme.error),
+                      title: Text(f.title),
+                      // By reason, never the exception's own text.
+                      subtitle: Text(
+                        connectionErrorMessage(context, f.cause) ??
+                            (f.failure == MigrationFailure.loadTarget
+                                ? t.migrateFailedLoadTarget
+                                : t.migrateFailedApply),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => context.go('/browse'),
-                child: Text(t.migrateDone),
+          child: ContentWidth(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => context.go('/browse'),
+                  child: Text(t.migrateDone),
+                ),
               ),
             ),
           ),

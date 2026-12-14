@@ -24,6 +24,16 @@ import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/plugins/plugin_service.dart';
 
 /// Outcome of migrating one novel — drives the summary screen.
+/// Why a novel did not migrate — the screen words it by this, never by
+/// the exception's text.
+enum MigrationFailure {
+  /// The novel could not be fetched from the target source.
+  loadTarget,
+
+  /// Re-keying the reading state failed; the transaction rolled back.
+  apply,
+}
+
 class MigrationOutcome {
   const MigrationOutcome({
     required this.sourceNovelId,
@@ -31,13 +41,21 @@ class MigrationOutcome {
     required this.success,
     this.newNovelId,
     this.error,
+    this.failure,
+    this.cause,
   });
 
   final int sourceNovelId;
   final String title;
   final bool success;
   final int? newNovelId;
+
+  /// For logs and tests only — the raw error text, never shown.
   final String? error;
+  final MigrationFailure? failure;
+
+  /// The error itself, so the screen can recognise a connection failure.
+  final Object? cause;
 }
 
 class MigrationService {
@@ -50,12 +68,17 @@ class MigrationService {
   /// / [targetCoverUrl] seed the new row when the source's detail call
   /// doesn't return them. Returns a per-novel [MigrationOutcome]; never
   /// throws (failures are captured in the outcome).
+  ///
+  /// [keepSource] copies instead of moving (Mihon's "Copy"): reading
+  /// state, history and categories are copied onto the target, while the
+  /// old novel keeps its own and stays in the library, with its downloads.
   Future<MigrationOutcome> migrate({
     required NovelEntity source,
     required String targetPluginId,
     required String targetUrl,
     required String targetTitle,
     String? targetCoverUrl,
+    bool keepSource = false,
   }) async {
     // 1. Fetch target details OUTSIDE the transaction — network round-trip
     //    that can hang/fail; we don't want to hold a write lock across it.
@@ -68,6 +91,8 @@ class MigrationService {
         title: source.title,
         success: false,
         error: 'Could not load the target novel: $e',
+        failure: MigrationFailure.loadTarget,
+        cause: e,
       );
     }
 
@@ -81,6 +106,7 @@ class MigrationService {
           targetTitle: targetTitle,
           targetCoverUrl: targetCoverUrl,
           details: details,
+          keepSource: keepSource,
         ),
       );
       return MigrationOutcome(
@@ -95,6 +121,8 @@ class MigrationService {
         title: source.title,
         success: false,
         error: '$e',
+        failure: MigrationFailure.apply,
+        cause: e,
       );
     }
   }
@@ -107,6 +135,7 @@ class MigrationService {
     required String targetTitle,
     required String? targetCoverUrl,
     required Map<String, dynamic> details,
+    bool keepSource = false,
   }) async {
     final now = DateTime.now();
 
@@ -214,6 +243,18 @@ class MigrationService {
               .get())
         r.read(_db.downloads.chapterId)!,
     };
+    // Copying keeps the old chapters' history where it is, so read it now
+    // to write a copy onto each match.
+    final oldHistory = keepSource
+        ? await (_db.select(_db.historyEntries)..where(
+                (t) => t.chapterId.isIn([for (final c in oldChapters) c.id]),
+              ))
+              .get()
+        : const <HistoryEntity>[];
+    final historyByChapter = <int, List<HistoryEntity>>{};
+    for (final h in oldHistory) {
+      historyByChapter.putIfAbsent(h.chapterId, () => []).add(h);
+    }
     await _db.batch((b) {
       for (final old in oldChapters) {
         final match = matches[old.id];
@@ -237,6 +278,22 @@ class MigrationService {
           ),
           where: (t) => t.id.equals(match.id),
         );
+
+        if (keepSource) {
+          // Copy: the old chapter keeps its history; the match gets the
+          // same entries. Downloads stay with the novel that has the files.
+          for (final h in historyByChapter[old.id] ?? const <HistoryEntity>[]) {
+            b.insert(
+              _db.historyEntries,
+              HistoryEntriesCompanion.insert(
+                chapterId: match.id,
+                readAt: h.readAt,
+                readingDurationMs: Value(h.readingDurationMs),
+              ),
+            );
+          }
+          continue;
+        }
 
         // History: repoint every entry from the old chapter to the new one.
         b.update(
@@ -285,6 +342,9 @@ class MigrationService {
         );
       }
     });
+    // Copying leaves the old novel where it was: its categories and its
+    // place in the library.
+    if (keepSource) return newId;
     await (_db.delete(
       _db.novelCategories,
     )..where((t) => t.novelId.equals(source.id))).go();

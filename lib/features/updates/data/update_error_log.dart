@@ -83,28 +83,6 @@ UpdateErrorKind classifyUpdateError(Object error) {
   return UpdateErrorKind.other;
 }
 
-/// A plugin error's own message, without the layers of wrapping it picks
-/// up on its way from the worker isolate. Null when nothing readable is
-/// left.
-String? pluginErrorDetail(Object error) {
-  var s = error is PluginException ? error.message : error.toString();
-  s = s.replaceFirst(RegExp(r'^PluginException\([^)]*\):\s*'), '');
-  // `Exception: Exception: …` — one per rethrow across the isolate hop.
-  while (s.startsWith('Exception: ')) {
-    s = s.substring('Exception: '.length);
-  }
-  s = s.trim();
-  // A JavaScript engine error is a bug in the plugin, not a message for a
-  // reader ("TypeError: cannot read property 'x' of undefined"): the
-  // heading's "The source reported an error" is all that helps.
-  if (_jsEngineError.hasMatch(s)) return null;
-  return s.isEmpty ? null : s;
-}
-
-final RegExp _jsEngineError = RegExp(
-  r'^(TypeError|ReferenceError|SyntaxError|RangeError|InternalError|EvalError|URIError)\b',
-);
-
 /// One novel that failed.
 class UpdateFailure {
   const UpdateFailure({

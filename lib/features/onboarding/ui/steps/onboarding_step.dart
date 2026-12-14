@@ -23,6 +23,10 @@ abstract class OnboardingStep {
   /// should not be blocking anyone.
   ProviderListenable<bool> get canAdvance => alwaysAdvance;
 
+  /// What the user still has to do, shown while [canAdvance] is false.
+  /// A step that can block should say why.
+  String? blockedReason(AppLocalizations t) => null;
+
   Widget build(BuildContext context);
 }
 

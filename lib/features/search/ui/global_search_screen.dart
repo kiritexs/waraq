@@ -1,6 +1,10 @@
-// Global search — searches every enabled source at once. Each source is
-// its own section that resolves independently (fast sources show results
-// while slow ones keep spinning). Reached from Browse's search icon and by
+// Global search — searches every enabled source at once, laid out the way
+// Mihon's GlobalSearchScreen is: a progress bar under the search field, a
+// row of filter chips ("Has results", and a language picker in place of
+// Mihon's pinned/all — this app has no pinned sources), then one section
+// per source whose header opens that source searched for the same query.
+// Each source resolves independently: fast sources show results while
+// slow ones keep spinning. Reached from Browse's search icon and by
 // tapping a novel's title on Novel Details.
 //
 // The searches run ONCE per committed query and their results are held in
@@ -11,6 +15,10 @@
 //   2. Sources that returned results float to the TOP (above still-loading
 //      and empty sources), which needs the parent to know every source's
 //      outcome — impossible when each row owns its own lazy provider.
+//
+// Only a section with results is tall. Loading, empty and failed sections
+// are one line each (as in Mihon), so twenty sources that found nothing do
+// not push the one that did off the screen.
 //
 // Results reuse `NovelCard`; tapping one pre-saves the novel via
 // `NovelLookupService.findOrCreate` (same as Source Detail) then opens the
@@ -28,9 +36,11 @@ import '../../../core/plugins/plugin_service.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/utils/error_messages.dart';
+import '../../../core/utils/logger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/auto_direction_input.dart';
+import '../../../widgets/language_label.dart';
 import '../../../widgets/novel_card.dart';
 import '../../../widgets/plugin_icon.dart';
 import '../../browse/data/source_list_notifier.dart' show NovelCardItem;
@@ -67,7 +77,12 @@ List<NovelCardItem> _mapResults(List<Map<String, dynamic>> raw) => raw
 /// Higher than the download limit on purpose: the user is WAITING here,
 /// and a search that trickles in one source at a time reads as broken.
 /// Low enough that the runtime pool is not blown out by a single query.
+/// (Mihon uses five threads; the JS runtime pool here is the tighter
+/// limit.)
 const int kSearchConcurrency = 4;
+
+/// Card width in a results row at 1x text (grows with larger text).
+const double _kResultCardWidth = 124;
 
 class GlobalSearchScreen extends ConsumerStatefulWidget {
   const GlobalSearchScreen({super.key, this.initialQuery});
@@ -86,14 +101,19 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
   String _query = '';
 
+  /// Language picked in the chips; null searches every language.
+  String? _language;
+
   /// Sources being searched for the current query (snapshot taken when the
-  /// query commits — NSFW-filtered).
+  /// query commits — NSFW- and language-filtered).
   List<PluginEntity> _sources = const [];
 
-  /// Per-source state, keyed by plugin id.
+  /// Per-source state for the current query, keyed by plugin id. Holds
+  /// every source asked so far — including ones the language chip now
+  /// hides — so switching the chip back costs no second search.
   final Map<String, _SourceSearchState> _states = {};
 
-  /// Bumped on each committed query so late results from a previous query
+  /// Bumped on each committed search so late results from a previous one
   /// are discarded.
   int _token = 0;
 
@@ -127,13 +147,22 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     super.dispose();
   }
 
-  Future<void> _runSearch(String raw) async {
+  /// Searches [raw] in the sources the chips select. With [reuse], results
+  /// already in for the same query are kept (Mihon does the same when only
+  /// the source filter changed) and only the sources without one are asked.
+  Future<void> _runSearch(String raw, {bool reuse = false}) async {
     final query = raw.trim();
     final token = ++_token;
+    final keep = reuse && query == _query;
     setState(() {
       _query = query;
       _sources = const [];
-      _states.clear();
+      if (keep) {
+        // An unanswered one is asked again by this search if still shown.
+        _states.removeWhere((_, s) => s.loading);
+      } else {
+        _states.clear();
+      }
       _resolvingSources = query.isNotEmpty;
     });
     if (query.isEmpty) return;
@@ -147,16 +176,25 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
       sources = const [];
     }
     if (!mounted || token != _token) return;
-    final visible = (showNsfw ? sources : sources.where((s) => !s.isNsfw))
-        .toList(growable: false);
+    final language = _language;
+    final visible = [
+      for (final s in sources)
+        if ((showNsfw || !s.isNsfw) &&
+            (language == null || s.language == language))
+          s,
+    ];
     setState(() {
       _sources = visible;
       _resolvingSources = false;
       for (final s in visible) {
-        _states[s.id] = const _SourceSearchState.loading();
+        _states.putIfAbsent(s.id, () => const _SourceSearchState.loading());
       }
     });
-    if (visible.isEmpty) return;
+    final pending = [
+      for (final s in visible)
+        if (_states[s.id]!.loading) s,
+    ];
+    if (pending.isEmpty) return;
 
     final service = await ref.read(pluginServiceProvider.future);
     if (!mounted || token != _token) return;
@@ -167,20 +205,20 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     // the replies — on a phone, from one keystroke. Each still updates
     // the moment it resolves, so fast sources render immediately and the
     // screen fills progressively either way.
-    unawaited(_fanOut(visible, query, token, service));
+    unawaited(_fanOut(pending, query, token, service));
   }
 
   /// Runs the per-source searches with a bounded number in flight.
   Future<void> _fanOut(
-    List<PluginEntity> visible,
+    List<PluginEntity> pending,
     String query,
     int token,
     PluginService service,
   ) async {
-    final queue = List<PluginEntity>.from(visible);
+    final queue = List<PluginEntity>.from(pending);
     Future<void> worker() async {
       while (queue.isNotEmpty) {
-        // A newer query supersedes this one — stop rather than finish
+        // A newer search supersedes this one — stop rather than finish
         // work whose results are already discarded.
         if (!mounted || token != _token) return;
         final s = queue.removeAt(0);
@@ -198,7 +236,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     }
 
     await Future.wait([
-      for (var i = 0; i < kSearchConcurrency && i < visible.length; i++)
+      for (var i = 0; i < kSearchConcurrency && i < pending.length; i++)
         worker(),
     ]);
   }
@@ -207,6 +245,21 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     _controller.clear();
     _focus.requestFocus();
     _runSearch('');
+  }
+
+  void _pickLanguage(String? language) {
+    if (language == _language) return;
+    setState(() => _language = language);
+    if (_query.isNotEmpty) _runSearch(_query, reuse: true);
+  }
+
+  void _toggleOnlyWithResults(bool value) {
+    unawaited(
+      ref
+          .read(appSettingsServiceProvider)
+          .setGlobalSearchOnlyWithResults(value)
+          .catchError((Object e) => log.w('[search] filter not saved: $e')),
+    );
   }
 
   Future<void> _open(PluginEntity source, NovelCardItem item) async {
@@ -220,6 +273,16 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         );
     if (!mounted) return;
     context.push('/novel/$id');
+  }
+
+  /// The source's own page, already searching for this query.
+  void _openSource(PluginEntity source) {
+    context.push(
+      Uri(
+        path: '/browse/source/${source.id}',
+        queryParameters: {'q': _query},
+      ).toString(),
+    );
   }
 
   /// Sources ordered results-first: has-results → still-loading → empty /
@@ -242,9 +305,27 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     return [for (final e in indexed) e.source];
   }
 
+  /// How many of the shown sources have answered.
+  int get _answered =>
+      _sources.where((s) => !(_states[s.id]?.loading ?? true)).length;
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final onlyWithResults =
+        ref.watch(globalSearchOnlyWithResultsProvider).valueOrNull ?? false;
+    final showNsfw = ref.watch(showNsfwSourcesProvider).valueOrNull ?? false;
+    // The languages on offer come from the installed sources, so the
+    // chips are there before the first search, not after it.
+    final languages = <String>{
+      for (final s
+          in ref.watch(globalSearchSourcesProvider).valueOrNull ??
+              const <PluginEntity>[])
+        if (showNsfw || !s.isNsfw) s.language,
+    }.toList()..sort((a, b) => languageLabel(a).compareTo(languageLabel(b)));
+    final searching =
+        _query.isNotEmpty && (_resolvingSources || _answered < _sources.length);
+
     return Scaffold(
       appBar: AppBar(
         title: AutoDirectionInput(
@@ -275,12 +356,25 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                   ),
           ),
         ],
+        bottom: _FilterBar(
+          onlyWithResults: onlyWithResults,
+          onOnlyWithResults: _toggleOnlyWithResults,
+          languages: languages.length > 1 ? languages : const [],
+          language: _language,
+          onLanguage: _pickLanguage,
+          // Determinate once the sources are known: "8 of 22 answered".
+          progress: !searching
+              ? null
+              : _sources.isEmpty
+              ? 0
+              : _answered / _sources.length,
+        ),
       ),
-      body: _buildBody(t),
+      body: _buildBody(t, onlyWithResults: onlyWithResults),
     );
   }
 
-  Widget _buildBody(AppLocalizations t) {
+  Widget _buildBody(AppLocalizations t, {required bool onlyWithResults}) {
     if (_query.isEmpty) {
       return _CenteredHint(
         icon: Icons.travel_explore,
@@ -296,9 +390,22 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         text: t.globalSearchNoSources,
       );
     }
-    final ordered = _sortedSources;
+    final ordered = [
+      for (final s in _sortedSources)
+        if (!onlyWithResults || (_states[s.id]?.hasResults ?? false)) s,
+    ];
+    if (ordered.isEmpty) {
+      // Only reachable with "Has results" on: nothing yet, or nothing at
+      // all once every source has answered.
+      return _answered < _sources.length
+          ? const Center(child: AdaptiveProgressIndicator())
+          : _CenteredHint(
+              icon: Icons.search_off,
+              text: t.globalSearchNothingFound(_query),
+            );
+    }
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       itemCount: ordered.length,
       itemBuilder: (ctx, i) {
         final source = ordered[i];
@@ -307,14 +414,121 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
           source: source,
           state: _states[source.id] ?? const _SourceSearchState.loading(),
           onOpen: (item) => _open(source, item),
+          onOpenSource: () => _openSource(source),
         );
       },
     );
   }
 }
 
-/// One source's results row: header (icon + name + count) above a
-/// horizontal strip of result cards. Pure render from the [state] the
+/// The chips under the search field, and the progress bar beneath them.
+class _FilterBar extends StatelessWidget implements PreferredSizeWidget {
+  const _FilterBar({
+    required this.onlyWithResults,
+    required this.onOnlyWithResults,
+    required this.languages,
+    required this.language,
+    required this.onLanguage,
+    required this.progress,
+  });
+
+  final bool onlyWithResults;
+  final ValueChanged<bool> onOnlyWithResults;
+
+  /// Empty when every source shares one language — nothing to choose.
+  final List<String> languages;
+  final String? language;
+  final ValueChanged<String?> onLanguage;
+
+  /// 0..1 while a search runs; null when idle.
+  final double? progress;
+
+  static const double _chipRowHeight = 52;
+  static const double _barHeight = 4;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(_chipRowHeight + _barHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: _chipRowHeight,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            children: [
+              FilterChip(
+                avatar: const Icon(Icons.filter_list, size: 18),
+                label: Text(t.globalSearchHasResults),
+                selected: onlyWithResults,
+                showCheckmark: false,
+                onSelected: onOnlyWithResults,
+              ),
+              if (languages.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                  child: VerticalDivider(width: 1),
+                ),
+                _LanguageChip(
+                  label: t.globalSearchAllLanguages,
+                  selected: language == null,
+                  onSelected: () => onLanguage(null),
+                ),
+                for (final l in languages)
+                  _LanguageChip(
+                    label: languageLabel(l),
+                    selected: language == l,
+                    onSelected: () => onLanguage(l),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        SizedBox(
+          height: _barHeight,
+          child: progress == null
+              ? const Divider(height: 1)
+              : LinearProgressIndicator(value: progress, minHeight: _barHeight),
+        ),
+      ],
+    );
+  }
+}
+
+class _LanguageChip extends StatelessWidget {
+  const _LanguageChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => onSelected(),
+      ),
+    );
+  }
+}
+
+/// One source: a header that opens the source searched for the same
+/// query, then its results — a strip of covers, or a single line while
+/// loading, when empty and on error. Pure render from the [state] the
 /// parent holds — scrolling it off-screen never re-runs the search.
 class _SourceSection extends ConsumerWidget {
   const _SourceSection({
@@ -322,16 +536,19 @@ class _SourceSection extends ConsumerWidget {
     required this.source,
     required this.state,
     required this.onOpen,
+    required this.onOpenSource,
   });
 
   final PluginEntity source;
   final _SourceSearchState state;
   final void Function(NovelCardItem) onOpen;
+  final VoidCallback onOpenSource;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     // URLs from this source already saved in the library → the result card
     // shows the in-library bookmark glyph, same as Source Detail.
     final libraryUrls =
@@ -339,46 +556,72 @@ class _SourceSection extends ConsumerWidget {
         const <String>{};
     final hideInLibrary =
         ref.watch(hideInLibraryResultsProvider).valueOrNull ?? false;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                PluginIcon(url: source.iconPath, pluginId: source.id, size: 24),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    source.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // container: its own node. Without it the label merged into the
+        // section's node, so a screen reader (and a tap on the label's
+        // centre) landed on the results instead of the header.
+        Semantics(
+          container: true,
+          button: true,
+          label: t.globalSearchOpenSource(source.name),
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onOpenSource,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.sm,
+                AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  PluginIcon(
+                    url: source.iconPath,
+                    pluginId: source.id,
+                    size: 28,
                   ),
-                ),
-                if (state.results != null)
-                  Text(
-                    '${state.results!.length}',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          source.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall,
+                        ),
+                        Text(
+                          languageLabel(source.language),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // arrow_forward mirrors itself in right-to-left text.
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Icon(
+                      Icons.arrow_forward,
+                      size: 20,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
           ),
-          SizedBox(
-            height: 208,
-            child: _body(context, t, libraryUrls, hideInLibrary),
-          ),
-        ],
-      ),
+        ),
+        _body(context, t, libraryUrls, hideInLibrary),
+        const SizedBox(height: AppSpacing.sm),
+      ],
     );
   }
 
@@ -389,12 +632,21 @@ class _SourceSection extends ConsumerWidget {
     bool hideInLibrary,
   ) {
     if (state.loading) {
-      return const Center(child: AdaptiveProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: Center(
+          child: SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
     }
     if (state.error != null) {
       return _RowMessage(
         connectionErrorMessage(context, state.error) ??
             t.globalSearchSourceError,
+        icon: Icons.error_outline,
       );
     }
     final all = state.results ?? const [];
@@ -409,45 +661,61 @@ class _SourceSection extends ConsumerWidget {
     // an empty result would read as the source being broken.
     if (all.isEmpty) return _RowMessage(t.globalSearchSourceEmpty);
     if (items.isEmpty) return _RowMessage(t.globalSearchAllInLibrary);
-    return ListView.separated(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.md),
-      itemBuilder: (ctx, i) {
-        final item = items[i];
-        return SizedBox(
-          width: 124,
-          child: NovelCard(
-            title: item.title,
-            coverUrl: item.coverUrl,
-            inLibrary: libraryUrls.contains(item.url),
-            onTap: () => onOpen(item),
-          ),
-        );
-      },
+    // A 3:4 cover plus the card's two-line title slot, both at the user's
+    // text size: a fixed 208 squeezed the covers at 2x.
+    final cardWidth = novelCardWidth(context, base: _kResultCardWidth);
+    final rowHeight =
+        cardWidth / kNovelCoverAspect + novelCardTitleExtent(context);
+    return SizedBox(
+      height: rowHeight,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.md),
+        itemBuilder: (ctx, i) {
+          final item = items[i];
+          return SizedBox(
+            width: cardWidth,
+            child: NovelCard(
+              title: item.title,
+              coverUrl: item.coverUrl,
+              inLibrary: libraryUrls.contains(item.url),
+              onTap: () => onOpen(item),
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
+/// A one-line section body: "No results", an error, "all in library".
 class _RowMessage extends StatelessWidget {
-  const _RowMessage(this.text);
+  const _RowMessage(this.text, {this.icon});
 
   final String text;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final style = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Text(
-          text,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-        ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 16, color: scheme.error),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          Expanded(child: Text(text, style: style)),
+        ],
       ),
     );
   }

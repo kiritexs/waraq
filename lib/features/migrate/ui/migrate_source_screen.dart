@@ -13,11 +13,13 @@ import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/content_width.dart';
 import '../../../widgets/novel_cover.dart';
 import '../../../widgets/plugin_icon.dart';
 import '../../browse/ui/browse_screen.dart' show installedSourcesProvider;
 import '../data/migrate_providers.dart';
 import '../../../widgets/error_state.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
 
 class MigrateSourceScreen extends ConsumerStatefulWidget {
   const MigrateSourceScreen({super.key, required this.pluginId});
@@ -54,60 +56,34 @@ class _MigrateSourceScreenState extends ConsumerState<MigrateSourceScreen> {
     final t = AppLocalizations.of(context);
     final showNsfw = ref.read(showNsfwSourcesProvider).valueOrNull ?? false;
     final all = ref.read(installedSourcesProvider).valueOrNull ?? const [];
-    final targets = all
-        .where((s) => s.id != widget.pluginId && (showNsfw || !s.isNsfw))
-        .toList(growable: false);
+    // The novels' own source comes first, as in Mihon: when a site moves
+    // its pages (new addresses, old ones dead), migrating to the SAME
+    // source finds each novel again and carries the reading state over.
+    final own = all.where((s) => s.id == widget.pluginId);
+    final targets = [
+      ...own,
+      ...all.where((s) => s.id != widget.pluginId && (showNsfw || !s.isNsfw)),
+    ];
 
-    final target = await showModalBottomSheet<PluginEntity>(
+    // Never empty while the novels' own source is installed (it is listed
+    // first); the hint covers a source uninstalled since its novels were
+    // added.
+    final target = await showAppChoiceSheet<PluginEntity>(
       context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                0,
-                AppSpacing.lg,
-                AppSpacing.sm,
-              ),
-              child: Text(
-                t.migratePickTargetTitle,
-                style: Theme.of(ctx).textTheme.titleMedium,
-              ),
-            ),
-            if (targets.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Text(
-                  t.migrateNoTargets,
-                  style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              )
-            else
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final s in targets)
-                      ListTile(
-                        leading: PluginIcon(url: s.iconPath, pluginId: s.id),
-                        title: Text(s.name),
-                        subtitle: Text('v${s.version}'),
-                        onTap: () => Navigator.of(ctx).pop(s),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
+      title: t.migratePickTargetTitle,
+      message: targets.isEmpty ? t.migrateNoTargets : null,
+      choices: [
+        for (final s in targets)
+          AppSheetChoice(
+            value: s,
+            label: s.name,
+            subtitle: s.id == widget.pluginId
+                ? t.migrateSameSource
+                : 'v${s.version}',
+            leading: PluginIcon(url: s.iconPath, pluginId: s.id),
+          ),
+      ],
     );
-
     if (target == null || !mounted) return;
     context.push(
       '/browse/migrate/run',
@@ -182,34 +158,37 @@ class _MigrateSourceScreenState extends ConsumerState<MigrateSourceScreen> {
           return Column(
             children: [
               Expanded(
-                child: ListView.builder(
-                  itemCount: novels.length,
-                  itemBuilder: (ctx, i) {
-                    final n = novels[i];
-                    return CheckboxListTile(
-                      value: _isSelected(n.id),
-                      onChanged: (_) => _toggle(n.id),
-                      controlAffinity: ListTileControlAffinity.trailing,
-                      secondary: SizedBox(
-                        width: 40,
-                        height: 56,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: NovelCover(
-                            coverUrl: n.coverUrl,
-                            title: n.title,
-                            novelId: n.id,
-                            memCacheWidth: 120,
+                child: ContentGutter(
+                  builder: (context, gutter) => ListView.builder(
+                    padding: EdgeInsets.symmetric(horizontal: gutter),
+                    itemCount: novels.length,
+                    itemBuilder: (ctx, i) {
+                      final n = novels[i];
+                      return CheckboxListTile(
+                        value: _isSelected(n.id),
+                        onChanged: (_) => _toggle(n.id),
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        secondary: SizedBox(
+                          width: 40,
+                          height: 56,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: NovelCover(
+                              coverUrl: n.coverUrl,
+                              title: n.title,
+                              novelId: n.id,
+                              memCacheWidth: 120,
+                            ),
                           ),
                         ),
-                      ),
-                      title: Text(
-                        n.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    );
-                  },
+                        title: Text(
+                          n.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
               _MigrateBar(
@@ -241,22 +220,24 @@ class _MigrateBar extends StatelessWidget {
       elevation: 8,
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  t.migrateSelectedCount(count),
-                  style: Theme.of(context).textTheme.bodyMedium,
+        child: ContentWidth(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    t.migrateSelectedCount(count),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                 ),
-              ),
-              FilledButton.icon(
-                onPressed: onMigrate,
-                icon: const Icon(Icons.swap_horiz),
-                label: Text(t.migrateToButton),
-              ),
-            ],
+                FilledButton.icon(
+                  onPressed: onMigrate,
+                  icon: const Icon(Icons.swap_horiz),
+                  label: Text(t.migrateToButton),
+                ),
+              ],
+            ),
           ),
         ),
       ),

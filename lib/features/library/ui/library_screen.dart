@@ -20,6 +20,8 @@
 // **Continue Reading FAB** appears at BR when no selection AND any
 // library novel has history — tap → push that chapter's reader.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,11 +29,16 @@ import 'package:go_router/go_router.dart';
 import '../../../core/database/database.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/theme/theme_tokens.dart';
 import '../../../core/utils/search_normalize.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/auto_direction_input.dart';
+import '../../../widgets/app_selection_bar.dart';
+import '../../../widgets/chapter_selection_bars.dart' show SelectionMark;
+import '../../../widgets/content_width.dart';
+import '../../../widgets/continue_reading_button.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_card.dart';
 import '../../../widgets/novel_cover.dart';
@@ -40,6 +47,9 @@ import '../../updates/ui/start_library_update.dart';
 import '../data/category_service.dart';
 import '../data/library_providers.dart';
 import 'library_filter_sheet.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
+import '../../../core/utils/logger.dart';
+import '../../../widgets/app_toast.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -57,6 +67,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// Multi-select state. Empty = not in selection mode.
   final Set<int> _selectedNovelIds = <int>{};
 
+  /// Whether the Continue button shows its words (folds while scrolling).
+  final ValueNotifier<bool> _fabExtended = ValueNotifier<bool>(true);
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +81,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   void dispose() {
     _searchController.dispose();
     _searchFocus.dispose();
+    _fabExtended.dispose();
     super.dispose();
   }
 
@@ -180,44 +194,30 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.paddingOf(context).bottom,
                 ),
-                child: _ContinueReadingFab(target: continueTarget),
+                child: ContinueReadingButton(
+                  label: t.libraryContinueReading,
+                  icon: Icons.play_arrow_rounded,
+                  extended: _fabExtended,
+                  onPressed: () =>
+                      context.push('/reader/${continueTarget.chapter.id}'),
+                ),
               ),
-        body: asyncNovels.when(
-          loading: () => const Center(child: AdaptiveProgressIndicator()),
-          error: (e, _) => ErrorState(
-            message: t.libraryLoadFailed,
-            details: e.toString(),
-            retryLabel: t.sourceDetailRetry,
-            onRetry: () => ref.invalidate(libraryNovelsProvider),
-          ),
-          data: (novels) {
-            if (novels.isEmpty) return const _LibraryEmptyState();
-            if (hasCategories) {
-              // One tab body per category + "All" at index 0.
-              return TabBarView(
-                children: [
-                  _buildList(
-                    t: t,
-                    novels: novels,
-                    sort: sort,
-                    viewMode: viewMode,
-                    readFilter: readFilter,
-                    langFilter: langFilter,
-                    pluginFilter: pluginFilter,
-                    statusFilter: statusFilter,
-                    unreadCounts: unreadCounts,
-                    downloadedCounts: downloadedCounts,
-                    downloadedOnly: downloadedOnly,
-                    downloadedFilter: downloadedFilter,
-                    startedFilter: startedFilter,
-                    bookmarkedFilter: bookmarkedFilter,
-                    startedIds: startedIds,
-                    bookmarkedIds: bookmarkedIds,
-                    categoryFilter: null,
-                    novelCategories: novelCategories,
-                    onTabChanged: (id) => svc.setLibraryCategoryId(id),
-                  ),
-                  for (final c in categories)
+        body: CollapseFabOnScroll(
+          extended: _fabExtended,
+          child: asyncNovels.when(
+            loading: () => const Center(child: AdaptiveProgressIndicator()),
+            error: (e, _) => ErrorState(
+              message: t.libraryLoadFailed,
+              details: e.toString(),
+              retryLabel: t.sourceDetailRetry,
+              onRetry: () => ref.invalidate(libraryNovelsProvider),
+            ),
+            data: (novels) {
+              if (novels.isEmpty) return const _LibraryEmptyState();
+              if (hasCategories) {
+                // One tab body per category + "All" at index 0.
+                return TabBarView(
+                  children: [
                     _buildList(
                       t: t,
                       novels: novels,
@@ -235,47 +235,66 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       bookmarkedFilter: bookmarkedFilter,
                       startedIds: startedIds,
                       bookmarkedIds: bookmarkedIds,
-                      categoryFilter: c.id,
+                      categoryFilter: null,
                       novelCategories: novelCategories,
                       onTabChanged: (id) => svc.setLibraryCategoryId(id),
                     ),
-                ],
+                    for (final c in categories)
+                      _buildList(
+                        t: t,
+                        novels: novels,
+                        sort: sort,
+                        viewMode: viewMode,
+                        readFilter: readFilter,
+                        langFilter: langFilter,
+                        pluginFilter: pluginFilter,
+                        statusFilter: statusFilter,
+                        unreadCounts: unreadCounts,
+                        downloadedCounts: downloadedCounts,
+                        downloadedOnly: downloadedOnly,
+                        downloadedFilter: downloadedFilter,
+                        startedFilter: startedFilter,
+                        bookmarkedFilter: bookmarkedFilter,
+                        startedIds: startedIds,
+                        bookmarkedIds: bookmarkedIds,
+                        categoryFilter: c.id,
+                        novelCategories: novelCategories,
+                        onTabChanged: (id) => svc.setLibraryCategoryId(id),
+                      ),
+                  ],
+                );
+              }
+              return _buildList(
+                t: t,
+                novels: novels,
+                sort: sort,
+                viewMode: viewMode,
+                readFilter: readFilter,
+                langFilter: langFilter,
+                pluginFilter: pluginFilter,
+                statusFilter: statusFilter,
+                unreadCounts: unreadCounts,
+                downloadedCounts: downloadedCounts,
+                downloadedOnly: downloadedOnly,
+                downloadedFilter: downloadedFilter,
+                startedFilter: startedFilter,
+                bookmarkedFilter: bookmarkedFilter,
+                startedIds: startedIds,
+                bookmarkedIds: bookmarkedIds,
+                categoryFilter: null,
+                novelCategories: novelCategories,
+                onTabChanged: (id) => svc.setLibraryCategoryId(id),
               );
-            }
-            return _buildList(
-              t: t,
-              novels: novels,
-              sort: sort,
-              viewMode: viewMode,
-              readFilter: readFilter,
-              langFilter: langFilter,
-              pluginFilter: pluginFilter,
-              statusFilter: statusFilter,
-              unreadCounts: unreadCounts,
-              downloadedCounts: downloadedCounts,
-              downloadedOnly: downloadedOnly,
-              downloadedFilter: downloadedFilter,
-              startedFilter: startedFilter,
-              bookmarkedFilter: bookmarkedFilter,
-              startedIds: startedIds,
-              bookmarkedIds: bookmarkedIds,
-              categoryFilter: null,
-              novelCategories: novelCategories,
-              onTabChanged: (id) => svc.setLibraryCategoryId(id),
-            );
-          },
+            },
+          ),
         ),
+        // The bar's own SafeArea keeps it clear of the floating nav below
+        // (the shell's `extendBody` exposes the nav's height as padding).
         bottomNavigationBar: inSelection
-            // Keep the selection actions clear of the floating nav below.
-            ? Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.paddingOf(context).bottom,
-                ),
-                child: _SelectionBottomBar(
-                  selectedIds: _selectedNovelIds,
-                  categories: categories,
-                  onExit: _exitSelection,
-                ),
+            ? _SelectionBottomBar(
+                selectedIds: _selectedNovelIds,
+                categories: categories,
+                onExit: _exitSelection,
               )
             : null,
       ),
@@ -329,6 +348,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       novelCategories: novelCategories,
     );
     if (filtered.isEmpty) return _LibraryNoResults(query: _query);
+    // While the Continue-reading button floats over the list, the list
+    // scrolls far enough to bring its last row out from under it.
+    final fabShown =
+        _selectedNovelIds.isEmpty &&
+        ref.watch(continueReadingProvider).valueOrNull != null;
+    final bottomExtra = fabShown ? _kFabClearance : 0.0;
     final list = viewMode == LibraryViewMode.grid
         ? _LibraryGrid(
             novels: filtered,
@@ -337,6 +362,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             selectedIds: _selectedNovelIds,
             onTap: _handleTap,
             onLongPress: _enterSelection,
+            bottomExtra: bottomExtra,
           )
         : _LibraryList(
             novels: filtered,
@@ -345,6 +371,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             selectedIds: _selectedNovelIds,
             onTap: _handleTap,
             onLongPress: _enterSelection,
+            bottomExtra: bottomExtra,
           );
     // Pull to check for new chapters, as in Mihon: on a category tab just
     // that category (its include/exclude setting does not apply — the
@@ -456,35 +483,24 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     AppLocalizations t,
     List<NovelEntity> allNovels,
   ) {
-    return AppBar(
-      leading: IconButton(
-        icon: const Icon(Icons.close),
-        tooltip: t.librarySelectionClose,
-        onPressed: _exitSelection,
-      ),
-      title: Text(t.librarySelectionCount(_selectedNovelIds.length)),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.select_all),
-          tooltip: t.librarySelectionAll,
-          onPressed: () => setState(() {
-            _selectedNovelIds.addAll(allNovels.map((n) => n.id));
-          }),
-        ),
-        IconButton(
-          icon: const Icon(Icons.flip_to_back),
-          tooltip: t.librarySelectionInvert,
-          onPressed: () => setState(() {
-            final inverted = allNovels
-                .map((n) => n.id)
-                .where((id) => !_selectedNovelIds.contains(id))
-                .toSet();
-            _selectedNovelIds
-              ..clear()
-              ..addAll(inverted);
-          }),
-        ),
-      ],
+    return AppSelectionTopBar(
+      count: _selectedNovelIds.length,
+      allSelected:
+          allNovels.isNotEmpty &&
+          allNovels.every((n) => _selectedNovelIds.contains(n.id)),
+      onExit: _exitSelection,
+      onSelectAll: () => setState(() {
+        _selectedNovelIds.addAll(allNovels.map((n) => n.id));
+      }),
+      onInvert: () => setState(() {
+        final inverted = allNovels
+            .map((n) => n.id)
+            .where((id) => !_selectedNovelIds.contains(id))
+            .toSet();
+        _selectedNovelIds
+          ..clear()
+          ..addAll(inverted);
+      }),
     );
   }
 }
@@ -627,6 +643,9 @@ class _SortMenuButton extends StatelessWidget {
   }
 }
 
+/// An extended FAB's height plus its margin from the screen edge.
+const double _kFabClearance = 56 + kFloatingActionButtonMargin;
+
 class _LibraryGrid extends StatelessWidget {
   const _LibraryGrid({
     required this.novels,
@@ -635,6 +654,7 @@ class _LibraryGrid extends StatelessWidget {
     required this.selectedIds,
     required this.onTap,
     required this.onLongPress,
+    this.bottomExtra = 0,
   });
 
   final List<NovelEntity> novels;
@@ -643,6 +663,9 @@ class _LibraryGrid extends StatelessWidget {
   final Set<int> selectedIds;
   final ValueChanged<int> onTap;
   final ValueChanged<int> onLongPress;
+
+  /// Room for a floating button over the list's end.
+  final double bottomExtra;
 
   @override
   Widget build(BuildContext context) {
@@ -654,14 +677,9 @@ class _LibraryGrid extends StatelessWidget {
         AppSpacing.lg,
         AppSpacing.lg,
         AppSpacing.lg,
-        AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+        AppSpacing.lg + MediaQuery.paddingOf(context).bottom + bottomExtra,
       ),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 160,
-        mainAxisSpacing: AppSpacing.md,
-        crossAxisSpacing: AppSpacing.md,
-        childAspectRatio: 0.55,
-      ),
+      gridDelegate: NovelGridDelegate.of(context),
       itemCount: novels.length,
       itemBuilder: (ctx, i) {
         final novel = novels[i];
@@ -688,6 +706,7 @@ class _LibraryList extends StatelessWidget {
     required this.selectedIds,
     required this.onTap,
     required this.onLongPress,
+    this.bottomExtra = 0,
   });
 
   final List<NovelEntity> novels;
@@ -697,122 +716,118 @@ class _LibraryList extends StatelessWidget {
   final ValueChanged<int> onTap;
   final ValueChanged<int> onLongPress;
 
+  /// Room for a floating button over the list's end.
+  final double bottomExtra;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return ListView.separated(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.sm,
-        AppSpacing.lg,
-        AppSpacing.sm + MediaQuery.paddingOf(context).bottom,
-      ),
-      itemCount: novels.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-      itemBuilder: (ctx, i) {
-        final novel = novels[i];
-        final isSelected = selectedIds.contains(novel.id);
-        final unread = unreadCounts[novel.id] ?? 0;
-        return InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => onTap(novel.id),
-          onLongPress: () => onLongPress(novel.id),
-          child: Container(
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? scheme.primaryContainer.withValues(alpha: 0.4)
-                  : null,
+    return ContentGutter(
+      builder: (context, gutter) => ListView.separated(
+        padding: EdgeInsets.fromLTRB(
+          gutter + AppSpacing.lg,
+          AppSpacing.sm,
+          gutter + AppSpacing.lg,
+          AppSpacing.sm + MediaQuery.paddingOf(context).bottom + bottomExtra,
+        ),
+        itemCount: novels.length,
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+        itemBuilder: (ctx, i) {
+          final novel = novels[i];
+          final isSelected = selectedIds.contains(novel.id);
+          final unread = unreadCounts[novel.id] ?? 0;
+          return Semantics(
+            selected: isSelected,
+            child: InkWell(
               borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 48,
-                  child: AspectRatio(
-                    aspectRatio: 3 / 4,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: NovelCover(
-                        coverUrl: novel.coverUrl,
-                        title: novel.title,
-                        novelId: novel.id,
-                        memCacheWidth: 120,
-                      ),
-                    ),
-                  ),
+              onTap: () => onTap(novel.id),
+              onLongPress: () => onLongPress(novel.id),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isSelected ? AppTints.selected(scheme) : null,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        novel.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (novel.author != null && novel.author!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            novel.author!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      child: AspectRatio(
+                        aspectRatio: 3 / 4,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: NovelCover(
+                            coverUrl: novel.coverUrl,
+                            title: novel.title,
+                            novelId: novel.id,
+                            memCacheWidth: 120,
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                if (unread > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      unread > 99 ? '99+' : '$unread',
-                      style: text.labelSmall?.copyWith(
-                        color: scheme.onPrimary,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-              ],
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            novel.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (novel.author != null && novel.author!.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                novel.author!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (unread > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          unread > 99 ? '99+' : '$unread',
+                          style: text.labelSmall?.copyWith(
+                            color: scheme.onPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    // Picked rows carry a mark, not just a tint — the same
+                    // mark as Novel details and Updates.
+                    if (selectedIds.isNotEmpty) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      SelectionMark(selected: isSelected),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _ContinueReadingFab extends StatelessWidget {
-  const _ContinueReadingFab({required this.target});
-
-  final ContinueReadingTarget target;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    return FloatingActionButton.extended(
-      icon: const Icon(Icons.play_arrow),
-      label: Text(t.libraryContinueReading),
-      onPressed: () => context.push('/reader/${target.chapter.id}'),
+          );
+        },
+      ),
     );
   }
 }
@@ -831,29 +846,45 @@ class _SelectionBottomBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return BottomAppBar(
-      color: scheme.surface,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          IconButton(
-            tooltip: t.librarySelectionRemove,
-            icon: const Icon(Icons.bookmark_remove_outlined),
-            onPressed: () async {
-              final remove = ref.read(removeFromLibraryProvider);
-              await remove(Set<int>.from(selectedIds));
-              onExit();
-            },
+    return AppSelectionBar(
+      actions: [
+        AppSelectionAction(
+          icon: Icons.bookmark_remove_outlined,
+          label: t.librarySelectionRemove,
+          // At once, with Undo — removing is reversible (the novels'
+          // chapters, progress and categories stay), so it doesn't ask.
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            final ids = Set<int>.from(selectedIds);
+            final remove = ref.read(removeFromLibraryProvider);
+            final restore = ref.read(restoreToLibraryProvider);
+            try {
+              await remove(ids);
+            } catch (e) {
+              log.w('[library] remove failed: $e');
+              messenger.showErrorToast(t.libraryRemoveFailed);
+              return;
+            }
+            onExit();
+            messenger.showUndoToast(
+              t.libraryRemovedCount(ids.length),
+              undoLabel: t.commonUndo,
+              onUndo: () => unawaited(
+                restore(ids).catchError((Object e) {
+                  log.w('[library] undo remove failed: $e');
+                  messenger.showErrorToast(t.libraryRestoreFailed);
+                }),
+              ),
+            );
+          },
+        ),
+        if (categories.isNotEmpty)
+          AppSelectionAction(
+            icon: Icons.label_outline,
+            label: t.librarySelectionMoveToCategory,
+            onPressed: () => _pickCategory(context, ref, t),
           ),
-          if (categories.isNotEmpty)
-            IconButton(
-              tooltip: t.librarySelectionMoveToCategory,
-              icon: const Icon(Icons.label_outline),
-              onPressed: () => _pickCategory(context, ref, t),
-            ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -863,28 +894,12 @@ class _SelectionBottomBar extends ConsumerWidget {
     AppLocalizations t,
   ) async {
     final svc = ref.read(categoryServiceProvider);
-    final categoryId = await showModalBottomSheet<int>(
+    final categoryId = await showAppChoiceSheet<int>(
       context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Text(
-                t.librarySelectionMoveToCategory,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            for (final c in categories)
-              ListTile(
-                leading: const Icon(Icons.label_outline),
-                title: Text(c.name),
-                onTap: () => Navigator.of(context).pop(c.id),
-              ),
-          ],
-        ),
-      ),
+      title: t.librarySelectionMoveToCategory,
+      choices: [
+        for (final c in categories) AppSheetChoice(value: c.id, label: c.name),
+      ],
     );
     if (categoryId == null) return;
     await svc.assign(

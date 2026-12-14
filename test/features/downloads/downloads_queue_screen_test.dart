@@ -12,6 +12,7 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel/widgets/progress_ring_button.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/database/database_provider.dart';
@@ -62,6 +63,13 @@ Future<void> _seedDownload(
           chapterId: chapterId,
           status: status,
           queuedAt: Value(DateTime.now()),
+          // As the service records it: a finished chapter has a finish
+          // time — here, during the current run of work.
+          completedAt: Value(
+            status == 'done'
+                ? DateTime.now().add(const Duration(minutes: 1))
+                : null,
+          ),
           error: Value(error),
         ),
       );
@@ -98,7 +106,7 @@ void main() {
   });
 
   testWidgets(
-    'groups downloads by status and by novel; expansion reveals chapter rows',
+    'groups by novel first, then by status; expansion reveals chapter rows',
     (tester) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
@@ -131,14 +139,17 @@ void main() {
       await tester.pumpWidget(_wrap(db: db));
       await tester.pumpAndSettle();
 
-      // Section headers exist (each with a count). AppSectionHeader
-      // upper-cases its label so we look for the rendered form.
-      expect(find.textContaining('QUEUED'), findsOneWidget);
+      // Novels with work left come first, one row each; then the dead
+      // ends and the finished, by status. AppSectionHeader upper-cases
+      // its label so we look for the rendered form.
+      expect(find.textContaining('IN PROGRESS'), findsOneWidget);
       expect(find.textContaining('FAILED'), findsOneWidget);
       expect(find.textContaining('COMPLETED'), findsOneWidget);
 
-      // Novel headers — title shown once per bucket the novel appears in.
-      expect(find.text('NovelA'), findsNWidgets(2)); // queued + done buckets
+      // NovelA: one row in progress (counting the chapter already done
+      // in this batch) and its finished chapter under Completed.
+      expect(find.text('NovelA'), findsNWidgets(2));
+      expect(find.text('Waiting · 1 of 2'), findsOneWidget);
       expect(find.text('NovelB'), findsOneWidget);
 
       // Chapter names hidden until expansion.
@@ -176,4 +187,75 @@ void main() {
       await _settle(tester);
     },
   );
+
+  group('a novel in progress', () {
+    Future<List<int>> seed(AppDatabase db, List<String> statuses) async {
+      final novel = await _seedNovelWithChapters(
+        db,
+        title: 'NovelP',
+        chapterNames: [for (var i = 0; i < statuses.length; i++) 'Ch $i'],
+      );
+      for (var i = 0; i < statuses.length; i++) {
+        await _seedDownload(
+          db,
+          chapterId: novel.chapterIds[i],
+          status: statuses[i],
+        );
+      }
+      return novel.chapterIds;
+    }
+
+    CircularProgressIndicator ring(WidgetTester tester) =>
+        tester.widget<CircularProgressIndicator>(
+          find.descendant(
+            of: find.byType(ProgressRingButton),
+            matching: find.byType(CircularProgressIndicator),
+          ),
+        );
+
+    testWidgets('downloading: words, a ring at its share, Pause', (
+      tester,
+    ) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      await seed(db, ['done', 'downloading', 'queued']);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('1 of 3 chapters'), findsOneWidget);
+      expect(ring(tester).value, closeTo(1 / 3, 1e-9));
+      expect(find.byTooltip('Pause all for this novel'), findsOneWidget);
+      expect(find.byTooltip('Cancel all for this novel'), findsOneWidget);
+      await _settle(tester);
+    });
+
+    testWidgets('nothing landed yet: the ring spins rather than sit at 0', (
+      tester,
+    ) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      await seed(db, ['downloading', 'queued']);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('0 of 2 chapters'), findsOneWidget);
+      expect(ring(tester).value, isNull);
+      await _settle(tester);
+    });
+
+    testWidgets('paused: says so, offers Resume', (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      await seed(db, ['paused', 'paused']);
+      await tester.pumpWidget(_wrap(db: db));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Paused · 0 of 2'), findsOneWidget);
+      expect(find.byTooltip('Resume all for this novel'), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      await _settle(tester);
+    });
+  });
 }

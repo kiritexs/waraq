@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:novel/core/database/database.dart';
+import 'package:novel/core/theme/app_theme.dart';
 import 'package:novel/core/database/database_provider.dart';
 import 'package:novel/core/plugins/plugin_icon_storage_service.dart';
 import 'package:novel/features/plugin_repos/data/plugin_repo_providers.dart';
@@ -66,6 +67,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          theme: buildLightTheme(),
           locale: locale,
           localizationsDelegates: kAppLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -99,6 +101,32 @@ void main() {
       await pump(tester, const Locale('en'), const PluginReposSection());
       expect(find.text('Hibr'), findsOneWidget);
       expect(find.text(_hibrAr), findsNothing);
+    });
+  });
+
+  group('at large text', () {
+    testWidgets('Install is an icon with a label, and the details stay', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const Locale('en'),
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2)),
+            child: const AvailablePluginsSection(),
+          ),
+        ),
+      );
+      // A labelled button took half the row at 2x and cut the details.
+      expect(find.widgetWithText(FilledButton, 'Install'), findsNothing);
+      expect(find.byTooltip('Install'), findsOneWidget);
+      // White on indigo, not the theme's grey for plain icon buttons.
+      final glyph = tester.element(find.byIcon(Icons.download_outlined));
+      expect(IconTheme.of(glyph).color, Theme.of(glyph).colorScheme.onPrimary);
+      expect(find.text('v1.0.0 · en · Hibr'), findsOneWidget);
     });
   });
 }

@@ -21,7 +21,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_panel.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/content_width.dart';
+import '../../../widgets/app_toast.dart';
 import '../../../widgets/novel_cover.dart';
 import '../data/local_library_service.dart';
 import '../data/local_novels_provider.dart';
@@ -44,14 +45,10 @@ class _LocalSourceScreenState extends ConsumerState<LocalSourceScreen> {
       final service = await ref.read(localLibraryServiceProvider.future);
       final result = await service.scan();
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.settingsLocalScanDone(result.novels))),
-      );
+      messenger.showInfoToast(t.settingsLocalScanDone(result.novels));
     } catch (_) {
       if (!mounted) return;
-      messenger.showErrorSnackBar(
-        SnackBar(content: Text(t.downloadsRescanFailed)),
-      );
+      messenger.showErrorToast(t.downloadsRescanFailed);
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -74,139 +71,143 @@ class _LocalSourceScreenState extends ConsumerState<LocalSourceScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.only(
-          bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          if (_scanning) const LinearProgressIndicator(),
+      body: ContentGutter(
+        builder: (context, gutter) => ListView(
+          padding: EdgeInsets.only(
+            left: gutter,
+            right: gutter,
+            bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+          ),
+          children: [
+            if (_scanning) const LinearProgressIndicator(),
 
-          if (novels.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.xl,
-                AppSpacing.lg,
-                0,
+            if (novels.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                  AppSpacing.lg,
+                  0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.localSourceEmptyTitle,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      t.browseMyFilesEmpty,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              AppSectionHeader(t.localSourceNovelsSection),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: AppPanel(
+                  children: [
+                    for (final n in novels)
+                      AppListRow(
+                        title: n.title,
+                        subtitle: n.author,
+                        leading: SizedBox(
+                          width: 32,
+                          child: AspectRatio(
+                            aspectRatio: 3 / 4,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: NovelCover(
+                                title: n.title,
+                                novelId: n.id,
+                                memCacheWidth: 90,
+                              ),
+                            ),
+                          ),
+                        ),
+                        trailing: Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        onTap: () => context.push('/novel/${n.id}'),
+                      ),
+                  ],
+                ),
               ),
+            ],
+
+            // The convention, stated where someone would look for it.
+            AppSectionHeader(t.localSourceHowTo),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.localSourceEmptyTitle,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    t.browseMyFilesEmpty,
+                    t.localSourceHowToBody,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
+                      height: 1.55,
                     ),
                   ),
-                ],
-              ),
-            )
-          else ...[
-            AppSectionHeader(t.localSourceTitle),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: AppPanel(
-                children: [
-                  for (final n in novels)
-                    AppListRow(
-                      title: n.title,
-                      subtitle: n.author,
-                      leading: SizedBox(
-                        width: 32,
-                        child: AspectRatio(
-                          aspectRatio: 3 / 4,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: NovelCover(
-                              title: n.title,
-                              novelId: n.id,
-                              memCacheWidth: 90,
-                            ),
-                          ),
-                        ),
+                  const SizedBox(height: AppSpacing.md),
+                  // A worked example beats prose: the shape is the whole
+                  // interface, and one glance at it answers more than the
+                  // paragraph above.
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: scheme.outlineVariant,
+                        width: 0.6,
                       ),
-                      trailing: Icon(
-                        Icons.chevron_right,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      onTap: () => context.push('/novel/${n.id}'),
                     ),
+                    child: Text(
+                      'local/\n'
+                      '  The Iron Vow/\n'
+                      '    cover.jpg\n'
+                      '    details.json\n'
+                      '    01 - The Forge.txt\n'
+                      '    02 - Sparks.txt',
+                      // Force LTR: a folder tree is not prose, and under an
+                      // Arabic locale the whole example would otherwise
+                      // mirror into nonsense.
+                      textDirection: TextDirection.ltr,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontFamily: 'monospace',
+                        height: 1.6,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    t.localSourceOptional,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton.icon(
+                    onPressed: _scanning ? null : _scan,
+                    icon: const Icon(Icons.search, size: 18),
+                    label: Text(t.localSourceImport),
+                  ),
                 ],
               ),
             ),
           ],
-
-          // The convention, stated where someone would look for it.
-          AppSectionHeader(t.localSourceHowTo),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.localSourceHowToBody,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.55,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                // A worked example beats prose: the shape is the whole
-                // interface, and one glance at it answers more than the
-                // paragraph above.
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: scheme.outlineVariant,
-                      width: 0.6,
-                    ),
-                  ),
-                  child: Text(
-                    'local/\n'
-                    '  The Iron Vow/\n'
-                    '    cover.jpg\n'
-                    '    details.json\n'
-                    '    01 - The Forge.txt\n'
-                    '    02 - Sparks.txt',
-                    // Force LTR: a folder tree is not prose, and under an
-                    // Arabic locale the whole example would otherwise
-                    // mirror into nonsense.
-                    textDirection: TextDirection.ltr,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontFamily: 'monospace',
-                      height: 1.6,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  t.localSourceOptional,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                FilledButton.icon(
-                  onPressed: _scanning ? null : _scan,
-                  icon: const Icon(Icons.search, size: 18),
-                  label: Text(t.localSourceImport),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

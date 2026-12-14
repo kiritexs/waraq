@@ -2,36 +2,34 @@
 //
 // Watches `historyEntriesProvider` (Drift stream of `history_entries`
 // joined with `chapters` + `novels`, ordered by `readAt` desc). Renders
-// entries grouped by date bucket — Today / Yesterday / Earlier this
-// week / Earlier — with a small cover thumb + novel title + chapter
-// name + relative time. Tap → push `/reader/:chapterId`.
-//
-// Layout uses a `CustomScrollView` so each bucket gets its own
-// `SliverPersistentHeader(pinned: true)` — the header stays glued to
-// the top of the viewport as rows in its bucket scroll past, then is
-// pushed up by the next bucket's header (iOS/Telegram convention).
+// entries grouped by day — one quiet line per day (Today, Yesterday,
+// the weekday, then the date; `date_groups.dart`) — with a small cover
+// thumb + novel title + chapter name + the time it was read. Tap → push
+// `/reader/:chapterId`.
 //
 // Removing has two scopes: the CHAPTER's entry, so the row falls back to
 // whatever was read before it, or the NOVEL's history entirely. Both are
-// undoable from the snackbar.
+// undoable from the toast.
 //
-// Two ways to reach them. A swipe picks the scope by how far it travels
-// (past ~30 % / past ~70 %), which is fast once known; and each row
-// carries the two scopes as buttons. The buttons are not garnish — a
-// swipe is invisible until attempted, unusable with a screen reader, and
-// WCAG 2.5.1 requires a single-pointer alternative to a path-based
-// gesture. Both routes call the same handlers so they cannot diverge.
+// Reaching them: each row's ⋮ menu names both scopes in words; a swipe
+// is a shortcut for the common one (this entry) only; screen readers get
+// both as actions on the row. The menu is not garnish — a swipe is
+// invisible until attempted, unusable with a screen reader, and WCAG
+// 2.5.1 requires a single-pointer alternative to a path-based gesture.
+// All routes call the same handlers so they cannot diverge.
 //
 // AppBar action: "Clear history" with adaptive destructive confirm.
 // Every removal here — swipe or Clear — wipes `history_entries` rows
 // only, and does NOT touch `chapters.isRead` / `lastReadAt`, so the
 // user's reading state survives clearing the feed.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/database/database.dart' show HistoryEntity;
 import '../../../core/theme/spacing.dart';
@@ -39,11 +37,16 @@ import '../../../core/utils/logger.dart';
 import '../../../core/theme/theme_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
-import '../../../widgets/date_bucket_header.dart';
+import '../../../widgets/app_toast.dart';
+import '../../../widgets/content_width.dart';
+import '../../../widgets/date_groups.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_cover.dart';
+import '../../../widgets/app_selection_bar.dart';
+import '../../../widgets/menu_item_row.dart';
 import '../../../widgets/swipe_reveal.dart';
 import '../data/history_providers.dart';
+import '../../../core/utils/relative_time.dart';
 
 /// History entry ids currently picked. Empty means "not selecting".
 ///
@@ -53,16 +56,10 @@ import '../data/history_providers.dart';
 /// in between, which is the gap this closes.
 final historySelectionProvider = StateProvider<Set<int>>((ref) => const {});
 
-/// What the contextual bar's Remove will act on.
-///
-/// Named in WORDS next to the button rather than encoded as two
-/// look-alike icons on every row: the choice is made once, for the whole
-/// action, at the moment it is taken.
+/// What a removal from the selection bar acts on — each scope is its own
+/// worded action on the bar, so the choice is made at the moment it is
+/// taken and nothing stays armed for the next selection.
 enum HistoryRemoveScope { chapters, novels }
-
-final historyRemoveScopeProvider = StateProvider<HistoryRemoveScope>(
-  (ref) => HistoryRemoveScope.chapters,
-);
 
 /// Leaves selection mode, scope included.
 ///
@@ -130,7 +127,7 @@ class HistoryScreen extends ConsumerWidget {
                         : IconButton(
                             icon: const Icon(Icons.delete_sweep_outlined),
                             tooltip: t.historyClearAll,
-                            onPressed: () => _confirmClear(context, ref),
+                            onPressed: () => _clearAll(context, ref),
                           ),
                     orElse: () => const SizedBox.shrink(),
                   ),
@@ -148,7 +145,15 @@ class HistoryScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(historyEntriesProvider),
           ),
           data: (entries) {
-            if (entries.isEmpty) return const _HistoryEmptyState();
+            if (entries.isEmpty) {
+              return EmptyState(
+                icon: Icons.history_outlined,
+                title: t.historyEmptyTitle,
+                message: t.historyEmptySubtitle,
+                actionLabel: t.historyEmptyAction,
+                onAction: () => context.go('/library'),
+              );
+            }
             return _HistorySlivers(entries: entries);
           },
         ),
@@ -156,16 +161,32 @@ class HistoryScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
+  /// Clears at once, with Undo — the removed rows are kept until the toast
+  /// goes, so asking first would only add a step (the swipe removals here
+  /// already work this way).
+  Future<void> _clearAll(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context);
-    final confirmed = await showAdaptiveDestructiveDialog(
-      context: context,
-      title: t.historyClearConfirmTitle,
-      message: t.historyClearConfirmBody,
-      destructiveLabel: t.historyClearAll,
+    final messenger = ScaffoldMessenger.of(context);
+    final restore = ref.read(restoreHistoryEntriesProvider);
+    final List<HistoryEntity> removed;
+    try {
+      removed = await ref.read(clearHistoryProvider)();
+    } catch (e) {
+      log.w('[history] clear failed: $e');
+      messenger.showErrorToast(t.historyClearFailed);
+      return;
+    }
+    if (removed.isEmpty) return;
+    messenger.showUndoToast(
+      t.historyCleared,
+      undoLabel: t.commonUndo,
+      onUndo: () => unawaited(
+        restore(removed).catchError((Object e) {
+          log.w('[history] undo clear failed: $e');
+          messenger.showErrorToast(t.historyRestoreFailed);
+        }),
+      ),
     );
-    if (confirmed != true) return;
-    await ref.read(clearHistoryProvider)();
   }
 }
 
@@ -182,37 +203,28 @@ class _SelectionAppBar extends ConsumerWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = AppLocalizations.of(context);
     final all = ref.watch(historyEntriesProvider).valueOrNull ?? const [];
     final everything = selected.length == all.length && all.isNotEmpty;
 
-    return AppBar(
-      leading: IconButton(
-        icon: const Icon(Icons.close),
-        tooltip: t.commonCancel,
-        onPressed: () => exitHistorySelection(ref),
-      ),
-      title: Text(t.historySelectedCount(selected.length)),
-      actions: [
-        IconButton(
-          icon: Icon(
-            everything ? Icons.deselect_outlined : Icons.select_all_outlined,
-          ),
-          tooltip: everything ? t.historySelectNone : t.historySelectAll,
-          onPressed: () => ref.read(historySelectionProvider.notifier).state =
-              everything ? const {} : {for (final r in all) r.history.id},
-        ),
-      ],
+    return AppSelectionTopBar(
+      count: selected.length,
+      allSelected: everything,
+      onExit: () => exitHistorySelection(ref),
+      onSelectAll: () => ref.read(historySelectionProvider.notifier).state = {
+        for (final r in all) r.history.id,
+      },
+      onInvert: () => ref.read(historySelectionProvider.notifier).state = {
+        for (final r in all)
+          if (!selected.contains(r.history.id)) r.history.id,
+      },
     );
   }
 }
 
-/// The scope switch and the button that acts on it.
-///
-/// This is the part that earns the mode. Instead of two look-alike
-/// buttons repeated down every row, the choice between "just these
-/// chapters" and "their whole novels" is made ONCE, in words, right next
-/// to the button that does it.
+/// The two removals, each in words: just the picked entries, or every
+/// entry of their novels. Replaces a scope switch plus one Remove button —
+/// two controls for one decision, and the switch took about half of a
+/// small phone's height.
 class _SelectionActionBar extends ConsumerWidget {
   const _SelectionActionBar({required this.selected});
 
@@ -221,58 +233,23 @@ class _SelectionActionBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final scope = ref.watch(historyRemoveScopeProvider);
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.sm,
-          AppSpacing.lg,
-          AppSpacing.sm,
+    return AppSelectionBar(
+      actions: [
+        AppSelectionAction(
+          icon: Icons.delete_outline,
+          label: t.historyRemoveEntries,
+          destructive: true,
+          onPressed: () =>
+              _removeSelected(context, ref, HistoryRemoveScope.chapters),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SegmentedButton<HistoryRemoveScope>(
-              segments: [
-                ButtonSegment(
-                  value: HistoryRemoveScope.chapters,
-                  label: Text(t.historyScopeChapters),
-                ),
-                ButtonSegment(
-                  value: HistoryRemoveScope.novels,
-                  label: Text(t.historyScopeNovels),
-                ),
-              ],
-              selected: {scope},
-              showSelectedIcon: false,
-              onSelectionChanged: (v) =>
-                  ref.read(historyRemoveScopeProvider.notifier).state = v.first,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: scheme.errorContainer,
-                  foregroundColor: scheme.onErrorContainer,
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                icon: Icon(
-                  scope == HistoryRemoveScope.novels
-                      ? Icons.delete_forever_outlined
-                      : Icons.delete_outline,
-                  size: 20,
-                ),
-                label: Text(t.historyRemove),
-                onPressed: () => _removeSelected(context, ref, scope),
-              ),
-            ),
-          ],
+        AppSelectionAction(
+          icon: Icons.delete_forever_outlined,
+          label: t.historyRemoveNovels,
+          destructive: true,
+          onPressed: () =>
+              _removeSelected(context, ref, HistoryRemoveScope.novels),
         ),
-      ),
+      ],
     );
   }
 
@@ -289,14 +266,13 @@ class _SelectionActionBar extends ConsumerWidget {
     // back while the delete is still in flight. A `ref.read` after that
     // point throws (Riverpod asserts the element is not disposed), and
     // because this runs from an unawaited gesture callback the throw
-    // would take the SnackBar with it: the delete had already committed,
+    // would take the toast with it: the delete had already committed,
     // so the user would have cancelled and got an irreversible removal
     // with no Undo. The notifiers stay valid on their own — these
     // providers are not autoDispose.
     final restore = ref.read(restoreHistoryEntriesProvider);
     final rows = ref.read(historyEntriesProvider).valueOrNull ?? const [];
     final selectionNotifier = ref.read(historySelectionProvider.notifier);
-    final scopeNotifier = ref.read(historyRemoveScopeProvider.notifier);
     final deleteNovels = ref.read(deleteHistoryNovelsProvider);
     final deleteEntries = ref.read(deleteHistoryEntriesProvider);
 
@@ -311,31 +287,19 @@ class _SelectionActionBar extends ConsumerWidget {
       removed = await deleteEntries(selected);
     }
     selectionNotifier.state = const {};
-    // The scope goes back to the safe one. Left sticky, a session that
-    // once chose "their whole novels" opens every later selection on it
-    // — and both scopes share the word "Remove", so the next removal
-    // would take a novel's whole history on a button that looked the
-    // same as last time.
-    scopeNotifier.state = HistoryRemoveScope.chapters;
 
     if (removed.isEmpty) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(t.historyRemovedCount(removed.length)),
-          action: SnackBarAction(
-            label: t.commonUndo,
-            // The restore can fail — `history_entries.chapter_id`
-            // cascades, so a chapter deleted between the removal and
-            // the Undo takes the batch with it. Swallow it as a log
-            // rather than an unhandled async error from a tap handler.
-            onPressed: () => restore(
-              removed,
-            ).catchError((Object e) => log.w('[history] undo failed: $e')),
-          ),
-        ),
-      );
+    messenger.showUndoToast(
+      t.historyRemovedCount(removed.length),
+      undoLabel: t.commonUndo,
+      // The restore can fail — `history_entries.chapter_id`
+      // cascades, so a chapter deleted between the removal and
+      // the Undo takes the batch with it. Swallow it as a log
+      // rather than an unhandled async error from a tap handler.
+      onUndo: () => restore(
+        removed,
+      ).catchError((Object e) => log.w('[history] undo failed: $e')),
+    );
   }
 }
 
@@ -348,37 +312,44 @@ class _HistorySlivers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Newest read first, so the groups come out Today -> Earlier.
-    final groups = DateBucket.group(entries, (r) => r.history.readAt);
-    return CustomScrollView(
-      slivers: [
-        for (final entry in groups.entries) ...[
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: DateBucketHeaderDelegate(
-              bucket: entry.key,
-              textScaler: MediaQuery.textScalerOf(context),
+    // Newest read first, so the days come out newest first.
+    final groups = groupByDay(entries, (r) => r.history.readAt);
+    final now = DateTime.now();
+    return ContentGutter(
+      builder: (context, gutter) => CustomScrollView(
+        slivers: [
+          for (final entry in groups.entries) ...[
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              sliver: SliverToBoxAdapter(
+                child: DateGroupHeader(
+                  label: dayLabel(context, entry.key, now: now),
+                ),
+              ),
             ),
-          ),
-          SliverList.builder(
-            itemCount: entry.value.length,
-            itemBuilder: (ctx, i) => _HistoryRowTile(
-              // Keyed by entry, so a delete rebinds rows to fresh State
-              // instead of handing the next row the previous one's
-              // half-finished swipe. See `_escalated`.
-              key: ValueKey(entry.value[i].history.id),
-              row: entry.value[i],
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              sliver: SliverList.builder(
+                itemCount: entry.value.length,
+                itemBuilder: (ctx, i) => _HistoryRowTile(
+                  // Keyed by entry, so a delete rebinds rows to fresh State
+                  // instead of handing the next row the previous one's
+                  // half-finished swipe.
+                  key: ValueKey(entry.value[i].history.id),
+                  row: entry.value[i],
+                ),
+              ),
+            ),
+          ],
+          // Trailing spacer also clears the floating nav (its height is
+          // exposed as MediaQuery.padding.bottom by the shell's `extendBody`).
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
             ),
           ),
         ],
-        // Trailing spacer also clears the floating nav (its height is
-        // exposed as MediaQuery.padding.bottom by the shell's `extendBody`).
-        SliverToBoxAdapter(
-          child: SizedBox(
-            height: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -395,64 +366,14 @@ class _HistoryRowTile extends ConsumerStatefulWidget {
 class _HistoryRowTileState extends ConsumerState<_HistoryRowTile> {
   /// Release past this and the swipe commits — removing THIS chapter's
   /// entry, so the row falls back to whatever was read before it.
+  ///
+  /// One tier only. The swipe used to escalate to the novel's whole
+  /// history past 70 %: the bigger, rarer action hidden behind the same
+  /// invisible gesture. It now lives in the row's menu, in words.
+  /// (UI/UX batch 2, decision 3.)
   static const double _kRemoveThreshold = 0.3;
 
-  /// Carry on to here and the same gesture escalates to removing the
-  /// novel's whole history. Far enough that it cannot be reached by
-  /// accident on the way to the first tier, close enough to be a
-  /// continuation of one motion rather than a separate gesture.
-  static const double _kRemoveAllThreshold = 0.7;
-
-  /// Whether the swipe is currently in the escalated tier. Kept in state
-  /// only to repaint the reveal — the drag itself is Dismissible's.
-  bool _escalated = false;
-
-  /// True once the finger has lifted, which freezes [_escalated].
-  ///
-  /// Load-bearing, and the reason this is driven off a raw `Listener`
-  /// rather than `confirmDismiss`: `onUpdate` keeps firing after release
-  /// while the row animates out, running `progress` up to 1.0, and
-  /// Dismissible only calls `confirmDismiss` once that animation has
-  /// COMPLETED. Freezing there would be too late — every committed
-  /// swipe would read as the escalated tier, so a gentle swipe would
-  /// wipe the novel's whole history. Measured: a 45 %-width drag
-  /// reported 0.0, 0.425, 0.425, 0.925, 1.0.
-  bool _released = false;
-
   HistoryRow get row => widget.row;
-
-  @override
-  void didUpdateWidget(covariant _HistoryRowTile oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Belt to the key's braces. If this State is ever handed a different
-    // entry, an unfinished swipe's tier must not carry over to it — the
-    // failure mode is removing a novel's whole history when the user
-    // asked for one chapter.
-    if (oldWidget.row.history.id != widget.row.history.id) {
-      _released = false;
-      _escalated = false;
-    }
-  }
-
-  void _onUpdate(DismissUpdateDetails details) {
-    // A fresh drag always starts at 0 (measured), which is the one signal
-    // available when the finger lands on the revealed strip of a row that
-    // is still springing back — there `onPointerDown` never fires,
-    // because the Listener rides inside the translated child.
-    if (details.progress == 0) {
-      _released = false;
-      if (_escalated) setState(() => _escalated = false);
-      return;
-    }
-    if (_released) return;
-    final escalated = details.progress >= _kRemoveAllThreshold;
-    if (escalated == _escalated) return;
-    // The reveal changing colour and wording is the only signal that the
-    // gesture now means something bigger, and the user is looking at
-    // their thumb rather than at the row — so confirm it by touch too.
-    HapticFeedback.selectionClick();
-    setState(() => _escalated = escalated);
-  }
 
   /// Enters selection mode (or adds to it) and picks this row.
   void _toggle() {
@@ -469,14 +390,11 @@ class _HistoryRowTileState extends ConsumerState<_HistoryRowTile> {
     final selection = ref.watch(historySelectionProvider);
     final selecting = selection.isNotEmpty;
     final selected = selection.contains(row.history.id);
-    // Swipe either direction to remove this chapter's entry; keep going
-    // to remove the novel's entire history. Both are undoable from the
-    // snackbar, and neither touches reading state — only the feed.
     final reveal = (
-      color: _escalated ? scheme.error : scheme.errorContainer,
-      onColor: _escalated ? scheme.onError : scheme.onErrorContainer,
-      icon: _escalated ? Icons.delete_forever_outlined : Icons.delete_outline,
-      label: _escalated ? t.historyRemoveAll : t.historyRemove,
+      color: scheme.errorContainer,
+      onColor: scheme.onErrorContainer,
+      icon: Icons.delete_outline,
+      label: t.historyRemove,
     );
     return Dismissible(
       key: ValueKey('history-${row.history.id}'),
@@ -486,9 +404,6 @@ class _HistoryRowTileState extends ConsumerState<_HistoryRowTile> {
       direction: selecting
           ? DismissDirection.none
           : DismissDirection.horizontal,
-      // Commit at the FIRST tier; the second is read off how far the
-      // swipe actually got, via `onUpdate`.
-      //
       // Keyed on BOTH resolved directions rather than on `horizontal`:
       // Dismissible looks the threshold up by
       // `_extentToDirection(_dragExtent)`, which on the X axis only ever
@@ -499,7 +414,6 @@ class _HistoryRowTileState extends ConsumerState<_HistoryRowTile> {
         DismissDirection.startToEnd: _kRemoveThreshold,
         DismissDirection.endToStart: _kRemoveThreshold,
       },
-      onUpdate: _onUpdate,
       background: SwipeReveal(
         alignment: AlignmentDirectional.centerStart,
         color: reveal.color,
@@ -516,22 +430,23 @@ class _HistoryRowTileState extends ConsumerState<_HistoryRowTile> {
         label: reveal.label,
         iconLeading: false,
       ),
-      onDismissed: (_) =>
-          _escalated ? _removeNovel(context, ref, t) : _remove(context, ref, t),
-      // Raw pointer events, so the tier is decided by where the FINGER
-      // ended rather than where the exit animation got to. See
-      // [_released]. A Listener observes without competing in the
-      // gesture arena, so the drag and the row's own tap still work.
-      child: Listener(
-        onPointerDown: (_) {
-          _released = false;
-          if (_escalated) setState(() => _escalated = false);
-        },
-        onPointerUp: (_) => _released = true,
-        onPointerCancel: (_) => _released = true,
+      onDismissed: (_) => _remove(context, ref, t),
+      // The swipe is a shortcut, never the only way: it is invisible
+      // until tried and path-based (WCAG 2.5.1 wants a single-pointer
+      // alternative). Screen readers get both scopes as actions on the
+      // row; everyone else gets the menu.
+      child: Semantics(
+        customSemanticsActions: selecting
+            ? null
+            : {
+                CustomSemanticsAction(label: t.historyRemoveThisChapter): () =>
+                    _remove(context, ref, t),
+                CustomSemanticsAction(label: t.historyRemoveThisNovel): () =>
+                    _removeNovel(context, ref, t),
+              },
         child: ListTile(
           selected: selected,
-          selectedTileColor: scheme.primary.withValues(alpha: 0.10),
+          selectedTileColor: AppTints.selected(scheme),
           // The tick sits ON the cover rather than in a new leading
           // column, so entering selection does not shift every row
           // sideways under the finger that just long-pressed one.
@@ -592,101 +507,64 @@ class _HistoryRowTileState extends ConsumerState<_HistoryRowTile> {
                 ),
               ),
               Text(
-                '  ·  ${_formatRelative(context, row.history.readAt)}',
+                // The day is in the group's line; the row says when.
+                '  ·  ${clockTime(context, row.history.readAt)}',
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
           ),
-          // Per-row buttons step aside in selection mode: the whole
-          // point of the mode is that the scope is chosen ONCE for
-          // everything picked, not per row.
+          // One menu instead of two look-alike bins: the words say which
+          // removal you get, the row gets a slot back for its title, and
+          // the target is a full 48 dp. It steps aside in selection mode,
+          // where the scope is chosen once for everything picked.
           trailing: selecting
               ? null
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // The swipe is a shortcut, not the only way in. Swiping is
-                    // invisible until you try it, unusable with a screen
-                    // reader, and WCAG 2.5.1 requires a single-pointer
-                    // alternative to any such gesture — so both scopes are
-                    // reachable from plain buttons too.
-                    //
-                    // ORDER IS DELIBERATE, and it is why the destructive one
-                    // comes FIRST here: the last child sits at the trailing
-                    // edge, which is the easiest target to hit one-handed, and
-                    // that belongs to the action taken often and undone
-                    // easily. Guidance on destructive actions is consistent —
-                    // keep them out of the natural reach area so they take
-                    // intent rather than a stray thumb.
-                    //
-                    // Expressed as child ORDER, never a hardcoded side: under
-                    // RTL the row mirrors, so "rightmost" would put the
-                    // novel-wide delete under the thumb in the one locale this
-                    // app is built for.
-                    //
-                    // NOT `delete_sweep` for the novel scope, tempting as it
-                    // was — the AppBar already uses that glyph for Clear
-                    // history, and the same icon twice on one screen meaning
-                    // two different blast radii is worse than no icon at all.
-                    // `delete_forever` reads as "all of this one".
-                    IconButton(
-                      icon: const Icon(Icons.delete_forever_outlined),
-                      iconSize: 20,
-                      padding: EdgeInsets.zero,
-                      // 44 is Apple's floor and Material asks 48; the previous
-                      // `visualDensity: compact` landed around 40, under both.
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
+              : PopupMenuButton<_HistoryRowAction>(
+                  icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
+                  tooltip: t.historyRowActions,
+                  onSelected: (action) => switch (action) {
+                    _HistoryRowAction.entry => _remove(context, ref, t),
+                    _HistoryRowAction.novel => _removeNovel(context, ref, t),
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: _HistoryRowAction.entry,
+                      child: MenuItemRow(
+                        icon: Icons.remove_circle_outline,
+                        label: t.historyRemoveThisChapter,
                       ),
-                      tooltip: t.historyRemoveThisNovel,
-                      // RED, while the chapter action beside it stays neutral.
-                      // Two identical grey buttons meaning two very different
-                      // blast radii is the thing worth fixing here: colour is
-                      // what separates "drop this row" from "drop everything
-                      // this novel ever put in the feed". It is the inboard,
-                      // harder-to-reach one for the same reason.
-                      color: scheme.error,
-                      onPressed: () => _removeNovel(context, ref, t),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      iconSize: 20,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
+                    PopupMenuItem(
+                      value: _HistoryRowAction.novel,
+                      child: MenuItemRow(
+                        icon: Icons.delete_outline,
+                        label: t.historyRemoveThisNovel,
                       ),
-                      tooltip: t.historyRemoveThisChapter,
-                      color: scheme.onSurfaceVariant,
-                      onPressed: () => _remove(context, ref, t),
                     ),
                   ],
                 ),
           onTap: selecting
               ? _toggle
               : () => context.push('/reader/${row.chapter.id}'),
+          // Long-press to enter selection — the same gesture Library
+          // uses, so it is a habit the user already has.
           onLongPress: () {
             HapticFeedback.selectionClick();
             _toggle();
           },
-
-          // Long-press to enter — the same gesture Library already uses,
-          // so it is a habit the user already has rather than one more
-          // thing to discover.
         ),
       ),
     );
   }
 
-  /// Full-swipe tier: every entry this novel has, not just the one on
-  /// screen. Undo restores all of them.
+  /// Menu: every entry this novel has, not just the one on screen. Undo
+  /// restores all of them.
   void _removeNovel(BuildContext context, WidgetRef ref, AppLocalizations t) {
     final messenger = ScaffoldMessenger.of(context);
     // Resolved now, for the same reason as in `_remove` below: this tile
-    // is unmounted the moment the feed re-emits, and the SnackBar
+    // is unmounted the moment the feed re-emits, and the toast
     // outlives it.
     final restore = ref.read(restoreHistoryEntriesProvider);
     // Started now, awaited only if Undo is tapped — and a Future nobody
@@ -695,21 +573,26 @@ class _HistoryRowTileState extends ConsumerState<_HistoryRowTile> {
     // should then put back.
     final removed = ref
         .read(deleteNovelHistoryProvider)(row.novel.id)
-        .catchError((Object _) => <HistoryEntity>[]);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(t.historyRemovedAll),
-          action: SnackBarAction(
-            label: t.commonUndo,
-            // The delete is still in flight when the SnackBar appears, so
-            // Undo waits for the rows it has to put back rather than
-            // racing the transaction that produced them.
-            onPressed: () async => restore(await removed),
-          ),
-        ),
-      );
+        .catchError((Object e) {
+          log.w('[history] remove novel failed: $e');
+          messenger.showErrorToast(t.historyRemoveFailed);
+          return <HistoryEntity>[];
+        });
+    messenger.showUndoToast(
+      t.historyRemovedAll,
+      undoLabel: t.commonUndo,
+      // The delete is still in flight when the toast appears, so
+      // Undo waits for the rows it has to put back rather than
+      // racing the transaction that produced them.
+      onUndo: () async {
+        try {
+          await restore(await removed);
+        } catch (e) {
+          log.w('[history] undo remove novel failed: $e');
+          messenger.showErrorToast(t.historyRestoreFailed);
+        }
+      },
+    );
   }
 
   void _remove(BuildContext context, WidgetRef ref, AppLocalizations t) {
@@ -717,82 +600,34 @@ class _HistoryRowTileState extends ConsumerState<_HistoryRowTile> {
     final entry = row.history;
     // Resolve the restore callback NOW, while this row is still mounted.
     // Deleting makes the joined stream re-emit without this row, so the tile
-    // is unmounted in the same frame — but the SnackBar is owned by the
+    // is unmounted in the same frame — but the toast is owned by the
     // app-level ScaffoldMessenger and outlives it. Reading `ref` from inside
     // `onPressed` would then hit Riverpod's disposed-consumer `StateError`
     // (a real throw, not an assert — it fires in release too), which a
     // gesture callback swallows into the error log, leaving Undo silently
-    // inert. Same hazard documented in `plugin_error_banner.dart`.
+    // inert. Same hazard documented in `plugin_error_toast.dart`.
     final restore = ref.read(restoreHistoryEntryProvider);
     // Fire-and-forget delete: the joined stream re-emits without this row
     // and the list rebuilds — no manual removal. Nothing else rebuilds this
     // list between the dismiss and that re-emit, so the dismissed row is
     // never rebuilt (avoids the "dismissed widget still in the tree" assert).
-    ref.read(deleteHistoryEntryProvider)(entry.id).catchError((Object _) {});
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(t.historyRemoved),
-          action: SnackBarAction(
-            label: t.commonUndo,
-            onPressed: () => restore(entry),
-          ),
-        ),
-      );
-  }
-
-  /// "5m", "3h", "2d", or a localised short date for older entries.
-  static String _formatRelative(BuildContext context, DateTime when) {
-    final now = DateTime.now();
-    final diff = now.difference(when);
-    if (diff.inMinutes < 1) return '<1m';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-    if (diff.inHours < 24) return '${diff.inHours}h';
-    if (diff.inDays < 7) return '${diff.inDays}d';
-    final locale = Localizations.localeOf(context).toString();
-    try {
-      return DateFormat.MMMd(locale).format(when);
-    } catch (_) {
-      return DateFormat.MMMd().format(when);
-    }
-  }
-}
-
-class _HistoryEmptyState extends StatelessWidget {
-  const _HistoryEmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.history_outlined,
-              size: 64,
-              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              t.historyEmptyTitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              t.historyEmptySubtitle,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
+    ref.read(deleteHistoryEntryProvider)(entry.id).catchError((Object e) {
+      log.w('[history] remove failed: $e');
+      messenger.showErrorToast(t.historyRemoveFailed);
+    });
+    messenger.showUndoToast(
+      t.historyRemoved,
+      undoLabel: t.commonUndo,
+      onUndo: () async {
+        try {
+          await restore(entry);
+        } catch (e) {
+          log.w('[history] undo remove failed: $e');
+          messenger.showErrorToast(t.historyRestoreFailed);
+        }
+      },
     );
   }
 }
+
+enum _HistoryRowAction { entry, novel }

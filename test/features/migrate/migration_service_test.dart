@@ -249,6 +249,130 @@ void main() {
     },
   );
 
+  test(
+    'same source, new address: the site moved, the progress moves too',
+    () async {
+      // The phone report: Novel Paradise moved to /np-light/, the old
+      // addresses died, and the library's novels could not update or load.
+      // Mihon's answer is a migration to the SAME source.
+      final seed = await seedSource();
+      final service = MigrationService(
+        db,
+        _FakePluginService(
+          targetDetails([
+            {
+              'url': '/src/np-light/c1',
+              'name': 'Chapter 1',
+              'chapterNumber': 1,
+            },
+            {
+              'url': '/src/np-light/c2',
+              'name': 'Chapter 2',
+              'chapterNumber': 2,
+            },
+            {
+              'url': '/src/np-light/c3',
+              'name': 'Chapter 3',
+              'chapterNumber': 3,
+            },
+          ]),
+        ),
+      );
+
+      final outcome = await service.migrate(
+        source: seed.novel,
+        targetPluginId: 'src',
+        targetUrl: '/src/np-light/novel',
+        targetTitle: 'Test Novel',
+      );
+
+      expect(outcome.success, isTrue);
+      final newId = outcome.newNovelId!;
+      expect(newId, isNot(seed.novel.id));
+      final rows = await (db.select(
+        db.novels,
+      )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+      expect(rows.map((n) => (n.sourceId, n.url, n.inLibrary)), [
+        ('src', '/src/novel', false),
+        ('src', '/src/np-light/novel', true),
+      ]);
+      final chapters =
+          await (db.select(db.chapters)
+                ..where((t) => t.novelId.equals(newId))
+                ..orderBy([(t) => OrderingTerm.asc(t.chapterNumber)]))
+              .get();
+      expect(chapters.map((c) => (c.isRead, c.isBookmarked)), [
+        (true, false),
+        (false, true),
+        (true, false),
+      ]);
+      final links = await db.select(db.novelCategories).get();
+      expect(links.single.novelId, newId);
+    },
+  );
+
+  test(
+    'copy: the target gets the state, the original keeps all of its own',
+    () async {
+      // "Copy the history" when adding a same-named novel: both stay.
+      final seed = await seedSource();
+      final service = MigrationService(
+        db,
+        _FakePluginService(
+          targetDetails([
+            {'url': '/tgt/c1', 'name': 'Chapter 1', 'chapterNumber': 1},
+            {'url': '/tgt/c2', 'name': 'Chapter 2', 'chapterNumber': 2},
+            {'url': '/tgt/c3', 'name': 'Chapter 3', 'chapterNumber': 3},
+          ]),
+        ),
+      );
+
+      final outcome = await service.migrate(
+        source: seed.novel,
+        targetPluginId: 'tgt',
+        targetUrl: '/tgt/novel',
+        targetTitle: 'Test Novel',
+        keepSource: true,
+      );
+      expect(outcome.success, isTrue);
+      final newId = outcome.newNovelId!;
+
+      Future<NovelEntity> novelRow(int id) =>
+          (db.select(db.novels)..where((t) => t.id.equals(id))).getSingle();
+      // Both in the library.
+      expect((await novelRow(seed.novel.id)).inLibrary, isTrue);
+      expect((await novelRow(newId)).inLibrary, isTrue);
+
+      // Reading state copied; the original's untouched.
+      final newChapters =
+          await (db.select(db.chapters)
+                ..where((t) => t.novelId.equals(newId))
+                ..orderBy([(t) => OrderingTerm.asc(t.chapterNumber)]))
+              .get();
+      expect(newChapters[0].isRead, isTrue);
+      expect(newChapters[1].isBookmarked, isTrue);
+      final oldCh1 = await (db.select(
+        db.chapters,
+      )..where((t) => t.id.equals(seed.ch1))).getSingle();
+      expect(oldCh1.isRead, isTrue);
+
+      // History copied, not moved: one entry on each chapter 1.
+      final history = await db.select(db.historyEntries).get();
+      expect(history.map((h) => h.chapterId).toSet(), {
+        seed.ch1,
+        newChapters[0].id,
+      });
+
+      // The download stays with the novel that has the file.
+      final downloads = await db.select(db.downloads).get();
+      expect(downloads.single.chapterId, seed.ch2);
+
+      // The category is on both.
+      final links = await db.select(db.novelCategories).get();
+      expect(links.map((l) => l.novelId).toSet(), {seed.novel.id, newId});
+    },
+  );
+
   test('fetch failure yields a failed outcome and touches nothing', () async {
     final seed = await seedSource();
     // Fake that throws on getNovelDetails.

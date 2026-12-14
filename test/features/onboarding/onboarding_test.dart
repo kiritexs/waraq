@@ -221,9 +221,13 @@ void main() {
       findsOneWidget,
       reason: 'still on storage — the button must not have advanced',
     );
+    // And it says why, rather than sitting there disabled.
+    const hint = 'Choose a folder, or set it up later, to go on.';
+    expect(find.text(hint), findsOneWidget);
 
     await tester.tap(find.text('Set this up later'));
     await tester.pumpAndSettle();
+    expect(find.text(hint), findsNothing);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     // Off storage. Which step follows is a layout decision the flow is

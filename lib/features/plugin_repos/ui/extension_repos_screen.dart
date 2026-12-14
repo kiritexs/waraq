@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/content_width.dart';
 import 'plugin_repos_section.dart';
 
 class ExtensionReposScreen extends ConsumerWidget {
@@ -30,14 +31,17 @@ class ExtensionReposScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(t.pluginReposSectionTitle)),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+      body: ContentGutter(
+        maxWidth: ContentWidths.settings,
+        builder: (context, gutter) => ListView(
+          padding: (EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+          )).add(EdgeInsets.symmetric(horizontal: gutter)),
+          children: [const PluginReposSection()],
         ),
-        children: [const PluginReposSection()],
       ),
     );
   }

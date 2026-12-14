@@ -3,6 +3,7 @@
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel/core/utils/error_messages.dart';
 
 import 'package:novel/core/database/database.dart';
 import 'package:novel/core/network/cloudflare/cloudflare_exception.dart';
@@ -82,6 +83,37 @@ void main() {
       expect(
         pluginErrorDetail(e),
         'NovelFire is not responding (error 522) — try again later',
+      );
+    });
+
+    test('the source\'s id tag is dropped; app plumbing is not a message', () {
+      expect(
+        pluginErrorDetail(
+          PluginException(
+            pluginId: 'novelsparadise',
+            message:
+                'Exception: novelsparadise: this link is from before the move',
+          ),
+        ),
+        'this link is from before the move',
+      );
+      expect(
+        pluginErrorDetail(
+          PluginException(
+            pluginId: 'x',
+            message: '"getNovelDetails" expected an object, got Null',
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        pluginErrorDetail(
+          PluginException(
+            pluginId: 'x',
+            message: 'Plugin returned non-JSON: unexpected token',
+          ),
+        ),
+        isNull,
       );
     });
 

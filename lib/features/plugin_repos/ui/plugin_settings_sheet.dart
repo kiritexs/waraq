@@ -29,7 +29,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/utils/logger.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/app_toast.dart';
 
 /// Opens the settings sheet for [plugin]. Returns when the user
 /// dismisses the sheet (save or cancel).
@@ -121,9 +121,7 @@ class _PluginSettingsSheetState extends ConsumerState<_PluginSettingsSheet> {
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (_) {
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.pluginSettingsSaveFailed)),
-      );
+      messenger?.showErrorToast(t.pluginSettingsSaveFailed);
       if (mounted) setState(() => _saving = false);
     }
   }

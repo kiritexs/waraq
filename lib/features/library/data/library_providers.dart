@@ -10,12 +10,15 @@
 // downloaded) for the card badges. Each is a single grouped query so
 // the badge layer doesn't make N round-trips for N library novels.
 
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/covers/cover_storage_service.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../core/utils/logger.dart';
 
 final libraryNovelsProvider = StreamProvider<List<NovelEntity>>((ref) {
   final db = ref.watch(databaseProvider);
@@ -46,6 +49,44 @@ final removeFromLibraryProvider = Provider<Future<void> Function(Set<int>)>((
       }
     } catch (_) {
       // Cover persistence unavailable (tests) — nothing to clean up.
+    }
+  };
+});
+
+/// Undo for [removeFromLibraryProvider]: puts [ids] back exactly as they
+/// were. Only the flag — `dateAddedToLibrary` was never touched by the
+/// removal, and re-stamping it (as a fresh add does) would restart the
+/// Updates feed for these novels. The removal deleted their saved covers,
+/// so those are fetched again, best effort: a cover is always
+/// re-downloadable, and the grid shows the network image meanwhile.
+final restoreToLibraryProvider = Provider<Future<void> Function(Set<int>)>((
+  ref,
+) {
+  final db = ref.watch(databaseProvider);
+  return (Set<int> ids) async {
+    if (ids.isEmpty) return;
+    await (db.update(db.novels)..where((t) => t.id.isIn(ids))).write(
+      const NovelsCompanion(inLibrary: Value(true)),
+    );
+    try {
+      final covers = await ref.read(coverStorageProvider.future);
+      final rows = await (db.select(
+        db.novels,
+      )..where((t) => t.id.isIn(ids))).get();
+      for (final n in rows) {
+        final url = n.coverUrl;
+        if (url == null || url.isEmpty) continue;
+        unawaited(
+          covers
+              .saveCover(novelId: n.id, coverUrl: url, sourceId: n.sourceId)
+              .catchError(
+                (Object e) => log.w('[library] cover re-save failed: $e'),
+              ),
+        );
+      }
+    } catch (e) {
+      // Cover persistence unavailable (tests) — the network image shows.
+      log.w('[library] covers not restored: $e');
     }
   };
 });

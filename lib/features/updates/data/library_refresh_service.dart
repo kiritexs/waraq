@@ -41,8 +41,10 @@ import '../../../core/settings/app_settings_service.dart';
 import '../../../core/utils/fetch_interval.dart';
 import '../../../core/utils/logger.dart';
 import '../../../core/utils/source_health.dart';
+import '../../novel_details/data/novel_title_from_details.dart';
 import '../../downloads/data/download_service.dart' show queueDownloads;
 import 'library_update_rules.dart';
+import '../../../core/utils/error_messages.dart' show pluginErrorDetail;
 import 'update_error_log.dart';
 import 'update_lease.dart';
 
@@ -646,6 +648,7 @@ class LibraryRefreshService {
 
     await (_db.update(_db.novels)..where((t) => t.id.equals(novel.id))).write(
       NovelsCompanion(
+        title: titleFromDetails(details),
         author: Value(author),
         description: Value(description),
         status: Value(status),

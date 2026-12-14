@@ -31,8 +31,9 @@ import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/version_compare.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_panel.dart';
 import '../../../widgets/app_icon.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/app_toast.dart';
 import '../../../widgets/language_grouped_list.dart';
 import '../../../widgets/plugin_icon.dart';
 import 'extension_language_filter.dart';
@@ -72,15 +73,11 @@ class AvailablePluginsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: Text(
-            t.availablePluginsSection,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ),
+        // Each language's header carries "Available" ("Available ·
+        // English"), as on the installed list; with no groups yet the
+        // section keeps its plain header over the message.
+        if (!(availableAsync.valueOrNull?.isNotEmpty ?? false))
+          AppSectionHeader(t.availablePluginsSection),
         const SizedBox(height: AppSpacing.sm),
         availableAsync.when(
           loading: () => const Padding(
@@ -145,6 +142,7 @@ class AvailablePluginsSection extends ConsumerWidget {
                 items: visible,
                 languageOf: (p) => p.entry.language,
                 nameOf: (p) => p.entry.name,
+                headerPrefix: t.availablePluginsSection,
                 rowBuilder: (p) => _AvailablePluginRow(plugin: p),
               ),
             );
@@ -252,15 +250,13 @@ class _PluginUpdatesSectionState extends ConsumerState<PluginUpdatesSection> {
         }
       }
       if (!mounted) return;
-      messenger?.showSnackBar(
-        SnackBar(
-          content: Text(
-            done == pending.length
-                ? t.extensionUpdatesDone(done)
-                : t.extensionUpdatesPartial(done, pending.length),
-          ),
-        ),
-      );
+      if (done == pending.length) {
+        messenger?.showInfoToast(t.extensionUpdatesDone(done));
+      } else {
+        messenger?.showErrorToast(
+          t.extensionUpdatesPartial(done, pending.length),
+        );
+      }
     } finally {
       if (mounted) setState(() => _updatingAll = false);
     }
@@ -269,7 +265,6 @@ class _PluginUpdatesSectionState extends ConsumerState<PluginUpdatesSection> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final showNsfw = ref.watch(showNsfwSourcesProvider).valueOrNull ?? false;
     final pending = ref
         .watch(pendingPluginUpdatesProvider)
@@ -281,21 +276,10 @@ class _PluginUpdatesSectionState extends ConsumerState<PluginUpdatesSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${t.extensionUpdatesSection} (${pending.length})',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (pending.length > 1)
-                TextButton(
+        AppSectionHeader(
+          '${t.extensionUpdatesSection} · ${pending.length}',
+          trailing: pending.length > 1
+              ? TextButton(
                   onPressed: _updatingAll ? null : () => _updateAll(pending),
                   child: _updatingAll
                       ? const SizedBox(
@@ -304,12 +288,14 @@ class _PluginUpdatesSectionState extends ConsumerState<PluginUpdatesSection> {
                           child: AdaptiveProgressIndicator(),
                         )
                       : Text(t.extensionUpdatesUpdateAll),
-                ),
-            ],
-          ),
+                )
+              : null,
         ),
-        const SizedBox(height: AppSpacing.sm),
-        for (final plugin in pending) _AvailablePluginRow(plugin: plugin),
+        AppPanel(
+          children: [
+            for (final plugin in pending) _AvailablePluginRow(plugin: plugin),
+          ],
+        ),
         const SizedBox(height: AppSpacing.xl),
       ],
     );
@@ -381,12 +367,10 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
       await installAvailablePlugin(ref, widget.plugin);
     } catch (e) {
       // Surface a connection-aware message — a generic
-      // "install failed" snackbar in the middle of a network outage
+      // "install failed" toast in the middle of a network outage
       // sends the user hunting for a plugin bug that isn't there.
       if (!mounted) return;
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(_installErrorMessage(context, e))),
-      );
+      messenger?.showErrorToast(_installErrorMessage(context, e));
     } finally {
       if (mounted) setState(() => _installing = false);
     }
@@ -421,6 +405,22 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
         ' · ${widget.plugin.repoNameIn(Localizations.localeOf(context).languageCode)}',
       );
 
+    // At large text a labelled button took half the row and the version
+    // change ("v1.2.0 → v1.3.0") was cut to "v1.2.0 →…". There the button
+    // keeps its meaning as an icon with a tooltip / screen-reader label.
+    final compact = MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.3;
+    // The app theme greys every IconButton's glyph; on a filled one that
+    // is grey on indigo, so these restate the filled colours.
+    final filled = IconButton.styleFrom(
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+    );
+    const spinner = SizedBox(
+      width: 18,
+      height: 18,
+      child: AdaptiveProgressIndicator(),
+    );
+
     return ListTile(
       leading: PluginIcon(url: widget.plugin.resolvedIconUrl),
       title: Text(widget.plugin.entry.name),
@@ -434,33 +434,55 @@ class _AvailablePluginRowState extends ConsumerState<_AvailablePluginRow> {
               : scheme.onSurfaceVariant,
         ),
       ),
-      trailing: switch (state) {
-        AvailableRowState.upToDate => OutlinedButton(
-          onPressed: null,
-          child: Text(t.availablePluginsAlreadyInstalled),
-        ),
-        AvailableRowState.updateAvailable => FilledButton.icon(
-          onPressed: _installing ? null : _install,
-          icon: _installing
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: AdaptiveProgressIndicator(),
-                )
-              : Icon(AppIcons.extensionUpdate),
-          label: Text(t.availablePluginsUpdate),
-        ),
-        AvailableRowState.notInstalled => FilledButton(
-          onPressed: _installing ? null : _install,
-          child: _installing
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: AdaptiveProgressIndicator(),
-                )
-              : Text(t.availablePluginsInstall),
-        ),
-      },
+      trailing: compact
+          ? switch (state) {
+              AvailableRowState.upToDate => IconButton(
+                onPressed: null,
+                tooltip: t.availablePluginsAlreadyInstalled,
+                icon: const Icon(Icons.check),
+              ),
+              AvailableRowState.updateAvailable => IconButton.filled(
+                style: filled,
+                onPressed: _installing ? null : _install,
+                tooltip: t.availablePluginsUpdate,
+                icon: _installing ? spinner : Icon(AppIcons.extensionUpdate),
+              ),
+              AvailableRowState.notInstalled => IconButton.filled(
+                style: filled,
+                onPressed: _installing ? null : _install,
+                tooltip: t.availablePluginsInstall,
+                icon: _installing
+                    ? spinner
+                    : const Icon(Icons.download_outlined),
+              ),
+            }
+          : switch (state) {
+              AvailableRowState.upToDate => OutlinedButton(
+                onPressed: null,
+                child: Text(t.availablePluginsAlreadyInstalled),
+              ),
+              AvailableRowState.updateAvailable => FilledButton.icon(
+                onPressed: _installing ? null : _install,
+                icon: _installing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: AdaptiveProgressIndicator(),
+                      )
+                    : Icon(AppIcons.extensionUpdate),
+                label: Text(t.availablePluginsUpdate),
+              ),
+              AvailableRowState.notInstalled => FilledButton(
+                onPressed: _installing ? null : _install,
+                child: _installing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: AdaptiveProgressIndicator(),
+                      )
+                    : Text(t.availablePluginsInstall),
+              ),
+            },
     );
   }
 }

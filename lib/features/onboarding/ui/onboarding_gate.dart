@@ -37,7 +37,7 @@ class OnboardingGate extends ConsumerWidget {
 }
 
 /// Setup replaces the ROUTER, so there is no Navigator beneath it —
-/// and without one, `showDialog` (the add-repository flow) has nothing
+/// and without one, a modal sheet (the add-repository flow) has nothing
 /// to insert into and throws. A local Navigator gives setup its own
 /// route stack without involving go_router, whose routes all assume the
 /// app shell that setup exists to precede.

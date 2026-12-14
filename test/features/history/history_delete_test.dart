@@ -280,4 +280,85 @@ void main() {
       expect(feed.single.chapter.id, otherChapter);
     });
   });
+
+  group('Undo after the world moved on', () {
+    Future<int> chapter(int novelId, String url) => db
+        .into(db.chapters)
+        .insert(
+          ChaptersCompanion.insert(novelId: novelId, url: url, name: url),
+        );
+
+    Future<void> history(int chapterId, DateTime at) => db
+        .into(db.historyEntries)
+        .insert(
+          HistoryEntriesCompanion.insert(chapterId: chapterId, readAt: at),
+        );
+
+    test('clear all, then Undo: every entry comes back', () async {
+      final novel = await db
+          .into(db.novels)
+          .insert(NovelsCompanion.insert(sourceId: 's', url: 'n', title: 't'));
+      final a = await chapter(novel, '/a');
+      final b = await chapter(novel, '/b');
+      await history(a, DateTime(2026, 1, 1));
+      await history(b, DateTime(2026, 1, 2));
+
+      final removed = await c.read(clearHistoryProvider)();
+      expect(removed, hasLength(2));
+      expect(await db.select(db.historyEntries).get(), isEmpty);
+
+      await c.read(restoreHistoryEntriesProvider)(removed);
+      final back = await db.select(db.historyEntries).get();
+      expect(
+        back.map((h) => (h.chapterId, h.readAt)),
+        unorderedEquals([(a, DateTime(2026, 1, 1)), (b, DateTime(2026, 1, 2))]),
+      );
+    });
+
+    test(
+      'a chapter deleted meanwhile is skipped, not the whole Undo',
+      () async {
+        // A library update removed a chapter while the Undo toast was up:
+        // its row would break the foreign key and fail every other row too.
+        final novel = await db
+            .into(db.novels)
+            .insert(
+              NovelsCompanion.insert(sourceId: 's', url: 'n', title: 't'),
+            );
+        final kept = await chapter(novel, '/kept');
+        final gone = await chapter(novel, '/gone');
+        await history(kept, DateTime(2026, 1, 1));
+        await history(gone, DateTime(2026, 1, 2));
+        final removed = await c.read(clearHistoryProvider)();
+
+        await (db.delete(db.chapters)..where((t) => t.id.equals(gone))).go();
+        await c.read(restoreHistoryEntriesProvider)(removed);
+
+        final back = await db.select(db.historyEntries).get();
+        expect(back.map((h) => h.chapterId), [kept]);
+      },
+    );
+
+    test(
+      'a chapter read again meanwhile keeps its newer entry, no duplicate',
+      () async {
+        final novel = await db
+            .into(db.novels)
+            .insert(
+              NovelsCompanion.insert(sourceId: 's', url: 'n', title: 't'),
+            );
+        final ch = await chapter(novel, '/c');
+        await history(ch, DateTime(2026, 1, 1));
+        final removed = await c.read(clearHistoryProvider)();
+
+        // Read again before Undo: the reader wrote a fresh entry.
+        await history(ch, DateTime(2026, 3, 1));
+        await c.read(restoreHistoryEntriesProvider)(removed);
+
+        final back = await db.select(db.historyEntries).get();
+        expect(back, hasLength(1));
+        expect(back.single.readAt, DateTime(2026, 3, 1));
+      },
+    );
+  });
 }

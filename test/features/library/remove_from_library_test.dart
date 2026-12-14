@@ -84,4 +84,50 @@ void main() {
       );
     },
   );
+
+  test('Undo puts removed novels back exactly — the added date kept', () async {
+    // Removing in selection mode now acts at once with an Undo toast.
+    // Undo must not look like a fresh add: re-stamping the added date
+    // would restart the Updates feed for these novels.
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final added = DateTime(2025, 3, 1);
+    Future<int> novel(String url) => db
+        .into(db.novels)
+        .insert(
+          NovelsCompanion.insert(
+            sourceId: 'src',
+            url: url,
+            title: url,
+            inLibrary: const Value(true),
+            dateAddedToLibrary: Value(added),
+          ),
+        );
+    final a = await novel('https://example.test/a');
+    final b = await novel('https://example.test/b');
+    final keep = await novel('https://example.test/keep');
+
+    final c = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        coverStorageProvider.overrideWith(
+          (ref) async => throw UnimplementedError(),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+
+    await c.read(removeFromLibraryProvider)({a, b});
+    await c.read(restoreToLibraryProvider)({a, b});
+
+    final rows = await db.select(db.novels).get();
+    expect(
+      rows.map((n) => (n.id, n.inLibrary, n.dateAddedToLibrary)),
+      unorderedEquals([
+        (a, true, added),
+        (b, true, added),
+        (keep, true, added),
+      ]),
+    );
+  });
 }

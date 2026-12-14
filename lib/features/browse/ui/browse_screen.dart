@@ -26,11 +26,13 @@ import '../../../core/plugins/plugin_base_url.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/utils/search_normalize.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
 import '../../../widgets/language_grouped_list.dart';
 import '../../plugin_repos/ui/extension_language_filter.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/app_toast.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/plugin_icon.dart';
 import '../../../widgets/segmented_tabs.dart';
@@ -40,6 +42,7 @@ import '../../migrate/ui/migrate_sources_tab.dart';
 import '../../plugin_repos/data/plugin_repo_providers.dart';
 import '../../plugin_repos/ui/available_plugins_section.dart';
 import '../../plugin_repos/ui/plugin_settings_sheet.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
 
 // Tab index constants — keep in sync with [TabBar] order below.
 const int _kSourcesIndex = 0;
@@ -112,14 +115,16 @@ class BrowseScreen extends ConsumerWidget {
             // BODY so it inherits the page background instead of the
             // AppBar's, which is what makes it read as a control rather
             // than as chrome.
-            Builder(
-              builder: (ctx) => SegmentedTabs(
-                controller: DefaultTabController.of(ctx),
-                labels: [
-                  t.browseTabSources,
-                  t.browseTabExtensions,
-                  t.browseTabMigrate,
-                ],
+            ContentWidth(
+              child: Builder(
+                builder: (ctx) => SegmentedTabs(
+                  controller: DefaultTabController.of(ctx),
+                  labels: [
+                    t.browseTabSources,
+                    t.browseTabExtensions,
+                    t.browseTabMigrate,
+                  ],
+                ),
               ),
             ),
             const Expanded(
@@ -235,23 +240,31 @@ class _SourcesTab extends ConsumerWidget {
         // when there are none — a user with no extensions can still read
         // their own chapters, and that is exactly the person who most
         // needs to be told so.
-        return ListView(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom,
+        return ContentGutter(
+          builder: (context, gutter) => ListView(
+            padding: EdgeInsets.only(
+              left: gutter,
+              right: gutter,
+              bottom: MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              const _MyFilesSection(),
+              if (visible.isEmpty)
+                const _SourcesEmptyState(compact: true)
+              else
+                LanguageGroupedList(
+                  items: visible,
+                  languageOf: (p) => p.language,
+                  nameOf: (p) => p.name,
+                  rowBuilder: (p) => _SourceRow(plugin: p),
+                  shrinkWrap: true,
+                  // This list has no side padding of its own.
+                  panelPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                ),
+            ],
           ),
-          children: [
-            const _MyFilesSection(),
-            if (visible.isEmpty)
-              const _SourcesEmptyState(compact: true)
-            else
-              LanguageGroupedList(
-                items: visible,
-                languageOf: (p) => p.language,
-                nameOf: (p) => p.name,
-                rowBuilder: (p) => _SourceRow(plugin: p),
-                shrinkWrap: true,
-              ),
-          ],
         );
       },
     );
@@ -277,31 +290,38 @@ class _MyFilesSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         LanguageHeader.label(t.browseOnThisDevice),
-        ListTile(
-          leading: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.folder_outlined,
-              size: 20,
-              color: scheme.onPrimaryContainer,
-            ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: AppPanel(
+            children: [
+              ListTile(
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.folder_outlined,
+                    size: 20,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+                title: Text(t.browseMyFiles),
+                // Count when there is one, the pitch when there isn't — an
+                // empty row saying "0 novels" tells a new user nothing about
+                // what this is for.
+                subtitle: Text(
+                  hasContent
+                      ? t.browseMyFilesCount(size.novels, size.chapters)
+                      : t.browseMyFilesEmpty,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/browse/local'),
+              ),
+            ],
           ),
-          title: Text(t.browseMyFiles),
-          // Count when there is one, the pitch when there isn't — an
-          // empty row saying "0 novels" tells a new user nothing about
-          // what this is for.
-          subtitle: Text(
-            hasContent
-                ? t.browseMyFilesCount(size.novels, size.chapters)
-                : t.browseMyFilesEmpty,
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push('/browse/local'),
         ),
       ],
     );
@@ -327,22 +347,23 @@ class _SourceRow extends ConsumerWidget {
       // from"; a version number is install bookkeeping and belongs on
       // Extensions. The host is also what the user recognises when a
       // source starts failing.
-      subtitle: Row(
+      // A Wrap, not a Row: when the site and the badge do not both fit,
+      // the badge moves to its own line instead of cutting the site name
+      // (at 2x the badge stayed whole and the host read "novel…").
+      subtitle: Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Flexible(
-            child: Text(
-              [
-                ref.watch(sourceHostsProvider)[plugin.id] ??
-                    'v${plugin.version}',
-                if (plugin.isNsfw) '18+',
-              ].join(' · '),
-              overflow: TextOverflow.ellipsis,
-            ),
+          Text(
+            [
+              ref.watch(sourceHostsProvider)[plugin.id] ?? 'v${plugin.version}',
+              if (plugin.isNsfw) '18+',
+            ].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          if (notResponding) ...[
-            const SizedBox(width: AppSpacing.sm),
-            const SourceHealthBadge(),
-          ],
+          if (notResponding) const SourceHealthBadge(),
         ],
       ),
       trailing: const Icon(Icons.chevron_right),
@@ -492,122 +513,121 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
         ref.watch(extensionLanguageFilterProvider).valueOrNull ?? const {};
     return RefreshIndicator(
       onRefresh: () => _refresh(ref),
-      child: ListView(
-        // Explicit, though redundant TODAY: a ListView with no
-        // controller is the primary scroll view, and Flutter already
-        // gives those AlwaysScrollableScrollPhysics — which is why the
-        // pull works on a page shorter than the viewport, the state you
-        // get with no repos synced. Giving this list a ScrollController
-        // later would quietly drop that default and break the pull on
-        // exactly that page, so it is pinned here and in
-        // `extensions_refresh_test.dart`.
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          // Search first, because it filters what is below it. Buried
-          // behind a magnifier icon it was invisible to anyone with more
-          // than a handful of extensions installed — which is exactly
-          // who needs it.
-          Row(
-            children: [
-              Expanded(
-                child: _ExtensionSearchField(
-                  controller: _controller,
-                  focusNode: _focusNode,
-                  query: _query,
-                  onSubmitted: _onSubmitted,
-                  onClear: _clearSearch,
+      child: ContentGutter(
+        builder: (context, gutter) => ListView(
+          // Explicit, though redundant TODAY: a ListView with no
+          // controller is the primary scroll view, and Flutter already
+          // gives those AlwaysScrollableScrollPhysics — which is why the
+          // pull works on a page shorter than the viewport, the state you
+          // get with no repos synced. Giving this list a ScrollController
+          // later would quietly drop that default and break the pull on
+          // exactly that page, so it is pinned here and in
+          // `extensions_refresh_test.dart`.
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            gutter + AppSpacing.lg,
+            AppSpacing.lg,
+            gutter + AppSpacing.lg,
+            AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+          ),
+          children: [
+            // Search first, because it filters what is below it. Buried
+            // behind a magnifier icon it was invisible to anyone with more
+            // than a handful of extensions installed — which is exactly
+            // who needs it.
+            Row(
+              children: [
+                Expanded(
+                  child: _ExtensionSearchField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    query: _query,
+                    onSubmitted: _onSubmitted,
+                    onClear: _clearSearch,
+                  ),
+                ),
+                // Offered from the languages actually present across BOTH
+                // lists — an option for a language nothing is written in
+                // filters to an empty screen.
+                ExtensionLanguageFilterButton(
+                  available: {
+                    for (final p in pluginsAsync.valueOrNull ?? const [])
+                      p.language,
+                    for (final a
+                        in ref.watch(availablePluginsProvider).valueOrNull ??
+                            const [])
+                      a.entry.language,
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            // Pending updates lead — the only actionable item on the page.
+            const PluginUpdatesSection(),
+            // INSTALLED above AVAILABLE. What you already have is what you
+            // came to check on, search through and manage; the catalogue is
+            // for the rarer trip. The previous order made the list of things
+            // you don't have the first thing on the screen.
+            // Each language's header carries "Installed" ("Installed ·
+            // English") over its own panel — the approved board 5A. With
+            // no groups yet (loading, error, empty) the section keeps its
+            // plain header, so the message below it is never unlabelled.
+            if (!(pluginsAsync.valueOrNull?.isNotEmpty ?? false))
+              AppSectionHeader(t.browseInstalledSection),
+            pluginsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: Center(child: AdaptiveProgressIndicator()),
+              ),
+              error: (e, _) => Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: ErrorState(
+                  message: t.browseLoadSourcesFailed,
+                  details: e.toString(),
+                  retryLabel: t.commonRetry,
+                  onRetry: () => ref.invalidate(allInstalledPluginsProvider),
                 ),
               ),
-              // Offered from the languages actually present across BOTH
-              // lists — an option for a language nothing is written in
-              // filters to an empty screen.
-              ExtensionLanguageFilterButton(
-                available: {
-                  for (final p in pluginsAsync.valueOrNull ?? const [])
-                    p.language,
-                  for (final a
-                      in ref.watch(availablePluginsProvider).valueOrNull ??
-                          const [])
-                    a.entry.language,
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          // Pending updates lead — the only actionable item on the page.
-          const PluginUpdatesSection(),
-          // INSTALLED above AVAILABLE. What you already have is what you
-          // came to check on, search through and manage; the catalogue is
-          // for the rarer trip. The previous order made the list of things
-          // you don't have the first thing on the screen.
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: Text(
-              t.browseInstalledSection,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          pluginsAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(AppSpacing.lg),
-              child: Center(child: AdaptiveProgressIndicator()),
-            ),
-            error: (e, _) => Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: ErrorState(
-                message: t.browseLoadSourcesFailed,
-                details: e.toString(),
-                retryLabel: t.commonRetry,
-                onRetry: () => ref.invalidate(allInstalledPluginsProvider),
-              ),
-            ),
-            data: (plugins) {
-              if (plugins.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Text(
-                    t.browseExtensionsEmpty,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+              data: (plugins) {
+                if (plugins.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Text(
+                      t.browseExtensionsEmpty,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                );
-              }
-              final filtered = _filter(plugins, languageFilter);
-              if (filtered.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Text(
-                    t.browseExtensionsNoMatch(_query),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  );
+                }
+                final filtered = _filter(plugins, languageFilter);
+                if (filtered.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Text(
+                      t.browseExtensionsNoMatch(_query),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
+                  );
+                }
+                return LanguageGroupedList(
+                  items: filtered,
+                  languageOf: (p) => p.language,
+                  nameOf: (p) => p.name,
+                  shrinkWrap: true,
+                  headerPrefix: t.browseInstalledSection,
+                  rowBuilder: (p) => _ExtensionRow(plugin: p),
                 );
-              }
-              return LanguageGroupedList(
-                items: filtered,
-                languageOf: (p) => p.language,
-                nameOf: (p) => p.name,
-                shrinkWrap: true,
-                rowBuilder: (p) => _ExtensionRow(plugin: p),
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          const AvailablePluginsSection(),
-          const SizedBox(height: AppSpacing.xl),
-          const _DevInstallCard(),
-        ],
+              },
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            const AvailablePluginsSection(),
+            const SizedBox(height: AppSpacing.xl),
+            const _DevInstallCard(),
+          ],
+        ),
       ),
     );
   }
@@ -767,14 +787,10 @@ class _DevInstallCard extends ConsumerWidget {
         repoUrl: 'https://example-novels.test/repo',
         jsCode: pluginJs,
       );
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Test source installed')),
-      );
+      messenger.showInfoToast('Test source installed');
       controller.animateTo(_kSourcesIndex);
     } catch (e) {
-      messenger.showErrorSnackBar(
-        SnackBar(content: Text('Install failed: $e')),
-      );
+      messenger.showErrorToast('Install failed: $e');
     }
   }
 }
@@ -894,22 +910,19 @@ class _ExtensionRowMenu extends ConsumerWidget {
         await showPluginSettingsSheet(context, plugin: plugin);
       case _ExtensionAction.toggleEnabled:
         await installer.setEnabled(plugin.id, enabled: !plugin.enabled);
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              plugin.enabled
-                  ? t.browseExtensionDisabled(plugin.name)
-                  : t.browseExtensionEnabled(plugin.name),
-            ),
-          ),
+        messenger.showInfoToast(
+          plugin.enabled
+              ? t.browseExtensionDisabled(plugin.name)
+              : t.browseExtensionEnabled(plugin.name),
         );
       case _ExtensionAction.uninstall:
         if (!context.mounted) return;
-        final confirmed = await showAdaptiveDestructiveDialog(
+        final confirmed = await confirmPermanentAction(
           context: context,
           title: t.browseExtensionUninstallTitle(plugin.name),
           message: t.browseExtensionUninstallBody,
-          destructiveLabel: t.browseExtensionUninstall,
+          confirmLabel: t.browseExtensionUninstall,
+          icon: Icons.delete_outline,
         );
         if (confirmed == true) {
           await installer.uninstall(plugin.id);
@@ -919,9 +932,7 @@ class _ExtensionRowMenu extends ConsumerWidget {
               .read(pluginIconStorageProvider)
               .valueOrNull
               ?.removeIcon(plugin.id);
-          messenger.showSnackBar(
-            SnackBar(content: Text(t.browseExtensionUninstalled(plugin.name))),
-          );
+          messenger.showInfoToast(t.browseExtensionUninstalled(plugin.name));
         }
     }
   }

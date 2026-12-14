@@ -49,7 +49,7 @@ class _SourcesBody extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       children: [
         FilledButton.icon(
-          onPressed: () => showAddRepoDialog(context, ref),
+          onPressed: () => showAddRepoSheet(context, ref),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           icon: const Icon(Icons.add_link, size: 18),
           label: Text(t.onboardingSourcesAddRepo),

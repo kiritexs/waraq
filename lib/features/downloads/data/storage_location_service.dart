@@ -112,7 +112,7 @@ class StorageLocationService {
   /// hypothetical: on Linux `file_picker` goes through the XDG desktop
   /// portal and throws when there is none, and on Windows the COM dialog
   /// can fail to instantiate. Both callers already have a catch
-  /// with a localized error snackbar; those branches were unreachable.
+  /// with a localized error toast; those branches were unreachable.
   Future<String?> pick({String? dialogTitle}) async {
     // Belt and braces: iOS hides the button, but reaching here by API
     // would open a document picker whose security-scoped path is invalid

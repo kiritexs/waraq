@@ -99,6 +99,25 @@ void main() {
     await s.db.close();
   });
 
+  test('restoreRepo undoes removeRepo exactly — same row, same id', () async {
+    final manifest = jsonEncode({
+      'schema': 1,
+      'repo': {'name': 'Test Repo'},
+      'plugins': <Map<String, dynamic>>[],
+    });
+    const url = 'https://example.test/index.min.json';
+    final s = _makeService({url: manifest});
+    await s.service.addRepo(url);
+    final original = (await s.db.select(s.db.pluginRepos).get()).single;
+
+    await s.service.removeRepo(original.id);
+    expect(await s.db.select(s.db.pluginRepos).get(), isEmpty);
+
+    await s.service.restoreRepo(original);
+    expect((await s.db.select(s.db.pluginRepos).get()).single, original);
+    await s.db.close();
+  });
+
   test('syncRepo re-fetches and writes lastSyncedAt', () async {
     final manifest = jsonEncode({
       'repo': {'name': 'Test Repo'},
@@ -174,6 +193,45 @@ void main() {
       expect(available.repoNameIn('en'), 'Hibr');
     });
   });
+
+  test(
+    'a repository turned off lists nothing; turned on, it lists again',
+    () async {
+      // A backup can restore a repository as off; the repos screen is where
+      // it is turned back on.
+      final manifest = jsonEncode({
+        'repo': {'name': 'Repo A'},
+        'plugins': [
+          {
+            'id': 'plugin_a',
+            'name': 'Plugin A',
+            'version': '1.0.0',
+            'language': 'en',
+            'codeUrl': 'plugins/a/plugin.js',
+            'checksum': 'sha256:aaa',
+            'minAppVersion': '0.0.0',
+          },
+        ],
+      });
+      const url = 'https://example.test/a';
+      final s = _makeService({url: manifest});
+      await s.service.addRepo(url);
+      final id = (await s.db.select(s.db.pluginRepos).get()).single.id;
+
+      await s.service.setRepoEnabled(id, enabled: false);
+      expect(await s.service.listAvailable(), isEmpty);
+      expect(
+        (await s.db.select(s.db.pluginRepos).get()).single.enabled,
+        isFalse,
+      );
+
+      await s.service.setRepoEnabled(id, enabled: true);
+      expect((await s.service.listAvailable()).map((a) => a.entry.id), [
+        'plugin_a',
+      ]);
+      await s.db.close();
+    },
+  );
 
   test('listAvailable aggregates plugins across enabled repos', () async {
     final manifestA = jsonEncode({

@@ -16,7 +16,7 @@
 //     renders the inline `ErrorState`.
 //   - Refresh fails when prior data exists → `AsyncError.copyWithPrevious`
 //     preserves the last good state in `valueOrNull` → screen keeps
-//     showing it + fires a snackbar with Retry.
+//     showing it + fires a toast with Retry.
 //
 // `inLibrary` toggle is intentionally NOT routed through this notifier
 // — it has its own one-shot method (`setInLibrary`) that writes the
@@ -34,6 +34,7 @@ import '../../../core/database/chapter_repository.dart';
 import '../../../core/database/database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/plugins/plugin_providers.dart';
+import 'novel_title_from_details.dart';
 
 /// Aggregate state — the novel row plus its chapters (sorted by
 /// `sourceOrder`). Records give value equality so Riverpod doesn't
@@ -51,7 +52,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
   // a real disposal.
   bool _disposed = false;
 
-  /// In-flight guard for [refresh]. The snackbar's Retry action, the
+  /// In-flight guard for [refresh]. The toast's Retry action, the
   /// AppBar refresh icon, and pull-to-refresh can all fire `refresh()`
   /// — without this they'd race two `_fetchAndPersist` round-trips plus
   /// two parallel `upsertChapters` transactions whose results clobber
@@ -315,6 +316,7 @@ class NovelDetailsNotifier extends FamilyAsyncNotifier<NovelDetailsState, int> {
 
     await (_db.update(_db.novels)..where((t) => t.id.equals(novel.id))).write(
       NovelsCompanion(
+        title: titleFromDetails(details),
         author: Value(author),
         artist: Value(artist),
         description: Value(description),

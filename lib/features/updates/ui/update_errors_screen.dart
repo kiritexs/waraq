@@ -20,6 +20,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
 import '../../../widgets/error_state.dart';
 import '../../library/data/library_plugin_providers.dart';
 import '../data/library_update_controller.dart';
@@ -40,7 +41,7 @@ class _UpdateErrorsScreenState extends ConsumerState<UpdateErrorsScreen> {
     super.initState();
     // Reading the list is seeing it: the Updates banner, which only said
     // "go and look", goes down — however the user got here (banner,
-    // notification, snackbar).
+    // notification, toast).
     ref.listenManual(updateErrorLogProvider, (_, next) {
       final failures = next.valueOrNull?.failures;
       if (failures == null || failures.isEmpty) return;
@@ -128,44 +129,50 @@ class _ErrorList extends ConsumerWidget {
     // In the enum's order: what the user can act on first.
     final kinds = UpdateErrorKind.values.where(byKind.containsKey);
 
-    return ListView(
-      padding: EdgeInsetsDirectional.only(
-        bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-      ),
-      children: [
-        for (final kind in kinds) ...[
-          AppSectionHeader('${_kindTitle(t, kind)} · ${byKind[kind]!.length}'),
-          // What the user can do about it, where there is something.
-          if (_kindHint(t, kind) case final hint?)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.lg,
-                end: AppSpacing.lg,
-                bottom: AppSpacing.sm,
+    return ContentGutter(
+      builder: (context, gutter) => ListView(
+        padding: EdgeInsetsDirectional.only(
+          start: gutter,
+          end: gutter,
+          bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          for (final kind in kinds) ...[
+            AppSectionHeader(
+              '${_kindTitle(t, kind)} · ${byKind[kind]!.length}',
+            ),
+            // What the user can do about it, where there is something.
+            if (_kindHint(t, kind) case final hint?)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpacing.lg,
+                  end: AppSpacing.lg,
+                  bottom: AppSpacing.sm,
+                ),
+                child: AppInfoNote(hint),
               ),
-              child: AppInfoNote(hint),
+            // Inset like every other panel screen: AppPanel has no margin
+            // of its own (the header brings its own inset).
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: AppPanel(
+                children: [
+                  for (final f in _bySourceThenTitle(byKind[kind]!, sources))
+                    AppListRow(
+                      title: f.novelTitle,
+                      subtitle: [
+                        sources[f.sourceId] ?? f.sourceId,
+                        ?f.detail,
+                      ].join(' — '),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/novel/${f.novelId}'),
+                    ),
+                ],
+              ),
             ),
-          // Inset like every other panel screen: AppPanel has no margin
-          // of its own (the header brings its own inset).
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: AppPanel(
-              children: [
-                for (final f in _bySourceThenTitle(byKind[kind]!, sources))
-                  AppListRow(
-                    title: f.novelTitle,
-                    subtitle: [
-                      sources[f.sourceId] ?? f.sourceId,
-                      ?f.detail,
-                    ].join(' — '),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/novel/${f.novelId}'),
-                  ),
-              ],
-            ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

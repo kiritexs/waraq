@@ -24,13 +24,15 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/app_toast.dart';
+import '../../../widgets/content_width.dart';
 import '../data/download_service.dart';
 import '../data/reindex_status.dart';
 import '../../library/data/category_service.dart';
 import '../../library/ui/category_scope_sheet.dart';
 import '../../local_source/data/local_library_service.dart';
 import '../data/storage_location_service.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
 
 class SettingsDownloadsScreen extends ConsumerStatefulWidget {
   const SettingsDownloadsScreen({super.key});
@@ -79,14 +81,10 @@ class _SettingsDownloadsScreenState
       if (picked == null) return; // cancelled
       // The store is derived from the saved root, so it must be rebuilt.
       ref.invalidate(chapterStoreProvider);
-      messenger?.showSnackBar(
-        SnackBar(content: Text(t.downloadsLocationChanged)),
-      );
+      messenger?.showInfoToast(t.downloadsLocationChanged);
     } catch (_) {
       if (!mounted) return;
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.downloadsLocationFailed)),
-      );
+      messenger?.showErrorToast(t.downloadsLocationFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
       await _load();
@@ -104,14 +102,10 @@ class _SettingsDownloadsScreenState
           .read(reindexStatusProvider.notifier)
           .track(service.scan);
       if (!mounted) return;
-      messenger?.showSnackBar(
-        SnackBar(content: Text(t.settingsLocalScanDone(result.novels))),
-      );
+      messenger?.showInfoToast(t.settingsLocalScanDone(result.novels));
     } catch (_) {
       if (!mounted) return;
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.downloadsRescanFailed)),
-      );
+      messenger?.showErrorToast(t.downloadsRescanFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -133,9 +127,7 @@ class _SettingsDownloadsScreenState
       if (result == null) {
         // The folder could not be READ. Reporting "0 found" would imply
         // an empty folder and invite the user to re-download everything.
-        messenger?.showErrorSnackBar(
-          SnackBar(content: Text(t.downloadsRescanFailed)),
-        );
+        messenger?.showErrorToast(t.downloadsRescanFailed);
         return;
       }
       // Both halves are worth reporting: the second tells the user why a
@@ -148,18 +140,12 @@ class _SettingsDownloadsScreenState
         if (result.duplicatesDeleted > 0)
           t.downloadsReindexDuplicates(result.duplicatesDeleted),
       ];
-      messenger?.showSnackBar(
-        SnackBar(
-          content: Text(
-            parts.isEmpty ? t.downloadsReindexNothing : parts.join(' · '),
-          ),
-        ),
+      messenger?.showInfoToast(
+        parts.isEmpty ? t.downloadsReindexNothing : parts.join(' · '),
       );
     } catch (_) {
       if (!mounted) return;
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.downloadsRescanFailed)),
-      );
+      messenger?.showErrorToast(t.downloadsRescanFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -178,25 +164,15 @@ class _SettingsDownloadsScreenState
     DownloadCheckFrequency current,
   ) async {
     final t = AppLocalizations.of(context);
-    final picked = await showModalBottomSheet<DownloadCheckFrequency>(
+    final picked = await showAppChoiceSheet<DownloadCheckFrequency>(
       context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: RadioGroup<DownloadCheckFrequency>(
-          groupValue: current,
-          onChanged: (v) => Navigator.of(ctx).pop(v),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final f in DownloadCheckFrequency.values)
-                RadioListTile<DownloadCheckFrequency>(
-                  value: f,
-                  title: Text(_autoCheckLabel(t, f)),
-                ),
-            ],
-          ),
-        ),
-      ),
+      title: t.settingsAutoCheck,
+      message: t.settingsAutoCheckSubtitle,
+      selected: current,
+      choices: [
+        for (final f in DownloadCheckFrequency.values)
+          AppSheetChoice(value: f, label: _autoCheckLabel(t, f)),
+      ],
     );
     if (picked == null) return;
     await ref
@@ -217,22 +193,15 @@ class _SettingsDownloadsScreenState
   Future<void> _pickKeepRead(BuildContext context, int current) async {
     final t = AppLocalizations.of(context);
     const options = [-1, 0, 1, 2, 5, 10];
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showAppChoiceSheet<int>(
       context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: RadioGroup<int>(
-          groupValue: current,
-          onChanged: (picked) => Navigator.of(ctx).pop(picked),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final v in options)
-                RadioListTile<int>(value: v, title: Text(_keepReadLabel(t, v))),
-            ],
-          ),
-        ),
-      ),
+      title: t.settingsKeepReadChapters,
+      message: t.settingsKeepReadChaptersSubtitle,
+      selected: current,
+      choices: [
+        for (final v in options)
+          AppSheetChoice(value: v, label: _keepReadLabel(t, v)),
+      ],
     );
     if (picked == null) return;
     await ref.read(appSettingsServiceProvider).setKeepReadChapters(picked);
@@ -264,197 +233,212 @@ class _SettingsDownloadsScreenState
       appBar: AppBar(title: Text(t.settingsDownloads)),
       body: !_loaded
           ? const Center(child: AdaptiveProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.xl,
-              ),
-              children: [
-                if (_busy)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: AppSpacing.md),
-                    child: LinearProgressIndicator(),
+          : ContentGutter(
+              maxWidth: ContentWidths.settings,
+              builder: (context, gutter) => ListView(
+                padding: (const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                )).add(EdgeInsets.symmetric(horizontal: gutter)),
+                children: [
+                  if (_busy)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: AppSpacing.md),
+                      child: LinearProgressIndicator(),
+                    ),
+
+                  AppSectionHeader(t.downloadsLocationSection),
+                  AppPanel(
+                    children: [
+                      AppListRow(
+                        title: _configured
+                            ? t.downloadsLocationCurrent
+                            : t.downloadsLocationNotSet,
+                        subtitle: _configured ? _location : null,
+                        leadingIcon: Icons.folder_outlined,
+                        trailing: canPick
+                            ? const Icon(Icons.chevron_right)
+                            : null,
+                        onTap: (_busy || !canPick) ? null : _pickFolder,
+                      ),
+                    ],
                   ),
 
-                AppSectionHeader(t.downloadsLocationSection),
-                AppPanel(
-                  children: [
-                    AppListRow(
-                      title: _configured
-                          ? t.downloadsLocationCurrent
-                          : t.downloadsLocationNotSet,
-                      subtitle: _configured ? _location : null,
-                      leadingIcon: Icons.folder_outlined,
-                      trailing: canPick
-                          ? const Icon(Icons.chevron_right)
-                          : null,
-                      onTap: (_busy || !canPick) ? null : _pickFolder,
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: AppSpacing.lg),
-                AppPanel(
-                  children: [
-                    AppListRow(
-                      title: t.settingsDownloadImages,
-                      subtitle: t.settingsDownloadImagesSubtitle,
-                      leadingIcon: Icons.image_outlined,
-                      trailing: AdaptiveSwitch(
-                        value:
-                            ref
-                                .watch(downloadChapterImagesProvider)
-                                .valueOrNull ??
-                            true,
-                        onChanged: (v) => ref
-                            .read(appSettingsServiceProvider)
-                            .setDownloadChapterImages(v),
-                      ),
-                    ),
-                    AppListRow(
-                      title: t.settingsDownloadAhead,
-                      subtitle: t.settingsDownloadAheadSubtitle,
-                      leadingIcon: Icons.fast_forward_outlined,
-                      trailing: _StepperControl(
-                        value: downloadAhead,
-                        min: 0,
-                        max: 10,
-                        zeroLabel: t.settingsDownloadAheadOff,
-                        onChanged: (v) => ref
-                            .read(appSettingsServiceProvider)
-                            .setDownloadAhead(v),
-                      ),
-                    ),
-                    AppListRow(
-                      title: t.settingsParallelDownloads,
-                      subtitle: t.settingsParallelDownloadsSubtitle,
-                      leadingIcon: Icons.dynamic_feed_outlined,
-                      trailing: _StepperControl(
-                        value: parallelLimit,
-                        min: 1,
-                        max: 5,
-                        onChanged: (v) => ref
-                            .read(appSettingsServiceProvider)
-                            .setParallelSourceLimit(v),
-                      ),
-                    ),
-                    // The one that actually decides how fast a single
-                    // novel downloads. Capped at 3 because that is how
-                    // many runtimes a plugin may hold in the worker —
-                    // asking for more would just queue inside it.
-                    AppListRow(
-                      title: t.settingsParallelChapters,
-                      subtitle: t.settingsParallelChaptersSubtitle,
-                      leadingIcon: Icons.layers_outlined,
-                      trailing: _StepperControl(
-                        value: chapterLimit,
-                        min: 1,
-                        max: 3,
-                        onChanged: (v) => ref
-                            .read(appSettingsServiceProvider)
-                            .setParallelChapterLimit(v),
-                      ),
-                    ),
-                  ],
-                ),
-
-                // Mihon's "Download new chapters": what a library update
-                // finds is queued as it finishes.
-                const SizedBox(height: AppSpacing.lg),
-                AppPanel(
-                  children: [
-                    AppListRow(
-                      title: t.settingsDownloadNewChapters,
-                      subtitle: t.settingsDownloadNewChaptersSubtitle,
-                      leadingIcon: Icons.new_releases_outlined,
-                      trailing: AdaptiveSwitch(
-                        value: downloadNew,
-                        onChanged: (v) => ref
-                            .read(appSettingsServiceProvider)
-                            .setDownloadNewChapters(v),
-                      ),
-                    ),
-                    // Only while it is on: a scope for a feature that is
-                    // off is a control with nothing behind it.
-                    if (downloadNew)
+                  const SizedBox(height: AppSpacing.lg),
+                  AppPanel(
+                    children: [
                       AppListRow(
-                        title: t.categoriesTitle,
-                        subtitle: describeCategoryScope(
-                          t,
-                          downloadScope,
-                          categories,
-                        ),
-                        leadingIcon: Icons.label_outline,
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => showCategoryScopeSheet(
-                          context,
-                          title: t.categoryScopeDownloadTitle,
-                          scope: downloadNewCategoriesProvider,
-                          update: ref
+                        title: t.settingsDownloadImages,
+                        subtitle: t.settingsDownloadImagesSubtitle,
+                        leadingIcon: Icons.image_outlined,
+                        trailing: AdaptiveSwitch(
+                          value:
+                              ref
+                                  .watch(downloadChapterImagesProvider)
+                                  .valueOrNull ??
+                              true,
+                          onChanged: (v) => ref
                               .read(appSettingsServiceProvider)
-                              .updateDownloadNewCategories,
+                              .setDownloadChapterImages(v),
                         ),
                       ),
-                  ],
-                ),
-
-                const SizedBox(height: AppSpacing.lg),
-                AppPanel(
-                  children: [
-                    AppListRow(
-                      title: t.settingsKeepReadChapters,
-                      subtitle: t.settingsKeepReadChaptersSubtitle,
-                      leadingIcon: Icons.auto_delete_outlined,
-                      trailing: Text(
-                        _keepReadLabel(t, keepRead),
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                      AppListRow(
+                        title: t.settingsDownloadAhead,
+                        subtitle: t.settingsDownloadAheadSubtitle,
+                        leadingIcon: Icons.fast_forward_outlined,
+                        trailing: _StepperControl(
+                          value: downloadAhead,
+                          min: 0,
+                          max: 10,
+                          zeroLabel: t.settingsDownloadAheadOff,
+                          onChanged: (v) => ref
+                              .read(appSettingsServiceProvider)
+                              .setDownloadAhead(v),
                         ),
                       ),
-                      onTap: _busy
-                          ? null
-                          : () => _pickKeepRead(context, keepRead),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: AppSpacing.lg),
-                AppPanel(
-                  children: [
-                    AppListRow(
-                      title: t.settingsAutoCheck,
-                      subtitle: t.settingsAutoCheckSubtitle,
-                      leadingIcon: Icons.published_with_changes_outlined,
-                      trailing: Text(
-                        _autoCheckLabel(t, autoCheck),
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                      AppListRow(
+                        title: t.settingsParallelDownloads,
+                        subtitle: t.settingsParallelDownloadsSubtitle,
+                        leadingIcon: Icons.dynamic_feed_outlined,
+                        trailing: _StepperControl(
+                          value: parallelLimit,
+                          min: 1,
+                          max: 5,
+                          onChanged: (v) => ref
+                              .read(appSettingsServiceProvider)
+                              .setParallelSourceLimit(v),
                         ),
                       ),
-                      onTap: _busy
-                          ? null
-                          : () => _pickAutoCheck(context, autoCheck),
-                    ),
-                    AppListRow(
-                      title: t.settingsLocalScan,
-                      subtitle: t.settingsLocalScanSubtitle,
-                      leadingIcon: Icons.folder_special_outlined,
-                      onTap: (_busy || !_configured) ? null : _scanLocal,
-                    ),
-                    AppListRow(
-                      title: t.downloadsRescanAction,
-                      subtitle: t.downloadsRescanSubtitle,
-                      leadingIcon: Icons.search,
-                      onTap: (_busy || !_configured) ? null : _rescan,
-                    ),
-                  ],
-                ),
+                      // The one that actually decides how fast a single
+                      // novel downloads. Capped at 3 because that is how
+                      // many runtimes a plugin may hold in the worker —
+                      // asking for more would just queue inside it.
+                      AppListRow(
+                        title: t.settingsParallelChapters,
+                        subtitle: t.settingsParallelChaptersSubtitle,
+                        leadingIcon: Icons.layers_outlined,
+                        trailing: _StepperControl(
+                          value: chapterLimit,
+                          min: 1,
+                          max: 3,
+                          onChanged: (v) => ref
+                              .read(appSettingsServiceProvider)
+                              .setParallelChapterLimit(v),
+                        ),
+                      ),
+                    ],
+                  ),
 
-                const SizedBox(height: AppSpacing.md),
-                AppInfoNote(t.downloadsLocationNote),
-              ],
+                  // Mihon's "Download new chapters": what a library update
+                  // finds is queued as it finishes.
+                  const SizedBox(height: AppSpacing.lg),
+                  AppPanel(
+                    children: [
+                      AppListRow(
+                        title: t.settingsDownloadNewChapters,
+                        subtitle: t.settingsDownloadNewChaptersSubtitle,
+                        leadingIcon: Icons.new_releases_outlined,
+                        trailing: AdaptiveSwitch(
+                          value: downloadNew,
+                          onChanged: (v) => ref
+                              .read(appSettingsServiceProvider)
+                              .setDownloadNewChapters(v),
+                        ),
+                      ),
+                      // Only while it is on: a scope for a feature that is
+                      // off is a control with nothing behind it.
+                      if (downloadNew)
+                        AppListRow(
+                          title: t.categoriesTitle,
+                          subtitle: describeCategoryScope(
+                            t,
+                            downloadScope,
+                            categories,
+                          ),
+                          leadingIcon: Icons.label_outline,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => showCategoryScopeSheet(
+                            context,
+                            title: t.categoryScopeDownloadTitle,
+                            scope: downloadNewCategoriesProvider,
+                            update: ref
+                                .read(appSettingsServiceProvider)
+                                .updateDownloadNewCategories,
+                          ),
+                        ),
+                    ],
+                  ),
+
+                  const SizedBox(height: AppSpacing.lg),
+                  AppPanel(
+                    children: [
+                      AppListRow(
+                        title: t.settingsKeepReadChapters,
+                        subtitle: t.settingsKeepReadChaptersSubtitle,
+                        leadingIcon: Icons.auto_delete_outlined,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _keepReadLabel(t, keepRead),
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        ),
+                        onTap: _busy
+                            ? null
+                            : () => _pickKeepRead(context, keepRead),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: AppSpacing.lg),
+                  AppPanel(
+                    children: [
+                      AppListRow(
+                        title: t.settingsAutoCheck,
+                        subtitle: t.settingsAutoCheckSubtitle,
+                        leadingIcon: Icons.published_with_changes_outlined,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _autoCheckLabel(t, autoCheck),
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        ),
+                        onTap: _busy
+                            ? null
+                            : () => _pickAutoCheck(context, autoCheck),
+                      ),
+                      AppListRow(
+                        title: t.settingsLocalScan,
+                        subtitle: t.settingsLocalScanSubtitle,
+                        leadingIcon: Icons.folder_special_outlined,
+                        onTap: (_busy || !_configured) ? null : _scanLocal,
+                      ),
+                      AppListRow(
+                        title: t.downloadsRescanAction,
+                        subtitle: t.downloadsRescanSubtitle,
+                        leadingIcon: Icons.search,
+                        onTap: (_busy || !_configured) ? null : _rescan,
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: AppSpacing.md),
+                  AppInfoNote(t.downloadsLocationNote),
+                ],
+              ),
             ),
     );
   }

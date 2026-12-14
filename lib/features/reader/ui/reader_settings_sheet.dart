@@ -20,6 +20,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/responsive_sheet.dart';
+import '../../../widgets/content_width.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../data/immersive_mode.dart' show immersiveModeSupported;
 
@@ -211,18 +212,24 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      child: ListView(
+    // Side padding INSIDE the list, plus the gutter that centres it at a
+    // settings page's width on a wide window (zero in the sheet), so the
+    // whole width still scrolls.
+    return ContentGutter(
+      maxWidth: ContentWidths.settings,
+      builder: (context, gutter) => ListView(
         controller: widget.scrollController,
         // The sheet has its own chrome below; a full screen does not, and
         // under edge-to-edge the last row would sit under the gesture
         // pill. Every sibling settings screen adds this.
-        padding: EdgeInsets.only(
-          bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg + gutter,
+          0,
+          AppSpacing.lg + gutter,
+          AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          AppSectionHeader(t.settingsAppearanceReaderSection),
+          AppSectionHeader(t.readerSettingsThemeSection),
           AppPanel(children: _buildPresetRows()),
           AppSectionHeader(t.readerSettingsTypographySection),
           AppPanel(
@@ -374,7 +381,7 @@ class _ReaderSettingsControlsState extends State<ReaderSettingsControls> {
               AppListRow(
                 title: t.readerSettingsKeepScreenOn,
                 subtitle: t.readerSettingsKeepScreenOnSubtitle,
-                leadingIcon: Icons.brightness_high_outlined,
+                leadingIcon: Icons.visibility_outlined,
                 trailing: AdaptiveSwitch(
                   value: _keepScreenOn,
                   onChanged: (v) {

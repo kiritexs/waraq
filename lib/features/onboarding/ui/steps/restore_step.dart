@@ -19,10 +19,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../widgets/adaptive/adaptive.dart';
-import '../../../../widgets/app_snack_bar.dart';
+import '../../../../widgets/app_toast.dart';
 import '../../../backup/data/backup_service.dart';
 import 'choice_tile.dart';
 import 'onboarding_step.dart';
+import '../../../backup/ui/missing_plugins_notice.dart';
 
 class RestoreStep extends OnboardingStep {
   const RestoreStep();
@@ -80,20 +81,11 @@ class _RestoreBodyState extends ConsumerState<_RestoreBody> {
       if (!mounted) return;
       setState(() => _done = summary);
       if (summary.missingPlugins.isNotEmpty) {
-        await showAdaptiveDestructiveDialog(
-          context: context,
-          title: t.backupMissingPluginsTitle,
-          message: t.backupMissingPluginsBody(
-            summary.missingPlugins.join('\n'),
-          ),
-          destructiveLabel: t.commonOk,
-        );
+        await showMissingPluginsNotice(context, summary.missingPlugins);
       }
     } catch (e) {
       if (!mounted) return;
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.backupRestoreFailed)),
-      );
+      messenger?.showErrorToast(t.backupRestoreFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -118,9 +110,9 @@ class _RestoreBodyState extends ConsumerState<_RestoreBody> {
             // one would be a lie. Say so instead of silently doing
             // nothing.
             if (done != null) {
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                SnackBar(content: Text(t.onboardingRestoreAlreadyDone)),
-              );
+              ScaffoldMessenger.maybeOf(
+                context,
+              )?.showInfoToast(t.onboardingRestoreAlreadyDone);
             }
           },
         ),

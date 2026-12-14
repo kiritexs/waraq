@@ -184,7 +184,7 @@ class ReaderNotifier extends AutoDisposeFamilyAsyncNotifier<ReaderState, int> {
     }
   }
 
-  /// In-flight guard for [refresh] — the cache-aware snackbar's Retry
+  /// In-flight guard for [refresh] — the cache-aware toast's Retry
   /// action, pull-to-refresh, and any future explicit-refresh affordance
   /// can otherwise race, firing two concurrent network fetches whose
   /// results clobber each other's state. Set true at the top of refresh,

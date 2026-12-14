@@ -13,12 +13,13 @@
 //
 // Error UX (per memory/feedback_error_ux.md — cache-aware degradation):
 //   - First load fails → inline `ErrorState`
-//   - Refresh fails with cached data → snackbar + Retry, keep prior view
+//   - Refresh fails with cached data → toast + Retry, keep prior view
 //
-// Tapping a chapter row currently shows a placeholder SnackBar — the
+// Tapping a chapter row currently shows a placeholder toast — the
 // Reader lands in Phase 3.
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -34,12 +35,15 @@ import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/search_normalize.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/app_selection_bar.dart';
+import '../../../widgets/content_width.dart';
+import '../../../widgets/continue_reading_button.dart';
+import '../../../widgets/app_toast.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/image_preview.dart';
 import '../../../widgets/network_aware_loader.dart';
 import '../../../widgets/novel_cover.dart';
-import '../../../widgets/plugin_error_banner.dart';
+import '../../../widgets/plugin_error_toast.dart';
 import '../../../widgets/plugin_icon.dart';
 import '../../../widgets/swipe_reveal.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
@@ -51,6 +55,9 @@ import '../../reader/data/reader_notifier.dart' show textDirectionForLanguage;
 import '../../webview/ui/site_webview_screen.dart';
 import '../data/novel_details_notifier.dart';
 import 'chapter_options_sheet.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
+import '../../migrate/data/migration_service.dart';
+import '../data/novel_lookup_service.dart';
 
 /// Chapters eligible for the "download next" bulk action: **unread** AND
 /// not already downloaded / queued / downloading, returned in the given
@@ -84,8 +91,11 @@ class NovelDetailsScreen extends ConsumerStatefulWidget {
 }
 
 class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
-    with PluginErrorBannerMixin<NovelDetailsScreen> {
+    with PluginErrorToastMixin<NovelDetailsScreen> {
   bool _descriptionExpanded = false;
+
+  /// Whether the Continue button shows its words (folds while scrolling).
+  final ValueNotifier<bool> _fabExtended = ValueNotifier<bool>(true);
 
   /// Per-novel chapter Filter / Sort / Display preferences (edited via
   /// the [showChapterOptionsSheet]). Reading order (source ascending) is
@@ -124,6 +134,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
   void dispose() {
     _chapterSearchController.dispose();
     _chapterSearchFocus.dispose();
+    _fabExtended.dispose();
     super.dispose();
   }
 
@@ -274,23 +285,107 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     final messenger = ScaffoldMessenger.maybeOf(context);
     final uri = Uri.tryParse(novelUrl);
     if (uri == null || uri.host.isEmpty) {
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.sourceWebViewUnavailable)),
-      );
+      messenger?.showErrorToast(t.sourceWebViewUnavailable);
       return;
     }
     final saved = await openSiteWebView(context, uri);
     if (!mounted) return;
     if (saved == true) {
-      messenger?.showSnackBar(SnackBar(content: Text(t.sourceWebViewSignedIn)));
+      messenger?.showInfoToast(t.sourceWebViewSignedIn);
       await ref.read(novelDetailsProvider(widget.novelId).notifier).refresh();
     }
   }
 
+  /// True while adding runs a merge / copy from a same-named novel: the
+  /// Add button shows progress and can't be pressed twice.
+  bool _libraryBusy = false;
+
   Future<void> _toggleLibrary(bool current) async {
-    await ref
-        .read(novelDetailsProvider(widget.novelId).notifier)
-        .setInLibrary(!current);
+    final notifier = ref.read(novelDetailsProvider(widget.novelId).notifier);
+    final novel = ref
+        .read(novelDetailsProvider(widget.novelId))
+        .valueOrNull
+        ?.novel;
+    if (current || novel == null) {
+      await notifier.setInLibrary(!current);
+      return;
+    }
+    // The same story already in the library — saved from another source,
+    // or from this source's old address — is offered first: move its
+    // progress here, copy it, or keep both. (Mihon asks the same.)
+    final duplicates = await ref
+        .read(novelLookupServiceProvider)
+        .libraryNovelsTitled(novel.title, excludeId: novel.id);
+    if (!mounted) return;
+    if (duplicates.isEmpty) {
+      await notifier.setInLibrary(true);
+      return;
+    }
+    final other = duplicates.first;
+    final t = AppLocalizations.of(context);
+    final otherSource =
+        (await ref.read(pluginInstallerProvider).get(other.sourceId))?.name ??
+        other.sourceId;
+    if (!mounted) return;
+    final choice = await showAppActionSheet<_DuplicateChoice>(
+      context: context,
+      title: t.duplicateNovelTitle,
+      message: t.duplicateNovelBody(other.title, otherSource),
+      actions: [
+        AppSheetAction(
+          value: _DuplicateChoice.move,
+          label: t.duplicateNovelMove,
+          icon: Icons.drive_file_move_outline,
+        ),
+        AppSheetAction(
+          value: _DuplicateChoice.copy,
+          label: t.duplicateNovelCopy,
+          icon: Icons.content_copy_outlined,
+        ),
+        AppSheetAction(
+          value: _DuplicateChoice.add,
+          label: t.duplicateNovelAddAnyway,
+          icon: Icons.bookmark_add_outlined,
+        ),
+      ],
+    );
+    if (choice == null || !mounted) return;
+    if (choice == _DuplicateChoice.add) {
+      await notifier.setInLibrary(true);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _libraryBusy = true);
+    try {
+      final migration = await ref.read(migrationServiceProvider.future);
+      // The other novel's reading state, history and categories land on
+      // this one by chapter number; the migration also puts it in the
+      // library. "Move" retires the other copy, "Copy" keeps it.
+      final outcome = await migration.migrate(
+        source: other,
+        targetPluginId: novel.sourceId,
+        targetUrl: novel.url,
+        targetTitle: novel.title,
+        targetCoverUrl: novel.coverUrl,
+        keepSource: choice == _DuplicateChoice.copy,
+      );
+      if (outcome.success) {
+        messenger.showInfoToast(
+          choice == _DuplicateChoice.move
+              ? t.duplicateNovelMoved(otherSource)
+              : t.duplicateNovelCopied(otherSource),
+        );
+      } else {
+        messenger.showErrorToast(
+          (mounted ? connectionErrorMessage(context, outcome.cause) : null) ??
+              (outcome.failure == MigrationFailure.loadTarget
+                  ? t.migrateFailedLoadTarget
+                  : t.migrateFailedApply),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _libraryBusy = false);
+    }
   }
 
   // ─── Selection-mode plumbing ────────────────────────────────────────
@@ -409,7 +504,7 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     if (eligible.isEmpty) {
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(SnackBar(content: Text(t.chapterDownloadNextNone)));
+      )?.showInfoToast(t.chapterDownloadNextNone);
       return;
     }
     final count = await _pickDownloadCount();
@@ -419,54 +514,33 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     final svc = await ref.read(downloadServiceProvider.future);
     await svc.enqueueMany(ids);
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(t.chapterDownloadNextQueued(ids.length))),
-    );
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showInfoToast(t.chapterDownloadNextQueued(ids.length));
   }
 
   /// Count picker: 5 / 10 / 25 / Custom. Returns the chosen count, or null
-  /// if dismissed. "Custom" chains a small number dialog.
+  /// if dismissed. "Custom" chains a number sheet.
   Future<int?> _pickDownloadCount() async {
     final t = AppLocalizations.of(context);
     const presets = [5, 10, 25];
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showAppActionSheet<int>(
       context: context,
-      useRootNavigator: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.sm,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  t.chapterDownloadNextTitle,
-                  style: Theme.of(ctx).textTheme.titleMedium,
-                ),
-              ),
-            ),
-            for (final n in presets)
-              ListTile(
-                leading: const Icon(Icons.download_outlined),
-                title: Text(t.chapterDownloadNextCount(n)),
-                onTap: () => Navigator.of(ctx).pop(n),
-              ),
-            ListTile(
-              leading: const Icon(Icons.tune),
-              title: Text(t.chapterDownloadNextCustom),
-              // -1 sentinel → open the custom number dialog.
-              onTap: () => Navigator.of(ctx).pop(-1),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
+      title: t.chapterDownloadNextTitle,
+      actions: [
+        for (final n in presets)
+          AppSheetAction(
+            value: n,
+            label: t.chapterDownloadNextCount(n),
+            icon: Icons.download_outlined,
+          ),
+        // -1 sentinel → ask for the number.
+        AppSheetAction(
+          value: -1,
+          label: t.chapterDownloadNextCustom,
+          icon: Icons.tune,
         ),
-      ),
+      ],
     );
     if (picked == null) return null;
     if (picked != -1) return picked;
@@ -474,43 +548,19 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     return _promptCustomCount();
   }
 
-  /// Number dialog for the "Custom…" choice. Returns a positive count, or
-  /// null (cancelled / blank / non-positive).
+  /// Number sheet for the "Custom…" choice. Returns a positive count, or
+  /// null when dismissed (the sheet only confirms a positive number).
   Future<int?> _promptCustomCount() async {
     final t = AppLocalizations.of(context);
-    final controller = TextEditingController();
-    int? parse() {
-      final n = int.tryParse(controller.text.trim());
-      return (n != null && n > 0) ? n : null;
-    }
-
-    final result = await showDialog<int>(
+    final text = await showAppTextInputSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.chapterDownloadNextCustomTitle),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            hintText: t.chapterDownloadNextCustomHint,
-          ),
-          onSubmitted: (_) => Navigator.of(ctx).pop(parse()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(t.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(parse()),
-            child: Text(t.chapterDownloadNextConfirm),
-          ),
-        ],
-      ),
+      title: t.chapterDownloadNextCustomTitle,
+      hint: t.chapterDownloadNextCustomHint,
+      confirmLabel: t.chapterDownloadNextConfirm,
+      keyboardType: TextInputType.number,
+      validate: (v) => (int.tryParse(v) ?? 0) > 0,
     );
-    controller.dispose();
-    return result;
+    return text == null ? null : int.parse(text);
   }
 
   @override
@@ -520,9 +570,9 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
 
     // Broken plugin → persistent Disable-source banner (excludes
     // network + Cloudflare, which have their own surfaces).
-    maybeShowPluginErrorBanner(asyncState);
+    maybeShowPluginErrorToast(asyncState);
 
-    // Cache-aware: when refresh fails AND prior data exists, snackbar.
+    // Cache-aware: when refresh fails AND prior data exists, toast.
     // Prefer the localized "no internet" line when the error looks like
     // a network failure so the user can tell a transient disconnect
     // apart from a real source problem. Plugin failures are skipped —
@@ -530,10 +580,10 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     //
     // `!next.isLoading` is load-bearing: `AsyncLoading.copyWithPrevious(AsyncError)`
     // preserves `hasError == true`, so without this guard tapping Retry
-    // while already in error fires the snackbar TWICE — once on the
+    // while already in error fires the toast TWICE — once on the
     // loading-from-error transition and once on the final error.
-    // `showErrorSnackBar` clears any in-flight / queued bars first so
-    // repeated retries replace rather than stack.
+    // Toasts dedupe identical messages so repeated retries replace rather
+    // than stack.
     ref.listen<AsyncValue<NovelDetailsState>>(
       novelDetailsProvider(widget.novelId),
       (prev, next) {
@@ -541,17 +591,11 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
             next.valueOrNull != null &&
             !next.isLoading &&
             !isDisableablePluginError(next.error)) {
-          ScaffoldMessenger.maybeOf(context)?.showErrorSnackBar(
-            SnackBar(
-              content: Text(
-                connectionErrorMessage(context, next.error) ??
-                    t.novelDetailsRefreshFailed,
-              ),
-              action: SnackBarAction(
-                label: t.sourceDetailRetry,
-                onPressed: _refresh,
-              ),
-            ),
+          ScaffoldMessenger.maybeOf(context)?.showErrorToast(
+            connectionErrorMessage(context, next.error) ??
+                t.novelDetailsRefreshFailed,
+            actionLabel: t.sourceDetailRetry,
+            onAction: _refresh,
           );
         }
       },
@@ -701,10 +745,10 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
                   // Refresh — same handler as pull-to-refresh, but
                   // always present as a click target for desktop. While
                   // a refresh is in flight (`asyncState.isLoading` from
-                  // a Retry tap on the cached-refresh snackbar, or a
+                  // a Retry tap on the cached-refresh toast, or a
                   // pull-to-refresh), swap the glyph for a spinner so
                   // the user knows their action took. Without this the
-                  // snackbar-Retry path felt as silent as the inline
+                  // toast-Retry path felt as silent as the inline
                   // one did before the build-branch reorder above.
                   IconButton(
                     icon: asyncState.isLoading
@@ -727,25 +771,24 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
         // novel has no chapters.
         floatingActionButton: (_isSelectionMode || continueTarget == null)
             ? null
-            : FloatingActionButton.extended(
+            : ContinueReadingButton(
+                label: anyProgress
+                    ? t.novelDetailsContinue
+                    : t.novelDetailsStartReading,
+                icon: anyProgress
+                    ? Icons.play_arrow_rounded
+                    : Icons.menu_book_outlined,
+                extended: _fabExtended,
                 onPressed: () => context.push('/reader/${continueTarget.id}'),
-                icon: Icon(
-                  anyProgress ? Icons.play_arrow : Icons.menu_book_outlined,
-                ),
-                label: Text(
-                  anyProgress
-                      ? t.novelDetailsContinue
-                      : t.novelDetailsStartReading,
-                ),
               ),
-        body: RefreshIndicator.adaptive(
-          onRefresh: _refresh,
-          child: CustomScrollView(
-            slivers: [
+        body: Builder(
+          builder: (context) {
+            final headerSlivers = <Widget>[
               SliverToBoxAdapter(
                 child: _Header(
                   novel: cached.novel.copyWith(inLibrary: inLibrary),
                   onToggleLibrary: () => _toggleLibrary(inLibrary),
+                  libraryBusy: _libraryBusy,
                 ),
               ),
               SliverToBoxAdapter(
@@ -758,6 +801,8 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
                   ),
                 ),
               ),
+            ];
+            final chapterSlivers = <Widget>[
               SliverToBoxAdapter(
                 child: _ChaptersHeader(
                   count: liveChapters.length,
@@ -906,8 +951,53 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
                     },
                   ),
                 ),
-            ],
-          ),
+              // While Continue floats over the list, the list scrolls far
+              // enough to bring its last chapter out from under it (its
+              // download / bookmark icons were unreachable).
+              if (!_isSelectionMode && continueTarget != null)
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: 56 + kFloatingActionButtonMargin),
+                ),
+            ];
+            if (!isTwoPane(context)) {
+              return CollapseFabOnScroll(
+                extended: _fabExtended,
+                child: RefreshIndicator.adaptive(
+                  onRefresh: _refresh,
+                  child: CustomScrollView(
+                    slivers: [...headerSlivers, ...chapterSlivers],
+                  ),
+                ),
+              );
+            }
+            // Wide window: the novel (cover, details, description) on
+            // the start side, scrolling on its own, beside the chapter
+            // list — Mihon's tablet layout. (UI/UX batch 2, decision 1.)
+            final paneWidth = math.min(
+              420.0,
+              MediaQuery.sizeOf(context).width * 0.4,
+            );
+            return Row(
+              children: [
+                SizedBox(
+                  width: paneWidth,
+                  child: CustomScrollView(slivers: headerSlivers),
+                ),
+                const VerticalDivider(width: 1, thickness: 1),
+                // Only the chapter list folds the Continue button — it
+                // floats over this pane, not over the novel's details.
+                Expanded(
+                  child: CollapseFabOnScroll(
+                    extended: _fabExtended,
+                    child: RefreshIndicator.adaptive(
+                      onRefresh: _refresh,
+                      child: CustomScrollView(slivers: chapterSlivers),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -922,8 +1012,13 @@ class _NovelDetailsScreenState extends ConsumerState<NovelDetailsScreen>
     BuildContext context,
     List<ChapterEntity> chapters,
   ) {
-    return ChapterSelectionAppBar(
+    return AppSelectionTopBar(
       count: _selectedChapterIds.length,
+      // Every VISIBLE chapter: ids picked before a search narrowed the
+      // list must not turn "Select all" into "Select none".
+      allSelected:
+          chapters.isNotEmpty &&
+          chapters.every((c) => _selectedChapterIds.contains(c.id)),
       onExit: _exitSelection,
       onSelectAll: () => _selectAll(chapters),
       onInvert: () => _invertSelection(chapters),
@@ -975,10 +1070,17 @@ final _sourcePluginProvider = FutureProvider.autoDispose
     });
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.novel, required this.onToggleLibrary});
+  const _Header({
+    required this.novel,
+    required this.onToggleLibrary,
+    this.libraryBusy = false,
+  });
 
   final NovelEntity novel;
   final VoidCallback onToggleLibrary;
+
+  /// Adding is merging or copying a same-named novel's progress.
+  final bool libraryBusy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1041,9 +1143,9 @@ class _Header extends ConsumerWidget {
                       ),
                       onLongPress: () {
                         Clipboard.setData(ClipboardData(text: novel.title));
-                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                          SnackBar(content: Text(t.novelTitleCopied)),
-                        );
+                        ScaffoldMessenger.maybeOf(
+                          context,
+                        )?.showInfoToast(t.novelTitleCopied);
                       },
                       child: Text(
                         novel.title,
@@ -1111,9 +1213,15 @@ class _Header extends ConsumerWidget {
                     onPressed: onToggleLibrary,
                   )
                 : FilledButton.icon(
-                    icon: const Icon(Icons.bookmark_add_outlined),
+                    icon: libraryBusy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: AdaptiveProgressIndicator(),
+                          )
+                        : const Icon(Icons.bookmark_add_outlined),
                     label: Text(t.novelDetailsAddToLibrary),
-                    onPressed: onToggleLibrary,
+                    onPressed: libraryBusy ? null : onToggleLibrary,
                   ),
           ),
           if (genres.isNotEmpty) ...[
@@ -1349,7 +1457,9 @@ class _ChaptersHeader extends StatelessWidget {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      // Wide where the title starts, narrow where the icon buttons end
+      // (they carry their own touch padding) — in reading direction.
+      padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpacing.lg,
         AppSpacing.sm,
         AppSpacing.sm,
@@ -1495,9 +1605,31 @@ class _ChapterRow extends StatelessWidget {
 
     Widget tile = ListTile(
       selected: isSelected,
-      selectedTileColor: scheme.primaryContainer.withValues(alpha: 0.4),
-      title: Text(
-        title,
+      selectedTileColor: AppTints.selected(scheme),
+      // A read chapter is greyed and carries a small double check before
+      // its title. Not a strike-through: that read as "deleted" and ran
+      // through Arabic letters. Not a single check at the row's end
+      // either: the download control there already uses a check for
+      // "downloaded".
+      title: Text.rich(
+        TextSpan(
+          children: [
+            if (dimmed)
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: Icon(
+                    Icons.done_all_rounded,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                    semanticLabel: t.chapterReadMark,
+                  ),
+                ),
+              ),
+            TextSpan(text: title),
+          ],
+        ),
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
           // `onSurfaceVariant`, never `outline`: outline is a hairline
           // BORDER colour, and as text it measured 1.22:1 in light and
@@ -1505,11 +1637,11 @@ class _ChapterRow extends StatelessWidget {
           // 5.1:1 and 7.7:1, past WCAG AA, and still visibly dimmer than
           // an unread title.
           color: dimmed ? scheme.onSurfaceVariant : null,
-          decoration: dimmed ? TextDecoration.lineThrough : null,
         ),
-        // 1 line keeps every row the same height (the prototype-extent
-        // list requires uniform rows). Long chapter names ellipsize.
-        maxLines: 1,
+        // A fixed line count keeps every row the same height (the
+        // prototype-extent list requires uniform rows): one line, or two
+        // at large text, where one line held only a word or two.
+        maxLines: _chapterTitleLines(context),
         overflow: TextOverflow.ellipsis,
       ),
       // Always render the subtitle slot so every row has the SAME
@@ -1648,15 +1780,20 @@ class _ChapterRow extends StatelessWidget {
 /// ListTile's height. Using a prototype (rather than a hardcoded
 /// `itemExtent`) keeps the row height correct as the user's text scale
 /// changes.
+/// Lines a chapter title may take: two once the user's text is large.
+int _chapterTitleLines(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.3 ? 2 : 1;
+
 class _ChapterRowPrototype extends StatelessWidget {
   const _ChapterRowPrototype();
 
   @override
   Widget build(BuildContext context) {
+    final lines = _chapterTitleLines(context);
     return ListTile(
       title: Text(
-        'Chapter',
-        maxLines: 1,
+        lines == 2 ? 'Chapter\nChapter' : 'Chapter',
+        maxLines: lines,
         style: Theme.of(context).textTheme.bodyMedium,
       ),
       subtitle: Text('date', style: Theme.of(context).textTheme.bodySmall),
@@ -1683,3 +1820,7 @@ DateFormat _chapterDateFormat(String locale) {
 
 // `_SwipeReveal` moved to the shared `lib/widgets/swipe_reveal.dart`
 // (`SwipeReveal`) — the History feed reuses it for swipe-to-remove.
+
+/// What to do when the novel being added is already in the library under
+/// the same name.
+enum _DuplicateChoice { move, copy, add }

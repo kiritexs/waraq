@@ -25,9 +25,12 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/app_toast.dart';
+import '../../../widgets/content_width.dart';
 import '../data/auto_backup_service.dart';
 import '../data/backup_service.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
+import 'missing_plugins_notice.dart';
 
 class SettingsBackupScreen extends ConsumerStatefulWidget {
   const SettingsBackupScreen({super.key});
@@ -89,12 +92,10 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
         await _confirmOnDisk(saved.toFilePath(), bytes.length);
       }
       if (!mounted) return;
-      messenger?.showSnackBar(SnackBar(content: Text(t.backupExportDone)));
+      messenger?.showInfoToast(t.backupExportDone);
     } catch (e) {
       if (!mounted) return;
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.backupExportFailed)),
-      );
+      messenger?.showErrorToast(t.backupExportFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -151,9 +152,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
       // reported it; this one did not.
       log.w('[backup] could not read the chosen file: $e');
       if (mounted) {
-        messenger?.showErrorSnackBar(
-          SnackBar(content: Text(t.backupRestoreFailed)),
-        );
+        messenger?.showErrorToast(t.backupRestoreFailed);
       }
       return;
     } finally {
@@ -165,13 +164,14 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
 
     // Restore MERGES and never deletes, but it still changes the library —
     // confirm before touching the user's data.
-    final ok = await showAdaptiveDestructiveDialog(
+    final ok = await confirmPermanentAction(
       context: context,
       title: t.backupRestoreConfirmTitle,
       message: t.backupRestoreConfirmBody,
-      destructiveLabel: t.backupRestoreAction,
+      confirmLabel: t.backupRestoreAction,
+      icon: Icons.settings_backup_restore,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
     await _runRestore(bytes);
   }
@@ -185,29 +185,18 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
           .read(backupServiceProvider)
           .restoreFromBytes(bytes);
       if (!mounted) return;
-      messenger?.showSnackBar(
-        SnackBar(
-          content: Text(t.backupRestoreDone(summary.novels, summary.chapters)),
-        ),
+      messenger?.showInfoToast(
+        t.backupRestoreDone(summary.novels, summary.chapters),
       );
       if (summary.missingPlugins.isNotEmpty && mounted) {
-        await showAdaptiveDestructiveDialog(
-          context: context,
-          title: t.backupMissingPluginsTitle,
-          message: t.backupMissingPluginsBody(
-            summary.missingPlugins.join('\n'),
-          ),
-          destructiveLabel: t.commonOk,
-        );
+        await showMissingPluginsNotice(context, summary.missingPlugins);
       }
     } on BackupFormatException catch (e) {
       if (!mounted) return;
-      messenger?.showErrorSnackBar(SnackBar(content: Text(e.message)));
+      messenger?.showErrorToast(e.message);
     } catch (_) {
       if (!mounted) return;
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.backupRestoreFailed)),
-      );
+      messenger?.showErrorToast(t.backupRestoreFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
       await _load();
@@ -221,11 +210,12 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
     final file = await ref.read(autoBackupServiceProvider).runNow();
     if (!mounted) return;
     setState(() => _busy = false);
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(file == null ? t.backupExportFailed : t.backupSavedLocal),
-      ),
-    );
+    final message = file == null ? t.backupExportFailed : t.backupSavedLocal;
+    if (file == null) {
+      messenger?.showErrorToast(message);
+    } else {
+      messenger?.showInfoToast(message);
+    }
     await _load();
   }
 
@@ -246,93 +236,97 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
       appBar: AppBar(title: Text(t.settingsBackup)),
       body: !_loaded
           ? const Center(child: AdaptiveProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.xl,
-              ),
-              children: [
-                if (_busy)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: AppSpacing.md),
-                    child: LinearProgressIndicator(),
-                  ),
-
-                AppSectionHeader(t.backupManualSection),
-                AppPanel(
-                  children: [
-                    AppListRow(
-                      title: t.backupExportAction,
-                      subtitle: t.backupExportSubtitle,
-                      leadingIcon: Icons.ios_share,
-                      onTap: _busy ? null : _exportNow,
+          : ContentGutter(
+              maxWidth: ContentWidths.settings,
+              builder: (context, gutter) => ListView(
+                padding: (const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                )).add(EdgeInsets.symmetric(horizontal: gutter)),
+                children: [
+                  if (_busy)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: AppSpacing.md),
+                      child: LinearProgressIndicator(),
                     ),
-                    AppListRow(
-                      title: t.backupRestoreAction,
-                      subtitle: t.backupRestoreSubtitle,
-                      leadingIcon: Icons.settings_backup_restore,
-                      onTap: _busy ? null : _importFromFile,
-                    ),
-                  ],
-                ),
 
-                const SizedBox(height: AppSpacing.lg),
-                AppSectionHeader(t.backupAutoSection),
-                AppPanel(
-                  children: [
-                    for (final f in AutoBackupFrequency.values)
+                  AppSectionHeader(t.backupManualSection),
+                  AppPanel(
+                    children: [
                       AppListRow(
-                        title: switch (f) {
-                          AutoBackupFrequency.off => t.backupFrequencyOff,
-                          AutoBackupFrequency.daily => t.backupFrequencyDaily,
-                          AutoBackupFrequency.weekly => t.backupFrequencyWeekly,
-                        },
-                        leadingIcon: _frequency == f
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
-                        onTap: _busy ? null : () => _setFrequency(f),
+                        title: t.backupExportAction,
+                        subtitle: t.backupExportSubtitle,
+                        leadingIcon: Icons.ios_share,
+                        onTap: _busy ? null : _exportNow,
                       ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                AppPanel(
-                  children: [
-                    AppListRow(
-                      title: t.backupRunNow,
-                      subtitle: _lastRun == null
-                          ? t.backupNeverRun
-                          : t.backupLastRun(_lastRun!.toLocal().toString()),
-                      leadingIcon: Icons.backup_outlined,
-                      onTap: _busy ? null : _backupNow,
-                    ),
-                    AppListRow(
-                      title: t.backupStoredCopies(_backups.length),
-                      subtitle: t.backupStoredCopiesSubtitle,
-                      leadingIcon: Icons.folder_outlined,
-                    ),
-                  ],
-                ),
+                      AppListRow(
+                        title: t.backupRestoreAction,
+                        subtitle: t.backupRestoreSubtitle,
+                        leadingIcon: Icons.settings_backup_restore,
+                        onTap: _busy ? null : _importFromFile,
+                      ),
+                    ],
+                  ),
 
-                const SizedBox(height: AppSpacing.lg),
-                AppSectionHeader(t.backupContentsSection),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.sm,
+                  const SizedBox(height: AppSpacing.lg),
+                  AppSectionHeader(t.backupAutoSection),
+                  AppPanel(
+                    children: [
+                      for (final f in AutoBackupFrequency.values)
+                        AppListRow(
+                          title: switch (f) {
+                            AutoBackupFrequency.off => t.backupFrequencyOff,
+                            AutoBackupFrequency.daily => t.backupFrequencyDaily,
+                            AutoBackupFrequency.weekly =>
+                              t.backupFrequencyWeekly,
+                          },
+                          leadingIcon: _frequency == f
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                          onTap: _busy ? null : () => _setFrequency(f),
+                        ),
+                    ],
                   ),
-                  child: Text(
-                    t.backupContentsBody,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.5,
+                  const SizedBox(height: AppSpacing.sm),
+                  AppPanel(
+                    children: [
+                      AppListRow(
+                        title: t.backupRunNow,
+                        subtitle: _lastRun == null
+                            ? t.backupNeverRun
+                            : t.backupLastRun(_lastRun!.toLocal().toString()),
+                        leadingIcon: Icons.backup_outlined,
+                        onTap: _busy ? null : _backupNow,
+                      ),
+                      AppListRow(
+                        title: t.backupStoredCopies(_backups.length),
+                        subtitle: t.backupStoredCopiesSubtitle,
+                        leadingIcon: Icons.folder_outlined,
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: AppSpacing.lg),
+                  AppSectionHeader(t.backupContentsSection),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Text(
+                      t.backupContentsBody,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        height: 1.5,
+                      ),
                     ),
                   ),
-                ),
-                // The honest caveat, stated where it matters — not buried.
-                AppInfoNote(t.backupFolderNote),
-              ],
+                  // The honest caveat, stated where it matters — not buried.
+                  AppInfoNote(t.backupFolderNote),
+                ],
+              ),
             ),
     );
   }

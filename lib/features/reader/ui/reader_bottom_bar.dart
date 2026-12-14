@@ -74,12 +74,15 @@ class ReaderBottomBar extends StatelessWidget {
   /// `Expanded` slot — mobile full-width layout.
   final bool compact;
 
-  /// `3 / 120 · 42%`, degrading to `3 / 120` and then to `—`.
-  String get _label {
+  /// `3 / 120 · 42%` (Arabic `3 من 120 · 42%`), degrading to the counter
+  /// and then to `—`. Localized, not a bare `'$n / $total'`: under an
+  /// Arabic paragraph the neutral slash let the numbers swap, so chapter
+  /// 5 of 30 read "30 / 5".
+  String _label(AppLocalizations t) {
     if (total == 0) return '—';
-    final counter = '${currentIndex + 1} / $total';
+    final counter = t.readerChapterCounter(currentIndex + 1, total);
     final p = progressPercent;
-    return p == null ? counter : '$counter · $p%';
+    return p == null ? counter : t.readerCounterWithProgress(counter, p);
   }
 
   @override
@@ -133,7 +136,7 @@ class ReaderBottomBar extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Text(
-                      _label,
+                      _label(t),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: fg.withValues(alpha: 0.75),
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -144,7 +147,7 @@ class ReaderBottomBar extends StatelessWidget {
                   Expanded(
                     child: Center(
                       child: Text(
-                        _label,
+                        _label(t),
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
                               color: fg.withValues(alpha: 0.75),

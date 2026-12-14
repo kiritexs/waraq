@@ -28,6 +28,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -43,99 +44,103 @@ class MoreScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(t.tabMore)),
-      body: ListView(
-        padding: EdgeInsets.only(
-          bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+      body: ContentGutter(
+        builder: (context, gutter) => ListView(
+          padding: EdgeInsets.only(
+            left: gutter,
+            right: gutter,
+            bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+          ),
+          children: [
+            // ── Quick modes ──
+            _Section(
+              children: [
+                AppListRow(
+                  title: t.settingsDownloadedOnlyMode,
+                  subtitle: t.settingsDownloadedOnlySubtitle,
+                  leadingIcon: Icons.cloud_off_outlined,
+                  trailing: AdaptiveSwitch(
+                    value: downloadedOnly,
+                    onChanged: svc.setDownloadedOnlyMode,
+                  ),
+                  onTap: () => svc.setDownloadedOnlyMode(!downloadedOnly),
+                ),
+                AppListRow(
+                  title: t.settingsIncognitoMode,
+                  subtitle: t.settingsIncognitoModeSubtitle,
+                  leadingIcon: Icons.visibility_off_outlined,
+                  trailing: AdaptiveSwitch(
+                    value: incognito,
+                    onChanged: svc.setIncognitoMode,
+                  ),
+                  onTap: () => svc.setIncognitoMode(!incognito),
+                ),
+              ],
+            ),
+
+            // ── Your reading ──
+            AppSectionHeader(t.moreSectionLibrary),
+            _Section(
+              children: [
+                // Turning a tab off in Settings hides the BUTTON, never the
+                // screen — so whichever is hidden surfaces here instead.
+                // Without this, "Show History: off" would quietly delete a
+                // feature, which is not what a visibility switch promises.
+                // They lead the section because they are primary
+                // destinations demoted into a menu, not extras.
+                if (!nav.showUpdates)
+                  _NavRow(
+                    title: t.tabUpdates,
+                    icon: AppIcons.updatesOutlined,
+                    route: '/updates',
+                  ),
+                if (!nav.showHistory)
+                  _NavRow(
+                    title: t.tabHistory,
+                    icon: AppIcons.historyOutlined,
+                    route: '/history',
+                  ),
+                _NavRow(
+                  title: t.moreUpcoming,
+                  subtitle: t.moreUpcomingSubtitle,
+                  icon: Icons.event_outlined,
+                  route: '/more/upcoming',
+                ),
+                _NavRow(
+                  title: t.moreStats,
+                  subtitle: t.moreStatsSubtitle,
+                  icon: Icons.insights_outlined,
+                  route: '/more/stats',
+                ),
+                _NavRow(
+                  title: t.moreDownloads,
+                  subtitle: t.moreDownloadsSubtitle,
+                  icon: Icons.download_outlined,
+                  route: '/more/downloads',
+                ),
+              ],
+            ),
+
+            // ── The app ──
+            AppSectionHeader(t.moreSectionApp),
+            _Section(
+              children: [
+                _NavRow(
+                  title: t.moreSettings,
+                  subtitle: t.moreSettingsSubtitle,
+                  icon: AppIcons.settings,
+                  route: '/more/settings',
+                ),
+                _NavRow(
+                  title: t.moreAbout,
+                  subtitle: t.moreAboutTagline,
+                  icon: AppIcons.about,
+                  route: '/more/about',
+                ),
+              ],
+            ),
+          ],
         ),
-        children: [
-          // ── Quick modes ──
-          _Section(
-            children: [
-              AppListRow(
-                title: t.settingsDownloadedOnlyMode,
-                subtitle: t.settingsDownloadedOnlySubtitle,
-                leadingIcon: Icons.cloud_off_outlined,
-                trailing: AdaptiveSwitch(
-                  value: downloadedOnly,
-                  onChanged: svc.setDownloadedOnlyMode,
-                ),
-                onTap: () => svc.setDownloadedOnlyMode(!downloadedOnly),
-              ),
-              AppListRow(
-                title: t.settingsIncognitoMode,
-                subtitle: t.settingsIncognitoModeSubtitle,
-                leadingIcon: Icons.visibility_off_outlined,
-                trailing: AdaptiveSwitch(
-                  value: incognito,
-                  onChanged: svc.setIncognitoMode,
-                ),
-                onTap: () => svc.setIncognitoMode(!incognito),
-              ),
-            ],
-          ),
-
-          // ── Your reading ──
-          AppSectionHeader(t.moreSectionLibrary),
-          _Section(
-            children: [
-              // Turning a tab off in Settings hides the BUTTON, never the
-              // screen — so whichever is hidden surfaces here instead.
-              // Without this, "Show History: off" would quietly delete a
-              // feature, which is not what a visibility switch promises.
-              // They lead the section because they are primary
-              // destinations demoted into a menu, not extras.
-              if (!nav.showUpdates)
-                _NavRow(
-                  title: t.tabUpdates,
-                  icon: AppIcons.updatesOutlined,
-                  route: '/updates',
-                ),
-              if (!nav.showHistory)
-                _NavRow(
-                  title: t.tabHistory,
-                  icon: AppIcons.historyOutlined,
-                  route: '/history',
-                ),
-              _NavRow(
-                title: t.moreUpcoming,
-                subtitle: t.moreUpcomingSubtitle,
-                icon: Icons.event_outlined,
-                route: '/more/upcoming',
-              ),
-              _NavRow(
-                title: t.moreStats,
-                subtitle: t.moreStatsSubtitle,
-                icon: Icons.insights_outlined,
-                route: '/more/stats',
-              ),
-              _NavRow(
-                title: t.moreDownloads,
-                subtitle: t.moreDownloadsSubtitle,
-                icon: Icons.download_outlined,
-                route: '/more/downloads',
-              ),
-            ],
-          ),
-
-          // ── The app ──
-          AppSectionHeader(t.moreSectionApp),
-          _Section(
-            children: [
-              _NavRow(
-                title: t.moreSettings,
-                subtitle: t.moreSettingsSubtitle,
-                icon: AppIcons.settings,
-                route: '/more/settings',
-              ),
-              _NavRow(
-                title: t.moreAbout,
-                subtitle: t.moreAboutTagline,
-                icon: AppIcons.about,
-                route: '/more/about',
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

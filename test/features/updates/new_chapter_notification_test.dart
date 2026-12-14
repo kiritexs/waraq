@@ -32,7 +32,9 @@ class _FakePlugins implements PluginService {
     String url,
   ) async {
     if (failFor.contains(url)) throw Exception('source down');
-    return {'title': 'Novel', 'chapters': chaptersByUrl[url] ?? const []};
+    // No title: a refresh now takes the source's title, and a placeholder
+    // here would rename every seeded novel.
+    return {'chapters': chaptersByUrl[url] ?? const []};
   }
 
   @override

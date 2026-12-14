@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel/features/reader/ui/reader_measure.dart';
 import 'package:go_router/go_router.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
@@ -178,6 +179,12 @@ Widget _wrap({
 }
 
 void main() {
+  // The test font draws every glyph a full em wide; pin the column's
+  // character width to the half-em estimate so these tests keep testing
+  // what they are about. The measure has its own tests.
+  setUp(() => debugGlyphEmOverride = kReaderGlyphEm);
+  tearDown(() => debugGlyphEmOverride = null);
+
   test('textDirectionForLanguage maps RTL languages', () {
     expect(textDirectionForLanguage('ar'), TextDirection.rtl);
     expect(textDirectionForLanguage('AR'), TextDirection.rtl);
@@ -255,6 +262,47 @@ void main() {
     });
   });
 
+  group('top bar', () {
+    Future<void> pumpAt(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final seeded = await _makeSeeded();
+      addTearDown(seeded.db.close);
+      final service = _FakePluginService(
+        chapterResult: const {
+          'paragraphs': ['The hammer fell.'],
+        },
+      );
+      await tester.pumpWidget(
+        _wrap(db: seeded.db, service: service, chapterId: seeded.chapterId),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('phone: chapter + novel, Bookmark, the rest in a menu', (
+      tester,
+    ) async {
+      await pumpAt(tester, const Size(360, 740));
+      // Four icons left the title a few letters wide here.
+      expect(find.byTooltip('Add bookmark'), findsOneWidget);
+      expect(find.byIcon(Icons.public), findsNothing);
+      expect(find.byIcon(Icons.home_outlined), findsNothing);
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Refresh'), findsOneWidget);
+      expect(find.text('Open in WebView'), findsOneWidget);
+      expect(find.text('Novel page'), findsOneWidget);
+    });
+
+    testWidgets('tablet: every action stays an icon', (tester) async {
+      await pumpAt(tester, const Size(800, 1000));
+      expect(find.byTooltip('More actions'), findsNothing);
+      expect(find.byIcon(Icons.public), findsOneWidget);
+      expect(find.byIcon(Icons.home_outlined), findsOneWidget);
+    });
+  });
+
   testWidgets('renders chapter title and paragraphs from plugin response', (
     tester,
   ) async {
@@ -276,7 +324,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Test Novel'), findsOneWidget);
+    // The novel's name sits in the top bar's second line and in the title
+    // block above the text.
+    expect(find.text('Test Novel'), findsNWidgets(2));
     expect(find.text('Chapter 1: The Forge'), findsAtLeast(1));
     expect(find.text('The hammer fell.'), findsOneWidget);
     expect(
@@ -677,6 +727,18 @@ void main() {
       expect(
         await columnWidth(tester),
         ReaderTextWidth.normal.maxColumnWidth(fontSize: 18),
+      );
+    });
+
+    testWidgets('the line counts the chapter\'s own characters', (
+      tester,
+    ) async {
+      // Unpinned: the column follows the measured width of this text in
+      // its font (here the test font, clamped), not a fixed half-em.
+      debugGlyphEmOverride = null;
+      expect(
+        await columnWidth(tester),
+        ReaderTextWidth.normal.maxColumnWidth(fontSize: 18, glyphEm: 0.7),
       );
     });
 

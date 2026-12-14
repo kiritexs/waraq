@@ -153,10 +153,14 @@ class _ChapterRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
+            // Grows with the text: a fixed 32 broke "10" into "1" over
+            // "0" at 2x.
             SizedBox(
-              width: 32,
+              width: MediaQuery.textScalerOf(context).scale(32),
               child: Text(
                 '${index + 1}',
+                maxLines: 1,
+                softWrap: false,
                 style: text.labelMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                   fontFeatures: const [FontFeature.tabularFigures()],

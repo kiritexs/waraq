@@ -12,7 +12,6 @@ import '../../features/browse/ui/source_detail_screen.dart';
 import '../../features/downloads/ui/downloads_queue_screen.dart';
 import '../../features/history/ui/history_screen.dart';
 import '../../features/library/ui/library_screen.dart';
-import '../../features/library/ui/settings_categories_screen.dart';
 import '../../features/migrate/data/migrate_providers.dart';
 import '../../features/migrate/ui/migrate_run_screen.dart';
 import '../../features/migrate/ui/migrate_source_screen.dart';
@@ -25,17 +24,8 @@ import '../../features/updates/ui/update_errors_screen.dart';
 import '../../features/novel_details/ui/novel_details_screen.dart';
 import '../../features/reader/ui/reader_screen.dart';
 import '../../features/search/ui/global_search_screen.dart';
-import '../../features/settings/ui/settings_advanced_screen.dart';
-import '../../features/settings/ui/settings_notifications_screen.dart';
-import '../../features/settings/ui/settings_security_screen.dart';
-import '../../features/settings/ui/settings_appearance_screen.dart';
-import '../../features/settings/ui/settings_content_screen.dart';
-import '../../features/settings/ui/settings_reader_screen.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import '../../features/updates/ui/updates_screen.dart';
-import '../../features/backup/ui/settings_backup_screen.dart';
-import '../../features/plugin_repos/ui/extension_repos_screen.dart';
-import '../../features/downloads/ui/settings_downloads_screen.dart';
 import '../../widgets/adaptive_shell_scaffold.dart';
 import '../../widgets/route_error_screen.dart';
 
@@ -90,49 +80,51 @@ GoRouter createAppRouter() {
       // bottom nav is hidden while the user is configuring the app —
       // the AppBar back arrow is the only exit. Matches the "focused
       // configuration mode" pattern used by iOS Settings, Mihon, etc.
+      // Every settings route renders SettingsScreen with its section: one
+      // page on a narrow window, list + page side by side on a wide one.
       GoRoute(
         path: '/more/settings',
         builder: (_, _) => const SettingsScreen(),
         routes: [
           GoRoute(
             path: 'appearance',
-            builder: (_, _) => const SettingsAppearanceScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'appearance'),
           ),
           GoRoute(
             path: 'content',
-            builder: (_, _) => const SettingsContentScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'content'),
           ),
           GoRoute(
             path: 'reader',
-            builder: (_, _) => const SettingsReaderScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'reader'),
           ),
           GoRoute(
             path: 'categories',
-            builder: (_, _) => const SettingsCategoriesScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'categories'),
           ),
           GoRoute(
             path: 'security',
-            builder: (_, _) => const SettingsSecurityScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'security'),
           ),
           GoRoute(
             path: 'advanced',
-            builder: (_, _) => const SettingsAdvancedScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'advanced'),
           ),
           GoRoute(
             path: 'backup',
-            builder: (_, _) => const SettingsBackupScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'backup'),
           ),
           GoRoute(
             path: 'downloads',
-            builder: (_, _) => const SettingsDownloadsScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'downloads'),
           ),
           GoRoute(
             path: 'notifications',
-            builder: (_, _) => const SettingsNotificationsScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'notifications'),
           ),
           GoRoute(
             path: 'extension-repos',
-            builder: (_, _) => const ExtensionReposScreen(),
+            builder: (_, _) => const SettingsScreen(section: 'extension-repos'),
           ),
         ],
       ),
@@ -162,8 +154,10 @@ GoRouter createAppRouter() {
       ),
       GoRoute(
         path: '/browse/source/:pluginId',
-        builder: (_, state) =>
-            SourceDetailScreen(pluginId: state.pathParameters['pluginId']!),
+        builder: (_, state) => SourceDetailScreen(
+          pluginId: state.pathParameters['pluginId']!,
+          initialQuery: state.uri.queryParameters['q'],
+        ),
       ),
       // Migrate flow (ARCHITECTURE.md §21) — outside the shell so the bottom
       // nav is hidden through source-select → match preview → run.

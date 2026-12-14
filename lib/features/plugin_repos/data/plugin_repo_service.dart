@@ -302,7 +302,7 @@ class PluginRepoService {
 
   /// Re-fetches the manifest for the given repo id and bumps
   /// `lastSyncedAt`. Throws if the fetch fails — UI surfaces a
-  /// snackbar in that case so the cached manifest stays in place.
+  /// toast in that case so the cached manifest stays in place.
   Future<void> syncRepo(int repoId) async {
     final repo =
         await (_db.select(_db.pluginRepos)
@@ -365,11 +365,24 @@ class PluginRepoService {
     );
   }
 
+  /// Turns a repository off (its extensions leave Available, and it is
+  /// not fetched) or back on. Installed extensions are untouched.
+  Future<void> setRepoEnabled(int repoId, {required bool enabled}) async {
+    await (_db.update(_db.pluginRepos)..where((t) => t.id.equals(repoId)))
+        .write(PluginReposCompanion(enabled: Value(enabled)));
+  }
+
   /// Deletes a repo row. Installed plugins are NOT removed — they stay
   /// in `plugins` and just stop receiving updates from this URL.
   Future<void> removeRepo(int repoId) async {
     await (_db.delete(_db.pluginRepos)..where((t) => t.id.equals(repoId))).go();
   }
+
+  /// Puts back a repository [removeRepo] took away — the same row, id
+  /// included, so it returns exactly where it was. (Nothing cascades from
+  /// a repository: its installed sources never left.)
+  Future<void> restoreRepo(PluginRepoEntity repo) =>
+      _db.into(_db.pluginRepos).insertOnConflictUpdate(repo);
 
   Stream<List<PluginRepoEntity>> watchRepos() {
     return (_db.select(

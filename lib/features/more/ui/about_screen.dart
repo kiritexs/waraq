@@ -16,6 +16,8 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
+import '../../../widgets/app_toast.dart';
 
 /// Source-of-truth for what About shows. Keep in lock-step with
 /// pubspec.yaml's `version:` line and the repo `LICENSE` file.
@@ -23,7 +25,6 @@ class _AboutFacts {
   static const String version = '0.1.0';
   static const String license = 'Waraq Source-Available License';
   static const String repoUrl = 'https://github.com/kiritexs/novel';
-  static const String copyright = '© 2026 Novel Reader contributors';
 }
 
 class AboutScreen extends ConsumerWidget {
@@ -36,105 +37,108 @@ class AboutScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: Text(t.moreAbout)),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-        children: [
-          // Identity block — generous whitespace, no card.
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xl,
-              vertical: AppSpacing.xxl,
-            ),
-            child: Column(
-              children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    AppIcons.book,
-                    size: 32,
-                    color: scheme.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(t.appName, style: text.headlineSmall),
-                const SizedBox(height: AppSpacing.xs),
-                _VersionChip(version: _AboutFacts.version),
-              ],
-            ),
+      body: ContentGutter(
+        builder: (context, gutter) => ListView(
+          padding: EdgeInsets.only(
+            left: gutter,
+            right: gutter,
+            bottom: AppSpacing.xl,
           ),
+          children: [
+            // Identity block — generous whitespace, no card.
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl,
+                vertical: AppSpacing.xxl,
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      AppIcons.book,
+                      size: 32,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(t.appName, style: text.headlineSmall),
+                  const SizedBox(height: AppSpacing.xs),
+                  _VersionChip(version: _AboutFacts.version),
+                ],
+              ),
+            ),
 
-          AppSectionHeader(t.moreAbout),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: AppPanel(
-              children: [
-                AppListRow(
-                  title: t.aboutLicense,
-                  subtitle: _AboutFacts.license,
-                  leadingIcon: AppIcons.license,
-                ),
-                AppListRow(
-                  title: t.aboutSourceCode,
-                  subtitle: _AboutFacts.repoUrl,
-                  leadingIcon: AppIcons.link,
-                  trailing: Icon(
-                    AppIcons.copy,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: AppPanel(
+                children: [
+                  AppListRow(
+                    title: t.aboutLicense,
+                    subtitle: _AboutFacts.license,
+                    leadingIcon: AppIcons.license,
                   ),
-                  onTap: () async {
-                    await Clipboard.setData(
-                      const ClipboardData(text: _AboutFacts.repoUrl),
-                    );
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(t.aboutCopiedToClipboard)),
-                    );
-                  },
-                ),
-                AppListRow(
-                  title: t.aboutDebugInfo,
-                  subtitle: t.aboutDebugInfoSubtitle,
-                  leadingIcon: Icons.bug_report_outlined,
-                  trailing: Icon(
-                    AppIcons.copy,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
+                  AppListRow(
+                    title: t.aboutSourceCode,
+                    subtitle: _AboutFacts.repoUrl,
+                    leadingIcon: AppIcons.link,
+                    trailing: Icon(
+                      AppIcons.copy,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    onTap: () async {
+                      await Clipboard.setData(
+                        const ClipboardData(text: _AboutFacts.repoUrl),
+                      );
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showInfoToast(t.aboutCopiedToClipboard);
+                    },
                   ),
-                  onTap: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final info = await buildDebugInfo(
-                      db: ref.read(databaseProvider),
-                      appVersion: _AboutFacts.version,
-                    );
-                    await Clipboard.setData(ClipboardData(text: info));
-                    if (!context.mounted) return;
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(t.aboutDebugInfoCopied)),
-                    );
-                  },
-                ),
-                AppListRow(
-                  title: t.aboutCopyright,
-                  subtitle: _AboutFacts.copyright,
-                  leadingIcon: AppIcons.info,
-                ),
-              ],
+                  AppListRow(
+                    title: t.aboutDebugInfo,
+                    subtitle: t.aboutDebugInfoSubtitle,
+                    leadingIcon: Icons.bug_report_outlined,
+                    trailing: Icon(
+                      AppIcons.copy,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    onTap: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final info = await buildDebugInfo(
+                        db: ref.read(databaseProvider),
+                        appVersion: _AboutFacts.version,
+                      );
+                      await Clipboard.setData(ClipboardData(text: info));
+                      if (!context.mounted) return;
+                      messenger.showInfoToast(t.aboutDebugInfoCopied);
+                    },
+                  ),
+                  AppListRow(
+                    title: t.aboutCopyright,
+                    subtitle: t.aboutCopyrightHolder,
+                    leadingIcon: AppIcons.info,
+                  ),
+                ],
+              ),
             ),
-          ),
-          // Sources are third-party code the user chooses to run; say who
-          // stands behind them before anyone has to ask.
-          const SizedBox(height: AppSpacing.md),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: AppInfoNote(t.aboutPluginDisclaimer),
-          ),
-        ],
+            // Sources are third-party code the user chooses to run; say who
+            // stands behind them before anyone has to ask.
+            const SizedBox(height: AppSpacing.md),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: AppInfoNote(t.aboutPluginDisclaimer),
+            ),
+          ],
+        ),
       ),
     );
   }

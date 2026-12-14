@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
 import '../../../widgets/error_state.dart';
 import '../data/stats_providers.dart';
 
@@ -30,33 +31,39 @@ class StatsScreen extends ConsumerWidget {
       body: async.when(
         loading: () => const SizedBox.shrink(),
         error: (e, _) => ErrorState(message: e.toString()),
-        data: (s) => ListView(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-          children: [
-            AppSectionHeader(t.statsLibrarySection),
-            _Group(
-              rows: [
-                (t.statsNovels, '${s.novels}'),
-                (t.statsSources, '${s.sources}'),
-                (t.statsChapters, '${s.chapters}'),
-                (t.statsCompleted, '${s.finishedNovels}'),
-              ],
+        data: (s) => ContentGutter(
+          builder: (context, gutter) => ListView(
+            padding: EdgeInsets.only(
+              left: gutter,
+              right: gutter,
+              bottom: AppSpacing.xl,
             ),
-            AppSectionHeader(t.statsReadingSection),
-            _Group(
-              rows: [
-                (t.statsChaptersRead, '${s.chaptersRead}'),
-                (t.statsTimeRead, _formatDuration(t, s.timeRead)),
-              ],
-            ),
-            AppSectionHeader(t.statsStorageSection),
-            _Group(
-              rows: [
-                (t.statsDownloaded, '${s.downloadedChapters}'),
-                (t.statsStorageUsed, _formatBytes(t, usedBytes)),
-              ],
-            ),
-          ],
+            children: [
+              AppSectionHeader(t.statsLibrarySection),
+              _Group(
+                rows: [
+                  (t.statsNovels, '${s.novels}'),
+                  (t.statsSources, '${s.sources}'),
+                  (t.statsChapters, '${s.chapters}'),
+                  (t.statsCompleted, '${s.finishedNovels}'),
+                ],
+              ),
+              AppSectionHeader(t.statsReadingSection),
+              _Group(
+                rows: [
+                  (t.statsChaptersRead, '${s.chaptersRead}'),
+                  (t.statsTimeRead, _formatDuration(t, s.timeRead)),
+                ],
+              ),
+              AppSectionHeader(t.statsStorageSection),
+              _Group(
+                rows: [
+                  (t.statsDownloaded, '${s.downloadedChapters}'),
+                  (t.statsStorageUsed, _formatBytes(t, usedBytes)),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

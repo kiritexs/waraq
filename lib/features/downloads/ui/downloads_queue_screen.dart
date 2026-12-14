@@ -1,10 +1,14 @@
 // Downloads Queue screen — `/more/downloads`.
 //
-// Read-only inspector for the chapter download queue. Streams every
-// row from the `downloads` table (joined with chapters + novels for
-// display context) and renders them grouped by status:
+// Inspector for the chapter download queue. Streams every row from the
+// `downloads` table (joined with chapters + novels for display context):
 //
-//   Downloading → Queued → Failed → Done
+//   In progress — one row per NOVEL with chapters still downloading,
+//                 waiting or paused: "12 of 40 chapters", a progress
+//                 ring around its pause / resume button, and cancel
+//                 (UI/UX batch 2, decision 6; grouping in
+//                 download_queue_groups.dart)
+//   Failed → Cancelled → Completed — by novel, expandable, as before
 //
 // Each row has a per-row action chosen by status (Cancel / Retry /
 // Remove). AppBar "Clear completed" sweeps every `done` row in one
@@ -15,14 +19,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/database/database.dart' show NovelEntity;
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/theme_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_cover.dart';
+import '../../../core/utils/logger.dart';
+import '../../../widgets/app_toast.dart';
+import '../../../widgets/progress_ring_button.dart';
+import '../data/download_queue_groups.dart';
 import '../data/download_service.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
 
 class DownloadsQueueScreen extends ConsumerWidget {
   const DownloadsQueueScreen({super.key});
@@ -77,13 +88,14 @@ class DownloadsQueueScreen extends ConsumerWidget {
     List<DownloadQueueRow> rows,
   ) async {
     final t = AppLocalizations.of(context);
-    final confirmed = await showAdaptiveDestructiveDialog(
+    final confirmed = await confirmPermanentAction(
       context: context,
       title: t.downloadsClearCompletedConfirmTitle,
       message: t.downloadsClearCompletedConfirmBody,
-      destructiveLabel: t.downloadsClearCompleted,
+      confirmLabel: t.downloadsClearCompleted,
+      icon: Icons.delete_sweep_outlined,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     final svc = await ref.read(downloadServiceProvider.future);
     for (final row in rows) {
       if (DownloadStatus.fromKey(row.download.status) == DownloadStatus.done) {
@@ -101,42 +113,203 @@ class _DownloadsBuckets extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final byStatus = _groupByStatus(rows);
-    // Render order — active work first, then idle.
-    const order = [
-      DownloadStatus.downloading,
-      DownloadStatus.queued,
-      // Paused sits between the live work and the dead ends: it is not
-      // running, but unlike failed or cancelled it is still going to.
-      DownloadStatus.paused,
-      DownloadStatus.failed,
-      DownloadStatus.cancelled,
-      DownloadStatus.done,
+    final view = groupDownloadQueue(rows);
+    // Live work first, then the dead ends, then what is finished.
+    final rest = [
+      (DownloadStatus.failed, view.failed),
+      (DownloadStatus.cancelled, view.cancelled),
+      (DownloadStatus.done, view.finished),
     ];
-    return ListView(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
-      children: [
-        for (final status in order)
-          if ((byStatus[status] ?? const []).isNotEmpty) ...[
-            _StatusSection(status: status, rows: byStatus[status]!, t: t),
+    return ContentGutter(
+      builder: (context, gutter) => ListView(
+        padding: EdgeInsets.symmetric(
+          horizontal: gutter + AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        children: [
+          if (view.active.isNotEmpty) ...[
+            AppSectionHeader(
+              '${t.downloadsSectionActive} · ${view.active.length}',
+            ),
+            AppPanel(
+              children: [
+                for (final g in view.active)
+                  // Keyed by novel so the expand state stays with it as
+                  // the stream re-emits and the order shifts.
+                  _ActiveNovelRow(key: ValueKey(g.novel.id), group: g),
+              ],
+            ),
             const SizedBox(height: AppSpacing.lg),
           ],
-      ],
+          for (final (status, list) in rest)
+            if (list.isNotEmpty) ...[
+              _StatusSection(status: status, rows: list, t: t),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A novel with chapters left to download: its progress in words and as
+/// a ring around pause / resume, and cancel. Tapping the row lists the
+/// chapters still to come, each with its own action.
+class _ActiveNovelRow extends ConsumerStatefulWidget {
+  const _ActiveNovelRow({super.key, required this.group});
+
+  final NovelQueueGroup group;
+
+  @override
+  ConsumerState<_ActiveNovelRow> createState() => _ActiveNovelRowState();
+}
+
+class _ActiveNovelRowState extends ConsumerState<_ActiveNovelRow> {
+  bool _expanded = false;
+
+  /// True while a pause / resume / cancel runs over the novel's chapters:
+  /// both buttons wait, so a second tap can't start a second pass.
+  bool _busy = false;
+
+  /// Runs [action] on every remaining chapter of the novel; a failure
+  /// says so instead of vanishing from a tap handler. Returns the ids it
+  /// acted on (empty when it failed or was already running).
+  Future<List<int>> _forEachPending(
+    Future<void> Function(DownloadService svc, int chapterId) action,
+  ) async {
+    if (_busy) return const [];
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final t = AppLocalizations.of(context);
+    final ids = [for (final r in widget.group.pending) r.chapter.id];
+    setState(() => _busy = true);
+    try {
+      final svc = await ref.read(downloadServiceProvider.future);
+      for (final id in ids) {
+        await action(svc, id);
+      }
+      return ids;
+    } catch (e) {
+      log.w('[downloads] novel action failed: $e');
+      messenger?.showErrorToast(t.downloadsActionFailed);
+      return const [];
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Cancel acts at once, with Undo — the chapters can be queued again,
+  /// so it doesn't ask.
+  Future<void> _cancel() async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final t = AppLocalizations.of(context);
+    final service = ref.read(downloadServiceProvider.future);
+    final ids = await _forEachPending((svc, id) => svc.cancel(id));
+    if (ids.isEmpty) return;
+    messenger?.showUndoToast(
+      t.downloadsNovelCancelled,
+      undoLabel: t.commonUndo,
+      onUndo: () async {
+        try {
+          final svc = await service;
+          for (final id in ids) {
+            await svc.retry(id);
+          }
+        } catch (e) {
+          log.w('[downloads] undo cancel failed: $e');
+          messenger.showErrorToast(t.downloadsActionFailed);
+        }
+      },
     );
   }
 
-  Map<DownloadStatus, List<DownloadQueueRow>> _groupByStatus(
-    List<DownloadQueueRow> rows,
-  ) {
-    final map = <DownloadStatus, List<DownloadQueueRow>>{};
-    for (final row in rows) {
-      final status = DownloadStatus.fromKey(row.download.status);
-      map.putIfAbsent(status, () => []).add(row);
-    }
-    return map;
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final g = widget.group;
+    final paused = g.state == NovelQueueState.paused;
+    final words = switch (g.state) {
+      NovelQueueState.downloading => t.downloadsProgress(g.done, g.total),
+      NovelQueueState.waiting => t.downloadsWaitingProgress(g.done, g.total),
+      NovelQueueState.paused => t.downloadsPausedProgress(g.done, g.total),
+    };
+    // Spins while a chapter is in flight and none has landed yet — a
+    // determinate ring at zero would look stuck (Mihon does the same).
+    final ring = g.state == NovelQueueState.downloading && g.done == 0
+        ? null
+        : g.fraction;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          expanded: _expanded,
+          child: InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.lg,
+                end: AppSpacing.xs,
+                top: AppSpacing.sm,
+                bottom: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  _QueueCover(novel: g.novel),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          g.novel.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(fontWeight: FontWeight.w500),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          words,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ProgressRingButton(
+                    value: ring,
+                    paused: paused,
+                    icon: paused
+                        ? Icons.play_arrow_rounded
+                        : Icons.pause_rounded,
+                    tooltip: paused
+                        ? t.downloadsBulkResumeTooltip
+                        : t.downloadsBulkPauseTooltip,
+                    onPressed: _busy
+                        ? null
+                        : () => _forEachPending(
+                            (svc, id) =>
+                                paused ? svc.resume(id) : svc.pause(id),
+                          ),
+                  ),
+                  // As the board (6C): a 20 dp ✕ right after the ring,
+                  // and no chevron — the row still opens to its chapters
+                  // on a tap, and says so to screen readers (expanded).
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    color: scheme.onSurfaceVariant,
+                    tooltip: t.downloadsBulkCancelTooltip,
+                    onPressed: _busy ? null : _cancel,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        _ExpandedChapters(expanded: _expanded, rows: g.pending),
+      ],
+    );
   }
 }
 
@@ -236,21 +409,7 @@ class _NovelGroupState extends ConsumerState<_NovelGroup>
             ),
             child: Row(
               children: [
-                SizedBox(
-                  width: 36,
-                  child: AspectRatio(
-                    aspectRatio: 3 / 4,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.card / 2),
-                      child: NovelCover(
-                        coverUrl: novel.coverUrl,
-                        title: novel.title,
-                        novelId: novel.id,
-                        memCacheWidth: 96,
-                      ),
-                    ),
-                  ),
-                ),
+                _QueueCover(novel: novel),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -294,28 +453,7 @@ class _NovelGroupState extends ConsumerState<_NovelGroup>
             ),
           ),
         ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: _expanded
-              ? Container(
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh.withValues(alpha: 0.5),
-                    border: Border(
-                      top: BorderSide(color: scheme.outlineVariant, width: 0.5),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final row in widget.rows)
-                        _ChapterDownloadRow(row: row),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
+        _ExpandedChapters(expanded: _expanded, rows: widget.rows),
       ],
     );
   }
@@ -418,13 +556,14 @@ class _BulkActionButton extends ConsumerWidget {
   }
 
   Future<void> _deleteAll(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showAdaptiveDestructiveDialog(
+    final confirmed = await confirmPermanentAction(
       context: context,
       title: t.downloadsBulkDeleteConfirmTitle,
       message: t.downloadsBulkDeleteConfirmBody(rows.first.novel.title),
-      destructiveLabel: t.chapterDownloadRemove,
+      confirmLabel: t.chapterDownloadRemove,
+      icon: Icons.delete_outline,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     final svc = await ref.read(downloadServiceProvider.future);
     for (final row in rows) {
       await svc.remove(row.chapter.id);
@@ -483,7 +622,12 @@ class _ChapterDownloadRow extends ConsumerWidget {
       child: Padding(
         // Indent past the cover thumb above so the visual hierarchy
         // matches the group header.
-        padding: const EdgeInsets.fromLTRB(64, 10, AppSpacing.lg, 10),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          64,
+          10,
+          AppSpacing.lg,
+          10,
+        ),
         child: Row(
           children: [
             Expanded(
@@ -637,13 +781,14 @@ class _RowAction extends ConsumerWidget {
   }
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showAdaptiveDestructiveDialog(
+    final confirmed = await confirmPermanentAction(
       context: context,
       title: t.chapterDownloadRemoveConfirmTitle,
       message: t.chapterDownloadRemoveConfirmBody,
-      destructiveLabel: t.chapterDownloadRemove,
+      confirmLabel: t.chapterDownloadRemove,
+      icon: Icons.delete_outline,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     final svc = await ref.read(downloadServiceProvider.future);
     await svc.remove(row.chapter.id);
   }
@@ -683,6 +828,66 @@ class _DownloadsEmptyState extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A novel's cover as the queue shows it, beside its title.
+class _QueueCover extends StatelessWidget {
+  const _QueueCover({required this.novel});
+
+  final NovelEntity novel;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 36,
+      child: AspectRatio(
+        aspectRatio: 3 / 4,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.card / 2),
+          child: NovelCover(
+            coverUrl: novel.coverUrl,
+            title: novel.title,
+            novelId: novel.id,
+            memCacheWidth: 96,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The chapter rows under a novel's row, shown while it is expanded.
+class _ExpandedChapters extends StatelessWidget {
+  const _ExpandedChapters({required this.expanded, required this.rows});
+
+  final bool expanded;
+  final List<DownloadQueueRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: expanded
+          ? Container(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh.withValues(alpha: 0.5),
+                border: Border(
+                  top: BorderSide(color: scheme.outlineVariant, width: 0.5),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final row in rows) _ChapterDownloadRow(row: row),
+                ],
+              ),
+            )
+          : const SizedBox.shrink(),
     );
   }
 }

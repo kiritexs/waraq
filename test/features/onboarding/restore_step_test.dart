@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel/widgets/app_sheet/app_sheets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:novel/core/database/database.dart';
@@ -76,7 +77,9 @@ void main() {
     );
     expect(await novelCount(db), kSampleBackupNovels);
 
-    await tester.tap(find.widgetWithText(FilledButton, t.commonOk));
+    // The notice slides up; let it arrive before tapping it.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.widgetWithText(AppSheetButtonCard, t.commonOk));
     await tester.pumpAndSettle();
 
     // The tile now says what came back, and the one thing a backup

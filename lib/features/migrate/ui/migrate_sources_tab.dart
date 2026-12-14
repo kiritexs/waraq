@@ -12,6 +12,8 @@ import '../../../core/settings/app_settings_service.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/adaptive/adaptive.dart';
+import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
 import '../../../widgets/plugin_icon.dart';
 import '../../../widgets/source_health_badge.dart';
 import '../../browse/ui/browse_screen.dart' show installedSourcesProvider;
@@ -68,70 +70,58 @@ class MigrateSourcesTab extends ConsumerWidget {
           );
         }
 
-        return ListView(
-          padding: EdgeInsets.only(
-            top: AppSpacing.sm,
-            bottom: AppSpacing.sm + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.md,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Say what migrating DOES before asking the user to
-                  // pick. "Migrate" is the one tab here whose name
-                  // doesn't explain itself, and the fear it raises —
-                  // "will I lose my progress?" — is precisely what
-                  // stops people using it.
-                  Text(
-                    t.migrateLeadIn,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.45,
-                    ),
-                  ),
-                  if (!anyWithNovels) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      t.migrateEmpty,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+        return ContentGutter(
+          builder: (context, gutter) => ListView(
+            padding: EdgeInsets.only(
+              left: gutter,
+              right: gutter,
+              top: AppSpacing.sm,
+              bottom: AppSpacing.sm + MediaQuery.paddingOf(context).bottom,
             ),
-            if (anyWithNovels)
+            children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
-                  0,
-                  AppSpacing.lg,
                   AppSpacing.sm,
+                  AppSpacing.lg,
+                  AppSpacing.md,
                 ),
-                child: Text(
-                  t.migrateSourcesInLibrary,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.6,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Say what migrating DOES before asking the user to
+                    // pick. "Migrate" is the one tab here whose name
+                    // doesn't explain itself, and the fear it raises —
+                    // "will I lose my progress?" — is precisely what
+                    // stops people using it.
+                    Text(
+                      t.migrateLeadIn,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        height: 1.45,
+                      ),
+                    ),
+                    if (!anyWithNovels) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        t.migrateEmpty,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            for (final s in sorted)
-              _MigrateSourceRow(
-                source: s,
-                count: counts[s.id] ?? 0,
-                notResponding: failing.containsKey(s.id),
-              ),
-          ],
+              if (anyWithNovels) AppSectionHeader(t.migrateSourcesInLibrary),
+              for (final s in sorted)
+                _MigrateSourceRow(
+                  source: s,
+                  count: counts[s.id] ?? 0,
+                  notResponding: failing.containsKey(s.id),
+                ),
+            ],
+          ),
         );
       },
     );

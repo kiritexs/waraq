@@ -35,6 +35,7 @@ class _FakePluginService implements PluginService {
   /// add `latest:` / `searchResults:` params back here when needed.
   final List<Map<String, dynamic>> popular;
   final Object? throwError;
+  final searches = <String>[];
 
   @override
   Future<List<Map<String, dynamic>>> getPopular(
@@ -63,6 +64,7 @@ class _FakePluginService implements PluginService {
     int page, {
     Map<String, dynamic>? filters,
   }) async {
+    searches.add(query);
     if (throwError != null) throw throwError!;
     return const [];
   }
@@ -116,6 +118,7 @@ Widget _wrap({
   required AppDatabase db,
   required PluginService service,
   String pluginId = 'test_id',
+  String? initialQuery,
 }) {
   return ProviderScope(
     overrides: [
@@ -125,7 +128,7 @@ Widget _wrap({
     child: MaterialApp(
       localizationsDelegates: kAppLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: SourceDetailScreen(pluginId: pluginId),
+      home: SourceDetailScreen(pluginId: pluginId, initialQuery: initialQuery),
     ),
   );
 }
@@ -169,6 +172,23 @@ void main() {
       expect(find.text('Novel Two'), findsOneWidget);
     },
   );
+
+  testWidgets('an initial query opens straight into that search', (
+    tester,
+  ) async {
+    // Global search's source header hands its query over (as in Mihon).
+    final db = await _makeSeededDb();
+    addTearDown(db.close);
+    final service = _FakePluginService();
+    await tester.pumpWidget(
+      _wrap(db: db, service: service, initialQuery: ' king '),
+    );
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'king');
+    expect(service.searches, ['king']);
+    expect(find.text('Latest'), findsNothing, reason: 'tabs hide in search');
+  });
 
   testWidgets(
     'tapping AppBar search icon expands a TextField with empty hint until Enter',
@@ -228,4 +248,50 @@ void main() {
 
     expect(find.text('This source has no filters.'), findsOneWidget);
   });
+
+  // A wide window shows a whole first page without scrolling, and pages
+  // used to load only on scroll — the phone report: "only 12 load until
+  // the window is narrowed and scrolled".
+  testWidgets('a wide window loads the next page without scrolling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = await _makeSeededDb();
+    addTearDown(db.close);
+    final service = _PagedPluginService(perPage: 12, pages: 2);
+
+    await tester.pumpWidget(_wrap(db: db, service: service));
+    await tester.pumpAndSettle();
+
+    expect(service.requested, [1, 2, 3]);
+  });
+}
+
+/// Hands out [pages] pages of [perPage] distinct novels, then nothing.
+class _PagedPluginService extends _FakePluginService {
+  _PagedPluginService({required this.perPage, required this.pages});
+
+  final int perPage;
+  final int pages;
+  final requested = <int>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> getPopular(
+    String pluginId,
+    int page, {
+    Map<String, dynamic>? filters,
+  }) async {
+    requested.add(page);
+    if (page > pages) return const [];
+    return [
+      for (var i = 0; i < perPage; i++)
+        {
+          'url': 'https://example.test/p$page-$i',
+          'title': 'Novel $page-$i',
+          'coverUrl': null,
+        },
+    ];
+  }
 }

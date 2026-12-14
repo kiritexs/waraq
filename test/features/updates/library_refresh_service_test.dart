@@ -24,6 +24,9 @@ import '../../support/fake_notification_service.dart';
 class _FakePlugins implements PluginService {
   final Map<String, List<Map<String, dynamic>>> chaptersByUrl = {};
   final Map<String, Object> failFor = {};
+
+  /// The title the source gives a novel, when a test sets one.
+  final Map<String, String> titleByUrl = {};
   final List<String> calls = [];
   final Map<String, int> _activeBySource = {};
   int active = 0;
@@ -50,7 +53,12 @@ class _FakePlugins implements PluginService {
       await Future<void>.delayed(delay);
       final failure = failFor[url];
       if (failure != null) throw failure;
-      return {'title': 'x', 'chapters': chaptersByUrl[url] ?? const []};
+      // No title: a refresh now takes the source's title, and a placeholder
+      // here would rename every seeded novel.
+      return {
+        if (titleByUrl[url] != null) 'title': titleByUrl[url],
+        'chapters': chaptersByUrl[url] ?? const [],
+      };
     } finally {
       active--;
       _activeBySource[sourceId] = perSource - 1;
@@ -149,6 +157,26 @@ void main() {
 
   Future<int> category(String name) =>
       db.into(db.categories).insert(CategoriesCompanion.insert(name: name));
+
+  group('metadata', () {
+    test('the title follows the source, a missing one is kept', () async {
+      // Saved while a plugin mis-decoded it; the source now sends it right.
+      final fixed = await novel('fixed');
+      await (db.update(db.novels)..where((t) => t.id.equals(fixed))).write(
+        const NovelsCompanion(title: Value('An Extra&#8217;s POV')),
+      );
+      plugins.titleByUrl['https://x.test/fixed'] = 'An Extra\u2019s POV';
+      final kept = await novel('kept');
+
+      await build().refreshAll();
+
+      Future<String> titleOf(int id) async => (await (db.select(
+        db.novels,
+      )..where((t) => t.id.equals(id))).getSingle()).title;
+      expect(await titleOf(fixed), 'An Extra\u2019s POV');
+      expect(await titleOf(kept), 'kept', reason: 'no title sent: unchanged');
+    });
+  });
 
   group('running', () {
     test('sources run in parallel, at most 3, one novel per source', () async {
@@ -468,19 +496,21 @@ void main() {
         expect(await db.select(db.downloads).get(), isEmpty);
       });
 
-      test('an include list of only deleted categories downloads nothing',
-          () async {
-        // Unlike the update scope this one fails closed: widening to "every
-        // category" would download the whole library.
-        await settings.setDownloadNewChapters(true);
-        await novel('a');
-        release('a', 2, 1);
-        await settings.setDownloadNewCategories(
-          const CategoryScope(included: {77}),
-        );
-        await build(queue: (ids) => queueDownloads(db, ids)).refreshAll();
-        expect(await db.select(db.downloads).get(), isEmpty);
-      });
+      test(
+        'an include list of only deleted categories downloads nothing',
+        () async {
+          // Unlike the update scope this one fails closed: widening to "every
+          // category" would download the whole library.
+          await settings.setDownloadNewChapters(true);
+          await novel('a');
+          release('a', 2, 1);
+          await settings.setDownloadNewCategories(
+            const CategoryScope(included: {77}),
+          );
+          await build(queue: (ids) => queueDownloads(db, ids)).refreshAll();
+          expect(await db.select(db.downloads).get(), isEmpty);
+        },
+      );
 
       test('a cancelled update queues nothing', () async {
         await settings.setDownloadNewChapters(true);

@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel/widgets/app_sheet/app_sheets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -189,8 +190,10 @@ void main() {
       expect(find.text(t.backupRestoreConfirmTitle), findsOneWidget);
       expect(await novelCount(db), 0);
 
+      // The sheet slides up; let it arrive before tapping it.
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(
-        find.widgetWithText(FilledButton, t.backupRestoreAction),
+        find.widgetWithText(AppSheetActionRow, t.backupRestoreAction),
       );
       // The file is decoded on another isolate, and the screen's progress
       // bar keeps running behind the dialog that follows, so it never
@@ -207,7 +210,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.widgetWithText(FilledButton, t.commonOk));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.widgetWithText(AppSheetButtonCard, t.commonOk));
       await tester.pumpAndSettle();
     });
 

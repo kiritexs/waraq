@@ -140,6 +140,9 @@ void main() {
     await chapter(n, 'Chapter B', fetched: DateTime(2026, 3, 1));
     await pump(tester);
 
+    // Different days, so two plain rows, each under its own day's line.
+    expect(find.textContaining('new chapters'), findsNothing);
+
     expect(find.text('Backlog'), findsNothing);
     expect(find.text('Chapter A'), findsOneWidget);
     expect(find.text('Chapter B'), findsOneWidget);
@@ -167,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Mark as read'));
+    await tester.tap(find.text('Mark as read'));
     await tester.pumpAndSettle();
     final row = await (db.select(
       db.chapters,
@@ -183,18 +186,18 @@ void main() {
     await chapter(n, 'Chapter B', fetched: DateTime(2026, 3, 2));
     await chapter(n, 'Chapter C', fetched: DateTime(2026, 3, 3));
     await pump(tester);
+    // Three different days: three plain rows.
     await tester.longPress(find.text('Chapter A'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
+    // Select all is a word on the bar now, not hidden in the overflow.
     await tester.tap(find.text('Select all'));
     await tester.pumpAndSettle();
     expect(find.text('3 selected'), findsOneWidget);
 
     await tester.tap(find.text('Chapter A'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Invert selection'));
     await tester.pumpAndSettle();
@@ -365,5 +368,33 @@ void main() {
       const LibraryUpdateProgress(done: 1, total: 2, current: ['a']),
       const LibraryUpdateProgress(done: 1, total: 2, current: ['a']),
     );
+  });
+
+  group('packs', () {
+    testWidgets('a long-press on a pack picks all its chapters', (
+      tester,
+    ) async {
+      final n = await novel('Iron Vow');
+      await chapter(n, 'Chapter A', fetched: DateTime(2026, 3, 1));
+      await chapter(n, 'Chapter B', fetched: DateTime(2026, 3, 1));
+      await pump(tester);
+      await tester.longPress(find.text('Iron Vow'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+      // Tapping the pack again clears it.
+      await tester.tap(find.text('Iron Vow'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('selected'), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('one new chapter stays a plain row', (tester) async {
+      final n = await novel('Iron Vow');
+      await chapter(n, 'Only one', fetched: DateTime(2026, 3, 1));
+      await pump(tester);
+      expect(find.text('Only one'), findsOneWidget);
+      expect(find.textContaining('new chapter'), findsNothing);
+      await unmount(tester);
+    });
   });
 }

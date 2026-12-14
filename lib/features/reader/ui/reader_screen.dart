@@ -11,7 +11,7 @@
 //   - Top AppBar with back arrow + chapter name (auto-hide deferred)
 //   - Marks chapter as read once scroll passes 95 % (§19.2)
 //   - Persists scroll fraction on dispose so reopen restores position
-//   - Cache-aware error UX (inline ErrorState on first load, snackbar
+//   - Cache-aware error UX (inline ErrorState on first load, toast
 //     when prior text is on screen)
 //
 // Polish deferred to later Reader iterations (§17.6, §19.5, §19.6):
@@ -50,11 +50,12 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/window/desktop_window.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../../widgets/app_snack_bar.dart';
+import '../../../widgets/menu_item_row.dart';
+import '../../../widgets/app_toast.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/guarded_network_image.dart';
 import '../../../widgets/network_aware_loader.dart';
-import '../../../widgets/plugin_error_banner.dart';
+import '../../../widgets/plugin_error_toast.dart';
 import '../../cloudflare/ui/cloudflare_error_state.dart';
 import 'dart:typed_data';
 
@@ -68,6 +69,7 @@ import '../data/immersive_mode.dart';
 import '../data/reader_notifier.dart';
 import 'chapter_image_cache.dart';
 import 'reader_bottom_bar.dart';
+import 'reader_measure.dart';
 import 'reader_chapters_sheet.dart';
 import 'reader_settings_sheet.dart';
 import 'reader_status_line.dart';
@@ -121,7 +123,7 @@ class ReaderScreen extends ConsumerStatefulWidget {
 }
 
 class _ReaderScreenState extends ConsumerState<ReaderScreen>
-    with PluginErrorBannerMixin<ReaderScreen>, WidgetsBindingObserver {
+    with PluginErrorToastMixin<ReaderScreen>, WidgetsBindingObserver {
   final _scrollController = ScrollController();
 
   /// The chapter's list, by item: which paragraph is at the top of the
@@ -215,6 +217,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   ReaderTextAlign _readerTextAlign = ReaderTextAlign.start;
   ReaderMargin _readerMargin = ReaderMargin.normal;
   ReaderTextWidth _readerTextWidth = ReaderTextWidth.normal;
+
+  /// The measured width of one character of this chapter, as a fraction
+  /// of the font size, and what it was measured for — chapter, its text,
+  /// size and direction. Laid out once per change, not every frame.
+  double _glyphEm = kReaderGlyphEm;
+  Object? _glyphEmKey;
   bool _keepScreenOn = true;
   bool _hideHarakat = false;
   bool _showClockBattery = true;
@@ -898,15 +906,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final messenger = ScaffoldMessenger.maybeOf(context);
     final uri = Uri.tryParse(chapterUrl);
     if (uri == null || uri.host.isEmpty) {
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.sourceWebViewUnavailable)),
-      );
+      messenger?.showErrorToast(t.sourceWebViewUnavailable);
       return;
     }
     final saved = await openSiteWebView(context, uri);
     if (!mounted) return;
     if (saved == true) {
-      messenger?.showSnackBar(SnackBar(content: Text(t.sourceWebViewSignedIn)));
+      messenger?.showInfoToast(t.sourceWebViewSignedIn);
       final rendered = ref.read(readerProvider(widget.chapterId)).valueOrNull;
       if (rendered != null && !rendered.fromDownload) await _refresh();
     }
@@ -1063,12 +1069,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
     // Broken plugin → persistent Disable-source banner (excludes
     // network + Cloudflare).
-    maybeShowPluginErrorBanner(asyncState);
+    maybeShowPluginErrorToast(asyncState);
 
-    // Cache-aware: when refresh fails AND prior text exists, snackbar.
+    // Cache-aware: when refresh fails AND prior text exists, toast.
     // Two responsibilities folded into one listener:
     //
-    //   1. Surface error → snackbar (with the `!next.isLoading` guard
+    //   1. Surface error → toast (with the `!next.isLoading` guard
     //      so the loading-from-error intermediate state doesn't double-
     //      fire).
     //   2. Reset `_initialScrollRestored` when a FRESH ReaderState
@@ -1089,14 +1095,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           next.valueOrNull != null &&
           !next.isLoading &&
           !isDisableablePluginError(next.error)) {
-        ScaffoldMessenger.maybeOf(context)?.showErrorSnackBar(
-          SnackBar(
-            content: Text(
-              connectionErrorMessage(context, next.error) ??
-                  t.readerRefreshFailed,
-            ),
-            action: SnackBarAction(label: t.readerRetry, onPressed: _refresh),
-          ),
+        ScaffoldMessenger.maybeOf(context)?.showErrorToast(
+          connectionErrorMessage(context, next.error) ?? t.readerRefreshFailed,
+          actionLabel: t.readerRetry,
+          onAction: _refresh,
         );
       }
       if (prev != null &&
@@ -1183,10 +1185,30 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     // The column cap in characters, measured at the size the text is
     // actually drawn — the system text scale included. The margin is
     // padding inside it, so it narrows the text on every window size.
+    final drawnSize = MediaQuery.textScalerOf(
+      context,
+    ).scale(_readerFontSize.toDouble());
+    // The paragraphs list too: a refresh (pull, or signing in through
+    // the web view) can swap a short notice for the real chapter under
+    // the same chapter id.
+    final glyphKey = (
+      cached.chapter.id,
+      cached.paragraphs,
+      drawnSize,
+      direction,
+    );
+    if (glyphKey != _glyphEmKey) {
+      _glyphEmKey = glyphKey;
+      _glyphEm = measureGlyphEm(
+        paragraphs: cached.paragraphs,
+        style: (Theme.of(context).textTheme.bodyLarge ?? const TextStyle())
+            .copyWith(fontSize: drawnSize, letterSpacing: 0),
+        direction: direction,
+      );
+    }
     final columnMaxWidth = _readerTextWidth.maxColumnWidth(
-      fontSize: MediaQuery.textScalerOf(
-        context,
-      ).scale(_readerFontSize.toDouble()),
+      fontSize: drawnSize,
+      glyphEm: _glyphEm,
     );
     // ≥ 600 dp → desktop / tablet: floating dock anchored to the
     // bottom-trailing corner (BR in LTR, BL in RTL). Compact pill,
@@ -1232,6 +1254,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               bg: bg,
                               fg: fg,
                               chapterName: cached.chapter.name,
+                              novelTitle: cached.novel.title,
                               novelId: cached.novel.id,
                               onRefresh: isOffline ? null : _refresh,
                               onOpenInWebView: () =>
@@ -1641,6 +1664,7 @@ class _ReaderTopBar extends StatelessWidget {
     required this.bg,
     required this.fg,
     required this.chapterName,
+    required this.novelTitle,
     required this.novelId,
     required this.onRefresh,
     required this.onOpenInWebView,
@@ -1653,6 +1677,7 @@ class _ReaderTopBar extends StatelessWidget {
   final Color? bg;
   final Color? fg;
   final String chapterName;
+  final String novelTitle;
   final int novelId;
 
   /// Null when the chapter is rendered from its downloaded file, which
@@ -1672,23 +1697,66 @@ class _ReaderTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    // A phone keeps Bookmark beside the title and folds the rarer
+    // actions into a menu: four icons left the chapter title a few
+    // letters wide on a 360 dp screen. Wider windows keep every icon.
+    // (UI/UX batch 2, decision 8 — Mihon's reader bar does the same.)
+    final compact = MediaQuery.sizeOf(context).width < kReaderWideWindow;
+    void openNovel() => context.push('/novel/$novelId');
+
     return Material(
       color: bg,
-      child: SizedBox(
-        height: kToolbarHeight,
+      child: ConstrainedBox(
+        // At least a toolbar tall, and free to grow: two lines at 2x
+        // text need more than 56.
+        constraints: const BoxConstraints(minHeight: kToolbarHeight),
         child: Row(
           children: [
             // Same widget the AppBar used internally — pops via
             // `Navigator.maybePop` and mirrors correctly under RTL.
             BackButton(color: fg),
+            // Chapter first (what the user is reading), novel below. The
+            // pair opens the novel's page.
             Expanded(
-              child: Text(
-                chapterName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(color: fg),
+              child: Semantics(
+                button: true,
+                onTapHint: t.readerOpenNovel,
+                child: InkWell(
+                  onTap: openNovel,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs,
+                      horizontal: AppSpacing.xs,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          chapterName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleMedium?.copyWith(
+                            color: fg,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          novelTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(
+                            color: (fg ?? text.bodySmall?.color)?.withValues(
+                              alpha: 0.72,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
             IconButton(
@@ -1710,36 +1778,76 @@ class _ReaderTopBar extends StatelessWidget {
                 tooltip: '${t.readerSettingsImmersive} (F11)',
                 onPressed: onToggleFullScreen,
               ),
-            // Refetch this chapter from its source. Disabled — not
-            // hidden — while the chapter is downloaded, so the action
-            // stays where the user expects it and the tooltip can say
-            // why it is unavailable.
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              color: fg,
-              disabledColor: fg?.withValues(alpha: 0.38),
-              tooltip: onRefresh == null
-                  ? t.readerRefreshUnavailableOffline
-                  : t.readerRefresh,
-              onPressed: onRefresh,
-            ),
-            // Open the chapter's own page in the in-app browser (sign-in
-            // walls, Cloudflare checks, or just reading it on the site).
-            IconButton(
-              icon: const Icon(Icons.public),
-              color: fg,
-              tooltip: t.sourceWebViewOpen,
-              onPressed: onOpenInWebView,
-            ),
-            // Jump to this chapter's novel page (its TOC) — handy when the
-            // Reader was opened from History / Updates. Pushes to keep the
-            // back stack intact.
-            IconButton(
-              icon: const Icon(Icons.home_outlined),
-              color: fg,
-              tooltip: t.readerOpenNovel,
-              onPressed: () => context.push('/novel/$novelId'),
-            ),
+            if (compact)
+              PopupMenuButton<_ReaderBarAction>(
+                icon: Icon(Icons.more_vert, color: fg),
+                tooltip: t.readerMoreActions,
+                onSelected: (action) => switch (action) {
+                  _ReaderBarAction.refresh => onRefresh?.call(),
+                  _ReaderBarAction.webView => onOpenInWebView(),
+                  _ReaderBarAction.novel => openNovel(),
+                },
+                itemBuilder: (_) => [
+                  // Disabled — not hidden — while the chapter is read
+                  // from its download, and it says why.
+                  PopupMenuItem(
+                    value: _ReaderBarAction.refresh,
+                    enabled: onRefresh != null,
+                    child: MenuItemRow(
+                      icon: Icons.refresh,
+                      label: onRefresh == null
+                          ? t.readerRefreshUnavailableOffline
+                          : t.readerRefresh,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: _ReaderBarAction.webView,
+                    child: MenuItemRow(
+                      icon: Icons.public,
+                      label: t.sourceWebViewOpen,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: _ReaderBarAction.novel,
+                    child: MenuItemRow(
+                      icon: Icons.home_outlined,
+                      label: t.readerOpenNovel,
+                    ),
+                  ),
+                ],
+              )
+            else ...[
+              // Refetch this chapter from its source. Disabled — not
+              // hidden — while the chapter is downloaded, so the action
+              // stays where the user expects it and the tooltip can say
+              // why it is unavailable.
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                color: fg,
+                disabledColor: fg?.withValues(alpha: 0.38),
+                tooltip: onRefresh == null
+                    ? t.readerRefreshUnavailableOffline
+                    : t.readerRefresh,
+                onPressed: onRefresh,
+              ),
+              // Open the chapter's own page in the in-app browser
+              // (sign-in walls, Cloudflare checks, or reading it there).
+              IconButton(
+                icon: const Icon(Icons.public),
+                color: fg,
+                tooltip: t.sourceWebViewOpen,
+                onPressed: onOpenInWebView,
+              ),
+              // Jump to this chapter's novel page (its TOC) — handy when
+              // the Reader was opened from History / Updates. Pushes to
+              // keep the back stack intact.
+              IconButton(
+                icon: const Icon(Icons.home_outlined),
+                color: fg,
+                tooltip: t.readerOpenNovel,
+                onPressed: openNovel,
+              ),
+            ],
             const SizedBox(width: AppSpacing.sm),
           ],
         ),
@@ -1747,6 +1855,8 @@ class _ReaderTopBar extends StatelessWidget {
     );
   }
 }
+
+enum _ReaderBarAction { refresh, webView, novel }
 
 /// Centered title block at the top of the chapter — novel name (small),
 /// chapter name (1.5× body, centered), and an ornamental divider per

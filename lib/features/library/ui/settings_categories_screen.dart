@@ -15,6 +15,8 @@ import '../../../widgets/adaptive/adaptive.dart';
 import '../../../widgets/app_panel.dart';
 import '../data/category_service.dart';
 import '../../../widgets/error_state.dart';
+import '../../../widgets/content_width.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
 
 class SettingsCategoriesScreen extends ConsumerWidget {
   const SettingsCategoriesScreen({super.key});
@@ -41,28 +43,31 @@ class SettingsCategoriesScreen extends ConsumerWidget {
         ),
         data: (list) {
           if (list.isEmpty) return _EmptyState(t: t);
-          return ReorderableListView.builder(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.sm,
+          return ContentGutter(
+            maxWidth: ContentWidths.settings,
+            builder: (context, gutter) => ReorderableListView.builder(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg + gutter,
+                vertical: AppSpacing.sm,
+              ),
+              itemCount: list.length,
+              // `newIndex` already counts as if the dragged item were gone.
+              onReorderItem: (oldIndex, newIndex) async {
+                final ids = list.map((c) => c.id).toList();
+                final moved = ids.removeAt(oldIndex);
+                ids.insert(newIndex, moved);
+                await svc.reorder(ids);
+              },
+              itemBuilder: (ctx, i) {
+                final c = list[i];
+                return _CategoryRow(
+                  key: ValueKey(c.id),
+                  category: c,
+                  onRename: () => _addOrRename(context, svc, existing: c),
+                  onDelete: () => _confirmDelete(context, svc, c),
+                );
+              },
             ),
-            itemCount: list.length,
-            // `newIndex` already counts as if the dragged item were gone.
-            onReorderItem: (oldIndex, newIndex) async {
-              final ids = list.map((c) => c.id).toList();
-              final moved = ids.removeAt(oldIndex);
-              ids.insert(newIndex, moved);
-              await svc.reorder(ids);
-            },
-            itemBuilder: (ctx, i) {
-              final c = list[i];
-              return _CategoryRow(
-                key: ValueKey(c.id),
-                category: c,
-                onRename: () => _addOrRename(context, svc, existing: c),
-                onDelete: () => _confirmDelete(context, svc, c),
-              );
-            },
           );
         },
       ),
@@ -75,30 +80,14 @@ class SettingsCategoriesScreen extends ConsumerWidget {
     CategoryEntity? existing,
   }) async {
     final t = AppLocalizations.of(context);
-    final controller = TextEditingController(text: existing?.name ?? '');
-    final result = await showDialog<String>(
+    final result = await showAppTextInputSheet(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(existing == null ? t.categoriesAdd : t.categoriesRename),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: t.categoriesNameHint),
-          onSubmitted: (v) => Navigator.of(context).pop(v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(t.pluginSettingsCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: Text(t.pluginSettingsSave),
-          ),
-        ],
-      ),
+      title: existing == null ? t.categoriesAdd : t.categoriesRename,
+      hint: t.categoriesNameHint,
+      initialValue: existing?.name ?? '',
+      confirmLabel: t.pluginSettingsSave,
     );
-    if (result == null || result.isEmpty) return;
+    if (result == null) return;
     if (existing == null) {
       await svc.add(result);
     } else {
@@ -112,11 +101,12 @@ class SettingsCategoriesScreen extends ConsumerWidget {
     CategoryEntity c,
   ) async {
     final t = AppLocalizations.of(context);
-    final confirmed = await showAdaptiveDestructiveDialog(
+    final confirmed = await confirmPermanentAction(
       context: context,
       title: t.categoriesDeleteTitle(c.name),
       message: t.categoriesDeleteBody,
-      destructiveLabel: t.categoriesDelete,
+      confirmLabel: t.categoriesDelete,
+      icon: Icons.delete_outline,
     );
     if (confirmed == true) await svc.remove(c.id);
   }

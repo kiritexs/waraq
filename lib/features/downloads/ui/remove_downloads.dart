@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
-import '../../../widgets/adaptive/adaptive.dart';
 import '../data/download_service.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
 
 /// Asks before removing the downloads of [chapterIds], then removes them.
 /// Returns whether they were removed.
@@ -26,13 +26,14 @@ Future<bool> confirmAndRemoveDownloads(
   // Resolved before the dialog: after it, the screen may be gone, and a
   // `ref.read` on a disposed element throws.
   final service = ref.read(downloadServiceProvider.future);
-  final confirmed = await showAdaptiveDestructiveDialog(
+  final confirmed = await confirmPermanentAction(
     context: context,
     title: t.chapterDownloadRemoveConfirmTitle,
     message: t.chapterDownloadRemoveConfirmBody,
-    destructiveLabel: t.chapterDownloadRemove,
+    confirmLabel: t.chapterDownloadRemove,
+    icon: Icons.delete_outline,
   );
-  if (confirmed != true || !context.mounted) return false;
+  if (!confirmed || !context.mounted) return false;
   onConfirmed?.call();
   final svc = await service;
   for (var i = 0; i < chapterIds.length; i++) {

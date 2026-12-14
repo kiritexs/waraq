@@ -16,14 +16,17 @@
 // it to is indistinguishable from missing data, and it is the first
 // thing they would report as a bug.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_provider.dart';
 import '../../../core/settings/app_settings_service.dart';
-import '../../../core/theme/spacing.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/language_label.dart';
+import '../../../widgets/app_sheet/app_sheets.dart';
+import '../../../core/utils/logger.dart';
 
 /// The languages the user has chosen to see. Empty = no filter.
 final extensionLanguageFilterProvider = StreamProvider<Set<String>>((ref) {
@@ -77,8 +80,8 @@ class ExtensionLanguageFilterButton extends ConsumerWidget {
             color: active ? scheme.primary : scheme.onSurfaceVariant,
           ),
           if (active)
-            Positioned(
-              right: -2,
+            PositionedDirectional(
+              end: -2,
               top: -2,
               child: Container(
                 width: 8,
@@ -100,14 +103,14 @@ Future<void> showExtensionLanguageFilter(
   WidgetRef ref,
   Set<String> available,
 ) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
     builder: (_) => _LanguageFilterSheet(available: available),
   );
 }
 
+/// Applies each tick at once (the list behind the sheet filters live), so
+/// the bottom card is Done, not Cancel/Apply.
 class _LanguageFilterSheet extends ConsumerWidget {
   const _LanguageFilterSheet({required this.available});
 
@@ -120,63 +123,47 @@ class _LanguageFilterSheet extends ConsumerWidget {
         ref.watch(extensionLanguageFilterProvider).valueOrNull ?? const {};
     final settings = AppSettingsService(ref.watch(databaseProvider));
 
+    void save(Set<String> next) => unawaited(
+      settings
+          .setExtensionLanguageFilter(next)
+          .catchError((Object e) => log.w('[extensions] filter not saved: $e')),
+    );
+
     // Sorted by the label the user reads, not the tag underneath it —
     // "العربية" filed under 'a' is only sensible to whoever wrote it.
     final langs = available.toList()
       ..sort((a, b) => languageLabel(a).compareTo(languageLabel(b)));
 
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              0,
-              AppSpacing.sm,
-              AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    t.browseFilterLanguages,
-                    style: Theme.of(context).textTheme.titleMedium,
+    return AppSheetFrame(
+      children: [
+        AppSheetCard(
+          child: AppSheetList(
+            header: AppSheetHeader(title: t.browseFilterLanguages),
+            rows: [
+              for (final lang in langs)
+                AppSheetOptionRow(
+                  label: languageLabel(lang),
+                  multi: true,
+                  selected: selected.contains(lang),
+                  onTap: () => save(
+                    selected.contains(lang)
+                        ? ({...selected}..remove(lang))
+                        : {...selected, lang},
                   ),
                 ),
-                if (selected.isNotEmpty)
-                  TextButton(
-                    onPressed: () => settings.setExtensionLanguageFilter({}),
-                    child: Text(t.browseFilterLanguagesAll),
-                  ),
-              ],
-            ),
+              if (selected.isNotEmpty)
+                AppSheetActionRow(
+                  label: t.browseFilterLanguagesAll,
+                  onTap: () => save({}),
+                ),
+            ],
           ),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final lang in langs)
-                  CheckboxListTile(
-                    value: selected.contains(lang),
-                    title: Text(languageLabel(lang)),
-                    onChanged: (on) {
-                      final next = {...selected};
-                      if (on ?? false) {
-                        next.add(lang);
-                      } else {
-                        next.remove(lang);
-                      }
-                      settings.setExtensionLanguageFilter(next);
-                    },
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-      ),
+        ),
+        AppSheetButtonCard(
+          label: t.commonDone,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }

@@ -21,6 +21,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/theme_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_panel.dart';
+import '../../../widgets/content_width.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/novel_cover.dart';
 import '../data/upcoming_providers.dart';
@@ -50,42 +51,48 @@ class UpcomingScreen extends ConsumerWidget {
             );
           }
           final grouped = groupUpcoming(novels, now ?? DateTime.now());
-          return ListView(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-            children: [
-              // Fixed order regardless of which buckets exist, so the
-              // list never reshuffles between refreshes.
-              for (final bucket in UpcomingBucket.values)
-                if (grouped[bucket]?.isNotEmpty ?? false) ...[
-                  AppSectionHeader(_bucketLabel(t, bucket)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                    ),
-                    child: AppPanel(
-                      children: [
-                        for (final novel in grouped[bucket]!)
-                          _UpcomingRow(novel: novel),
-                      ],
-                    ),
-                  ),
-                ],
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.lg,
-                  AppSpacing.lg,
-                  0,
-                ),
-                child: Text(
-                  t.upcomingEstimateNote,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                ),
+          return ContentGutter(
+            builder: (context, gutter) => ListView(
+              padding: EdgeInsets.only(
+                left: gutter,
+                right: gutter,
+                bottom: AppSpacing.xl,
               ),
-            ],
+              children: [
+                // Fixed order regardless of which buckets exist, so the
+                // list never reshuffles between refreshes.
+                for (final bucket in UpcomingBucket.values)
+                  if (grouped[bucket]?.isNotEmpty ?? false) ...[
+                    AppSectionHeader(_bucketLabel(t, bucket)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                      child: AppPanel(
+                        children: [
+                          for (final novel in grouped[bucket]!)
+                            _UpcomingRow(novel: novel),
+                        ],
+                      ),
+                    ),
+                  ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    0,
+                  ),
+                  child: Text(
+                    t.upcomingEstimateNote,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),

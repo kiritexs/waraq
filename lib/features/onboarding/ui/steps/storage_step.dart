@@ -31,7 +31,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/theme_tokens.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../widgets/app_snack_bar.dart';
+import '../../../../widgets/app_toast.dart';
 import '../../../downloads/data/storage_location_service.dart';
 import 'onboarding_step.dart';
 
@@ -73,6 +73,9 @@ class StorageStep extends OnboardingStep {
   ProviderListenable<bool> get canAdvance => storageStepReadyProvider;
 
   @override
+  String? blockedReason(AppLocalizations t) => t.onboardingStorageNextHint;
+
+  @override
   Widget build(BuildContext context) => const _StorageBody();
 }
 
@@ -102,9 +105,7 @@ class _StorageBodyState extends ConsumerState<_StorageBody> {
       ref.invalidate(storageRootProvider);
     } catch (_) {
       if (!mounted) return;
-      messenger?.showErrorSnackBar(
-        SnackBar(content: Text(t.onboardingStorageFailed)),
-      );
+      messenger?.showErrorToast(t.onboardingStorageFailed);
     } finally {
       if (mounted) setState(() => _picking = false);
     }
@@ -221,7 +222,7 @@ class _LocationCard extends ConsumerWidget {
                     Text(
                       chosen
                           ? t.onboardingStorageChosen
-                          : t.onboardingStorageChoose,
+                          : t.onboardingStorageNone,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: fg,

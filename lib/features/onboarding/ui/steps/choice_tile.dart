@@ -38,75 +38,82 @@ class ChoiceTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Material(
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        child: InkWell(
-          onTap: onTap,
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Material(
+          color: selected
+              ? scheme.primaryContainer
+              : scheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(AppRadius.card),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 64),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(
-                color: selected ? scheme.primary : scheme.outlineVariant,
-                // A selected row is heavier as well as tinted, so the
-                // choice survives a colour-blind reader and a screenshot
-                // in bright sun.
-                width: selected ? 1.4 : 0.6,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 64),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
               ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: selected
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(
+                  color: selected ? scheme.primary : scheme.outlineVariant,
+                  // A selected row is heavier as well as tinted, so the
+                  // choice survives a colour-blind reader and a screenshot
+                  // in bright sun.
+                  width: selected ? 1.4 : 0.6,
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        label,
-                        style: text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: selected
-                              ? scheme.onPrimaryContainer
-                              : scheme.onSurface,
-                        ),
-                      ),
-                      if (sublabel != null) ...[
-                        const SizedBox(height: 2),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: selected
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         Text(
-                          sublabel!,
-                          style: text.bodySmall?.copyWith(
+                          label,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
                             color: selected
-                                ? scheme.onPrimaryContainer.withValues(
-                                    alpha: 0.75,
-                                  )
-                                : scheme.onSurfaceVariant,
+                                ? scheme.onPrimaryContainer
+                                : scheme.onSurface,
                           ),
                         ),
+                        if (sublabel != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            sublabel!,
+                            style: text.bodySmall?.copyWith(
+                              color: selected
+                                  ? scheme.onPrimaryContainer.withValues(
+                                      alpha: 0.75,
+                                    )
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                if (trailing != null)
-                  trailing!
-                else if (selected)
-                  Icon(Icons.check_circle, size: 20, color: scheme.primary),
-              ],
+                  if (trailing != null)
+                    trailing!
+                  else if (selected)
+                    Icon(Icons.check_circle, size: 20, color: scheme.primary),
+                ],
+              ),
             ),
           ),
         ),

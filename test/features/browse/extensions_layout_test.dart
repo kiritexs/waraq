@@ -86,8 +86,8 @@ void main() {
   testWidgets('Installed sits above Available', (tester) async {
     await openExtensions(tester);
 
-    final installed = tester.getTopLeft(find.text('Installed')).dy;
-    final available = tester.getTopLeft(find.text('Available')).dy;
+    final installed = tester.getTopLeft(find.text('INSTALLED')).dy;
+    final available = tester.getTopLeft(find.text('AVAILABLE')).dy;
     expect(
       installed,
       lessThan(available),

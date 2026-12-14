@@ -115,13 +115,20 @@ final historyEntriesProvider = StreamProvider<List<HistoryRow>>((ref) {
   return _feedQuery(db).watch().map((rows) => _toRows(db, rows));
 });
 
-/// Wipes every row in `history_entries`. Exposed as a Riverpod
-/// callback so the AppBar Clear-history action can call it without
-/// constructing a service. `chapters.lastReadAt` + `isRead` are NOT
-/// touched — the feed clears but reading state is preserved.
-final clearHistoryProvider = Provider<Future<void> Function()>((ref) {
+/// Wipes every row in `history_entries` and returns the rows it removed,
+/// so Undo can hand them to [restoreHistoryEntriesProvider]. One
+/// transaction: a read started mid-clear can neither miss a row the delete
+/// takes nor see one it already took. `chapters.lastReadAt` + `isRead`
+/// are NOT touched — the feed clears but reading state is preserved.
+final clearHistoryProvider = Provider<Future<List<HistoryEntity>> Function()>((
+  ref,
+) {
   final db = ref.watch(databaseProvider);
-  return () => db.delete(db.historyEntries).go();
+  return () => db.transaction(() async {
+    final removed = await db.select(db.historyEntries).get();
+    await db.delete(db.historyEntries).go();
+    return removed;
+  });
 });
 
 /// Deletes a SINGLE history entry by its id (swipe-to-remove on the feed).
@@ -227,24 +234,58 @@ final deleteHistoryNovelsProvider =
       };
     });
 
-/// Re-inserts a whole novel's worth of removed entries (Undo for the
-/// full swipe). One batch so the feed re-emits once rather than per row.
+/// Puts removed entries back (every Undo here: a swipe, a selection,
+/// Clear all). One transaction, so the feed re-emits once and the checks
+/// below see a stable table.
+///
+/// Skips what can no longer go back as it was, rather than failing the
+/// whole Undo on it:
+/// - a chapter deleted meanwhile (a library update can remove chapters):
+///   its row would break the foreign key and sink the batch;
+/// - a chapter read again meanwhile: it already has a newer entry, and
+///   the reader keeps ONE entry per chapter (`reader_notifier.dart`).
 final restoreHistoryEntriesProvider =
     Provider<Future<void> Function(List<HistoryEntity>)>((ref) {
       final db = ref.watch(databaseProvider);
       return (List<HistoryEntity> entries) async {
         if (entries.isEmpty) return;
-        await db.batch((batch) {
-          for (final entry in entries) {
-            batch.insert(
-              db.historyEntries,
-              HistoryEntriesCompanion.insert(
-                chapterId: entry.chapterId,
-                readAt: entry.readAt,
-                readingDurationMs: Value(entry.readingDurationMs),
-              ),
-            );
+        await db.transaction(() async {
+          final ids = {for (final e in entries) e.chapterId}.toList();
+          final alive = <int>{};
+          final taken = <int>{};
+          // Chunked: one query per 500 ids stays far under SQLite's
+          // bound-variable limit however long the history was.
+          for (var i = 0; i < ids.length; i += 500) {
+            final chunk = ids.sublist(i, (i + 500).clamp(0, ids.length));
+            final chapters = db.selectOnly(db.chapters)
+              ..addColumns([db.chapters.id])
+              ..where(db.chapters.id.isIn(chunk));
+            alive.addAll([
+              for (final r in await chapters.get()) r.read(db.chapters.id)!,
+            ]);
+            final history = db.selectOnly(db.historyEntries)
+              ..addColumns([db.historyEntries.chapterId])
+              ..where(db.historyEntries.chapterId.isIn(chunk));
+            taken.addAll([
+              for (final r in await history.get())
+                r.read(db.historyEntries.chapterId)!,
+            ]);
           }
+          await db.batch((batch) {
+            for (final entry in entries) {
+              if (!alive.contains(entry.chapterId)) continue;
+              // `add` also skips a second entry for one chapter in the list.
+              if (!taken.add(entry.chapterId)) continue;
+              batch.insert(
+                db.historyEntries,
+                HistoryEntriesCompanion.insert(
+                  chapterId: entry.chapterId,
+                  readAt: entry.readAt,
+                  readingDurationMs: Value(entry.readingDurationMs),
+                ),
+              );
+            }
+          });
         });
       };
     });
@@ -255,16 +296,6 @@ final restoreHistoryEntriesProvider =
 /// fine — nothing references history-entry ids.
 final restoreHistoryEntryProvider =
     Provider<Future<void> Function(HistoryEntity)>((ref) {
-      final db = ref.watch(databaseProvider);
-      return (HistoryEntity entry) async {
-        await db
-            .into(db.historyEntries)
-            .insert(
-              HistoryEntriesCompanion.insert(
-                chapterId: entry.chapterId,
-                readAt: entry.readAt,
-                readingDurationMs: Value(entry.readingDurationMs),
-              ),
-            );
-      };
+      final restoreAll = ref.watch(restoreHistoryEntriesProvider);
+      return (HistoryEntity entry) => restoreAll([entry]);
     });
