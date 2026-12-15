@@ -127,10 +127,12 @@ a backup (Settings → Backup), uninstall once, install the release, restore.
 - Setup asks for "Install unknown apps" (the App updates step), and
   About → App updates opens that setting too, so an update never stops
   halfway for it.
-- An update installs without a tap only when Waraq itself installed the
-  version on the phone (Android 12+, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`).
-  After a first install from a browser, a file manager or adb, Android
-  shows its install box once; from then on Waraq is the installer.
+- Android's install box always appears: Waraq installs when the person
+  taps Update (`InstallMode.now`), and in that mode Android asks every
+  time. A no-tap install exists only for unattended installs
+  (`InstallMode.onQuit`, Android 12+, Waraq as the installer of record),
+  which Waraq doesn't use, and Xiaomi's MIUI/HyperOS refuse it anyway
+  (app_self_update's README). Seen on a Xiaomi, Android 13, 2026-12-15.
 
 ## Testing an update
 
