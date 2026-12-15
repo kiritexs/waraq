@@ -107,7 +107,7 @@ class _NovelAppState extends ConsumerState<NovelApp>
           final updates = ref.read(appUpdateProvider.notifier);
           await updates.confirmStart();
           if (!mounted) return;
-          // Test builds only (RELEASING.md, "Testing an update"): an
+          // Test builds only (docs/RELEASING.md, "Testing an update"): an
           // update the test asked for, with no one to tap Update.
           if (await ref.read(selfUpdaterProvider).takeTestTrigger()) {
             await updates.check(manual: true);

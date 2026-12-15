@@ -3,7 +3,7 @@
 // License: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // The public keys in the build really are the owner's: a small file signed
-// once on the owner's PC with each private key (RELEASING.md), checked here
+// once on the owner's PC with each private key (docs/RELEASING.md), checked here
 // with the keys from release_keys.dart. A typo in a key, or the wrong key
 // pasted in, fails this test instead of every update.
 
@@ -41,7 +41,8 @@ void main() {
   final signed =
       File('$dir/release-main.json').existsSync() &&
       File('$dir/release-backup.json').existsSync();
-  const notYet = 'signed fixtures not made yet (RELEASING.md, "Key check")';
+  const notYet =
+      'signed fixtures not made yet (docs/RELEASING.md, "Key check")';
 
   test(
     'the main key in the build verifies the main key\'s signature',

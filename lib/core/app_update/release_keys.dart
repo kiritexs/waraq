@@ -4,7 +4,7 @@
 
 /// The public keys (base64 Ed25519) whose signatures Waraq trusts on a
 /// release: a main key and a backup. The private halves never leave the
-/// owner's computers (RELEASING.md, "Signing keys"). Releases are signed
+/// owner's computers (docs/RELEASING.md, "Signing keys"). Releases are signed
 /// with the main key; the backup takes over if the main is lost. Removing a
 /// key here stops trusting it only in the versions after.
 const releasePublicKeys = <String>[

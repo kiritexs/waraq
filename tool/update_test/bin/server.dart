@@ -3,7 +3,7 @@
 // License: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
 // A local stand-in for GitHub, for testing Waraq's updater on a real
-// install without publishing anything (RELEASING.md, "Testing an
+// install without publishing anything (docs/RELEASING.md, "Testing an
 // update"). Listens on 127.0.0.1 only:
 //
 //   /api.github.com/repos/<owner>/<repo>/releases  -> <root>/releases.json

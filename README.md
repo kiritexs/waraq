@@ -47,12 +47,12 @@ install sources you trust.
 
 ## Privacy
 
-Waraq collects nothing about you. See [PRIVACY.md](PRIVACY.md).
+Waraq collects nothing about you. See [PRIVACY.md](docs/PRIVACY.md).
 
 ## Contributing
 
 Bug reports, translations and pull requests are welcome; see
-[CONTRIBUTING.md](CONTRIBUTING.md). Waraq's own sources live in its
+[CONTRIBUTING.md](docs/CONTRIBUTING.md). Waraq's own sources live in its
 plugin repository, [Hibr](https://github.com/kiritexs/hibr); other
 plugins belong in your own plugin repository, not here.
 
@@ -88,7 +88,7 @@ Waraq is published under the
 
 Novels belong to their authors and the sites that publish them. Plugins,
 code ported from Mihon, the Public Suffix List, fonts and libraries keep
-their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+their own licenses; see [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
 The license is also in Arabic, [LICENSE.ar.md](LICENSE.ar.md), for
 convenience; the English text governs.
 

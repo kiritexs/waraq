@@ -12,7 +12,7 @@
 //   * QuickJS, compiled into the app by flutter_qjs (MIT);
 //   * Microsoft's WebView2 loader, bundled on Windows (BSD-style);
 //   * the Public Suffix List (MPL-2.0: tell people where its source is).
-// The texts are bundled from `LICENSES/`; THIRD_PARTY_NOTICES.md lists the
+// The texts are bundled from `LICENSES/`; docs/THIRD_PARTY_NOTICES.md lists the
 // same things for people reading the repository.
 
 import 'dart:io' show Platform;

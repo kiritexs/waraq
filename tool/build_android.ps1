@@ -1,7 +1,7 @@
 # Builds Waraq's release APKs, signed with the owner's release key, on the
 # owner's PC (the keystore never leaves it).
 #   powershell -ExecutionPolicy Bypass -File tool\build_android.ps1
-# Needs android\key.properties (RELEASING.md, "Android signing"). Refuses
+# Needs android\key.properties (docs/RELEASING.md, "Android signing"). Refuses
 # without it: an APK signed with another key can't update an installed
 # Waraq, so the in-app updater would fail for everyone.
 
@@ -10,7 +10,7 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
 if (-not (Test-Path (Join-Path $root 'android\key.properties'))) {
-  throw 'android\key.properties not found: see RELEASING.md, "Android signing"'
+  throw 'android\key.properties not found: see docs/RELEASING.md, "Android signing"'
 }
 
 $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+\s]+)').Matches[0].Groups[1].Value

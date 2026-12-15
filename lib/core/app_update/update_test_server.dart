@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 typedef HttpClientFactory = http.Client Function();
 
 /// A local server standing in for GitHub, for testing updates on a real
-/// install without publishing anything (RELEASING.md, "Testing an update";
+/// install without publishing anything (docs/RELEASING.md, "Testing an update";
 /// the server is tool/update_test/bin/server.dart). A build made with
 /// `--dart-define=WARAQ_UPDATE_TEST_SERVER=http://127.0.0.1:8765` sends
 /// every request of the updater there, path and query unchanged, under a

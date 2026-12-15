@@ -1,6 +1,6 @@
 # Builds Waraq's Windows installer for a release and attaches it to a draft
 # GitHub Release, which the owner completes on their own PC and publishes
-# by hand (RELEASING.md).
+# by hand (docs/RELEASING.md).
 #
 # Run by hand (Actions > Release > Run workflow):
 #   1. set `version:` in pubspec.yaml (e.g. 0.2.0+2), commit, push;
@@ -103,7 +103,7 @@ jobs:
           merge-multiple: true
       # sha256sum format ("<hex>  <file name>"), for people checking a
       # download by hand. The updater trusts only release.json, signed on
-      # the owner's PC after this draft (RELEASING.md).
+      # the owner's PC after this draft (docs/RELEASING.md).
       - name: Checksums
         working-directory: dist
         run: |

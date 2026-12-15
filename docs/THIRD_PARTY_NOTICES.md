@@ -1,6 +1,6 @@
 # Third-party notices
 
-Waraq's own code is under [LICENSE](LICENSE). Everything below belongs
+Waraq's own code is under [LICENSE](../LICENSE). Everything below belongs
 to its owners and keeps its own terms; Waraq's license doesn't change
 them.
 
@@ -29,7 +29,7 @@ Copyright © 2024 Mihon Open Source Project
 Licensed under the Apache License, Version 2.0
 ```
 
-The full Apache License 2.0 is in [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
+The full Apache License 2.0 is in [LICENSES/Apache-2.0.txt](../LICENSES/Apache-2.0.txt).
 Mihon publishes no NOTICE file. The Mozilla Public License 2.0 is at
 <https://mozilla.org/MPL/2.0/>.
 

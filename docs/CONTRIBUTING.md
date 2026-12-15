@@ -1,7 +1,7 @@
 # Contributing
 
 Thank you for wanting to help. Waraq is source-available under the
-[Waraq Source-Available License](LICENSE), so contributions work a little
+[Waraq Source-Available License](../LICENSE), so contributions work a little
 differently from an open-source project. Please read Section 4 of the
 license before sending anything: you keep the copyright in your
 contribution and give the author a permanent license to use, change and
@@ -40,14 +40,14 @@ first, so we can agree on whether and how it fits.
 
 Sources are plugins, and they don't belong in this repository. Publish
 yours in your own plugin repository, under any license you like
-(Section 2(d) of the [license](LICENSE)); anyone can add its URL in
+(Section 2(d) of the [license](../LICENSE)); anyone can add its URL in
 Browse → Extensions. Sources for Waraq's own plugin repository, Hibr, go
 to that repository.
 
 ### Forks
 
 You may fork Waraq and change your fork. Under Section 2 of the
-[license](LICENSE), the fork must stay public, keep the license and its
+[license](../LICENSE), the fork must stay public, keep the license and its
 notices unchanged, say clearly that it is a fork of Waraq by Kiritex,
 and be used only non-commercially; it must not be distributed elsewhere
 as source, builds or installers.
@@ -64,7 +64,7 @@ as source, builds or installers.
    `Signed-off-by:` line with your name, which records that the
    contribution is yours to give.
 5. In the pull request, tick the box that says you have read Section 4
-   of the [license](LICENSE) and agree to it for this contribution.
+   of the [license](../LICENSE) and agree to it for this contribution.
    Pull requests without it can't be merged.
 6. Say how you would like to be credited (your name or a handle).
 
