@@ -26,10 +26,16 @@ remembers where you stopped.
 
 ## Install
 
-Builds for Android and Windows will be on the
-[Releases](https://github.com/kiritexs/waraq/releases) page from the
-first release (v0.1). After that, Waraq checks for new versions itself
-and installs only releases signed by its author.
+Download Waraq for Android or Windows from the
+[Releases](https://github.com/kiritexs/waraq/releases) page:
+
+- **Windows:** `Waraq-Setup-<version>.exe`.
+- **Android:** the `arm64-v8a` APK for almost every recent phone,
+  `armeabi-v7a` for older 32-bit phones, `x86_64` for emulators and
+  Chromebooks.
+
+After that, Waraq checks for new versions itself and installs only
+releases signed by its author.
 
 To build it yourself you need the Flutter SDK (3.50 or newer):
 
