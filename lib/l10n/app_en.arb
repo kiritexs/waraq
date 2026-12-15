@@ -1614,18 +1614,6 @@
       }
     }
   },
-  "browseDevInstall": "Install test source (dev)",
-  "@browseDevInstall": {
-    "description": "Debug-only button that installs the bundled test plugin"
-  },
-  "browseDevInstallDone": "Test source installed",
-  "@browseDevInstallDone": {
-    "description": "Snackbar after the dev test source installs"
-  },
-  "browseDevInstallFailed": "Couldn't install the test source.",
-  "@browseDevInstallFailed": {
-    "description": "Snackbar when the dev test source fails to install"
-  },
   "commonRetry": "Retry",
   "@commonRetry": {
     "description": "Generic retry action, used by the shared error state"

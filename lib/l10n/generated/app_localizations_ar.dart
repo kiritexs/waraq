@@ -1270,15 +1270,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get browseDevInstall => 'تثبيت مصدر تجريبي (مطوّر)';
-
-  @override
-  String get browseDevInstallDone => 'تم تثبيت المصدر التجريبي';
-
-  @override
-  String get browseDevInstallFailed => 'تعذر تثبيت المصدر التجريبي.';
-
-  @override
   String get commonRetry => 'إعادة المحاولة';
 
   @override

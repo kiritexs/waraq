@@ -7,6 +7,12 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 Set-Location $root
 
+# From clean: Flutter never deletes an asset that was removed from
+# pubspec.yaml out of an old build folder, and everything left there
+# would ship (seen 2026-12-15: old test pages and an old license text).
+flutter clean
+if ($LASTEXITCODE -ne 0) { throw 'flutter clean failed' }
+
 flutter build windows --release
 if ($LASTEXITCODE -ne 0) { throw 'flutter build failed' }
 

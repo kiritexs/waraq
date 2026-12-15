@@ -19,7 +19,6 @@
 //   like.
 
 import 'package:drift/native.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,21 +154,14 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('the dev-install card is debug-only', (tester) async {
-    // It shipped visible in release: a "Install test source (dev)" card
-    // on every user's Extensions tab, whose own copy said it would be
-    // gone before v1 — and whose button cannot work in release, because
-    // the fixture interceptor backing it is debug-only.
-    //
-    // Widget tests run in debug, so this asserts the card is PRESENT
-    // here and that its visibility is tied to `kDebugMode` rather than
-    // being unconditional. The release half is enforced by the gate
-    // itself; what this catches is the gate being removed.
+  testWidgets('no developer card on Extensions', (tester) async {
+    // A debug-only "Install test source (dev)" card used to sit here,
+    // backed by test pages bundled into every build. Both are gone: the
+    // plugin chain is tested by integration_test/plugin_pipeline_test.dart
+    // instead, and nothing test-only ships in the app.
     await openExtensions(tester);
-    expect(
-      find.text('Install test source (dev)'),
-      kDebugMode ? findsOneWidget : findsNothing,
-    );
+    expect(find.text('Install test source (dev)'), findsNothing);
+    expect(find.text('Developer'), findsNothing);
     await unmount(tester);
   });
 }

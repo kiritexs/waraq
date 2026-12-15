@@ -1265,15 +1265,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get browseDevInstall => 'Install test source (dev)';
-
-  @override
-  String get browseDevInstallDone => 'Test source installed';
-
-  @override
-  String get browseDevInstallFailed => 'Couldn\'t install the test source.';
-
-  @override
   String get commonRetry => 'Retry';
 
   @override

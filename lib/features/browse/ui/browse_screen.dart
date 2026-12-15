@@ -16,9 +16,7 @@
 // Tab order pairs Sources & Extensions ("what I have" vs "what I can
 // install"); Migrate sits on the right.
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,7 +26,6 @@ import '../../../core/plugins/plugin_providers.dart';
 import '../../../core/settings/app_settings_service.dart';
 import '../../../core/plugins/plugin_base_url.dart';
 import '../../../core/theme/spacing.dart';
-import '../../../core/utils/logger.dart';
 import '../../../core/utils/search_normalize.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/app_panel.dart';
@@ -50,7 +47,7 @@ import '../../plugin_repos/ui/plugin_settings_sheet.dart';
 import '../../../widgets/app_sheet/app_sheets.dart';
 
 // Tab index constants — keep in sync with [TabBar] order below.
-const int _kSourcesIndex = 0;
+// Sources is index 0.
 const int _kExtensionsIndex = 1;
 // Migrate is index 2 — referenced by future routes only.
 
@@ -630,7 +627,6 @@ class _ExtensionsTabState extends ConsumerState<_ExtensionsTab> {
             const SizedBox(height: AppSpacing.xl),
             const AvailablePluginsSection(),
             const SizedBox(height: AppSpacing.xl),
-            const _DevInstallCard(),
           ],
         ),
       ),
@@ -713,92 +709,6 @@ class _ExtensionSearchField extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _DevInstallCard extends ConsumerWidget {
-  const _DevInstallCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // DEBUG ONLY. This shipped visible in release builds: a
-    // tertiary-coloured "Install test source (dev)" card sitting on
-    // Browse > Extensions for every user, whose own copy says it would
-    // be removed before v1. Worse, its button is useless there —
-    // `TestFixtureInterceptor` short-circuits `example-novels.test` to
-    // bundled HTML only in debug, so in release the install reaches for
-    // a domain that does not resolve and fails with a network error
-    // about a source the user never chose.
-    //
-    // Gated rather than deleted: it is genuinely useful for exercising
-    // the read flow end-to-end without a real source.
-    if (!kDebugMode) return const SizedBox.shrink();
-
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      color: scheme.tertiaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.science_outlined, color: scheme.onTertiaryContainer),
-                const SizedBox(width: AppSpacing.md),
-                Text(
-                  'Developer',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: scheme.onTertiaryContainer,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Install a bundled plugin to exercise the read flow '
-              'end-to-end. Removed before v1 ships.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onTertiaryContainer,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            // Fake "Test Source" against bundled HTML fixtures — wired
-            // through TestFixtureInterceptor in debug mode.
-            FilledButton.icon(
-              icon: const Icon(Icons.download),
-              label: const Text('Install test source (dev)'),
-              onPressed: () => _installTestPlugin(context, ref),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _installTestPlugin(BuildContext context, WidgetRef ref) async {
-    final installer = ref.read(pluginInstallerProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    final controller = DefaultTabController.of(context);
-    try {
-      final pluginJs = await rootBundle.loadString(
-        'test/fixtures/test_plugin/plugin.js',
-      );
-      await installer.install(
-        id: 'test_source',
-        name: 'Test Source (dev)',
-        language: 'en',
-        version: '1.0.0',
-        repoUrl: 'https://example-novels.test/repo',
-        jsCode: pluginJs,
-      );
-      messenger.showInfoToast('Test source installed');
-      controller.animateTo(_kSourcesIndex);
-    } catch (e) {
-      // Debug-only card: the detail goes to the log, not the screen.
-      log.w('[dev] test source install failed: $e');
-      messenger.showErrorToast('Install failed — see the log');
-    }
   }
 }
 

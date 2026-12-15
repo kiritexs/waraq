@@ -19,7 +19,8 @@
 // below deliberately target only what IS reachable: that a sandbox call
 // which never returns a value is bounded by its deadline, is killed, and
 // leaves the calling isolate responsive throughout. Actual JS semantics
-// are exercised by the plugin spike under `flutter run`.
+// are exercised by integration_test/plugin_pipeline_test.dart, which runs
+// inside a real app build.
 
 import 'package:flutter_test/flutter_test.dart';
 

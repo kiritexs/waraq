@@ -45,6 +45,13 @@ Sources are plugins written by other people. Waraq doesn't make, review
 or host them, and isn't affiliated with the sites they read from. Only
 install sources you trust.
 
+To start, add Waraq's own plugin repository,
+[Hibr](https://github.com/kiritexs/hibr), in **Browse → Extensions**:
+
+```
+https://raw.githubusercontent.com/kiritexs/hibr/main/index.min.json
+```
+
 ## Privacy
 
 Waraq collects nothing about you. See [PRIVACY.md](docs/PRIVACY.md).

@@ -8,8 +8,8 @@
 // pure-Dart parts of the schema module (parseSettingsSchema +
 // SettingSchema.fromJson). The JS-side extractor (extractSettingsSchema)
 // instantiates a flutter_qjs runtime backed by native bindings that
-// aren't available in `flutter test`, so it's exercised by the manual
-// spike (lib/spike/06_plugin_pipeline.dart) instead.
+// aren't available in `flutter test`; a real plugin run, settings
+// included, is integration_test/plugin_pipeline_test.dart.
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';

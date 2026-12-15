@@ -1014,8 +1014,7 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
       runtime.evaluate('__parseHtmlResolve(${jsonEncode(id)}, $handle);');
       return;
     }
-    // For DOM operations we route through a unified handler that
-    // matches the main-isolate `app_parse_html.dart` protocol.
+    // DOM operations go through one handler ([_runDomOp]).
     final replyId = (map['id'] as String?) ?? '';
     final handle = (map['handle'] as int?) ?? 0;
     final node = pooled.docRegistry[handle];
@@ -1089,10 +1088,8 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
   });
 
   // ─── Evaluate host-API bootstrap JS + plugin code ───
-  // The bootstrap JS literals are duplicated from the main-isolate
-  // host_api/*.dart files. We keep them here in raw strings to avoid
-  // a dependency on those files from the worker isolate (they import
-  // dio/etc and we don't want main-isolate-only imports leaking in).
+  // The `app.*` API the plugins see is defined by the bootstrap JS below
+  // (the JS bootstraps section): this worker is its only home.
   runtime.evaluate(_appRequestBootstrap);
   runtime.evaluate(_appParseHtmlBootstrap);
   runtime.evaluate(_appUtilsBootstrap);
@@ -1132,9 +1129,8 @@ Future<_PooledRuntime> _acquireWorkerRuntime(
   return pooled;
 }
 
-/// DOM operations — mirrors the main-isolate `app_parse_html.dart`
-/// case-based dispatch. Kept in the worker so DOM queries don't
-/// bounce back to main.
+/// DOM operations, one case per `app.parseHtml` node method. Kept in the
+/// worker so DOM queries don't bounce back to main.
 dynamic _runDomOp(Map map, dynamic node, _PooledRuntime pooled) {
   if (node == null) {
     throw Exception('Unknown DOM handle');
@@ -1200,13 +1196,12 @@ dynamic _runDomOp(Map map, dynamic node, _PooledRuntime pooled) {
   }
 }
 
-// ─── JS bootstraps (mirrored from main-isolate host_api/*.dart) ───
+// ─── JS bootstraps ───
 //
-// These string constants are intentional duplicates of the bootstrap
-// JS in `app_request.dart`, `app_parse_html.dart`, `app_utils.dart`,
-// and `app_settings.dart`. The worker can't easily import those files
-// because they pull in dio/drift/Riverpod (main-isolate-only). Keep
-// the bootstraps in sync if you edit the originals.
+// The `app.*` host API as plugins see it: `app.request`, `app.parseHtml`,
+// `app.utils` and `app.settings`. This is the only definition (the
+// main-isolate copy under core/js_engine/host_api/ is gone);
+// integration_test/plugin_pipeline_test.dart runs a plugin through it.
 
 const String _appRequestBootstrap = r'''
 (function () {
@@ -1301,7 +1296,7 @@ const String _appUtilsBootstrap = r'''
       var om = base.match(/^(https?:\/\/[^\/]+)/i);
       return (om ? om[1] : base.replace(/\/[^\/]*$/, '')) + rel;
     }
-    // Path-relative — split origin + path first (see app_utils.dart).
+    // Path-relative — split origin + path first.
     var m = base.match(/^(https?:\/\/[^\/]+)(\/[^?#]*)?/i);
     var origin = m ? m[1] : '';
     var path = (m && m[2]) ? m[2] : '/';

@@ -493,9 +493,6 @@
       }
     }
   },
-  "browseDevInstall": "تثبيت مصدر تجريبي (مطوّر)",
-  "browseDevInstallDone": "تم تثبيت المصدر التجريبي",
-  "browseDevInstallFailed": "تعذر تثبيت المصدر التجريبي.",
   "commonRetry": "إعادة المحاولة",
   "browseExtensionsEmpty": "لا توجد إضافات مثبّتة بعد.",
   "settingsLoadFailed": "تعذر تحميل هذه الإعدادات.",

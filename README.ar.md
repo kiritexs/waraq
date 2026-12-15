@@ -46,6 +46,17 @@ flutter build windows   # Windows
 المصادر إضافات يكتبها آخرون. ورق لا يصنعها ولا يراجعها ولا يستضيفها، وليس مرتبطًا
 بالمواقع التي تقرأ منها. لا تثبّت إلا المصادر التي تثق بها.
 
+للبدء، أضف مستودع إضافات ورق نفسه، [حبر](https://github.com/kiritexs/hibr)، من
+**تصفح ← الإضافات**:
+
+<div dir="ltr">
+
+```
+https://raw.githubusercontent.com/kiritexs/hibr/main/index.min.json
+```
+
+</div>
+
 ## الخصوصية
 
 ورق لا يجمع أي شيء عنك. انظر [الخصوصية](docs/PRIVACY.ar.md).

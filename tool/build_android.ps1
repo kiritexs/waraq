@@ -15,6 +15,12 @@ if (-not (Test-Path (Join-Path $root 'android\key.properties'))) {
 
 $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+\s]+)').Matches[0].Groups[1].Value
 
+# From clean: Flutter never deletes an asset that was removed from
+# pubspec.yaml out of an old build folder, and everything left there
+# would ship (seen 2026-12-15: old test pages and an old license text).
+flutter clean
+if ($LASTEXITCODE -ne 0) { throw 'flutter clean failed' }
+
 # One APK per processor (smaller downloads). Flutter gives each its own
 # versionCode (processor x 1000 + build number), so an update always stays
 # on the same processor's APK; never add a universal APK to a release.

@@ -1,5 +1,5 @@
 name: novel
-description: "Cross-platform novel reader with community JS plugins."
+description: "Waraq (ورق): an Arabic-first reader for web novels, with sources as plugins."
 publish_to: 'none'
 
 version: 0.1.0+1
@@ -88,7 +88,7 @@ dependencies:
   # icon set. If a thin-stroke icon set is wanted later, the active
   # `lucide_icons_flutter` is the drop-in replacement.
 
-  # ─── Phase 0 spike: JS engine ────────────────────────────────────
+  # ─── JS engine ───────────────────────────────────────────────────
   # flutter_qjs is the only Flutter package satisfying our "same QuickJS
   # on every platform" requirement (see ARCHITECTURE.md §17.9). The
   # pub.dev version (0.3.7) is 4 years stale and depends on `ffi ^1.0.0`
@@ -131,6 +131,10 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Tests that run inside a real app build: the JS engine's native
+  # library doesn't load under plain `flutter test` (integration_test/).
+  integration_test:
+    sdk: flutter
 
   # Linting
   flutter_lints: ^6.0.0
@@ -156,9 +160,6 @@ flutter:
   generate: true   # enables flutter_localizations code generation
 
   assets:
-    # Phase 2.8 spike fixtures — bundled so the spike can run on any
-    # platform via rootBundle. Removed before v1 along with lib/spike/.
-    - test/fixtures/test_plugin/
     # Licenses shown on About -> Open-source licenses (app_licenses.dart).
     - LICENSES/
 

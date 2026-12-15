@@ -18,14 +18,12 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../utils/logger.dart';
 import '../storage/app_internal_storage.dart';
 import 'cloudflare/cloudflare_interceptor.dart';
 import 'domain_checked_cookie_jar.dart';
 import 'retry_status.dart';
-import 'test_fixture_interceptor.dart';
 import 'url_guard.dart';
 import 'user_agent.dart';
 import 'vetted_connection.dart';
@@ -112,14 +110,6 @@ Dio buildAppDio({required CookieJar cookieJar}) {
     ..add(_ResponseSizeInterceptor())
     ..add(_LoggingInterceptor())
     ..add(_RetryInterceptor(dio));
-
-  // Debug-only: serve bundled fixture HTML to the test plugin's fake
-  // host so the dev-install button produces visible novel cards instead
-  // of connection errors. Inserted at index 0 so it short-circuits
-  // before the real network ever sees the request.
-  if (kDebugMode) {
-    dio.interceptors.insert(0, TestFixtureInterceptor());
-  }
 
   return dio;
 }

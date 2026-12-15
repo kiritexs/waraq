@@ -2360,24 +2360,6 @@ abstract class AppLocalizations {
   /// **'{name} uninstalled'**
   String browseExtensionUninstalled(String name);
 
-  /// Debug-only button that installs the bundled test plugin
-  ///
-  /// In en, this message translates to:
-  /// **'Install test source (dev)'**
-  String get browseDevInstall;
-
-  /// Snackbar after the dev test source installs
-  ///
-  /// In en, this message translates to:
-  /// **'Test source installed'**
-  String get browseDevInstallDone;
-
-  /// Snackbar when the dev test source fails to install
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t install the test source.'**
-  String get browseDevInstallFailed;
-
   /// Generic retry action, used by the shared error state
   ///
   /// In en, this message translates to:
