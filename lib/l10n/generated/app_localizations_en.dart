@@ -2095,6 +2095,38 @@ class AppLocalizationsEn extends AppLocalizations {
       'Language, theme, folder and sources';
 
   @override
+  String get onboardingAppUpdatesTitle => 'Updates from inside Waraq';
+
+  @override
+  String get onboardingAppUpdatesBody =>
+      'To install its own new versions, Waraq needs Android\'s permission to install apps. Allow it once here.';
+
+  @override
+  String get onboardingAppUpdatesWhatFor => 'How updates work';
+
+  @override
+  String get onboardingAppUpdatesDownload =>
+      'New versions download inside Waraq, from its GitHub releases';
+
+  @override
+  String get onboardingAppUpdatesSigned =>
+      'Only versions signed by Waraq\'s developer are installed';
+
+  @override
+  String get onboardingAppUpdatesAllow => 'Allow installs';
+
+  @override
+  String get onboardingAppUpdatesGranted => 'Waraq can install its updates';
+
+  @override
+  String get onboardingAppUpdatesDenied =>
+      'Not allowed yet. Waraq will ask again when an update is ready.';
+
+  @override
+  String get onboardingAppUpdatesUnavailable =>
+      'This copy of Waraq can\'t install its own updates; it will open the download page instead.';
+
+  @override
   String get onboardingNotificationsTitle => 'Stay notified';
 
   @override

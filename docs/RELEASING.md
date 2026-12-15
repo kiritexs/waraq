@@ -124,8 +124,13 @@ a backup (Settings → Backup), uninstall once, install the release, restore.
   number), so an update always stays on the same processor's APK. Don't
   add a universal APK to a release later: its lower `versionCode` would be
   refused as a downgrade.
-- The first update asks the person to allow "Install unknown apps" for
-  Waraq; About → App updates opens that setting.
+- Setup asks for "Install unknown apps" (the App updates step), and
+  About → App updates opens that setting too, so an update never stops
+  halfway for it.
+- An update installs without a tap only when Waraq itself installed the
+  version on the phone (Android 12+, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`).
+  After a first install from a browser, a file manager or adb, Android
+  shows its install box once; from then on Waraq is the installer.
 
 ## Testing an update
 
@@ -151,6 +156,19 @@ anything, the way Tilawa's updater was tested:
    support folder (`%APPDATA%\Waraq\Waraq`), and start it: it checks,
    downloads, verifies, quits, and the setup reopens it on the new
    version. `update-test-log.txt` in the same folder says what happened.
+
+On Android (tested 2026-12-15 on a Xiaomi, Android 13: passed):
+
+- Build the APKs with `$env:WARAQ_UPDATE_TEST = '1'` (Gradle adds
+  `.updatetest` to the package name, so the test never touches a real
+  install) and `--dart-define=WARAQ_UPDATE_TEST_NOW=true` on the older one
+  (a release app's folder can't be reached to leave the trigger file).
+- Use the computer's network address for the test server, not
+  `adb reverse` and `127.0.0.1`: on that phone the app's packets on the
+  USB forward were dropped (the phone's shell got through, the app timed
+  out), while the Wi-Fi address worked. Start the server with the address
+  as its third argument (`server.dart <root> 8765 192.168.1.13`).
+- The update log also goes to `adb logcat -s flutter` in test builds.
 
 These test hooks exist only in builds made with those defines.
 

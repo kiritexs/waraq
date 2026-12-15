@@ -887,6 +887,42 @@
   "@settingsRunSetupAgainSubtitle": {
     "description": "Subtitle for the replay-setup row."
   },
+  "onboardingAppUpdatesTitle": "التحديثات من داخل ورق",
+  "@onboardingAppUpdatesTitle": {
+    "description": "Heading of the Android setup step that asks to allow installing Waraq's own updates."
+  },
+  "onboardingAppUpdatesBody": "ليثبّت ورق إصداراته الجديدة بنفسه، يحتاج إذن أندرويد بتثبيت التطبيقات. اسمح به مرة واحدة هنا.",
+  "@onboardingAppUpdatesBody": {
+    "description": "Explains the install permission."
+  },
+  "onboardingAppUpdatesWhatFor": "كيف تعمل التحديثات",
+  "@onboardingAppUpdatesWhatFor": {
+    "description": "Heading of the card listing how app updates work."
+  },
+  "onboardingAppUpdatesDownload": "تُنزَّل الإصدارات الجديدة داخل ورق، من إصداراته على GitHub",
+  "@onboardingAppUpdatesDownload": {
+    "description": "How app updates arrive."
+  },
+  "onboardingAppUpdatesSigned": "لا يُثبَّت إلا إصدار وقّعه مطوّر ورق",
+  "@onboardingAppUpdatesSigned": {
+    "description": "Why app updates are safe."
+  },
+  "onboardingAppUpdatesAllow": "السماح بالتثبيت",
+  "@onboardingAppUpdatesAllow": {
+    "description": "Opens Android's Install unknown apps page for Waraq."
+  },
+  "onboardingAppUpdatesGranted": "يستطيع ورق تثبيت تحديثاته",
+  "@onboardingAppUpdatesGranted": {
+    "description": "Shown once the install permission is allowed."
+  },
+  "onboardingAppUpdatesDenied": "لم يُسمح بعد. سيطلب ورق الإذن مرة أخرى حين يتوفر تحديث.",
+  "@onboardingAppUpdatesDenied": {
+    "description": "Shown after returning from Android's page without allowing."
+  },
+  "onboardingAppUpdatesUnavailable": "لا تستطيع هذه النسخة من ورق تثبيت تحديثاتها بنفسها؛ ستفتح صفحة التنزيل بدلًا من ذلك.",
+  "@onboardingAppUpdatesUnavailable": {
+    "description": "Shown when this install can't update itself."
+  },
   "onboardingNotificationsTitle": "ابقَ على اطلاع",
   "@onboardingNotificationsTitle": {
     "description": "Heading of the notifications setup step."

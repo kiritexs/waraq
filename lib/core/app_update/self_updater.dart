@@ -185,6 +185,24 @@ class SelfUpdater {
     }
   }
 
+  /// Android: whether Waraq may install its own updates ("Install unknown
+  /// apps"). Null where the question doesn't apply: another platform,
+  /// updates off, or a copy that can't replace itself (its updates open
+  /// the release page instead).
+  Future<bool?> installAllowed() async {
+    try {
+      final updater = await _get();
+      if (updater == null) return null;
+      return switch (await updater.readiness()) {
+        InstallReady() => true,
+        InstallNeedsPermission() => false,
+        InstallUnsupported() => null,
+      };
+    } on Object {
+      return null;
+    }
+  }
+
   /// Android: opens "Install unknown apps" for Waraq. False elsewhere, or
   /// when updates are off.
   Future<bool> openInstallSettings() async =>
@@ -226,6 +244,10 @@ class SelfUpdater {
     log.i('[app-update] $message');
     if (updateTestServer.isEmpty) return;
     // Test builds only: a log the update test reads (docs/RELEASING.md).
+    // Also to the system log: a release app's folder can't be read from
+    // outside on Android, `adb logcat -s flutter` can.
+    // ignore: avoid_print
+    print('[app-update] $message');
     final line = '${DateTime.now().toIso8601String()} $message\n';
     _logWrites = _logWrites.then((_) => _logToFile(line));
   }

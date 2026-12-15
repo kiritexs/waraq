@@ -6,12 +6,12 @@
 //
 // SHAPE, AND WHY
 // --------------
-// One frame, six steps, one primary action. The frame never moves:
+// One frame, up to seven steps, one primary action. The frame never moves:
 // brand mark and heading at the top, the step's own content in the
 // middle, progress and the action at the bottom. Only the middle
 // changes between steps, so the button the user is reaching for stays
 // exactly where it was — a setup flow that re-lays-out under the thumb
-// on every tap is the fastest way to make six steps feel like twenty.
+// on every tap is the fastest way to make seven steps feel like twenty.
 //
 // WHAT GATES THE BUTTON
 // ---------------------
@@ -36,6 +36,7 @@ import '../../../core/theme/theme_tokens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/content_width.dart';
 import '../data/onboarding_service.dart';
+import 'steps/app_updates_step.dart';
 import 'steps/onboarding_step.dart';
 import 'steps/language_step.dart';
 import 'steps/restore_step.dart';
@@ -91,6 +92,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     const LanguageStep(),
     const ThemeStep(),
     if (notificationsAskable) const NotificationsStep(),
+    // Right after notifications: the other permission, and like it one
+    // that nothing breaks without.
+    if (appUpdatesAskable) const AppUpdatesStep(),
     const SourcesStep(),
   ];
 

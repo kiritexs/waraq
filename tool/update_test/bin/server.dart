@@ -14,7 +14,7 @@
 // <root>/throttle.txt, when present, holds bytes per second for downloads
 // (read on every request). Every request is appended to <root>/server.log.
 //
-//   dart run bin/server.dart <root> [port]   (port 8765 by default)
+//   dart run bin/server.dart <root> [port] [address]   (8765, 127.0.0.1)
 import 'dart:async';
 import 'dart:io';
 
@@ -23,7 +23,12 @@ Future<void> main(List<String> args) async {
   final port = args.length > 1 ? int.parse(args[1]) : 8765;
   await root.create(recursive: true);
   final log = File('${root.path}/server.log');
-  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+  // A phone tests over Wi-Fi: the computer's address as the third
+  // argument (docs/RELEASING.md, "Testing an update").
+  final host = args.length > 2
+      ? InternetAddress(args[2])
+      : InternetAddress.loopbackIPv4;
+  final server = await HttpServer.bind(host, port);
   stdout.writeln('serving ${root.absolute.path} on 127.0.0.1:$port');
   await for (final req in server) {
     unawaited(_handle(req, root, log));

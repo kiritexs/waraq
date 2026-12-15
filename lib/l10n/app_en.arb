@@ -2245,6 +2245,42 @@
   "@settingsRunSetupAgainSubtitle": {
     "description": "Subtitle for the replay-setup row."
   },
+  "onboardingAppUpdatesTitle": "Updates from inside Waraq",
+  "@onboardingAppUpdatesTitle": {
+    "description": "Heading of the Android setup step that asks to allow installing Waraq's own updates."
+  },
+  "onboardingAppUpdatesBody": "To install its own new versions, Waraq needs Android's permission to install apps. Allow it once here.",
+  "@onboardingAppUpdatesBody": {
+    "description": "Explains the install permission."
+  },
+  "onboardingAppUpdatesWhatFor": "How updates work",
+  "@onboardingAppUpdatesWhatFor": {
+    "description": "Heading of the card listing how app updates work."
+  },
+  "onboardingAppUpdatesDownload": "New versions download inside Waraq, from its GitHub releases",
+  "@onboardingAppUpdatesDownload": {
+    "description": "How app updates arrive."
+  },
+  "onboardingAppUpdatesSigned": "Only versions signed by Waraq's developer are installed",
+  "@onboardingAppUpdatesSigned": {
+    "description": "Why app updates are safe."
+  },
+  "onboardingAppUpdatesAllow": "Allow installs",
+  "@onboardingAppUpdatesAllow": {
+    "description": "Opens Android's Install unknown apps page for Waraq."
+  },
+  "onboardingAppUpdatesGranted": "Waraq can install its updates",
+  "@onboardingAppUpdatesGranted": {
+    "description": "Shown once the install permission is allowed."
+  },
+  "onboardingAppUpdatesDenied": "Not allowed yet. Waraq will ask again when an update is ready.",
+  "@onboardingAppUpdatesDenied": {
+    "description": "Shown after returning from Android's page without allowing."
+  },
+  "onboardingAppUpdatesUnavailable": "This copy of Waraq can't install its own updates; it will open the download page instead.",
+  "@onboardingAppUpdatesUnavailable": {
+    "description": "Shown when this install can't update itself."
+  },
   "onboardingNotificationsTitle": "Stay notified",
   "@onboardingNotificationsTitle": {
     "description": "Heading of the notifications setup step."

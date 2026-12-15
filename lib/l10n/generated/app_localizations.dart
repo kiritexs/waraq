@@ -3740,6 +3740,60 @@ abstract class AppLocalizations {
   /// **'Language, theme, folder and sources'**
   String get settingsRunSetupAgainSubtitle;
 
+  /// Heading of the Android setup step that asks to allow installing Waraq's own updates.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates from inside Waraq'**
+  String get onboardingAppUpdatesTitle;
+
+  /// Explains the install permission.
+  ///
+  /// In en, this message translates to:
+  /// **'To install its own new versions, Waraq needs Android\'s permission to install apps. Allow it once here.'**
+  String get onboardingAppUpdatesBody;
+
+  /// Heading of the card listing how app updates work.
+  ///
+  /// In en, this message translates to:
+  /// **'How updates work'**
+  String get onboardingAppUpdatesWhatFor;
+
+  /// How app updates arrive.
+  ///
+  /// In en, this message translates to:
+  /// **'New versions download inside Waraq, from its GitHub releases'**
+  String get onboardingAppUpdatesDownload;
+
+  /// Why app updates are safe.
+  ///
+  /// In en, this message translates to:
+  /// **'Only versions signed by Waraq\'s developer are installed'**
+  String get onboardingAppUpdatesSigned;
+
+  /// Opens Android's Install unknown apps page for Waraq.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow installs'**
+  String get onboardingAppUpdatesAllow;
+
+  /// Shown once the install permission is allowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Waraq can install its updates'**
+  String get onboardingAppUpdatesGranted;
+
+  /// Shown after returning from Android's page without allowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not allowed yet. Waraq will ask again when an update is ready.'**
+  String get onboardingAppUpdatesDenied;
+
+  /// Shown when this install can't update itself.
+  ///
+  /// In en, this message translates to:
+  /// **'This copy of Waraq can\'t install its own updates; it will open the download page instead.'**
+  String get onboardingAppUpdatesUnavailable;
+
   /// Heading of the notifications setup step.
   ///
   /// In en, this message translates to:

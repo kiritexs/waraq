@@ -2115,6 +2115,38 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsRunSetupAgainSubtitle => 'اللغة والمظهر والمجلد والمصادر';
 
   @override
+  String get onboardingAppUpdatesTitle => 'التحديثات من داخل ورق';
+
+  @override
+  String get onboardingAppUpdatesBody =>
+      'ليثبّت ورق إصداراته الجديدة بنفسه، يحتاج إذن أندرويد بتثبيت التطبيقات. اسمح به مرة واحدة هنا.';
+
+  @override
+  String get onboardingAppUpdatesWhatFor => 'كيف تعمل التحديثات';
+
+  @override
+  String get onboardingAppUpdatesDownload =>
+      'تُنزَّل الإصدارات الجديدة داخل ورق، من إصداراته على GitHub';
+
+  @override
+  String get onboardingAppUpdatesSigned =>
+      'لا يُثبَّت إلا إصدار وقّعه مطوّر ورق';
+
+  @override
+  String get onboardingAppUpdatesAllow => 'السماح بالتثبيت';
+
+  @override
+  String get onboardingAppUpdatesGranted => 'يستطيع ورق تثبيت تحديثاته';
+
+  @override
+  String get onboardingAppUpdatesDenied =>
+      'لم يُسمح بعد. سيطلب ورق الإذن مرة أخرى حين يتوفر تحديث.';
+
+  @override
+  String get onboardingAppUpdatesUnavailable =>
+      'لا تستطيع هذه النسخة من ورق تثبيت تحديثاتها بنفسها؛ ستفتح صفحة التنزيل بدلًا من ذلك.';
+
+  @override
   String get onboardingNotificationsTitle => 'ابقَ على اطلاع';
 
   @override
