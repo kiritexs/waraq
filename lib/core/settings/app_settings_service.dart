@@ -766,8 +766,6 @@ class AppSettingsService {
   Future<void> setShowNsfwSources(bool show) =>
       set(AppSettingKeys.showNsfwSources, show ? 'true' : 'false');
 
-  /// Default TRUE: an image is content the author put there, and an app
-  /// that hides it by default looks like it is losing chapters.
   /// Whether Waraq looks for a new version of itself once a day. On by
   /// default.
   Future<bool> getAppUpdateAutoCheck() async =>
@@ -793,6 +791,8 @@ class AppSettingsService {
   Future<void> setAppUpdateSkipped(String version) =>
       set(AppSettingKeys.appUpdateSkipped, version);
 
+  /// Default TRUE: an image is content the author put there, and an app
+  /// that hides it by default looks like it is losing chapters.
   Future<bool> getReaderShowImages() async =>
       (await get(AppSettingKeys.readerShowImages)) != 'false';
 

@@ -99,26 +99,68 @@ a backup (Settings → Backup), uninstall once, install the release, restore.
    powershell -ExecutionPolicy Bypass -File tool\build_android.ps1
    gh release upload v0.2.0 build\android-release\*.apk
    ```
-5. Download the installer from the draft, so it can be signed:
-   ```powershell
-   gh release download v0.2.0 --pattern "Waraq-Setup-*.exe" --dir build\release-files
-   ```
-6. Sign the release with the **main** key. It asks for the passphrase,
-   signs each file, and uploads `release.json` to the draft; it refuses a
-   release that is already published:
+5. Sign the release with the **main** key. It asks for the passphrase,
+   downloads each named file from the draft itself, signs it, and uploads
+   `release.json` to the draft; it refuses a release that is already
+   published. Give each file's **name on the draft** (not a local path):
    ```powershell
    dart run app_self_update:sign sign-github --key "$env:USERPROFILE\.waraq-keys\waraq-update-main.key" `
      --app waraq --repo kiritexs/waraq --tag v0.2.0 `
-     --file windows-x64=build\release-files\Waraq-Setup-0.2.0.2.exe `
-     --file android-arm64-v8a=build\android-release\Waraq-0.2.0-arm64-v8a.apk `
-     --file android-armeabi-v7a=build\android-release\Waraq-0.2.0-armeabi-v7a.apk `
-     --file android-x86_64=build\android-release\Waraq-0.2.0-x86_64.apk
+     --file windows-x64=Waraq-Setup-0.2.0.2.exe `
+     --file android-arm64-v8a=Waraq-0.2.0-arm64-v8a.apk `
+     --file android-armeabi-v7a=Waraq-0.2.0-armeabi-v7a.apk `
+     --file android-x86_64=Waraq-0.2.0-x86_64.apk
    ```
    (The installer's name carries the build number from `pubspec.yaml`:
-   check the file name `gh release download` saved.)
-7. Read the draft over, then **Publish** it on GitHub. Waraq offers it on
+   check it on the draft.)
+6. Read the draft over, then **Publish** it on GitHub. Waraq offers it on
    the systems its `release.json` has a signed file for, within a day (or
    at once with About → Check for updates).
+
+## Android details
+
+- One APK per processor (`--split-per-abi`). Flutter gives each a
+  different `versionCode` (the processor's number × 1000 plus the build
+  number), so an update always stays on the same processor's APK. Don't
+  add a universal APK to a release later: its lower `versionCode` would be
+  refused as a downgrade.
+- The first update asks the person to allow "Install unknown apps" for
+  Waraq; About → App updates opens that setting.
+
+## Testing an update
+
+A real install can update itself to a test build without publishing
+anything, the way Tilawa's updater was tested:
+
+1. Make a throwaway signing key (`new-key`, no passphrase needed) and note
+   its public key; never use the real keys for this.
+2. Build two versions (say `0.1.0+1` and `0.1.1+2` in `pubspec.yaml`), each
+   with the test server and the test key:
+   ```powershell
+   flutter build windows --release `
+     --dart-define=WARAQ_UPDATE_TEST_SERVER=http://127.0.0.1:8765 `
+     --dart-define=WARAQ_UPDATE_TEST_KEYS=<test public key>
+   ```
+   and pack each with Inno Setup (`windows\installer\build.ps1` builds
+   without the defines, so compile `waraq.iss` by hand after the build).
+3. Serve the newer one: `dart run tool/update_test/bin/server.dart <root>`,
+   with `<root>/releases.json` (GitHub's release-list format) and
+   `<root>/files/v0.1.1/` holding the installer and a `release.json`
+   signed with the test key (`sign`, not `sign-github`).
+4. Install the older one, put an empty `update-test-now` file in Waraq's
+   support folder (`%APPDATA%\Waraq\Waraq`), and start it: it checks,
+   downloads, verifies, quits, and the setup reopens it on the new
+   version. `update-test-log.txt` in the same folder says what happened.
+
+These test hooks exist only in builds made with those defines.
+
+## Forced updates (not set up)
+
+Every new version is offered, never forced. If a version ever has to stop
+running (a serious bug), `remote_update_gate` (on pub.dev) can add
+recommended and required minimum versions, read from a hidden line in a
+release's notes: `<!-- update: {"minimumVersion": "0.2.0"} -->`. It only
+reaches copies released after it is added.
 
 ## If a key is lost or leaked
 
@@ -143,5 +185,7 @@ a backup (Settings → Backup), uninstall once, install the release, restore.
 - `/UPDATE` makes the installer wait (up to a minute) for Waraq to quit —
   the single-instance mutex in `windows/runner/main.cpp` — and reopen it
   afterwards; `/NORELAUNCH` leaves it closed.
+- A PC with an all-users install from an early test build (under Program
+  Files) can't update itself: install the new version by hand once.
 - The installer isn't code-signed, so Windows SmartScreen warns the first
   time ("More info" → "Run anyway").

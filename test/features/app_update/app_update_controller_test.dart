@@ -5,6 +5,8 @@
 // The app updater's choices, with a fake updater: what is offered, what
 // stays silent, what is remembered. Ported from Tilawa's tests.
 
+import 'dart:async';
+
 import 'package:app_self_update/app_self_update.dart' as su;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,6 +52,7 @@ class _FakeUpdater extends SelfUpdater {
   Future<su.UpdateChoice?> check({String? skipped}) async {
     checks++;
     lastSkipped = skipped;
+    if (gate case final g?) await g.future;
     if (checkError case final e?) throw e;
     final o = offer;
     if (o != null && o.release.version == skipped) return null;
@@ -58,6 +61,17 @@ class _FakeUpdater extends SelfUpdater {
 
   @override
   String? get unverifiedVersion => unverified;
+
+  int settingsOpened = 0;
+
+  @override
+  Future<bool> openInstallSettings() async {
+    settingsOpened++;
+    return true;
+  }
+
+  /// Holds the next check until released.
+  Completer<void>? gate;
 
   @override
   Future<su.InstallStart> update(
@@ -206,6 +220,44 @@ void main() {
     updater.updateError = const InstallPermissionNeeded();
     await ctl().update();
     expect(state().problem, AppUpdateProblem.needsPermission);
+  });
+
+  test('the offer stays while it looks again (no second toast)', () async {
+    updater.offer = _choice('0.2.0');
+    await ctl().check();
+    final seen = <String?>[];
+    c.listen(appUpdateProvider, (_, next) => seen.add(next.release?.version));
+    await ctl().check();
+    expect(seen, everyElement('0.2.0'));
+  });
+
+  test('after Open settings, the next tap is Update again', () async {
+    updater.offer = _choice('0.2.0');
+    await ctl().check();
+    updater.updateError = const InstallPermissionNeeded();
+    await ctl().update();
+    expect(state().problem, AppUpdateProblem.needsPermission);
+    await ctl().openInstallSettings();
+    expect(updater.settingsOpened, 1);
+    expect(state().problem, isNull);
+    expect(state().stage, AppUpdateStage.available);
+    updater.updateError = null;
+    await ctl().update();
+    expect(updater.updates, 2);
+  });
+
+  test('Check now during a check on its own reports its own answer', () async {
+    updater.gate = Completer<void>();
+    final silent = ctl().check();
+    await Future<void>.delayed(Duration.zero);
+    updater.checkError = const su.UpdateFailure(su.UpdateStage.check, 'down');
+    final manual = ctl().check(manual: true);
+    updater.gate!.complete();
+    updater.gate = null;
+    await silent;
+    await manual;
+    expect(updater.checks, 2);
+    expect(state().problem, AppUpdateProblem.offline);
   });
 
   group('the check on its own', () {

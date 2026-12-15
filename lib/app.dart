@@ -84,6 +84,10 @@ class _NovelAppState extends ConsumerState<NovelApp>
   /// itself only runs when switched on and a day has passed.
   Timer? _appUpdateTimer;
 
+  /// The new version the toast already announced: said once per version,
+  /// not again at every daily check.
+  String? _announcedUpdate;
+
   @override
   void initState() {
     super.initState();
@@ -102,6 +106,14 @@ class _NovelAppState extends ConsumerState<NovelApp>
         unawaited(() async {
           final updates = ref.read(appUpdateProvider.notifier);
           await updates.confirmStart();
+          if (!mounted) return;
+          // Test builds only (RELEASING.md, "Testing an update"): an
+          // update the test asked for, with no one to tap Update.
+          if (await ref.read(selfUpdaterProvider).takeTestTrigger()) {
+            await updates.check(manual: true);
+            if (mounted) await updates.update();
+            return;
+          }
           if (mounted) await updates.checkIfDue();
         }());
         _appUpdateTimer = Timer.periodic(const Duration(hours: 1), (_) {
@@ -316,7 +328,8 @@ class _NovelAppState extends ConsumerState<NovelApp>
     ref.listen(appUpdateProvider, (previous, next) {
       final version = next.release?.version;
       if (!next.offer || version == null) return;
-      if (previous?.release?.version == version) return;
+      if (version == _announcedUpdate) return;
+      _announcedUpdate = version;
       _showAppUpdateOffer(version);
     });
     return MaterialApp.router(

@@ -7,10 +7,13 @@ import 'dart:io';
 import 'package:app_self_update/app_self_update.dart';
 import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../utils/logger.dart';
 import 'release_keys.dart';
+import 'update_test_server.dart';
 
 /// Waraq's updater on `app_self_update` (the same package and setup as
 /// Tilawa): finds a newer release on GitHub with a file signed for this
@@ -31,19 +34,28 @@ class SelfUpdater {
     required Future<void> Function() quit,
     AndroidUpdateNotices? Function()? androidNotices,
     List<String>? publicKeys,
+    HttpClientFactory? clientFactory,
     @visibleForTesting AppSelfUpdate Function(String version)? create,
     @visibleForTesting Future<String> Function()? version,
+    @visibleForTesting Directory? folder,
+    @visibleForTesting UpdateInstaller? installer,
   }) : _quit = quit,
        _androidNotices = androidNotices,
        _keys = publicKeys ?? trustedReleaseKeys(),
+       _clientFactory = clientFactory ?? updateTestClientFactory(),
        _create = create,
-       _version = version;
+       _version = version,
+       _folder = folder,
+       _installer = installer;
 
   final Future<void> Function() _quit;
   final AndroidUpdateNotices? Function()? _androidNotices;
   final List<String> _keys;
+  final HttpClientFactory? _clientFactory;
   final AppSelfUpdate Function(String version)? _create;
   final Future<String> Function()? _version;
+  final Directory? _folder;
+  final UpdateInstaller? _installer;
 
   static const owner = 'kiritexs';
   static const repo = 'waraq';
@@ -84,13 +96,18 @@ class SelfUpdater {
         publicKeys: _keys,
         currentVersion: version,
         quit: _quit,
+        // The release list and the downloads alike (a test build's server).
+        clientFactory: _clientFactory,
+        folder: _folder,
         // windows/installer/waraq.iss: /UPDATE reopens Waraq after a silent
         // install, unless /NORELAUNCH says not to.
         windowsSwitches: const ['/UPDATE'],
         windowsUnattendedSwitches: const ['/NORELAUNCH'],
-        installer: !kIsWeb && Platform.isAndroid
-            ? AndroidApkInstaller(notices: _androidNotices)
-            : null,
+        installer:
+            _installer ??
+            (!kIsWeb && Platform.isAndroid
+                ? AndroidApkInstaller(notices: _androidNotices)
+                : null),
         log: _log,
       );
     } on Object catch (e) {
@@ -186,7 +203,42 @@ class SelfUpdater {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  void _log(String message) => log.i('[app-update] $message');
+  /// Test builds only ([updateTestServer] set): whether a test asked for
+  /// an update at this start, by leaving `update-test-now` in the app's
+  /// support folder (taken away here).
+  Future<bool> takeTestTrigger() async {
+    if (updateTestServer.isEmpty) return false;
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final trigger = File(p.join(dir.path, 'update-test-now'));
+      if (!await trigger.exists()) return false;
+      await trigger.delete();
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  void _log(String message) {
+    log.i('[app-update] $message');
+    if (updateTestServer.isEmpty) return;
+    // Test builds only: a log the update test reads (RELEASING.md).
+    final line = '${DateTime.now().toIso8601String()} $message\n';
+    _logWrites = _logWrites.then((_) => _logToFile(line));
+  }
+
+  Future<void> _logWrites = Future.value();
+
+  static Future<void> _logToFile(String line) async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      await File(
+        p.join(dir.path, 'update-test-log.txt'),
+      ).writeAsString(line, mode: FileMode.append, flush: true);
+    } on Object {
+      // A log must never stop an update.
+    }
+  }
 }
 
 /// No trusted release key is valid (`release_keys.dart`), so the updater

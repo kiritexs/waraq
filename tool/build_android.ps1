@@ -15,8 +15,9 @@ if (-not (Test-Path (Join-Path $root 'android\key.properties'))) {
 
 $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+\s]+)').Matches[0].Groups[1].Value
 
-# One APK per processor (smaller downloads), every one with the same
-# versionCode, as app_self_update expects.
+# One APK per processor (smaller downloads). Flutter gives each its own
+# versionCode (processor x 1000 + build number), so an update always stays
+# on the same processor's APK; never add a universal APK to a release.
 flutter build apk --release --split-per-abi
 if ($LASTEXITCODE -ne 0) { throw 'flutter build apk failed' }
 

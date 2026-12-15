@@ -17,6 +17,7 @@ import '../../../core/app_update/app_update_rules.dart';
 import '../../../core/app_update/self_updater.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/settings/app_settings_service.dart';
+import '../../../core/window/desktop_window.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 enum AppUpdateStage { idle, checking, upToDate, available, downloading, failed }
@@ -102,14 +103,24 @@ class AppUpdateState {
 /// The one updater. Waraq quits through it on Windows (the setup reopens
 /// it); Android's install box ends the app itself.
 final selfUpdaterProvider = Provider<SelfUpdater>((ref) {
-  return SelfUpdater(
+  late final SelfUpdater updater;
+  updater = SelfUpdater(
+    // Windows: the setup has started and waits for Waraq to quit. Waraq's
+    // own shutdown, never `exit()` (app_self_update's README): each step
+    // at most two seconds, so a slow one can't keep the setup waiting.
     quit: () async {
-      try {
-        await ref.read(databaseProvider).close();
-      } catch (_) {
-        // Quitting matters more than a clean close here.
+      await _bounded(updater.cancel);
+      await _bounded(() => ref.read(databaseProvider).close());
+      if (kIsWeb || !Platform.isWindows) return;
+      // The way the title bar's close button quits (the runner ends the
+      // process when the window closes). No window yet: nothing else holds
+      // Waraq up, so end it.
+      final window = appWindow;
+      if (window != null) {
+        window.close();
+      } else {
+        exit(0);
       }
-      exit(0);
     },
     androidNotices: () {
       final locale =
@@ -130,7 +141,18 @@ final selfUpdaterProvider = Provider<SelfUpdater>((ref) {
       );
     },
   );
+  return updater;
 });
+
+/// One shutdown step: at most two seconds, and a failure doesn't stop the
+/// ones after it.
+Future<void> _bounded(Future<void> Function() step) async {
+  try {
+    await step().timeout(const Duration(seconds: 2));
+  } on Object {
+    // Quitting matters more than this step.
+  }
+}
 
 final appUpdateProvider = NotifierProvider<AppUpdateController, AppUpdateState>(
   AppUpdateController.new,
@@ -183,15 +205,29 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   /// offers a version the person skipped, and reports failures; the daily
   /// check on its own stays silent.
   Future<void> check({bool manual = false}) async {
-    if (state.stage == AppUpdateStage.checking ||
-        state.stage == AppUpdateStage.downloading) {
-      return;
+    if (state.stage == AppUpdateStage.downloading) return;
+    if (_inFlight case final running?) {
+      // A check on its own is running: Check now waits for it, then looks
+      // again so its own answer (or failure) is the one shown.
+      if (!manual) return;
+      await running;
     }
+    final done = _check(manual: manual);
+    _inFlight = done;
+    try {
+      await done;
+    } finally {
+      if (identical(_inFlight, done)) _inFlight = null;
+    }
+  }
+
+  Future<void>? _inFlight;
+
+  Future<void> _check({required bool manual}) async {
     final before = state;
-    state = AppUpdateState(
-      stage: AppUpdateStage.checking,
-      current: state.current,
-    );
+    // The offer stays while it looks again, so the toast for it isn't
+    // said twice (app.dart says it when a NEW version appears).
+    state = state.copyWith(stage: AppUpdateStage.checking, clearProblem: true);
     try {
       final current = state.current.isNotEmpty
           ? state.current
@@ -267,14 +303,22 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     if (url.isNotEmpty) await _updater.openPage(url);
   }
 
-  /// Android: opens "Install unknown apps" for Waraq.
-  Future<void> openInstallSettings() => _updater.openInstallSettings();
+  /// Android: opens "Install unknown apps" for Waraq. The message goes, so
+  /// the next tap on the row is Update again.
+  Future<void> openInstallSettings() async {
+    await _updater.openInstallSettings();
+    state = state.copyWith(stage: AppUpdateStage.available, clearProblem: true);
+  }
 
   /// The person chose to update. On Windows Waraq quits here and its setup
   /// reopens it; on Android, Android's install box opens.
   Future<void> update() async {
     final choice = _choice;
-    if (choice == null || state.stage == AppUpdateStage.downloading) return;
+    if (choice == null ||
+        state.stage == AppUpdateStage.downloading ||
+        state.stage == AppUpdateStage.checking) {
+      return;
+    }
     state = state.copyWith(
       stage: AppUpdateStage.downloading,
       progress: 0,
@@ -284,8 +328,12 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     try {
       await _updater.update(
         choice,
+        // Desktop only: Android has no "open the file by hand" (its own
+        // install box already is that).
         byHand:
-            choice.release.version == _failedVersion && _failedAttempts >= 2,
+            !Platform.isAndroid &&
+            choice.release.version == _failedVersion &&
+            _failedAttempts >= 2,
         onProgress: (got, total) {
           if (total <= 0) return;
           final p = (got / total).clamp(0.0, 1.0);
