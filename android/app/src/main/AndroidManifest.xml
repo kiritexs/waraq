@@ -12,6 +12,11 @@
     <!-- Android 13+. Asked at first run and from Settings, never on a
          cold start before the user knows what the app is. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- In-app updates (app_self_update): install the signed APK from
+         GitHub. Only for the APK Waraq publishes itself; a Google Play build
+         must drop these two (Play forbids an app updating itself). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
     <!-- Downloads run as a foreground service. Without it Android treats
          the process as cached once the activity stops and freezes it, and
          every deadline in the download pipeline expires while frozen —

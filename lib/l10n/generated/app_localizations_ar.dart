@@ -2938,4 +2938,91 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get commonIncrease => 'أكثر';
+
+  @override
+  String get appUpdateTitle => 'تحديثات التطبيق';
+
+  @override
+  String get appUpdateCheckNow => 'البحث عن تحديث';
+
+  @override
+  String get appUpdateChecking => 'جارٍ البحث…';
+
+  @override
+  String get appUpdateUpToDate => 'ورق محدَّث';
+
+  @override
+  String appUpdateAvailable(String version) {
+    return 'يتوفر ورق $version';
+  }
+
+  @override
+  String get appUpdateUpdate => 'تحديث';
+
+  @override
+  String get appUpdateLater => 'لاحقًا';
+
+  @override
+  String get appUpdateSkip => 'تخطَّ هذا الإصدار';
+
+  @override
+  String get appUpdateWhatsNew => 'ما الجديد';
+
+  @override
+  String appUpdateDownloading(int percent) {
+    return 'جارٍ التنزيل… $percent٪';
+  }
+
+  @override
+  String get appUpdateAutoCheck => 'البحث عن التحديثات تلقائيًا';
+
+  @override
+  String get appUpdateAutoCheckSubtitle => 'مرة يوميًا، من GitHub';
+
+  @override
+  String get appUpdateReleases => 'كل الإصدارات';
+
+  @override
+  String get appUpdateProblemOffline =>
+      'تعذّر الوصول إلى GitHub. تحقّق من اتصالك.';
+
+  @override
+  String get appUpdateProblemUnverified =>
+      'لم يطابق الملف المنزَّل توقيعه، فلم يُثبَّت.';
+
+  @override
+  String get appUpdateProblemCantVerify =>
+      'يوجد إصدار أحدث لكن تعذّر التحقق منه، فلا يُعرض.';
+
+  @override
+  String get appUpdateProblemNotInstalled =>
+      'لم يُثبَّت التحديث الأخير. حاول مجددًا، أو نزّله من صفحة الإصدارات.';
+
+  @override
+  String get appUpdateProblemOther => 'لم ينجح التحديث. حاول لاحقًا.';
+
+  @override
+  String get appUpdateProblemOff => 'التحديثات غير مُعدّة في هذه النسخة.';
+
+  @override
+  String get appUpdateNeedsPermission =>
+      'اسمح لورق بتثبيت التطبيقات، ثم اضغط تحديث مرة أخرى.';
+
+  @override
+  String get appUpdateOpenSettings => 'فتح الإعدادات';
+
+  @override
+  String get appUpdateChannel => 'تحديثات التطبيق';
+
+  @override
+  String get appUpdateReadyTitle => 'تحديث ورق جاهز';
+
+  @override
+  String get appUpdateReadyText => 'اضغط للتثبيت';
+
+  @override
+  String get appUpdateUpdatedTitle => 'تم تحديث ورق';
+
+  @override
+  String get appUpdateView => 'عرض';
 }

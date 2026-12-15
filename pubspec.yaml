@@ -74,7 +74,7 @@ dependencies:
   html: ^0.15.5
 
   # ─── Backup (zip / gzip) ─────────────────────────────────────────
-  archive: ^3.6.1
+  archive: ^4.7.1
 
   # ─── Plugin verification (sha256 checksums) ──────────────────────
   crypto: ^3.0.5
@@ -126,6 +126,8 @@ dependencies:
   battery_plus: ^7.1.2
   material_ui: ^1.11.0
   cupertino_ui: ^1.1.6
+  app_self_update: 0.2.1
+  package_info_plus: 10.2.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

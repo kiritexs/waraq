@@ -1,31 +1,34 @@
 ; Windows installer for Waraq, built with Inno Setup 6.
 ;
-; Build the app first, then compile this script from the repo root:
+; Build it with windows\installer\build.ps1 (the release workflow does the
+; same): it builds the app, copies the C++ runtime, and compiles this
+; script. The output lands in build\installer\. The version is read from
+; the built waraq.exe, so it always matches pubspec.yaml.
 ;
-;   flutter build windows --release
-;   ISCC windows\installer\waraq.iss /DAppVersion=0.1.0
+; Installs per user only (no administrator prompt) into
+; %LOCALAPPDATA%\Programs\Waraq: the in-app updater can only replace an
+; install the person owns, so there is no all-users option. Uninstalling
+; removes the program only: the library, downloads and settings live
+; elsewhere (LocalAppData\Waraq and Documents\Waraq) and are left alone.
 ;
-; The output lands in build\installer\. AppVersion defaults to 0.1.0 if
-; it is not passed; keep it in step with `version:` in pubspec.yaml.
-;
-; Installs per user (no administrator prompt) into
-; %LOCALAPPDATA%\Programs\Waraq; the user can still choose an all-users
-; install from the first page. Uninstalling removes the program only: the
-; library, downloads and settings live elsewhere (LocalAppData\Waraq and
-; Documents\Waraq) and are left alone.
+; Updates (app_self_update, the same setup as Tilawa): Waraq downloads the
+; signed setup and runs it silently with /UPDATE, then quits. The setup
+; waits for it to finish quitting (the single-instance mutex in
+; windows\runner\main.cpp), installs, and reopens Waraq — unless
+; /NORELAUNCH says not to.
 ;
 ; The Microsoft C++ runtime DLLs the app needs (msvcp140, vcruntime140,
 ; vcruntime140_1) must be copied into the Release folder before this
 ; runs, as Flutter's Windows deployment guide says — otherwise the app
 ; does not start on a PC without the Visual C++ Redistributable.
 
-#ifndef AppVersion
-  #define AppVersion "0.1.0"
-#endif
-
 #define AppName "Waraq"
 #define AppExe "waraq.exe"
 #define ReleaseDir "..\..\build\windows\x64\runner\Release"
+#define AppVersion GetVersionNumbersString(ReleaseDir + "\" + AppExe)
+; Both must match windows\runner\main.cpp.
+#define AppMutex "Kiritex.Waraq.SingleInstance"
+#define AppUserModelId "Kiritex.Waraq"
 
 [Setup]
 ; Fixed for the life of the app: Windows uses it to find the existing
@@ -36,11 +39,11 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=Kiritex
 AppPublisherURL=https://github.com/kiritexs/waraq
-DefaultDirName={autopf}\{#AppName}
+DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+MinVersion=10.0.17763
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\build\installer
@@ -55,7 +58,10 @@ UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+; A setup run by hand closes a running Waraq; an update waits for it to
+; quit by itself (InitializeSetup) and reopens it ([Run]).
+CloseApplications=force
+RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -72,8 +78,52 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Excludes: "kernel_blob.bin"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+; AppUserModelID matches the one the app sets at start, so Windows names
+; Waraq in its notifications and groups its taskbar button.
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "{#AppUserModelId}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "{#AppUserModelId}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch
+
+[Code]
+function HasSwitch(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then
+      Result := True;
+end;
+
+// /UPDATE: started by Waraq's updater, which quits Waraq; /NORELAUNCH:
+// the update runs while Waraq quits for good, so don't reopen it.
+function ShouldRelaunch: Boolean;
+begin
+  Result := HasSwitch('/UPDATE') and not HasSwitch('/NORELAUNCH');
+end;
+
+// An update waits (up to 60 seconds) for Waraq to finish quitting, so it
+// closes its database itself. A setup run by hand leaves a running Waraq
+// to CloseApplications.
+function InitializeSetup: Boolean;
+var
+  Waited: Integer;
+begin
+  Result := True;
+  if not HasSwitch('/UPDATE') then
+    Exit;
+  Waited := 0;
+  while CheckForMutexes('{#AppMutex}') do
+  begin
+    if Waited >= 120 then
+    begin
+      Result := False;
+      Exit;
+    end;
+    Sleep(500);
+    Waited := Waited + 1;
+  end;
+end;

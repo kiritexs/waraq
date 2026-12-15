@@ -76,4 +76,8 @@ the full text of every package's license and Mihon's notice.
 | `cached_network_image`, `flutter_cache_manager`, `extended_text`, `super_sliver_list`, `file_picker`, `window_manager`, `workmanager`, `cupertino_icons` | MIT |
 | `flutter_qjs` (the [`kiritexs/flutter_qjs`](https://github.com/kiritexs/flutter_qjs) fork) | MIT |
 | `flutter_inappwebview` | Apache-2.0 |
+| `app_self_update`, `steadfast_downloader` (the in-app updater: checking, downloading and installing signed releases) | MPL-2.0 |
+| `cryptography` (the updater: Ed25519 signatures) | Apache-2.0 |
+| `package_info_plus` (the updater: the running version) | BSD-3-Clause |
+| `posix` (used by the updater's downloader) | MIT |
 | `clock` | Apache-2.0 |

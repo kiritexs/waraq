@@ -28,7 +28,8 @@ remembers where you stopped.
 
 Builds for Android and Windows will be on the
 [Releases](https://github.com/kiritexs/waraq/releases) page from the
-first release (v0.1).
+first release (v0.1). After that, Waraq checks for new versions itself
+and installs only releases signed by its author.
 
 To build it yourself you need the Flutter SDK (3.50 or newer):
 

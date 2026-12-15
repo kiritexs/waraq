@@ -45,6 +45,8 @@ import 'core/window/desktop_window.dart';
 import 'l10n/app_localizations_delegates.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'widgets/window_title_bar.dart';
+import 'features/app_update/data/app_update_controller.dart';
+import 'features/app_update/ui/app_update_section.dart';
 
 /// Custom scroll behaviour that lets the mouse drag-scroll lists +
 /// trigger `RefreshIndicator` pull-to-refresh on desktop. Without
@@ -78,6 +80,10 @@ class _NovelAppState extends ConsumerState<NovelApp>
   /// the end of a library update the user started.
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
+  /// Looks for a new version of Waraq hourly while it is open; the check
+  /// itself only runs when switched on and a day has passed.
+  Timer? _appUpdateTimer;
+
   @override
   void initState() {
     super.initState();
@@ -90,6 +96,20 @@ class _NovelAppState extends ConsumerState<NovelApp>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(ref.read(autoBackupServiceProvider).runIfDue());
+      // New versions of Waraq itself (Windows setup, Android APK): did the
+      // last update land, then a check if one is due.
+      if (appUpdateSupported) {
+        unawaited(() async {
+          final updates = ref.read(appUpdateProvider.notifier);
+          await updates.confirmStart();
+          if (mounted) await updates.checkIfDue();
+        }());
+        _appUpdateTimer = Timer.periodic(const Duration(hours: 1), (_) {
+          if (mounted) {
+            unawaited(ref.read(appUpdateProvider.notifier).checkIfDue());
+          }
+        });
+      }
       // Adopt whatever plugins are already installed as trusted. MUST
       // run before the user can reach Browse: without it, turning on
       // plugin-code verification would refuse to run every plugin an
@@ -177,6 +197,18 @@ class _NovelAppState extends ConsumerState<NovelApp>
     });
   }
 
+  void _showAppUpdateOffer(String version) {
+    final messenger = _messengerKey.currentState;
+    final context = _messengerKey.currentContext;
+    if (messenger == null || context == null) return;
+    final t = AppLocalizations.of(context);
+    messenger.showInfoToast(
+      t.appUpdateAvailable(version),
+      actionLabel: t.appUpdateView,
+      onAction: () => unawaited(_router.push<void>('/more/about')),
+    );
+  }
+
   void _showUpdateOutcome(LibraryUpdateOutcome outcome) {
     final messenger = _messengerKey.currentState;
     final context = _messengerKey.currentContext;
@@ -254,6 +286,7 @@ class _NovelAppState extends ConsumerState<NovelApp>
 
   @override
   void dispose() {
+    _appUpdateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _router.dispose();
     super.dispose();
@@ -278,6 +311,13 @@ class _NovelAppState extends ConsumerState<NovelApp>
       final outcome = next.lastOutcome;
       if (outcome == null || !outcome.worthTelling) return;
       _showUpdateOutcome(outcome);
+    });
+    // A new version of Waraq: said once per version, wherever the person is.
+    ref.listen(appUpdateProvider, (previous, next) {
+      final version = next.release?.version;
+      if (!next.offer || version == null) return;
+      if (previous?.release?.version == version) return;
+      _showAppUpdateOffer(version);
     });
     return MaterialApp.router(
       scaffoldMessengerKey: _messengerKey,

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "files": {
+    "windows-x64": {
+      "name": "key-check.txt",
+      "sha256": "31e3a875a7329df252558db63fe1bbf00331344b4a509125b693794819ff422c",
+      "size": 68,
+      "signature": "5apoDX7/ywp5t5dCcKBUpz1706IKzdA6nkTbVHg9lyR9h/3d1JbMw5gf58fykikdmcHd20o5MSTaHVqiD9u+Bg=="
+    }
+  }
+}

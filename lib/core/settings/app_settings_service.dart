@@ -596,6 +596,13 @@ class AppSettingKeys {
   static const String autoUpdateWifiOnly = 'auto_update_wifi_only';
   static const String autoUpdateChargingOnly = 'auto_update_charging_only';
 
+  /// App updates (a new version of Waraq itself, not new chapters):
+  /// whether Waraq looks for one by itself, when it last did (ms since the
+  /// epoch), and a version the person chose to skip.
+  static const String appUpdateAutoCheck = 'app_update_auto_check';
+  static const String appUpdateLastCheck = 'app_update_last_check';
+  static const String appUpdateSkipped = 'app_update_skipped';
+
   /// `SmartUpdateRule.encode` — which novels a library update skips.
   static const String librarySmartUpdate = 'library_update_smart_rules';
 
@@ -761,6 +768,31 @@ class AppSettingsService {
 
   /// Default TRUE: an image is content the author put there, and an app
   /// that hides it by default looks like it is losing chapters.
+  /// Whether Waraq looks for a new version of itself once a day. On by
+  /// default.
+  Future<bool> getAppUpdateAutoCheck() async =>
+      (await get(AppSettingKeys.appUpdateAutoCheck)) != 'false';
+
+  Future<void> setAppUpdateAutoCheck(bool on) =>
+      set(AppSettingKeys.appUpdateAutoCheck, on ? 'true' : 'false');
+
+  Stream<bool> watchAppUpdateAutoCheck() =>
+      watch(AppSettingKeys.appUpdateAutoCheck).map((v) => v != 'false');
+
+  /// When Waraq last looked for a new version (ms since the epoch); 0 never.
+  Future<int> getAppUpdateLastCheck() async =>
+      int.tryParse(await get(AppSettingKeys.appUpdateLastCheck) ?? '') ?? 0;
+
+  Future<void> setAppUpdateLastCheck(int ms) =>
+      set(AppSettingKeys.appUpdateLastCheck, '$ms');
+
+  /// The version the person chose to skip; empty for none.
+  Future<String> getAppUpdateSkipped() async =>
+      await get(AppSettingKeys.appUpdateSkipped) ?? '';
+
+  Future<void> setAppUpdateSkipped(String version) =>
+      set(AppSettingKeys.appUpdateSkipped, version);
+
   Future<bool> getReaderShowImages() async =>
       (await get(AppSettingKeys.readerShowImages)) != 'false';
 

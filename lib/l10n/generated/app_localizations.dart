@@ -4969,6 +4969,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More'**
   String get commonIncrease;
+
+  /// Section on About for new versions of Waraq itself (not new chapters).
+  ///
+  /// In en, this message translates to:
+  /// **'App updates'**
+  String get appUpdateTitle;
+
+  /// Button that looks for a new version of Waraq now.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get appUpdateCheckNow;
+
+  /// While looking for a new version.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get appUpdateChecking;
+
+  /// After a check found nothing newer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waraq is up to date'**
+  String get appUpdateUpToDate;
+
+  /// A newer version was found; {version} like 0.2.0.
+  ///
+  /// In en, this message translates to:
+  /// **'Waraq {version} is available'**
+  String appUpdateAvailable(String version);
+
+  /// Action that downloads and installs the new version.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get appUpdateUpdate;
+
+  /// Hide the offer until the next check.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get appUpdateLater;
+
+  /// Never offer this version again.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this version'**
+  String get appUpdateSkip;
+
+  /// Opens the release page with its notes.
+  ///
+  /// In en, this message translates to:
+  /// **'What’s new'**
+  String get appUpdateWhatsNew;
+
+  /// Download progress; {percent} 0-100.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading… {percent}%'**
+  String appUpdateDownloading(int percent);
+
+  /// Switch: look for a new version once a day.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates automatically'**
+  String get appUpdateAutoCheck;
+
+  /// Under the automatic-check switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day, from GitHub'**
+  String get appUpdateAutoCheckSubtitle;
+
+  /// Opens the list of releases on GitHub.
+  ///
+  /// In en, this message translates to:
+  /// **'All releases'**
+  String get appUpdateReleases;
+
+  /// Check or download failed for lack of a connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reach GitHub. Check your connection.'**
+  String get appUpdateProblemOffline;
+
+  /// Signature, size or checksum check failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The download didn’t match its signature, so it wasn’t installed.'**
+  String get appUpdateProblemUnverified;
+
+  /// A release no trusted key verifies.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer version exists but couldn’t be verified, so it isn’t offered.'**
+  String get appUpdateProblemCantVerify;
+
+  /// An update was started but the app is still the old version.
+  ///
+  /// In en, this message translates to:
+  /// **'The last update didn’t install. Try again, or get it from the releases page.'**
+  String get appUpdateProblemNotInstalled;
+
+  /// Any other failure.
+  ///
+  /// In en, this message translates to:
+  /// **'The update didn’t work. Try again later.'**
+  String get appUpdateProblemOther;
+
+  /// No trusted release key in the build.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates aren’t set up in this build.'**
+  String get appUpdateProblemOff;
+
+  /// Android: the install-unknown-apps permission is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Waraq to install apps, then tap Update again.'**
+  String get appUpdateNeedsPermission;
+
+  /// Opens Android’s install-unknown-apps setting for Waraq.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get appUpdateOpenSettings;
+
+  /// Android notification channel name for update notices.
+  ///
+  /// In en, this message translates to:
+  /// **'App updates'**
+  String get appUpdateChannel;
+
+  /// Android notice when the install box is waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waraq update ready'**
+  String get appUpdateReadyTitle;
+
+  /// Under the ready notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to install'**
+  String get appUpdateReadyText;
+
+  /// Android notice after the update installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Waraq was updated'**
+  String get appUpdateUpdatedTitle;
+
+  /// Toast action that opens About to see the update on offer.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get appUpdateView;
 }
 
 class _AppLocalizationsDelegate

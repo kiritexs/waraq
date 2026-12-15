@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Signed fixtures: their bytes must never change (a signature covers them).
+test/fixtures/release_keys/** -text

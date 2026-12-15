@@ -2900,4 +2900,92 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonIncrease => 'More';
+
+  @override
+  String get appUpdateTitle => 'App updates';
+
+  @override
+  String get appUpdateCheckNow => 'Check for updates';
+
+  @override
+  String get appUpdateChecking => 'Checking…';
+
+  @override
+  String get appUpdateUpToDate => 'Waraq is up to date';
+
+  @override
+  String appUpdateAvailable(String version) {
+    return 'Waraq $version is available';
+  }
+
+  @override
+  String get appUpdateUpdate => 'Update';
+
+  @override
+  String get appUpdateLater => 'Later';
+
+  @override
+  String get appUpdateSkip => 'Skip this version';
+
+  @override
+  String get appUpdateWhatsNew => 'What’s new';
+
+  @override
+  String appUpdateDownloading(int percent) {
+    return 'Downloading… $percent%';
+  }
+
+  @override
+  String get appUpdateAutoCheck => 'Check for updates automatically';
+
+  @override
+  String get appUpdateAutoCheckSubtitle => 'Once a day, from GitHub';
+
+  @override
+  String get appUpdateReleases => 'All releases';
+
+  @override
+  String get appUpdateProblemOffline =>
+      'Couldn’t reach GitHub. Check your connection.';
+
+  @override
+  String get appUpdateProblemUnverified =>
+      'The download didn’t match its signature, so it wasn’t installed.';
+
+  @override
+  String get appUpdateProblemCantVerify =>
+      'A newer version exists but couldn’t be verified, so it isn’t offered.';
+
+  @override
+  String get appUpdateProblemNotInstalled =>
+      'The last update didn’t install. Try again, or get it from the releases page.';
+
+  @override
+  String get appUpdateProblemOther =>
+      'The update didn’t work. Try again later.';
+
+  @override
+  String get appUpdateProblemOff => 'Updates aren’t set up in this build.';
+
+  @override
+  String get appUpdateNeedsPermission =>
+      'Allow Waraq to install apps, then tap Update again.';
+
+  @override
+  String get appUpdateOpenSettings => 'Open settings';
+
+  @override
+  String get appUpdateChannel => 'App updates';
+
+  @override
+  String get appUpdateReadyTitle => 'Waraq update ready';
+
+  @override
+  String get appUpdateReadyText => 'Tap to install';
+
+  @override
+  String get appUpdateUpdatedTitle => 'Waraq was updated';
+
+  @override
+  String get appUpdateView => 'View';
 }

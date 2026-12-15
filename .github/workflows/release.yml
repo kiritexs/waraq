@@ -1,0 +1,123 @@
+# Builds Waraq's Windows installer for a release and attaches it to a draft
+# GitHub Release, which the owner completes on their own PC and publishes
+# by hand (RELEASING.md).
+#
+# Run by hand (Actions > Release > Run workflow):
+#   1. set `version:` in pubspec.yaml (e.g. 0.2.0+2), commit, push;
+#   2. git tag v0.2.0 && git push origin v0.2.0 (pushing builds nothing);
+#   3. Run workflow with that tag.
+# The tag must exist and match pubspec's version, or nothing is built.
+#
+# Then, on the owner's PC: build the Android APKs (tool/build_android.ps1,
+# the keystore never leaves the PC), upload them to the draft, sign the
+# release (`app_self_update:sign sign-github`), and publish. The in-app
+# updater offers a release only on the systems its signed release.json has
+# a file for. No secrets are used here: nothing to sign with on GitHub.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to build (already pushed), e.g. v0.2.0
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # The version the project is developed with (keep in step).
+  FLUTTER_VERSION: 3.50.0
+
+jobs:
+  version:
+    name: Check the tag against pubspec
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - id: v
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::'$TAG' isn't a version tag like v0.2.0"
+            exit 1
+          fi
+          tag="${TAG#v}"
+          pub="$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')"
+          if [ "$tag" != "$pub" ]; then
+            echo "::error::Tag v$tag doesn't match pubspec.yaml version $pub"
+            exit 1
+          fi
+          echo "version=$pub" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    # Pinned: windows-latest moves to new images by itself.
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Analyze and test
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: Build the installer
+        run: powershell -ExecutionPolicy Bypass -File windows\installer\build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          path: build/installer/*.exe
+          if-no-files-found: error
+
+  release:
+    name: Draft the GitHub Release
+    needs: [version, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+      # sha256sum format ("<hex>  <file name>"), for people checking a
+      # download by hand. The updater trusts only release.json, signed on
+      # the owner's PC after this draft (RELEASING.md).
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          ls -l dist
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --verify-tag \
+            --title "Waraq ${{ needs.version.outputs.version }}" \
+            --generate-notes

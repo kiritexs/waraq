@@ -22,6 +22,7 @@ import '../../../widgets/app_info_note.dart';
 import '../../../widgets/app_panel.dart';
 import '../../../widgets/content_width.dart';
 import '../../../widgets/app_toast.dart';
+import '../../app_update/ui/app_update_section.dart';
 
 /// Source-of-truth for what About shows. Keep in lock-step with
 /// pubspec.yaml's `version:` line and the repo `LICENSE` file.
@@ -76,6 +77,14 @@ class AboutScreen extends ConsumerWidget {
                 ],
               ),
             ),
+
+            if (appUpdateSupported) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: AppUpdateSection(),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
 
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),

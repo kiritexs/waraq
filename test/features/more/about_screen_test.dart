@@ -61,10 +61,11 @@ List<String> _captureClipboard() {
 }
 
 void main() {
-  testWidgets('Open-source licenses opens the licence page', (tester) async {
+  testWidgets('Open-source licenses opens the license page', (tester) async {
     await tester.pumpWidget(_wrap(_db()));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Open-source licenses'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open-source licenses'));
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
@@ -95,6 +96,8 @@ void main() {
     await tester.pumpWidget(_wrap(_db()));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('https://github.com/kiritexs/waraq'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('https://github.com/kiritexs/waraq'));
     await tester.pumpAndSettle();
 
@@ -136,6 +139,8 @@ void main() {
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Debug info'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Debug info'));
     await tester.pumpAndSettle();
 
@@ -167,6 +172,8 @@ void main() {
         );
 
     await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Debug info'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Debug info'));
     await tester.pumpAndSettle();

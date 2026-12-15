@@ -8,6 +8,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_qjs
   local_auth_windows
   sqlite3_flutter_libs
+  steadfast_downloader
   url_launcher_windows
 )
 

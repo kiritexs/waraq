@@ -199,11 +199,7 @@ class BackupService {
     final encoded = utf8.encode(jsonEncode(json));
     final archive = Archive()
       ..addFile(ArchiveFile(kBackupEntryName, encoded.length, encoded));
-    final zip = ZipEncoder().encode(archive);
-    if (zip == null) {
-      throw BackupFormatException('Could not encode the backup archive');
-    }
-    return zip;
+    return ZipEncoder().encode(archive);
   }
 
   /// The backup document as a plain JSON map. Split out from

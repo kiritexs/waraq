@@ -3245,5 +3245,119 @@
   "commonIncrease": "More",
   "@commonIncrease": {
     "description": "Tooltip / screen-reader label of a stepper's plus button."
+  },
+  "appUpdateTitle": "App updates",
+  "@appUpdateTitle": {
+    "description": "Section on About for new versions of Waraq itself (not new chapters)."
+  },
+  "appUpdateCheckNow": "Check for updates",
+  "@appUpdateCheckNow": {
+    "description": "Button that looks for a new version of Waraq now."
+  },
+  "appUpdateChecking": "Checking…",
+  "@appUpdateChecking": {
+    "description": "While looking for a new version."
+  },
+  "appUpdateUpToDate": "Waraq is up to date",
+  "@appUpdateUpToDate": {
+    "description": "After a check found nothing newer."
+  },
+  "appUpdateAvailable": "Waraq {version} is available",
+  "@appUpdateAvailable": {
+    "description": "A newer version was found; {version} like 0.2.0.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateUpdate": "Update",
+  "@appUpdateUpdate": {
+    "description": "Action that downloads and installs the new version."
+  },
+  "appUpdateLater": "Later",
+  "@appUpdateLater": {
+    "description": "Hide the offer until the next check."
+  },
+  "appUpdateSkip": "Skip this version",
+  "@appUpdateSkip": {
+    "description": "Never offer this version again."
+  },
+  "appUpdateWhatsNew": "What’s new",
+  "@appUpdateWhatsNew": {
+    "description": "Opens the release page with its notes."
+  },
+  "appUpdateDownloading": "Downloading… {percent}%",
+  "@appUpdateDownloading": {
+    "description": "Download progress; {percent} 0-100.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "appUpdateAutoCheck": "Check for updates automatically",
+  "@appUpdateAutoCheck": {
+    "description": "Switch: look for a new version once a day."
+  },
+  "appUpdateAutoCheckSubtitle": "Once a day, from GitHub",
+  "@appUpdateAutoCheckSubtitle": {
+    "description": "Under the automatic-check switch."
+  },
+  "appUpdateReleases": "All releases",
+  "@appUpdateReleases": {
+    "description": "Opens the list of releases on GitHub."
+  },
+  "appUpdateProblemOffline": "Couldn’t reach GitHub. Check your connection.",
+  "@appUpdateProblemOffline": {
+    "description": "Check or download failed for lack of a connection."
+  },
+  "appUpdateProblemUnverified": "The download didn’t match its signature, so it wasn’t installed.",
+  "@appUpdateProblemUnverified": {
+    "description": "Signature, size or checksum check failed."
+  },
+  "appUpdateProblemCantVerify": "A newer version exists but couldn’t be verified, so it isn’t offered.",
+  "@appUpdateProblemCantVerify": {
+    "description": "A release no trusted key verifies."
+  },
+  "appUpdateProblemNotInstalled": "The last update didn’t install. Try again, or get it from the releases page.",
+  "@appUpdateProblemNotInstalled": {
+    "description": "An update was started but the app is still the old version."
+  },
+  "appUpdateProblemOther": "The update didn’t work. Try again later.",
+  "@appUpdateProblemOther": {
+    "description": "Any other failure."
+  },
+  "appUpdateProblemOff": "Updates aren’t set up in this build.",
+  "@appUpdateProblemOff": {
+    "description": "No trusted release key in the build."
+  },
+  "appUpdateNeedsPermission": "Allow Waraq to install apps, then tap Update again.",
+  "@appUpdateNeedsPermission": {
+    "description": "Android: the install-unknown-apps permission is off."
+  },
+  "appUpdateOpenSettings": "Open settings",
+  "@appUpdateOpenSettings": {
+    "description": "Opens Android’s install-unknown-apps setting for Waraq."
+  },
+  "appUpdateChannel": "App updates",
+  "@appUpdateChannel": {
+    "description": "Android notification channel name for update notices."
+  },
+  "appUpdateReadyTitle": "Waraq update ready",
+  "@appUpdateReadyTitle": {
+    "description": "Android notice when the install box is waiting."
+  },
+  "appUpdateReadyText": "Tap to install",
+  "@appUpdateReadyText": {
+    "description": "Under the ready notice."
+  },
+  "appUpdateUpdatedTitle": "Waraq was updated",
+  "@appUpdateUpdatedTitle": {
+    "description": "Android notice after the update installed."
+  },
+  "appUpdateView": "View",
+  "@appUpdateView": {
+    "description": "Toast action that opens About to see the update on offer."
   }
 }

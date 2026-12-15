@@ -25,6 +25,11 @@ Waraq connects only to:
   their own privacy policies apply.
 - **Google Fonts**, once, to download the app's fonts (Inter and Lora).
   Google sees your IP address for that download.
+- **GitHub**, to look for a new version of Waraq (once a day if
+  "Check for updates automatically" is on, and when you tap Check for
+  updates), and to download it when you choose Update. GitHub sees your
+  IP address for these requests. Waraq installs only releases signed by
+  its author.
 
 When you open a site in the in-app browser, for example to pass a
 Cloudflare check, it uses your system's web view (Android System WebView,
