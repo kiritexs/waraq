@@ -27,9 +27,7 @@ import 'package:novel/features/downloads/data/chapter_store.dart';
 import 'package:novel/features/downloads/data/local_chapter_store.dart';
 
 class _FakePlugins implements PluginService {
-  _FakePlugins({this.chapter, this.throwError});
-
-  final Map<String, dynamic>? chapter;
+  _FakePlugins({this.throwError});
   final Object? throwError;
 
   @override
@@ -38,10 +36,9 @@ class _FakePlugins implements PluginService {
     String chapterUrl,
   ) async {
     if (throwError != null) throw throwError!;
-    return chapter ??
-        const {
-          'paragraphs': <String>['hello'],
-        };
+    return const {
+      'paragraphs': <String>['hello'],
+    };
   }
 
   @override
@@ -1085,7 +1082,7 @@ void main() {
         // hash of the novel URL + hash of the chapter URL), so the two
         // devices agree without sharing any database ids.
         final (:db, :svc, :tmp) = _make();
-        final seeded = await _seed(db, chapterCount: 3);
+        await _seed(db, chapterCount: 3);
 
         // Write the files as the OTHER phone would have — same source and
         // URLs, but a different local title, and no download rows here.

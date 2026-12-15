@@ -25,7 +25,6 @@ import 'package:novel/core/settings/app_settings_service.dart';
 import 'package:novel/features/backup/data/auto_backup_service.dart';
 import 'package:novel/features/backup/data/backup_service.dart';
 import 'package:novel/features/downloads/data/local_chapter_store.dart';
-import 'package:novel/features/downloads/data/chapter_store.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

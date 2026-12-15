@@ -272,7 +272,8 @@ class SafChapterStore implements ChapterStore {
     try {
       final dir = await _util.child(root, [dirName]);
       if (dir == null) return const [];
-      return listIn(dir.uri);
+      // Awaited here, so a failure lands in the catch below.
+      return await listIn(dir.uri);
     } catch (e) {
       log.w('[chapters/saf] listRoot failed: $e');
       return const [];
