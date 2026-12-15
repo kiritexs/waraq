@@ -8,7 +8,7 @@ plugins {
 }
 
 // The release key, from android/key.properties (git-ignored, written by
-// the owner — RELEASING.md, "Android signing"). Never in the repository.
+// the owner — docs/RELEASING.md, "Android signing"). Never in the repository.
 // Without it a release build falls back to the debug key so `flutter run
 // --release` still works, but tool/build_android.ps1 refuses to make a
 // release APK: an APK signed with another key can't update an installed
@@ -37,6 +37,11 @@ android {
 
     defaultConfig {
         applicationId = "app.waraq.reader"
+        // Update tests only (docs/RELEASING.md, "Testing an update"): a separate
+        // app beside the real Waraq, so a test never touches its data.
+        if (System.getenv("WARAQ_UPDATE_TEST") == "1") {
+            applicationIdSuffix = ".updatetest"
+        }
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -62,7 +67,7 @@ android {
                 logger.warn(
                     "Waraq: android/key.properties not found — this release " +
                         "build is signed with the DEBUG key and can't update " +
-                        "an installed Waraq. See RELEASING.md.",
+                        "an installed Waraq. See docs/RELEASING.md.",
                 )
                 signingConfigs.getByName("debug")
             }

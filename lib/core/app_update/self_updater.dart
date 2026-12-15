@@ -208,6 +208,9 @@ class SelfUpdater {
   /// support folder (taken away here).
   Future<bool> takeTestTrigger() async {
     if (updateTestServer.isEmpty) return false;
+    // Or the build itself asks (Android: a release app's folder can't be
+    // reached from outside to leave the file).
+    if (const bool.fromEnvironment('WARAQ_UPDATE_TEST_NOW')) return true;
     try {
       final dir = await getApplicationSupportDirectory();
       final trigger = File(p.join(dir.path, 'update-test-now'));
@@ -222,7 +225,7 @@ class SelfUpdater {
   void _log(String message) {
     log.i('[app-update] $message');
     if (updateTestServer.isEmpty) return;
-    // Test builds only: a log the update test reads (RELEASING.md).
+    // Test builds only: a log the update test reads (docs/RELEASING.md).
     final line = '${DateTime.now().toIso8601String()} $message\n';
     _logWrites = _logWrites.then((_) => _logToFile(line));
   }
