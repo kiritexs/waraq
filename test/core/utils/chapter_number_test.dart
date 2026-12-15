@@ -2,160 +2,139 @@
 // SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
 // License: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
-// Chapter-number recognition.
-//
-// Cases are taken from Mihon's own `ChapterRecognitionTest` (the port
-// source), plus a few shaped like the web-novel titles our plugins
-// actually see. Keeping upstream's cases verbatim is the point: they
-// encode years of real scanlation/web-novel title formats, and they are
-// how we'd notice a divergence if the port drifts.
+// Reading chapter numbers out of chapter titles, as web-novel sources
+// write them — English and Arabic.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel/core/utils/chapter_number.dart';
 
+double n(String name, {String novel = 'Some Novel', double? known}) =>
+    parseChapterNumber(novel, name, known: known);
+
 void main() {
-  double n(String title, String chapter, {double? known}) =>
-      parseChapterNumber(title, chapter, known: known);
-
-  group('a number the plugin already reported wins', () {
-    test('is returned untouched', () {
-      expect(n('Novel', 'Chapter 5', known: 99.0), 99.0);
+  group('a number the source reported', () {
+    test('is used as it is', () {
+      expect(n('Chapter 9', known: 4), 4);
+      expect(n('Prologue', known: 0), 0);
     });
 
-    test('-2 is a real value upstream treats as known', () {
-      expect(n('Novel', 'Chapter 5', known: -2.0), -2.0);
-    });
-
-    test('-1 means unknown, so the name is parsed instead', () {
-      expect(n('Novel', 'Chapter 5', known: -1.0), 5.0);
+    test('a negative one means "none": the title is read instead', () {
+      expect(n('Chapter 9', known: -1), 9);
     });
   });
 
-  group('basic extraction', () {
-    test('plain trailing number', () {
-      expect(n('Bleach', 'Bleach 567: Down With Snowwhite'), 567.0);
+  group('English titles', () {
+    test('the number after the chapter word', () {
+      expect(n('Chapter 14'), 14);
+      expect(n('Chapter 14: The Gate Opens'), 14);
+      expect(n('Ch. 7 - Rain'), 7);
+      expect(n('ch7'), 7);
+      expect(n('Episode 31'), 31);
+      expect(n('#205 The Duel'), 205);
     });
 
-    test('Ch. prefix wins over an earlier volume number', () {
+    test('a volume, season or arc number never wins', () {
+      expect(n('Vol. 2 Chapter 14'), 14);
+      expect(n('Volume 3 - Ch. 1'), 1);
+      expect(n('Season 2 Episode 5'), 5);
+      expect(n('Book 4, Chapter 22'), 22);
+      expect(n('Arc 3: 118 The Siege'), 118);
+    });
+
+    test('a version number never wins', () {
+      expect(n('v2 Chapter 10'), 10);
+      expect(n('(version 3) Chapter 6'), 6);
+    });
+
+    test('with no chapter word, the first free number', () {
+      expect(n('118 - The Siege'), 118);
+      expect(n('The Siege 118'), 118);
+    });
+
+    test('decimals, letters and parts make sub-chapters', () {
+      expect(n('Chapter 12.5'), 12.5);
+      expect(n('Chapter 12a'), 12.1);
+      expect(n('Chapter 12b'), 12.2);
+      expect(n('Chapter 12 Part 2'), 12.2);
+      expect(n('Chapter 12 (Part III)'), 12.3);
+    });
+
+    test('an ordinal suffix is not a sub-chapter', () {
+      expect(n('The 12th Chapter'), 12);
+    });
+
+    test('extras and side stories sort right after their chapter', () {
+      expect(n('Chapter 12 Extra'), 12.99);
+      expect(n('Chapter 40 - Side Story'), 40.99);
+      expect(n('Chapter 3 special'), 3.99);
+    });
+
+    test("the novel's own title is never read as the chapter", () {
+      expect(n('Reborn 1000 Times - Chapter 4', novel: 'Reborn 1000 Times'), 4);
+      expect(n('Level 99 Hero 15', novel: 'Level 99 Hero'), 15);
+    });
+  });
+
+  group('Arabic titles', () {
+    test('al-fasl and al-halqa, with Western or Arabic-Indic digits', () {
+      expect(n('\u0627\u0644\u0641\u0635\u0644 12'), 12);
       expect(
         n(
-          'Mokushiroku Alice',
-          'Mokushiroku Alice Vol.1 Ch. 4: Misrepresentation',
+          '\u0627\u0644\u0641\u0635\u0644 \u0661\u0662 - \u0627\u0644\u0628\u062F\u0627\u064A\u0629',
         ),
-        4.0,
+        12,
       );
+      expect(n('\u0641\u0635\u0644 \u0663\u0664'), 34);
+      expect(n('\u0627\u0644\u062D\u0644\u0642\u0629 7'), 7);
     });
 
-    test('volume / version / season noise is discarded', () {
+    test('a volume (al-mujallad / al-juz\') never wins', () {
       expect(
-        n('Prison School', 'Prison School 12 v.1 vol004 version1243'),
-        12.0,
+        n(
+          '\u0627\u0644\u0645\u062C\u0644\u062F 2 \u0627\u0644\u0641\u0635\u0644 15',
+        ),
+        15,
+      );
+      expect(
+        n(
+          '\u0627\u0644\u062C\u0632\u0621 \u0663 - \u0627\u0644\u0641\u0635\u0644 \u0664',
+        ),
+        4,
       );
     });
 
-    test('the series name is removed before looking for digits', () {
-      // Without stripping the title, "1000" would win.
-      expect(n('Reborn 1000 Times', 'Reborn 1000 Times - Chapter 4'), 4.0);
+    test('decimals with either separator', () {
+      expect(n('\u0627\u0644\u0641\u0635\u0644 12.5'), 12.5);
+      expect(
+        n('\u0627\u0644\u0641\u0635\u0644 \u0661\u0662\u066B\u0665'),
+        12.5,
+      );
     });
 
-    test('decimal chapters survive', () {
-      expect(n('Novel', 'Chapter 12.5'), 12.5);
+    test('a side chapter sorts after its chapter', () {
+      expect(
+        n('\u0627\u0644\u0641\u0635\u0644 20 - \u062C\u0627\u0646\u0628\u064A'),
+        20.99,
+      );
     });
 
-    test('comma and hyphen act as decimal separators', () {
-      expect(n('Novel', 'Chapter 12,5'), 12.5);
-      expect(n('Novel', 'Chapter 12-5'), 12.5);
-    });
-  });
-
-  group('named side-chapters sort under the next whole chapter', () {
-    test('extra / omake / special have a fixed relative order', () {
-      final extra = n('Novel', 'Chapter 12 extra');
-      final omake = n('Novel', 'Chapter 12 omake');
-      final special = n('Novel', 'Chapter 12 special');
-
-      expect(extra, closeTo(12.99, 1e-9));
-      expect(omake, closeTo(12.98, 1e-9));
-      expect(special, closeTo(12.97, 1e-9));
-
-      // All three land after chapter 12 and before chapter 13 — which is
-      // the whole reason for the fractional encoding.
-      for (final v in [extra, omake, special]) {
-        expect(v, greaterThan(12.0));
-        expect(v, lessThan(13.0));
-      }
-      expect(special, lessThan(omake));
-      expect(omake, lessThan(extra));
-    });
-
-    test('a single alpha suffix maps a..i to .1..9', () {
-      expect(n('Novel', 'Chapter 12a'), closeTo(12.1, 1e-9));
-      expect(n('Novel', 'Chapter 12b'), closeTo(12.2, 1e-9));
-      expect(n('Novel', 'Chapter 12i'), closeTo(12.9, 1e-9));
-    });
-
-    test('a suffix past i would overflow, so it contributes nothing', () {
-      expect(n('Novel', 'Chapter 12j'), 12.0);
-      expect(n('Novel', 'Chapter 12z'), 12.0);
+    test('a Persian-digit title reads too', () {
+      expect(n('\u0641\u0635\u0644 \u06F2\u06F8'), 28);
     });
   });
 
-  group('no number available', () {
-    test('returns the unknown sentinel, not zero', () {
-      // Distinguishable from a real chapter zero — which is the reason
-      // the sentinel is negative rather than 0.
-      expect(n('Novel', 'Prologue'), kUnknownChapterNumber);
-      expect(n('Novel', 'Epilogue'), kUnknownChapterNumber);
-      expect(n('Novel', ''), kUnknownChapterNumber);
-      expect(n('Novel', 'Chapter 0'), 0.0);
+  group('no number', () {
+    test('a title with no digits at all', () {
+      expect(n('Prologue'), kUnknownChapterNumber);
+      expect(
+        n('\u0627\u0644\u0641\u0635\u0644 \u0627\u0644\u0623\u0648\u0644'),
+        kUnknownChapterNumber,
+      );
+      expect(n(''), kUnknownChapterNumber);
     });
 
-    test('an empty title does not break the strip step', () {
-      expect(n('', 'Chapter 7'), 7.0);
-    });
-  });
-
-  group('deviations from upstream (pinned deliberately)', () {
-    // Upstream returns 2.0 for all three of these — its volume-stripper
-    // allows only ONE separator character, and its chapter marker is the
-    // literal "ch." Both are common in web-novel titles, so both were
-    // widened. If a future sync with Mihon reverts either, these fail.
-    test('a spelled-out marker after a spaced volume', () {
-      expect(n('Novel', 'Vol. 2 Chapter 15.5'), 15.5);
-      expect(n('Novel', 'Volume 2 Chapter 15'), 15.0);
-      expect(n('Novel', 'Season 2 Episode 15'), 15.0);
-    });
-
-    test('upstream forms still resolve the same way', () {
-      expect(n('Novel', 'Vol.1 Ch. 4'), 4.0);
-      expect(n('Novel', 'v.1 vol004 12'), 12.0);
-    });
-
-    test('the widened marker does not fire without digits', () {
-      // "Epilogue" starts with a word-boundary "ep" — it must not be
-      // read as episode-something.
-      expect(n('Novel', 'Epilogue'), kUnknownChapterNumber);
-      expect(n('Novel', 'Character sheet'), kUnknownChapterNumber);
-    });
-  });
-
-  group('shapes our own sources produce', () {
-    test('Arabic chapter titles with Western digits', () {
-      expect(n('رواية', 'الفصل 42'), 42.0);
-    });
-
-    test('a title that is only a number', () {
-      expect(n('Novel', '88'), 88.0);
-    });
-
-    test('leading zeroes are not treated as octal or lost', () {
-      expect(n('Novel', 'Chapter 007'), 7.0);
-    });
-
-    test('parsing is stable across repeated calls', () {
-      for (var i = 0; i < 3; i++) {
-        expect(n('Novel', 'Vol. 2 Chapter 15.5'), 15.5);
-      }
+    test('only a volume number', () {
+      expect(n('Volume 2 Afterword'), kUnknownChapterNumber);
     });
   });
 }

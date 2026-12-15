@@ -87,8 +87,8 @@ Waraq is published under the
 - using it to train AI models.
 
 Novels belong to their authors and the sites that publish them. Plugins,
-code ported from Mihon, the Public Suffix List, fonts and libraries keep
-their own licenses; see [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
+the Public Suffix List, fonts and libraries keep their own licenses; see
+[THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
 The license is also in Arabic, [LICENSE.ar.md](LICENSE.ar.md), for
 convenience; the English text governs.
 

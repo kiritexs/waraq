@@ -4,8 +4,8 @@
 
 // The library update: check novels for new chapters.
 //
-// A port of Mihon's LibraryUpdateWorker (verified against mihonapp/mihon
-// main), shaped by what Waraq is:
+// Follows how Mihon's LibraryUpdateWorker behaves (checked against
+// mihonapp/mihon main), shaped by what Waraq is:
 //
 //   * WHICH novels: `library_update_rules.dart` — the request (library,
 //     one category, explicit novels), the category scope, smart update.

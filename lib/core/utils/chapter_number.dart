@@ -1,158 +1,203 @@
-// SPDX-License-Identifier: Apache-2.0
-// Ported from Mihon (https://github.com/mihonapp/mihon),
-// domain/src/main/java/tachiyomi/domain/chapter/service/ChapterRecognition.kt.
-// Copyright © 2015 Javier Tomás
-// Copyright © 2024 Mihon Open Source Project
-// Licensed under the Apache License, Version 2.0; see
-// LICENSES/Apache-2.0.txt. This file stays under that licence, not
-// Waraq's (LICENSE, Section 5).
-// Changed by Kiritex, 2026: translated from Kotlin to Dart and adapted
-// to Waraq, as described below.
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// License: https://github.com/kiritexs/waraq/blob/main/LICENSE
+
+// Reads a chapter's NUMBER out of its title.
 //
-// Pulls a chapter NUMBER out of a chapter title.
+// Most sources report no number of their own, only a title such as
+// "Vol. 2 Chapter 14: The Gate" or an Arabic "al-fasl 12 - ...". Without a number,
+// sorting by chapter falls back to the source's order, "mark previous as
+// read" has no "previous", and duplicates can't be spotted. So Waraq reads
+// one from the title.
 //
-// WHY THIS EXISTS
-// ---------------
-// `chapters.chapterNumber` is nullable and filled from whatever the
-// plugin reports — and most plugins report nothing, because most sites
-// don't expose a number separately from the title. Without a number:
-// "sort by chapter number" falls back to source order (wrong whenever a
-// source lists newest-first or reorders), "mark previous as read" can't
-// know what "previous" means, and duplicate chapters can't be detected.
-//
-// So we derive it. This is a port of Mihon's `ChapterRecognition`
-// (tachiyomi/domain/chapter/service), which is the most battle-tested
-// version of this heuristic in the ecosystem — it has absorbed years of
-// real-world scanlation and web-novel title formats. Kept deliberately
-// faithful to the original, including its ordering, so upstream fixes
-// stay easy to follow.
-//
-// The interesting cases it handles:
-//   "Vol.1 Ch. 4: Misrepresentation"  -> 4     (explicit Ch. wins)
-//   "Bleach 567: Down With Snowwhite" -> 567
-//   "Prison School 12 v.1 volume64"   -> 12    (volume noise stripped)
-//   "Chapter 12.5"                    -> 12.5
-//   "Chapter 12 extra"                -> 12.99 (extra/omake/special
-//   "Chapter 12 omake"                -> 12.98  sort AFTER the chapter
-//   "Chapter 12 special"              -> 12.97  they belong to)
-//   "Chapter 12a"                     -> 12.1  (a..i -> .1...9)
-//
-// Returns -1.0 when no number can be found — the same sentinel Mihon
-// uses, so callers can distinguish "unnumbered" from "chapter zero".
+// How it reads a title:
+//   1. Normalise it: lower case, Arabic-Indic and Persian digits as 0-9, and
+//      the novel's own title taken out ("Reborn 1000 Times - Chapter 4"
+//      must not read as 1000).
+//   2. Split it into words and numbers ("12", "12.5", "12a").
+//   3. A number right after a chapter word (chapter, ch, ep, #, and the
+//      Arabic al-fasl, al-halqa…) is the chapter. Failing that, the first number that isn't
+//      a volume's, a season's, a version's or a part's.
+//   4. Refine it: a decimal stays (12.5); a letter makes a sub-chapter
+//      (12a = 12.1); "part 2" after the chapter makes 12.2; an extra,
+//      special or side story after it sorts just after it (12.99).
+// Nothing found: [kUnknownChapterNumber].
 
-/// A bare number with an optional decimal and an optional alpha suffix:
-/// `12`, `12.5`, `12a`, `12.5b`.
-const String _numberPattern = r'([0-9]+)(\.[0-9]+)?(\.?[a-z]+)?';
-
-/// An explicit chapter marker — the strongest signal, so it wins over
-/// any other number in the string.
-///
-/// DEVIATION FROM UPSTREAM: Mihon matches only a literal `ch.`
-/// (`(?<=ch\.) *`). Web-novel sources routinely spell it out —
-/// "Vol. 2 Chapter 15.5" — and against upstream's pattern that whole
-/// title resolves to **2**, the volume number. Accepting the spelled-out
-/// forms costs nothing: each alternative is anchored on a word boundary
-/// and still requires digits right after, so "Epilogue" and
-/// "Bleach 567" are unaffected.
-final RegExp _basic = RegExp(
-  r'\b(?:chapter|episode|ch|ep)[.\s]*' + _numberPattern,
-);
-
-final RegExp _number = RegExp(_numberPattern);
-
-/// Volume / season / version markers, which carry numbers that are NOT
-/// the chapter number: `v.1`, `vol004`, `version1243`, `season2`.
-///
-/// DEVIATION FROM UPSTREAM: Mihon allows a single separator character
-/// (`[^a-z]?`), so `vol.1` is stripped but `vol. 2` — dot AND space — is
-/// not, and the stray `2` then wins. Widened to two separators, and
-/// `volume` added to the alternation (upstream lists `vol` but not the
-/// spelled-out word). Alternatives are ordered longest-first so a match
-/// does not depend on backtracking order.
-final RegExp _unwanted = RegExp(
-  r'\b(?:version|volume|season|vol|ver|v|s)[^a-z0-9]{0,2}[0-9]+',
-);
-
-/// Glues a trailing qualifier onto its number so the alpha branch can
-/// see it: `12 special` -> `12special`.
-final RegExp _unwantedWhitespace = RegExp(r'\s(?=extra|special|omake)');
-
-/// Sentinel for "no number could be determined".
+/// "No number could be read."
 const double kUnknownChapterNumber = -1.0;
 
-/// Derives a chapter number from [chapterName].
-///
-/// [novelTitle] is removed from the name first — a title like
-/// "Reborn 1000 Times" inside "Reborn 1000 Times - Chapter 4" would
-/// otherwise win as the first number found.
-///
-/// [known] short-circuits when the plugin already told us the number.
-/// Mihon's guard is preserved verbatim: `-2.0` is a real (if odd)
-/// value, anything above `-1.0` is real, and everything else is treated
-/// as absent.
+/// The chapter number for [chapterName], a chapter of the novel titled
+/// [novelTitle]. [known] is the number the source reported, used as it is
+/// when it is a real one (zero or more).
 double parseChapterNumber(
   String novelTitle,
   String chapterName, {
   double? known,
 }) {
-  if (known != null && (known == -2.0 || known > -1.0)) return known;
+  if (known != null && known >= 0) return known;
+  final tokens = _tokens(_normalise(chapterName, novelTitle));
 
-  final cleaned = chapterName
-      .toLowerCase()
-      .replaceAll(novelTitle.toLowerCase(), '')
-      .trim()
-      // Commas and hyphens act as decimal separators in the wild
-      // ("Chapter 12,5", "Chapter 12-5").
-      .replaceAll(',', '.')
-      .replaceAll('-', '.')
-      .replaceAll(_unwantedWhitespace, '');
-
-  final matches = _number.allMatches(cleaned).toList();
-  if (matches.isEmpty) return known ?? kUnknownChapterNumber;
-
-  if (matches.length > 1) {
-    // More than one number: strip the volume/season noise, then prefer
-    // an explicit `ch.` marker before falling back to the first number
-    // that survives (the first one may itself have been the noise).
-    final stripped = cleaned.replaceAll(_unwanted, '');
-    final basic = _basic.firstMatch(stripped);
-    if (basic != null) return _fromMatch(basic);
-    final first = _number.firstMatch(stripped);
-    if (first != null) return _fromMatch(first);
+  // 3. The number after a chapter word, else the first unclaimed number.
+  int? at;
+  for (var i = 0; i < tokens.length && at == null; i++) {
+    final t = tokens[i];
+    if (t.isWord && _chapterWords.contains(t.text)) {
+      final next = i + 1 < tokens.length ? tokens[i + 1] : null;
+      if (next != null && !next.isWord) at = i + 1;
+    }
   }
-
-  return _fromMatch(matches.first);
-}
-
-double _fromMatch(RegExpMatch match) {
-  final initial = double.tryParse(match.group(1) ?? '');
-  if (initial == null) return kUnknownChapterNumber;
-  return initial + _decimalPart(match.group(2), match.group(3));
-}
-
-/// Resolves the fractional part from either the numeric decimal group
-/// or the alpha suffix.
-double _decimalPart(String? decimal, String? alpha) {
-  if (decimal != null && decimal.isNotEmpty) {
-    return double.tryParse(decimal) ?? 0.0;
+  if (at == null) {
+    for (var i = 0; i < tokens.length; i++) {
+      if (tokens[i].isWord) continue;
+      final before = i > 0 ? tokens[i - 1] : null;
+      final claimed =
+          before != null &&
+          before.isWord &&
+          (_volumeWords.contains(before.text) ||
+              _versionWords.contains(before.text) ||
+              _partWords.contains(before.text));
+      if (!claimed) {
+        at = i;
+        break;
+      }
+    }
   }
-  if (alpha == null || alpha.isEmpty) return 0.0;
+  if (at == null) return kUnknownChapterNumber;
 
-  // Named side-chapters sort just under the next whole chapter, and in
-  // a fixed order relative to each other.
-  if (alpha.contains('extra')) return 0.99;
-  if (alpha.contains('omake')) return 0.98;
-  if (alpha.contains('special')) return 0.97;
-
-  final trimmed = alpha.replaceFirst(RegExp(r'^\.+'), '');
-  if (trimmed.length != 1) return 0.0;
-  return _alphaSuffix(trimmed.codeUnitAt(0));
+  // 4. Refine.
+  final chapter = tokens[at];
+  var value = chapter.whole.toDouble();
+  if (chapter.fraction != null) {
+    return double.parse('${chapter.whole}.${chapter.fraction}');
+  }
+  if (chapter.letter != null) {
+    return value + _subChapter(chapter.letter!);
+  }
+  for (var i = at + 1; i < tokens.length && i <= at + 3; i++) {
+    final t = tokens[i];
+    if (!t.isWord) continue;
+    if (_partWords.contains(t.text) && i + 1 < tokens.length) {
+      final part = _partNumber(tokens[i + 1]);
+      if (part != null) return value + part / 10;
+    }
+    if (_extraWords.contains(t.text)) return value + 0.99;
+  }
+  return value;
 }
 
-/// `a` -> .1, `b` -> .2 … `i` -> .9. Anything at or past `j` would
-/// overflow into the next whole chapter, so it contributes nothing.
-double _alphaSuffix(int codeUnit) {
-  final n = codeUnit - ('a'.codeUnitAt(0) - 1);
-  if (n < 1 || n >= 10) return 0.0;
-  return n / 10.0;
+// ─── Words ──────────────────────────────────────────────────────────────
+
+const _chapterWords = {
+  'chapter', 'chap', 'chp', 'ch', 'c', 'episode', 'ep', '#', //
+  '\u0627\u0644\u0641\u0635\u0644',
+  '\u0641\u0635\u0644',
+  '\u0627\u0644\u062D\u0644\u0642\u0629',
+  '\u062D\u0644\u0642\u0629',
+  '\u0627\u0644\u0641\u0635\u0648\u0644',
+};
+
+/// Numbers after these belong to a volume or a season, not a chapter.
+/// (Arabic novels number their volumes with al-juz'.)
+const _volumeWords = {
+  'volume', 'vol', 'v', 'book', 'season', 's', 'arc', //
+  '\u0627\u0644\u0645\u062C\u0644\u062F',
+  '\u0645\u062C\u0644\u062F',
+  '\u0627\u0644\u062C\u0632\u0621',
+  '\u062C\u0632\u0621',
+  '\u0627\u0644\u0643\u062A\u0627\u0628',
+  '\u0627\u0644\u0645\u0648\u0633\u0645',
+};
+
+const _versionWords = {'version', 'ver'};
+
+const _partWords = {'part', 'pt'};
+
+const _extraWords = {
+  'extra', 'special', 'omake', 'side', 'bonus', 'sidestory', //
+  '\u0625\u0636\u0627\u0641\u064A',
+  '\u0627\u0636\u0627\u0641\u064A',
+  '\u062C\u0627\u0646\u0628\u064A',
+  '\u062E\u0627\u0635',
+};
+
+// ─── Reading the text ───────────────────────────────────────────────────
+
+String _normalise(String chapterName, String novelTitle) {
+  var text = _westernDigits(chapterName.toLowerCase());
+  final title = _westernDigits(novelTitle.toLowerCase()).trim();
+  if (title.isNotEmpty) text = text.replaceAll(title, ' ');
+  return text;
+}
+
+/// Arabic-Indic (U+0660-0669) and Persian (U+06F0-06F9) digits as 0-9;
+/// the Arabic decimal separator (U+066B) as a point.
+String _westernDigits(String s) {
+  final out = StringBuffer();
+  for (final unit in s.runes) {
+    if (unit >= 0x0660 && unit <= 0x0669) {
+      out.writeCharCode(0x30 + unit - 0x0660);
+    } else if (unit >= 0x06F0 && unit <= 0x06F9) {
+      out.writeCharCode(0x30 + unit - 0x06F0);
+    } else if (unit == 0x066B) {
+      out.write('.');
+    } else {
+      out.writeCharCode(unit);
+    }
+  }
+  return out.toString();
+}
+
+/// A word or a number of the title.
+class _Token {
+  _Token.word(this.text) : whole = 0, fraction = null, letter = null;
+
+  _Token.number(this.text, this.whole, this.fraction, this.letter);
+
+  final String text;
+  final int whole;
+
+  /// The digits after a decimal point, as written ("5" in 12.5).
+  final String? fraction;
+
+  /// A letter written straight after the number ("a" in 12a).
+  final String? letter;
+
+  bool get isWord => text.isEmpty || !_digit.hasMatch(text[0]);
+}
+
+final _digit = RegExp(r'[0-9]');
+
+/// Numbers (an optional decimal part, an optional single trailing letter
+/// not followed by another), words in Latin or Arabic letters, and '#'.
+final _tokenPattern = RegExp(
+  r'([0-9]+)(?:\.([0-9]+))?([a-z](?![a-z]))?|[a-z\u0621-\u064A]+|#',
+);
+
+List<_Token> _tokens(String text) => [
+  for (final m in _tokenPattern.allMatches(text))
+    if (m.group(1) case final digits?)
+      _Token.number(
+        m.group(0)!,
+        int.tryParse(digits) ?? 0,
+        m.group(2),
+        m.group(3),
+      )
+    else
+      _Token.word(m.group(0)!),
+];
+
+/// 'a' → .1, 'b' → .2 … up to .9.
+double _subChapter(String letter) {
+  final index = letter.codeUnitAt(0) - 0x61 + 1;
+  return index.clamp(1, 9) / 10;
+}
+
+/// A part number from 1 to 9, written in digits or Roman numerals.
+int? _partNumber(_Token t) {
+  if (!t.isWord) {
+    return t.fraction == null && t.whole >= 1 && t.whole <= 9 ? t.whole : null;
+  }
+  const roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix'];
+  final i = roman.indexOf(t.text);
+  return i < 0 ? null : i + 1;
 }

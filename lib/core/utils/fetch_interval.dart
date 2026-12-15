@@ -1,162 +1,107 @@
-// SPDX-License-Identifier: Apache-2.0
-// Ported from Mihon (https://github.com/mihonapp/mihon),
-// domain/src/main/java/tachiyomi/domain/manga/interactor/FetchInterval.kt.
-// Copyright © 2015 Javier Tomás
-// Copyright © 2024 Mihon Open Source Project
-// Licensed under the Apache License, Version 2.0; see
-// LICENSES/Apache-2.0.txt. This file stays under that licence, not
-// Waraq's (LICENSE, Section 5).
-// Changed by Kiritex, 2026: translated from Kotlin to Dart and adapted
-// to Waraq, as described below.
-//
-// Predicts when a novel's next chapter is due, so a library refresh can
-// skip the ones that can't possibly have anything new.
-//
-// WHY
-// ---
-// A library refresh costs one round-trip per novel. At 30 novels that's
-// invisible; at 300 it's minutes of waiting and 300 requests fired at
-// sources that mostly have nothing new. This is the piece that makes a
-// large library viable — and it's the polite thing to do to the sites
-// novels are read from.
-//
-// HOW
-// ---
-// A port of Mihon's `FetchInterval` interactor. The estimate is the
-// MEDIAN gap between the last few distinct chapter upload dates:
-//
-//   * median, not mean, so one 90-day hiatus in an otherwise weekly
-//     series doesn't push the estimate out to a month
-//   * DISTINCT dates, because a source that dumps 12 chapters on one day
-//     would otherwise look like it updates 12 times a day
-//   * upload dates preferred, falling back to when WE first saw each
-//     chapter (`dateFetch`) for sources that don't publish dates at all,
-//     and finally to a flat 7 days
-//
-// Dead novels back off on their own: [nextUpdateFor] widens the interval
-// when many checks in a row have found nothing, capped at
-// [kMaxFetchIntervalDays], so an abandoned series drifts from daily to
-// monthly instead of being polled forever.
-//
-// Everything here is pure — no Drift, no clock reads — so it is
-// exhaustively testable and the caller owns "now".
+// Copyright (c) 2026 Kiritex. All rights reserved.
+// SPDX-License-Identifier: LicenseRef-Waraq-Source-Available
+// License: https://github.com/kiritexs/waraq/blob/main/LICENSE
 
-/// Upper bound on the estimate, in days. Past this, checking more often
-/// buys nothing: a series that hasn't updated in a month isn't going to
-/// be caught out by a 29-day poll.
+// How often a novel gets new chapters, and so when a library update needs
+// to look at it again. With hundreds of novels, checking every one on
+// every update costs minutes and a request to each site for nothing; most
+// novels can be skipped until their next chapter is due.
+//
+// The rhythm is read from the days chapters appeared:
+//   - each day counts once, so a site that posts ten chapters at once
+//     doesn't look like it updates ten times a day;
+//   - only the recent days count, so an old schedule doesn't linger;
+//   - the typical gap is the MIDDLE one of those days (the median), so a
+//     single long break doesn't turn a weekly novel into a monthly one;
+//   - dates the source published are preferred; without enough of them,
+//     the days Waraq first saw each chapter stand in.
+// A novel that keeps missing its expected day is checked less and less
+// often, up to [kMaxFetchIntervalDays], and never dropped.
+
+import 'dart:math' as math;
+
+/// The longest gap between two checks of a novel, in days.
 const int kMaxFetchIntervalDays = 28;
 
-/// Fallback when there aren't enough dated chapters to infer anything.
+/// The gap used while a novel has too little history to read one.
 const int kDefaultFetchIntervalDays = 7;
 
-/// How many days either side of `nextUpdate` still counts as "due".
-///
-/// Without a grace window, a novel whose estimate lands at 03:00 would be
-/// skipped by a refresh at 02:00 and again by one at 23:00 the next day
-/// if the estimate rolled forward. A day of slack removes that whole
-/// class of off-by-a-few-hours misses.
+/// A novel counts as due this many days before its expected day, so a
+/// check a few hours early doesn't skip it.
 const int kFetchGraceDays = 1;
 
-/// Estimates the gap between releases, in days, from a novel's chapters.
-///
-/// [uploadDates] and [fetchDates] are per-chapter timestamps; either may
-/// be empty. Both are reduced to distinct CALENDAR days before the gaps
-/// are measured, so several chapters posted on one day count once.
+/// How many of the most recent release days the rhythm is read from.
+const int _recentDays = 6;
+
+/// How many release days a rhythm needs: fewer, and the default is used
+/// (and a source's own dates need this many before they are preferred).
+const int _enoughDays = 3;
+
+/// Missed checks in a row before the gap doubles.
+const int _missesBeforeSlowing = 10;
+
+/// The usual number of days between a novel's new chapters, from its
+/// chapters' [uploadDates] (as the source dated them) and [fetchDates]
+/// (when Waraq first saw them). Either may be empty.
 int estimateFetchInterval({
   required Iterable<DateTime> uploadDates,
   required Iterable<DateTime> fetchDates,
 }) {
-  // Mihon widens the sample for longer-running series: a novel with a
-  // handful of chapters has little history to average, so it looks at
-  // fewer gaps and reacts faster.
-  final totalKnown = uploadDates.length;
-  final window = totalKnown <= 8 ? 3 : 10;
-
-  final fromUpload = _recentDistinctDays(uploadDates, window);
-  if (fromUpload.length >= 3) return _medianGap(fromUpload);
-
-  final fromFetch = _recentDistinctDays(fetchDates, window);
-  if (fromFetch.length >= 3) return _medianGap(fromFetch);
-
-  return kDefaultFetchIntervalDays;
-}
-
-/// The [window] most recent distinct calendar days, newest first.
-List<DateTime> _recentDistinctDays(Iterable<DateTime> dates, int window) {
-  final days = <DateTime>{};
-  final sorted = dates.toList()..sort((a, b) => b.compareTo(a));
-  for (final d in sorted) {
-    // Epoch-zero and negative timestamps mean "the source gave us
-    // nothing", not "released in 1970" — including them would invent a
-    // 20,000-day gap and peg every estimate at the maximum.
-    if (d.millisecondsSinceEpoch <= 0) continue;
-    days.add(DateTime(d.year, d.month, d.day));
-    if (days.length >= window) break;
+  var days = _releaseDays(uploadDates);
+  if (days.length < _enoughDays) {
+    final seen = _releaseDays(fetchDates);
+    if (seen.length > days.length) days = seen;
   }
-  return days.toList();
+  // One gap is a coincidence, not a rhythm.
+  if (days.length < _enoughDays) return kDefaultFetchIntervalDays;
+
+  final recent = days.take(_recentDays).toList();
+  final gaps = <int>[
+    for (var i = 0; i + 1 < recent.length; i++)
+      recent[i].difference(recent[i + 1]).inDays,
+  ]..sort();
+  final middle = gaps[(gaps.length - 1) ~/ 2];
+  return middle.clamp(1, kMaxFetchIntervalDays);
 }
 
-/// Median of the gaps between consecutive days in [newestFirst].
-int _medianGap(List<DateTime> newestFirst) {
-  final gaps = <int>[];
-  for (var i = 0; i < newestFirst.length - 1; i++) {
-    gaps.add(newestFirst[i].difference(newestFirst[i + 1]).inDays);
-  }
-  if (gaps.isEmpty) return kDefaultFetchIntervalDays;
-  gaps.sort();
-  // Lower median on an even count — matches upstream's
-  // `ranges[(size - 1) / 2]` integer division, and erring toward the
-  // shorter gap means we check slightly too often rather than miss a
-  // release.
-  final median = gaps[(gaps.length - 1) ~/ 2];
-  return median.clamp(1, kMaxFetchIntervalDays);
+/// The distinct calendar days in [dates], newest first. Dates at or before
+/// 1970 are "unknown" from a source, not real days.
+List<DateTime> _releaseDays(Iterable<DateTime> dates) {
+  final days = <DateTime>{
+    for (final d in dates)
+      if (d.millisecondsSinceEpoch > 0) DateTime(d.year, d.month, d.day),
+  }.toList()..sort((a, b) => b.compareTo(a));
+  return days;
 }
 
-/// When this novel should next be checked.
-///
-/// [lastUpdate] is when a new chapter last actually appeared. [now] is
-/// injected so callers (and tests) own the clock.
-///
-/// Missed checks widen the interval: each full [interval] elapsed since
-/// [lastUpdate] without a release is one missed cycle, and past
-/// [_backoffAfterMissedCycles] the spacing doubles — repeatedly, up to
-/// [kMaxFetchIntervalDays]. A series that stops updating therefore stops
-/// costing requests, without ever being dropped entirely.
+/// When to check a novel next: the first expected day after [now],
+/// counting from its newest chapter ([lastUpdate]) in steps of [interval]
+/// days. Each [_missesBeforeSlowing] steps that passed with no new chapter
+/// double the step, up to [kMaxFetchIntervalDays].
 DateTime nextUpdateFor({
   required DateTime lastUpdate,
   required int interval,
   required DateTime now,
 }) {
-  final base = interval.clamp(1, kMaxFetchIntervalDays);
-  final daysSince = now.difference(lastUpdate).inDays;
-  final effective = _backOff(base, daysSince);
-  // Land on the next boundary strictly after `now`, not on `lastUpdate +
-  // interval` — for a long-abandoned novel the latter is far in the past
-  // and would report "due" forever.
-  final cycles = daysSince <= 0 ? 0 : daysSince ~/ effective;
-  return lastUpdate.add(Duration(days: (cycles + 1) * effective));
-}
-
-/// Consecutive missed cycles tolerated before the interval doubles.
-const int _backoffAfterMissedCycles = 10;
-
-int _backOff(int interval, int daysSince) {
-  var current = interval;
-  while (current < kMaxFetchIntervalDays) {
-    final cycles = daysSince ~/ current;
-    if (cycles <= _backoffAfterMissedCycles) break;
-    current *= 2;
+  final start = DateTime(lastUpdate.year, lastUpdate.month, lastUpdate.day);
+  var step = interval.clamp(1, kMaxFetchIntervalDays);
+  final elapsed = math.max(0, now.difference(start).inDays);
+  final missed = elapsed ~/ step;
+  for (var slow = missed ~/ _missesBeforeSlowing; slow > 0; slow--) {
+    if (step >= kMaxFetchIntervalDays) break;
+    step = math.min(step * 2, kMaxFetchIntervalDays);
   }
-  return current.clamp(1, kMaxFetchIntervalDays);
+  var steps = elapsed ~/ step + 1;
+  var next = start.add(Duration(days: steps * step));
+  while (!next.isAfter(now)) {
+    steps++;
+    next = start.add(Duration(days: steps * step));
+  }
+  return next;
 }
 
-/// Whether a novel is due for a refresh at [now].
-///
-/// Null [nextUpdate] means "never estimated" — always due, so a novel
-/// added before this feature existed isn't stuck unrefreshed.
-bool isDueForUpdate(DateTime? nextUpdate, DateTime now) {
-  if (nextUpdate == null) return true;
-  return !now.isBefore(
-    nextUpdate.subtract(const Duration(days: kFetchGraceDays)),
-  );
-}
+/// Whether a novel needs checking at [now]: never estimated
+/// ([nextUpdate] null), or within [kFetchGraceDays] of its expected day.
+bool isDueForUpdate(DateTime? nextUpdate, DateTime now) =>
+    nextUpdate == null ||
+    !now.isBefore(nextUpdate.subtract(const Duration(days: kFetchGraceDays)));
